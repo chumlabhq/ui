@@ -47,11 +47,37 @@ const BASE_URL = process.env.PLAYWRIGHT_BASE_URL || "http://localhost:5173";
 const SAME_TEXT_ON_EVERY_PLATFORM = { launchOptions: { args: ["--font-render-hinting=none"] } };
 
 /**
- * release-gates' scroll-lock job, and nowhere else: Windows Firefox draws an
- * overlay scrollbar by default, which leaves the lock no gutter to pad.
+ * release-gates' scroll-lock job, and nowhere else: a Firefox that draws a
+ * classic scrollbar, so the lock has a gutter to pad.
+ *
+ * Headed, and with no emulated viewport. The prefs alone measured a gutter of 0
+ * under every combination on the Windows runner (run 42048760472, with and
+ * without Windows' "Always show scrollbars"), because Playwright's Firefox hides
+ * scrollbars twice over, below any pref: headless, Juggler registers a user-agent
+ * sheet `* { scrollbar-width: none !important }` (`Juggler.js`, "final-ui-startup"),
+ * and an emulated viewport puts the page in Responsive Design Mode
+ * (`TargetRegistry.js`, `inRDMPane = true`), where Firefox draws overlay
+ * scrollbars. Measured on Linux Firefox in the Playwright image with these prefs
+ * (run G, `scripts/measure-scrollbar-gutter.mjs`): 0 in both directions headless
+ * with a viewport, 12 px headed with none; headed with none and no prefs, 0
+ * (GTK's own overlay default, which the GTK pref turns off).
+ * The spec leaves its own `setViewportSize` out under this switch for the same
+ * reason. The GTK pref is Linux's switch, read only there.
  */
 const CLASSIC_SCROLLBARS = process.env.E2E_FIREFOX_CLASSIC_SCROLLBARS
-  ? { launchOptions: { firefoxUserPrefs: { "widget.windows.overlay-scrollbars.enabled": false, "ui.useOverlayScrollbars": 0 } } }
+  ? {
+      headless: false,
+      viewport: null,
+      // The device preset's 1, which Playwright refuses beside a null viewport.
+      deviceScaleFactor: undefined,
+      launchOptions: {
+        firefoxUserPrefs: {
+          "widget.windows.overlay-scrollbars.enabled": false,
+          "widget.gtk.overlay-scrollbars.enabled": false,
+          "ui.useOverlayScrollbars": 0,
+        },
+      },
+    }
   : {};
 
 const config = defineConfig({

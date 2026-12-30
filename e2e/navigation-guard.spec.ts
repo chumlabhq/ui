@@ -78,24 +78,50 @@ test.describe("navigation guard", () => {
         observer.disconnect();
       }).observe(document, { childList: true, subtree: true, attributes: true });
     });
-    const after: number[] = [];
-    const sinceLoaded: number[] = [];
-    for (const [component, fixture] of [
-      ["TimePicker", "open-clock"],
-      ["TimePicker", "open-clock-12h"],
-      ["Table", "cell-editing"],
-    ]) {
-      await gotoFixture(page, component, fixture);
-      const { returned, loaded, act } = await page.evaluate(() => ({
-        returned: performance.now() - (window as unknown as { actAt: number }).actAt,
-        loaded: performance.now() - (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming).domContentLoadedEventEnd,
-        act: document.querySelector("main[data-fixture-act]")?.getAttribute("data-fixture-act"),
-      }));
-      after.push(Math.round(returned));
-      sinceLoaded.push(Math.round(loaded));
-      if (fixture === "cell-editing") expect(act, "gotoFixture returned before the fixture's act had run").toBe("applied");
+    // The window, when it was there, returned at 1.5s after `domcontentloaded`
+    // whatever the page did; a wait on the route returns a settle after the act
+    // (`LONGEST_AFTER_ACT`, the most measured). So a call shows the window only
+    // when its act landed early enough that the two cannot coincide, before
+    // 1500 - 715 ms. Run G measured why every call cannot be read: on a loaded
+    // macOS runner Table/cell-editing's act alone landed 1496 ms after
+    // `domcontentloaded`, and 254 ms later the call returned at 1750, failing
+    // the old every-call read with no window in the code. Each kind of fixture,
+    // with an act and without one, is loaded until one of its calls can be
+    // read, at most `ROUNDS` times; none readable fails by name.
+    const WINDOW = 1500;
+    const LONGEST_AFTER_ACT = 715;
+    const ROUNDS = 4;
+    const calls: { fixture: string; act: number; after: number; sinceLoaded: number }[] = [];
+    const readable = (fixture: string) =>
+      calls.some((c) => c.fixture === fixture && c.act + LONGEST_AFTER_ACT < WINDOW);
+    for (let round = 0; round < ROUNDS && !(readable("open-clock") && readable("cell-editing")); round++) {
+      for (const [component, fixture] of [
+        ["TimePicker", "open-clock"],
+        ["Table", "cell-editing"],
+      ]) {
+        if (readable(fixture)) continue;
+        await gotoFixture(page, component, fixture);
+        const read = await page.evaluate(() => {
+          const loadedAt = (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming).domContentLoadedEventEnd;
+          const actAt = (window as unknown as { actAt: number }).actAt;
+          return {
+            act: actAt - loadedAt,
+            after: performance.now() - actAt,
+            sinceLoaded: performance.now() - loadedAt,
+            state: document.querySelector("main[data-fixture-act]")?.getAttribute("data-fixture-act"),
+          };
+        });
+        calls.push({ fixture, act: Math.round(read.act), after: Math.round(read.after), sinceLoaded: Math.round(read.sinceLoaded) });
+        if (fixture === "cell-editing") expect(read.state, "gotoFixture returned before the fixture's act had run").toBe("applied");
+      }
     }
-    console.log(`GOTO_FIXTURE_RETURNS ms after the fixture's act settled: ${after.join(", ")}; after domcontentloaded: ${sinceLoaded.join(", ")}`);
-    expect(Math.max(...sinceLoaded), "gotoFixture waited out the 1.5s window after its fixture had become the fixture").toBeLessThan(1500);
+    console.log(
+      `GOTO_FIXTURE_RETURNS ${calls.map((c) => `${c.fixture} act ${c.act} ms after domcontentloaded, returned ${c.after} ms later, ${c.sinceLoaded} after domcontentloaded`).join("; ")}`,
+    );
+    for (const fixture of ["open-clock", "cell-editing"]) {
+      expect(readable(fixture), `no ${fixture} call in ${ROUNDS} had its act land ${LONGEST_AFTER_ACT} ms before the window closed, so none could show it`).toBe(true);
+    }
+    const shown = calls.filter((c) => c.act + LONGEST_AFTER_ACT < WINDOW && c.sinceLoaded >= WINDOW);
+    expect(shown, "gotoFixture waited out the 1.5s window after its fixture had become the fixture").toEqual([]);
   });
 });

@@ -156,7 +156,13 @@ const CLIPPED: Record<string, { clipper: string; swept: (f: StaticFixture) => bo
   },
   Toast: {
     clipper: "the root's overflow-hidden (Toast/utils/constants.ts:45), around the close button",
-    swept: (f) => !/showCloseButton: false/.test(f.props),
+    /**
+     * `<ToastById />` (`Toast/callbacks`, run F) renders a Show button and no
+     * toast: the toast `callbacks.spec` spies on mounts only when that button is
+     * pressed, so the fixture holds no close button to focus. Read as swept, it
+     * failed every release-gates and CI shard that reached it (run G).
+     */
+    swept: (f) => !/showCloseButton: false/.test(f.props) && !/<ToastById/.test(f.render),
   },
   Tooltip: {
     clipper: "the trigger's `truncate` (Tooltip/utils/constants.ts:40) around an element child; a disabled tooltip renders the child bare",

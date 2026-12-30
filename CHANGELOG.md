@@ -42,6 +42,7 @@ branch or a local link, these are the changes that will reach you.
 
 ### Changed
 
+- The success status is now an always-present, empty `role="status"` node in 15 fields: CascadingDropdown, Checkbox, DatePicker, Dropdown, Input, InternationalPhoneInput, MultiSelectDropdown, MultiSelectSearchableDropdown, OtpInput, RadioButton, SearchableDropdown, Slider, Switch, TextArea and TimePicker. It is out of flow while empty and takes the success message's text when there is one, so the message is announced when it appears. A selector for `[role="status"]` now finds the node with no message; `data-valid` and `data-slot` appear on it only with text.
 - Switch submits no entry while off, as a native checkbox does; it submitted an empty value (name=). On, it submits its value, or "on".
 - DatePicker in multiple mode with no dates submits no entry, as a native multiple control does; it submitted an empty string.
 - MultiSelectDropdown and MultiSelectSearchableDropdown submit one entry per selected value, as a native

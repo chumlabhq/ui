@@ -283,7 +283,11 @@ test("opening and closing a popup never moves the page", async ({ page, browserN
  */
 for (const dir of ["ltr", "rtl"] as const) {
   test(`a modal's scroll lock never moves the page (${dir})`, async ({ page, browserName }) => {
-    await page.setViewportSize({ width: 1024, height: 600 });
+    // Not under the classic-scrollbar switch: an emulated viewport is
+    // Firefox's Responsive Design Mode, which draws overlay scrollbars, so the
+    // gutter this run exists to measure would be 0 (playwright.config.ts,
+    // CLASSIC_SCROLLBARS). The window's own size is used there instead.
+    if (!process.env.E2E_FIREFOX_CLASSIC_SCROLLBARS) await page.setViewportSize({ width: 1024, height: 600 });
     if (dir === "rtl") await servedRtl(page);
     const modal = SUBJECTS.find((s) => s.name === "Modal")!;
     await load(page, modal, false);

@@ -379,10 +379,22 @@ async function setTheme(page: import("@playwright/test").Page, theme: "light" | 
   }, theme);
 }
 
-/** Animation frozen identically in every capture, or the diff is the frame. */
+/**
+ * Animation frozen identically in every capture, or the diff is the frame.
+ *
+ * And the accent pinned. A native control with no `accent-color` (Table's
+ * selection checkboxes, unless `checkboxColor` is passed) paints in the OS
+ * accent, so the capture depended on the machine's settings: the baselines hold
+ * 953 px of rgb(148,148,148), macOS's Graphite, on the machine that recorded
+ * them, and every light Table/selectable capture on a macos-26 runner differed
+ * by exactly 953 px (run 42048760472). Set on the root, where it is inherited:
+ * any `accent-color` the library or a prop sets on an element still wins.
+ */
 async function freeze(page: import("@playwright/test").Page) {
   await page.addStyleTag({
-    content: "*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}",
+    content:
+      "*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}" +
+      ":root{accent-color:rgb(148,148,148)}",
   });
   await page.evaluate(() => document.fonts?.ready);
 }
@@ -824,6 +836,18 @@ test.describe("baseline determinism", () => {
     await page
       .locator("main[data-fixture-act='applied'], main[data-fixture-act='none']")
       .waitFor({ state: "attached" });
+    // The harness's own answer as well, because it is in the compared markup.
+    // `data-fixture-still` leaves "pending" once the document holds still,
+    // which on a slow runner came after `settle` below had seen two equal reads
+    // 150 ms apart: release-gates 42048760472 failed 28 subjects, 49 attempts,
+    // every diff `data-fixture-still="pending"` against `"still"` and nothing
+    // else. No catch: a fixture that never answers is named, not compared.
+    await page
+      .locator("main[data-fixture-still]:not([data-fixture-still='pending'])")
+      .waitFor({ state: "attached", timeout: 30000 })
+      .catch((error: Error) => {
+        throw new Error(`${path} never reported a still document: ${error.message}`);
+      });
     // Settled means "stopped changing", not "waited a while". Portals mount in
     // a layout effect, several fixtures animate on entry and CountryFlag
     // resolves its flag asynchronously, so a fixed delay reported a different

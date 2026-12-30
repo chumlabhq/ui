@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { expect, test, type Page } from "./_test";
 import { gotoFixture } from "./_nav";
 import { scrollUntil } from "./_helpers";
@@ -15,6 +17,18 @@ import { scrollUntil } from "./_helpers";
  * menu whose item 23 sat at 889-929px in a 720px window.
  */
 const FONT_FILE = /\.(woff2?|ttf|otf)(\?|$)/;
+
+/**
+ * The font the held condition answers with: every glyph two em wide, wider than
+ * any fallback a platform has, so the Drawer's 40 paragraphs always rewrap and
+ * the panel always grows when it lands. With the site's own Geist the shift was
+ * the platform's: Linux's fallback (DejaVu Sans) gives this fixture the same
+ * height as Geist, so on CI there was no shift to wait on or assert (run F).
+ * Synthetic, 864 bytes, built with fontTools' FontBuilder: 1000 units per em,
+ * printable ASCII mapped to one 2000-unit-wide box glyph, space 2000 wide and
+ * empty, family "ChumlabWideTest" (run G).
+ */
+const WIDE_TEST_FONT = readFileSync(resolve(process.cwd(), "e2e/fixtures/fonts/wide-test-font.ttf"));
 
 const VIEWPORTS = [
   { width: 1280, height: 720 },
@@ -128,18 +142,24 @@ for (const vp of VIEWPORTS) {
           await page.route(FONT_FILE, async (route) => {
             requested++;
             await held;
-            await route.continue();
+            await route.fulfill({ body: WIDE_TEST_FONT, contentType: "font/ttf" });
           });
-          // A font the page asked for answered, and the page has applied it. Not
-          // a change in the layout: Linux's fallback (DejaVu Sans) gives this
-          // fixture the same height as Geist, so scrollHeight never moves there
-          // and a wait on it ran out its 30 s on every CI run (run F).
+          // The font lands, and the layout has to have moved: a held font that
+          // changes nothing tests reveal-before-shift no more than the plain
+          // condition does. Polled within the expect timeout, so a font that
+          // never applies fails here, by name, rather than running out the test.
           return async () => {
             await expect.poll(() => requested, "the page never asked for a font, so nothing was held").toBeGreaterThan(0);
+            const panel = page.locator("[data-drawer-panel]");
+            const before = await panel.evaluate((p) => p.scrollHeight);
             const answered = page.waitForResponse(FONT_FILE);
             open();
             await answered;
-            await page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))));
+            await expect
+              .poll(() => panel.evaluate((p) => p.scrollHeight), "the held font landed and the panel did not grow, so no shift was tested")
+              .toBeGreaterThan(before);
+            // WebKit scrolls at its next rendering update.
+            await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
           };
         },
       },

@@ -35,6 +35,21 @@ export const MEMORY_FREE_FLOOR = 60;
  */
 export const LOAD1_CEILING = cpus().length;
 
+/**
+ * Whether load can refuse a run: on this Mac, yes; on a GitHub Actions runner,
+ * no, and only there. The macOS runners report a one-minute load of 22.9 to
+ * 94.9 at the moment a job's tests start, against a ceiling of 3 (three
+ * cores), and the readings say nothing about the run that follows: in
+ * release-gates 42048760472 the guard refused all twelve webkit, Mobile Chrome
+ * and Mobile Safari shards at 22.93 to 94.86, while chromium 2/4 (79.42),
+ * chromium 4/4 (41.91), firefox 3/4 (36.58), firefox 4/4 (65.99) and both
+ * a11y-full shards (38.76, 53.93) started as high and passed every test. What
+ * the ceiling protects against, a run that takes the machine down with it, is
+ * this machine's: a runner is a fresh VM per job. Memory still refuses
+ * everywhere, and load is still printed, so a slow shard can be read against it.
+ */
+export const LOAD_REFUSES = process.env.GITHUB_ACTIONS !== "true";
+
 export type Machine = { load1: number; memoryFree: number; swapUsedMb: number | null };
 
 /**
@@ -81,11 +96,12 @@ export function guardRun(allProjects: string[]): void {
   const guarded = selectedProjects(process.argv, allProjects).filter((p) => GUARDED_PROJECTS.includes(p));
   const breaches = [
     m.memoryFree < MEMORY_FREE_FLOOR && `memory free ${m.memoryFree}% is under ${MEMORY_FREE_FLOOR}%`,
-    m.load1 > LOAD1_CEILING && `load1 ${m.load1} is over ${LOAD1_CEILING}`,
+    LOAD_REFUSES && m.load1 > LOAD1_CEILING && `load1 ${m.load1} is over ${LOAD1_CEILING}`,
   ].filter(Boolean);
   console.error(
     `e2e machine: load1 ${m.load1} (ceiling ${LOAD1_CEILING}), memory free ${m.memoryFree}% ` +
       `(floor ${MEMORY_FREE_FLOOR}%), swap used ${m.swapUsedMb ?? "?"}MB; ` +
+      (LOAD_REFUSES ? "" : "load refuses nothing on a GitHub Actions runner; ") +
       `guarded projects in this run: ${guarded.join(", ") || "none"}`,
   );
   if (!guarded.length || !breaches.length || process.argv.includes("--list")) return;

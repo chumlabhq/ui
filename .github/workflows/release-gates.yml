@@ -28,6 +28,19 @@ jobs:
   # shard count leaves room for a slower machine, and each job's timeout is 45.
   # Nothing here is expected past 40 minutes.
   #
+  # Five macOS jobs at a time, in waves: webkit + visual, then Mobile Safari +
+  # a11y-full (one shard at a time), then chromium, firefox, Mobile Chrome. The
+  # account runs five macOS jobs at once: release-gates 42048760472 asked for 23
+  # together and never had more than five running (the job timeline, peak 5),
+  # so 18 sat in GitHub's queue, and during GitHub's macOS capacity notice one,
+  # chromium 3/4, waited 62 minutes and failed with "The job was not acquired by
+  # Runner of type hosted even after multiple attempts". A wave asks for no
+  # more runners than the account has, so no job waits in that queue. Each wave
+  # starts when the one before has finished, red or green (`!cancelled()`), and
+  # every job keeps its own name, command, timeout and artifacts. Not a single
+  # matrix with `max-parallel`: `scripts/assert-ci-runners.mjs` reads each
+  # job's `playwright install` and `playwright test --project` literally.
+  #
   # The last job, `reconcile`, sums what every shard says it collected and fails
   # if a shard is missing or the sum falls short of `playwright test --list`.
   #
@@ -39,7 +52,9 @@ jobs:
 
   e2e-chromium:
     name: e2e chromium (${{ matrix.shard }}/4)
-    # 72.8 min on one worker (2026-10-31), 2 workers here, the same four shards as ci.yml: 26.2, 15.2, 24.8, 6.6 min of tests, 25 min at worst on CI.
+    needs: [e2e-mobile-safari, e2e-a11y-full]
+    if: ${{ !cancelled() }}
+    # 72.8 min on one worker (2026-10-31), 2 workers here, the same four weighted shards as ci.yml. Run G, from run 42048760472's firefox logs: 3/4 took 44.0 of its 45 min at equal counts; weighted, the slowest firefox shard models at 30.0 min.
     runs-on: macos-26
     timeout-minutes: 45
     strategy:
@@ -63,6 +78,8 @@ jobs:
       - run: npx playwright test --project="chromium" --shard=${{ matrix.shard }}/4
         env:
           E2E_RECONCILE_JSON: reconcile.json
+          # Shard sizes by measured duration, not equal counts: see ci.yml's e2e job.
+          PWTEST_SHARD_WEIGHTS: "10:12:6:12"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -80,6 +97,8 @@ jobs:
 
   e2e-firefox:
     name: e2e firefox (${{ matrix.shard }}/4)
+    needs: [e2e-chromium]
+    if: ${{ !cancelled() }}
     # 59 min to 1.1 h on 2 workers (run D, three full runs): 15 to 25 min a shard.
     runs-on: macos-26
     timeout-minutes: 45
@@ -104,6 +123,8 @@ jobs:
       - run: npx playwright test --project="firefox" --shard=${{ matrix.shard }}/4
         env:
           E2E_RECONCILE_JSON: reconcile.json
+          # Shard sizes by measured duration, not equal counts: see ci.yml's e2e job.
+          PWTEST_SHARD_WEIGHTS: "10:12:6:12"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -145,6 +166,8 @@ jobs:
       - run: npx playwright test --project="webkit" --shard=${{ matrix.shard }}/4
         env:
           E2E_RECONCILE_JSON: reconcile.json
+          # Shard sizes by measured duration, not equal counts: see ci.yml's e2e job.
+          PWTEST_SHARD_WEIGHTS: "10:12:6:12"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -162,6 +185,8 @@ jobs:
 
   e2e-mobile-chrome:
     name: e2e Mobile Chrome (${{ matrix.shard }}/4)
+    needs: [e2e-firefox]
+    if: ${{ !cancelled() }}
     # The chromium tests in a phone viewport, so chromium's estimate: 25 min at worst.
     runs-on: macos-26
     timeout-minutes: 45
@@ -186,6 +211,8 @@ jobs:
       - run: npx playwright test --project="Mobile Chrome" --shard=${{ matrix.shard }}/4
         env:
           E2E_RECONCILE_JSON: reconcile.json
+          # Shard sizes by measured duration, not equal counts: see ci.yml's e2e job.
+          PWTEST_SHARD_WEIGHTS: "10:12:6:12"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -203,6 +230,8 @@ jobs:
 
   e2e-mobile-safari:
     name: e2e Mobile Safari (${{ matrix.shard }}/4)
+    needs: [e2e-webkit, e2e-visual]
+    if: ${{ !cancelled() }}
     # 1.2 h on 1 worker (4400 s, run B): 18 to 30 min a shard.
     runs-on: macos-26
     timeout-minutes: 45
@@ -227,6 +256,8 @@ jobs:
       - run: npx playwright test --project="Mobile Safari" --shard=${{ matrix.shard }}/4
         env:
           E2E_RECONCILE_JSON: reconcile.json
+          # Shard sizes by measured duration, not equal counts: see ci.yml's e2e job.
+          PWTEST_SHARD_WEIGHTS: "10:12:6:12"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -281,11 +312,14 @@ jobs:
 
   e2e-a11y-full:
     name: a11y-full (${{ matrix.shard }}/2)
+    needs: [e2e-webkit, e2e-visual]
+    if: ${{ !cancelled() }}
     # 22 tests, 22.2 min on 2 workers (run C), three of them most of it: 20 min a shard here.
     runs-on: macos-26
     timeout-minutes: 45
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         shard: [1, 2]
     steps:

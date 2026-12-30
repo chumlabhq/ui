@@ -281,7 +281,12 @@ const MEASURED_FLOOR: Readonly<Record<string, number>> = {
   // D12e, 2026-10-18, 695 -> 700 (HEAD 700 -> now 700): none from D12e; HEAD already read 700: L24's Uncontrolled list open on load.
   // G1, 2026-10-20, 700 -> 733 (now 733 in both themes, two runs): A3 aca8bcac (every demo field named; captioned DemoLabels on this page).
   // C run, 2026-11-02, 733 -> 748 (HEAD 9eac438b 734 -> now 748, both themes, both directions): the three aria-* rows in the API Reference (14, their descriptions' code spans included).
-  "multi-select-dropdown": 748,
+  // 748 -> 744, run F (55085811): the selected chips' labels are aria-hidden
+  // now, because the trigger's accessible name already holds them (F-D1), and
+  // this scan does not read aria-hidden text. Measured row by row against
+  // cdf15a66 (run G, runs/a3-rowdiff.log): only "Apple", "Banana", "Basil",
+  // "Olive" went.
+  "multi-select-dropdown": 744,
   // D11, 2026-10-17, 707 -> 685 (HEAD 709 -> now 685): Class overrides (102) became Anatomy (78).
   // The dropped Type and Default columns carried no information (string, — on every slot).
   // D12a, 2026-10-17, 685 -> 694 (HEAD 685 -> now 694): the new In a form (9); the onFocus/onBlur section
@@ -291,7 +296,8 @@ const MEASURED_FLOOR: Readonly<Record<string, number>> = {
   // D12cd, 2026-10-17, 697 -> 707 (HEAD 697 -> now 707): A When loading fails (10).
   // G1, 2026-10-20, 707 -> 715 (now 715 in both themes, two runs): A3 aca8bcac (every demo field named; captioned DemoLabels on this page).
   // C run, 2026-11-02, 715 -> 730 (HEAD 9eac438b 716 -> now 730, both themes, both directions): the three aria-* rows in the API Reference (14, their descriptions' code spans included).
-  "multi-select-searchable-dropdown": 730,
+  // 730 -> 728, run F: the same, "Apple" and "Cherry" (runs/a3-rowdiff.log).
+  "multi-select-searchable-dropdown": 728,
   // A2f, 433 -> 429: the API Reference lost the group-name prop's row (4 cells),
   // folded into aria-label (measured A2e vs now; no other change on the page).
   // D11, 2026-10-17, 429 -> 420 (HEAD 429 -> now 420): Class overrides (40) became Anatomy (31).
@@ -411,8 +417,12 @@ const MEASURED_FLOOR: Readonly<Record<string, number>> = {
   "preview/InternationalPhoneInput/phone": 6,
   "preview/Modal/phone": 6,
   "preview/Modal/tall": 29,
-  "preview/MultiSelectDropdown/phone": 15,
-  "preview/MultiSelectSearchableDropdown/phone": 15,
+  // Run G, 2026-12-30, 15 -> 12 and 15 -> 13: the selected chips' labels
+  // ("Mushroom", "Olive", "Pepper"; "React", "TypeScript") are aria-hidden
+  // since run F (the trigger's name carries them), and the scan skips
+  // aria-hidden text. Row diff against cdf15a66: those rows and no others.
+  "preview/MultiSelectDropdown/phone": 12,
+  "preview/MultiSelectSearchableDropdown/phone": 13,
   "preview/OtpInput/phone": 3,
   "preview/Pagination/phone": 7,
   "preview/ResizablePanel/phone": 2,
@@ -542,9 +552,23 @@ const painted = new Function("section", `return (${paintPending})(section).lengt
   section: string | null,
 ) => boolean;
 
+/**
+ * True once the page measures its floor, or once its count has held for 1.5 s
+ * under it: a page that lost elements is short for good, and waiting out
+ * READY_TIMEOUT_MS for a floor it cannot reach cost 30 s a load. Run F's
+ * multi-select pages read 744/748 and 728/730 in both themes and directions,
+ * eight loads, 4 of the test's 10 minutes, and the scan ran out its timeout
+ * before it could name a single short page (CI 42048753977, release-gates
+ * 42048760472, run G locally). The short read still fails below; this only
+ * stops waiting for it to change its mind.
+ */
 const measuresAtLeast = new Function(
   "floor",
-  `return ${MEASURE_DOCUMENT}.filter((r) => !r.unmeasurable).length >= floor;`,
+  `const n = ${MEASURE_DOCUMENT}.filter((r) => !r.unmeasurable).length;
+   if (n >= floor) return true;
+   const w = window;
+   if (w.__shortCount !== n) { w.__shortCount = n; w.__shortSince = performance.now(); return false; }
+   return performance.now() - w.__shortSince >= 1500;`,
 ) as (floor: number) => boolean;
 
 type Row = {

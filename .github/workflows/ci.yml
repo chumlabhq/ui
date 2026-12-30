@@ -74,7 +74,8 @@ jobs:
     # Four shards, because one job never fit: the chromium project is 72.8 min
     # of tests on one worker, and its heaviest specs (icon-bounds,
     # surface-fit, rtl-surfaces, focus-not-obscured, pointer-affordance, 5 to 8
-    # min each) are single tests, so the split is by test and not even. Summed
+    # min each) are single tests, so the split is by test and not even (and is
+    # weighted below). Summed
     # per shard from one-worker timings: 26.2, 15.2, 24.8 and 6.6 min. Three
     # shards were tried first: the longest took 20.3 min at two workers
     # (playwright.config.ts), too close to this timeout once a slower runner and
@@ -106,7 +107,20 @@ jobs:
       - if: steps.browsers.outputs.cache-hit == 'true'
         run: npx playwright install-deps chromium
 
+      # Shard sizes by measured duration (run G, 2026-12-30). Equal counts put
+      # the longest single tests in shard 3: in run 42048753977 its 175 tests
+      # model at 20.5 min on two workers against 4.2 for shard 4 (the model, two
+      # workers taking the next test in --list order, gave 11.2 and 4.2 for the
+      # shards that finished in 11.4 and 4.4; surface-fit at its 8.7 min from
+      # run 41801071505), so 9.4 min of a stalled apt mirror in `install-deps`
+      # ran it out of its 30. At 10:12:6:12 the worst
+      # shard models at 16.0 min here and 30.0 for release-gates' firefox. The
+      # variable is Playwright's own (lib/runner/testGroups.js `filterForShard`)
+      # and undocumented: a Playwright that drops it falls back to equal counts,
+      # and the release-gates reconcile still proves every listed test ran.
       - run: npm run test:e2e -- --shard=${{ matrix.shard }}/4
+        env:
+          PWTEST_SHARD_WEIGHTS: "10:12:6:12"
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
