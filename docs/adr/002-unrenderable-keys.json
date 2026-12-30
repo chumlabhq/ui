@@ -50,9 +50,6 @@
     ],
     "Table": [
       "transition-transform"
-    ],
-    "Toast": [
-      "transition-colors"
     ]
   },
   "$comment5": "axeBaseline: accessibility violations recorded against fixture pages, by violation id, with the cause. e2e/accessibility.spec.ts fails on anything not listed, and on a listed entry that stops firing, so the list ratchets down only. Recorded rather than fixed where the fix is a design decision (the --cl-text-tertiary value) or sits in an area this phase does not touch (the combobox pattern).",

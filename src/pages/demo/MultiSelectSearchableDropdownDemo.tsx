@@ -538,7 +538,7 @@ const MultiSelectSearchableDropdownDemo = () => {
               options={staticOptions}
               value={scrollUnlockedValue}
               onValueChange={(values) => setScrollUnlockedValue(values)}
-              placeholder="Default (scrollable)"
+              placeholder="Select fruits"
               maxVisible={2}
               classes={c.dropdown}
               aria-label="Fruits"
@@ -549,7 +549,7 @@ const MultiSelectSearchableDropdownDemo = () => {
               options={staticOptions}
               value={scrollLockValue}
               onValueChange={(values) => setScrollLockValue(values)}
-              placeholder="lockScroll enabled"
+              placeholder="Select fruits"
               lockScroll
               maxVisible={2}
               classes={c.dropdown}
@@ -665,7 +665,7 @@ const MultiSelectSearchableDropdownDemo = () => {
                   dropdownSide="bottom"
                   forceDropdownSide
                   lockScroll
-                  placeholder="Forced bottom + scroll locked"
+                  placeholder="Select fruits"
                   classes={c.dropdown}
                 />
               </div>
@@ -1170,7 +1170,7 @@ const MultiSelectSearchableDropdownDemo = () => {
                 value={portalValue}
                 onValueChange={(values) => setPortalValue(values)}
                 portalContainer={portalEl}
-                placeholder="Custom portal target..."
+                placeholder="Select fruits"
                 maxVisible={2}
                 classes={c.dropdown}
                 aria-label="Fruits"

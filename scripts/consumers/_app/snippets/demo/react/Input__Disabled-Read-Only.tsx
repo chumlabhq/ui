@@ -23,7 +23,7 @@ export default function InputExample() {
     <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 w-full">
       <Input
         label="Username"
-        value="Cannot edit"
+        value="ada.lovelace"
         disabled
         startIcon={<LockIcon className="text-cl-text-secondary" />}
         classes={
@@ -44,7 +44,7 @@ export default function InputExample() {
       />
       <Input
         label="Nickname"
-        placeholder="Disabled placeholder"
+        placeholder="Ada"
         disabled
         classes={
           {
@@ -64,7 +64,7 @@ export default function InputExample() {
       />
       <Input
         label="Account ID"
-        value="Read-only value"
+        value="ACC-20431"
         readOnly
         classes={
           {

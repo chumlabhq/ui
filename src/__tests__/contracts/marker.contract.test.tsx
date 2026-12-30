@@ -105,18 +105,21 @@ describe("marker contract", () => {
       expect(asChildComponents.length).toBeGreaterThan(0);
     });
 
-    describe.each(asChildComponents)("$name", ({ name, Component, props }) => {
+    describe.each(asChildComponents)("$name", ({ name, Component, props, wrap }) => {
       it("marks whatever element it merges its classes onto", () => {
         // <a> is authored here, by React's own runtime, so it arrives unmarked.
         // If the library's class string reaches it without the marker, every
         // utility in that string is inert — AUDIT-GAP.md §1.1.
-        const { container } = render(
+        // A part renders inside the parent it needs (AccordionTrigger in an
+        // item), as every other test here renders it.
+        const node = (
           <Component {...props} asChild>
             <a href="#target" data-consumer-element>
               {name}
             </a>
-          </Component>,
+          </Component>
         );
+        const { container } = render(<>{wrap ? wrap(node) : node}</>);
 
         // Not every asChild adopts the consumer's element. Avatar renders its
         // own subtree and uses Slot to merge props onto that instead, so the

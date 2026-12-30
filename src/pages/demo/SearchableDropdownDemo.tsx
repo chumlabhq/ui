@@ -1151,13 +1151,13 @@ const SearchableDropdownDemo = () => {
           <SearchableDropdown
             label="Fruit"
             options={fruitOptions}
-            placeholder="Default (scrollable)"
+            placeholder="Select a fruit"
             classes={c.dropdown}
           />
           <SearchableDropdown
             label="Fruit"
             options={fruitOptions}
-            placeholder="lockScroll enabled"
+            placeholder="Select a fruit"
             lockScroll
             classes={c.dropdown}
           />
@@ -1270,7 +1270,7 @@ const SearchableDropdownDemo = () => {
                   dropdownSide="bottom"
                   forceDropdownSide
                   lockScroll
-                  placeholder="Forced bottom + scroll locked"
+                  placeholder="Select a fruit"
                   classes={c.dropdown}
                 />
               </div>
@@ -1295,7 +1295,7 @@ const SearchableDropdownDemo = () => {
             <div className="w-full sm:max-w-64">
               <SearchableDropdown
                 options={fruitOptions}
-                placeholder="Custom portal target..."
+                placeholder="Select a fruit"
                 portalContainer={portalEl}
                 classes={c.dropdown}
                 aria-label="Fruit"
@@ -1483,7 +1483,7 @@ const SearchableDropdownDemo = () => {
             <SearchableDropdown
               label="Fruit"
               options={fruitOptions}
-              placeholder="Custom search icon..."
+              placeholder="Select a fruit"
               searchIcon={
                 <svg
                   viewBox="0 0 20 20"
@@ -1685,7 +1685,7 @@ const SearchableDropdownDemo = () => {
               <SearchableDropdown
                 aria-labelledby="searchable-dropdown-empty-custom"
                 options={[]}
-                placeholder="Custom empty..."
+                placeholder="Select an item"
                 emptyContent={
                   <span className="flex flex-col items-center gap-1 py-2">
                     <span

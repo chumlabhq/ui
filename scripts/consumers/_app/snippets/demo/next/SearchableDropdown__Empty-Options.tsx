@@ -25,7 +25,7 @@ export default function SearchableDropdownExample() {
         <SearchableDropdown
           aria-labelledby="searchable-dropdown-empty-custom"
           options={[]}
-          placeholder="Custom empty..."
+          placeholder="Select an item"
           emptyContent={
             <span className="flex flex-col items-center gap-1 py-2">
               <span className="text-lg text-cl-text-tertiary">🔍</span>

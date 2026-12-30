@@ -150,7 +150,7 @@ export default function InternationalPhoneInputExample() {
               dropdownSide="bottom"
               forceDropdownSide
               lockScroll
-              placeholder="Forced bottom + scroll locked"
+              placeholder="Phone number"
               classes={
                 {
                   root: "flex flex-col gap-1",

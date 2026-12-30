@@ -491,7 +491,7 @@
         },
         "size": {
           "type": "BadgeSize | undefined",
-          "description": "Badge size preset. Default: `\"sm\"`.",
+          "description": "Badge size preset. Default: `\"md\"`.",
           "default": "md"
         },
         "variant": {

@@ -82,6 +82,7 @@ DOM nesting: `root > label + description + wrapper(prefix + startIcon + input + 
 | `success` | boolean | `false` | Green success state for validated fields. |
 | `successMessage` | object | — | React.ReactNode - Success message displayed below the input. |
 | `size` | `"sm"` \| `"md"` \| `"lg"` | — | Sets the control's padding and type size together: a 28, 40 and 52px field, 30/42/54 with its border. Also emits data-size on the root for CSS to target; the attribute is a hook beside the sizing, not the sizing itself. |
+| `type` | `"text"` \| `"email"` \| `"password"` \| `"search"` \| `"tel"` \| `"url"` \| `"number"` | `"text"` | The native input type, one of the text-entry types. A checkbox, radio, range, file or date input is its own component (Checkbox, RadioButton, Slider, DatePicker). |
 | `prefix` | object | — | React.ReactNode - Inline text or element rendered before the input (e.g. '$', 'https://'). |
 | `suffix` | object | — | React.ReactNode - Inline text or element rendered after the input (e.g. 'USD', '.com'). |
 | `startIcon` | object | — | React.ReactNode - Icon rendered before the input. Becomes a button when onStartIconClick is provided. |

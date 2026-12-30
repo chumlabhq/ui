@@ -68,7 +68,11 @@ test.describe("Input Component - Cross-Browser Tests", () => {
 
   test.describe("Error States", () => {
     test("should display error message", async ({ page }) => {
-      const errorMessages = page.locator('[role="alert"]');
+      // An alert holding a message. Since run H every field keeps an empty
+      // `role="alert"` mounted before it has an error, so the page's first
+      // alert is an empty one (CI 52779174384, e2e chromium 2/4: "resolved to
+      // <div role="alert" id="_r_1_-error"></div> … hidden").
+      const errorMessages = page.locator('[role="alert"]').filter({ hasText: /\S/ });
 
       // The guard used to make this pass when the element was absent, which is
       // the failure the test exists to catch. Assert presence, then behaviour.

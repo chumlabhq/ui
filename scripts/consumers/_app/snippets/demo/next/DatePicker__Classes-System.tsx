@@ -106,7 +106,7 @@ export default function DatePickerExample() {
       <div className="w-full sm:max-w-xs">
         <DatePicker
           aria-label="Date"
-          placeholder="Custom nav"
+          placeholder="Select a date"
           classes={
             {
                               ...({

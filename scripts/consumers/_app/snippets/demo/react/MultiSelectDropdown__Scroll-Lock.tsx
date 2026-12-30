@@ -23,7 +23,7 @@ export default function MultiSelectDropdownExample() {
           options={staticOptions}
           value={scrollUnlockedValue}
           onValueChange={setScrollUnlockedValue}
-          placeholder="Default (scrollable)"
+          placeholder="Select fruits"
           maxVisible={2}
           classes={
             {
@@ -43,7 +43,7 @@ export default function MultiSelectDropdownExample() {
           options={staticOptions}
           value={scrollLockValue}
           onValueChange={setScrollLockValue}
-          placeholder="lockScroll enabled"
+          placeholder="Select fruits"
           lockScroll
           maxVisible={2}
           classes={

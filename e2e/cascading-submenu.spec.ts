@@ -76,6 +76,32 @@ test.describe("CascadingDropdown submenu placement", () => {
     }
   }
 
+  /**
+   * Eye pass (run A2), measured in run I: at 320 px the submenu fit on
+   * neither side of a menu as wide as the frame, and the clamp pulled it back
+   * over the row that opened it — 203 of that row's 270 px, and three quarters
+   * of the menu. It now opens below the row when neither side holds it.
+   */
+  for (const width of [320, 375, 1024]) {
+    for (const { fixture, anchor } of CASES) {
+      test(`${width}px, anchored ${anchor}, leaves the row that opened it uncovered`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await gotoFixture(page, "CascadingDropdown", fixture);
+        await page.locator(SURFACE).waitFor({ state: "attached" });
+
+        const overlap = await page.evaluate((selector) => {
+          const box = document.querySelector(selector)!.getBoundingClientRect();
+          const row = document.querySelector('[role="menuitem"][aria-expanded="true"]')!.getBoundingClientRect();
+          const x = Math.max(0, Math.min(box.right, row.right) - Math.max(box.left, row.left));
+          const y = Math.max(0, Math.min(box.bottom, row.bottom) - Math.max(box.top, row.top));
+          return { area: Math.round(x * y), box: [box.left, box.top, box.width, box.height].map(Math.round), row: [row.left, row.top, row.width, row.height].map(Math.round) };
+        }, SURFACE);
+
+        expect(overlap.area, `submenu ${overlap.box} over its row ${overlap.row}`).toBe(0);
+      });
+    }
+  }
+
   test("opens on the side `submenuSide` asks for when it fits", async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 900 });
     await gotoFixture(page, "CascadingDropdown", "open-submenu-left");

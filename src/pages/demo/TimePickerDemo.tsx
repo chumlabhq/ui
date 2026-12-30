@@ -1131,7 +1131,7 @@ const TimePickerDemo = () => {
                 dropdownSide="bottom"
                 forceDropdownSide
                 lockScroll
-                placeholder="Forced bottom + scroll locked"
+                placeholder="Select a time"
                 classes={c.timepicker}
               />
             </DemoWrapper>

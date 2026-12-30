@@ -59,8 +59,11 @@ const RowSelectorPortal = memo(function RowSelectorPortal({
   dropdownAriaLabel,
   portalContainer,
   keepMounted,
+  isOpen,
 }: {
   triggerRef: React.RefObject<HTMLButtonElement | null>;
+  /** Mounted while closed only under `keepMounted`, hidden. */
+  isOpen: boolean;
   direction: "up" | "down";
   zIndex: number;
   gap: number;
@@ -82,16 +85,17 @@ const RowSelectorPortal = memo(function RowSelectorPortal({
 }) {
   const dropdownRef = useRef<HTMLDivElement>(null);
   const optionRefs = useRef<(HTMLDivElement | null)[]>([]);
-  // The portal only mounts while the menu is open, so the hook is always
-  // measuring; `direction` is this component's name for the preferred side.
-  const coords = useAnchoredPosition(triggerRef, dropdownRef, true, {
+  // Mounted while closed only under `keepMounted`, so it measures only while
+  // open; `direction` is this component's name for the preferred side.
+  const coords = useAnchoredPosition(triggerRef, dropdownRef, isOpen, {
     side: direction === "up" ? "top" : "bottom",
     gap,
   });
 
+  // On each open, not on mount: a kept-mounted menu mounts closed.
   useEffect(() => {
-    dropdownRef.current?.focus();
-  }, []);
+    if (isOpen) dropdownRef.current?.focus();
+  }, [isOpen]);
 
   useEffect(() => {
     if (activeOptionIndex >= 0) {
@@ -105,7 +109,7 @@ const RowSelectorPortal = memo(function RowSelectorPortal({
     <MenuSurface
       ref={dropdownRef}
       trigger={triggerRef}
-      isOpen
+      isOpen={isOpen}
       side={direction === "up" ? "top" : "bottom"}
       gap={gap}
       zIndex={zIndex}
@@ -122,7 +126,7 @@ const RowSelectorPortal = memo(function RowSelectorPortal({
       onKeyDown={onKeyDown}
       onBlur={onBlur}
       onMouseDown={(event) => event.preventDefault()}
-      data-state="open"
+      data-state={isOpen ? "open" : "closed"}
       data-direction={direction}
     >
       {options.map((option, index) => (
@@ -462,8 +466,10 @@ const Pagination = forwardRef<HTMLElement, PaginationProps>(
               )}
             </button>
 
-            {isDropdownOpen && (
+            {/* Closed, it stays mounted (hidden) only under keepMounted, which did nothing before run I. */}
+            {(isDropdownOpen || keepMounted) && (
               <RowSelectorPortal
+                isOpen={isDropdownOpen}
                 triggerRef={triggerRef}
                 direction={dropdownSide === "top" ? "up" : "down"}
                 zIndex={dropdownZIndex}

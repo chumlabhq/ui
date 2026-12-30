@@ -221,7 +221,7 @@ export interface TableProps<TData> {
   selectedRowIds?: string[];
   /** Fires with the new `selectedRowIds` when selection changes. */
   onSelectedRowIdsChange?: (selectedRowIds: string[]) => void;
-  /** Whether the header "select all" checkbox selects all rows on the current page or all rows. Defaults to "page". */
+  /** What the header checkbox toggles. Table never paginates, so both modes select every row the filters leave; they differ only under `groupBy`, where "page" also marks the group rows selected and "all" selects the data rows alone. `onSelectedRowIdsChange` reports data rows in both. Defaults to "page". */
   selectAllMode?: "page" | "all";
 
   /** Global filter value for searching across all columns. */
@@ -233,7 +233,7 @@ export interface TableProps<TData> {
   columnFilters?: ColumnFiltersState;
   /** Callback when column filters change. */
   onColumnFiltersChange?: (filters: ColumnFiltersState) => void;
-  /** Enable per-column filtering. */
+  /** Has no effect: filtering is always on (a `globalFilter` or `columnFilters` applies whatever this is), and the per-column filter menus come from `filterableColumns`. */
   filterable?: boolean;
   /** Columns that should show a filter icon in the header. Maps column ID to filter options. */
   filterableColumns?: Record<string, { options: { label: string; value: string }[]; multi?: boolean }>;
@@ -287,7 +287,7 @@ export interface TableProps<TData> {
   /** Callback when column sizing changes. */
   onColumnSizingChange?: (sizing: ColumnSizingState) => void;
 
-  /** When true, pagination is handled server-side. */
+  /** Has no effect: Table never paginates, and renders every row of `data`. Pass one page of rows and drive it with Pagination. */
   manualPagination?: boolean;
   /** When true, filtering is handled server-side; the table will not filter data locally. */
   manualFiltering?: boolean;

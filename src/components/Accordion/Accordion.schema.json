@@ -411,7 +411,7 @@
         },
         "lazyLoad": {
           "type": "boolean | undefined",
-          "description": "Delays rendering the panel's children until it is first expanded.",
+          "description": "Has no effect. The panel already waits for its first open under the default `keepMounted` (`\"visited\"`), and `keepMounted={true}` mounts it before that, by design.",
           "default": false
         },
         "onOpenStart": {

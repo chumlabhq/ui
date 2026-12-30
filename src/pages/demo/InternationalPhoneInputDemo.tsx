@@ -1424,7 +1424,7 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
             <div className="w-full sm:max-w-md">
               <InternationalPhoneInput
                 aria-label="Phone number"
-                placeholder="Default (scrollable)"
+                placeholder="Phone number"
                 classes={c.phone}
               />
             </div>
@@ -1434,7 +1434,7 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
                 value={scrollLockValue}
                 onValueChange={setScrollLockValue}
                 lockScroll
-                placeholder="lockScroll enabled"
+                placeholder="Phone number"
                 classes={c.phone}
               />
             </div>
@@ -1541,7 +1541,7 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
                     dropdownSide="bottom"
                     forceDropdownSide
                     lockScroll
-                    placeholder="Forced bottom + scroll locked"
+                    placeholder="Phone number"
                     classes={c.phone}
                   />
                 </div>

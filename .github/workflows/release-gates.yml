@@ -123,8 +123,8 @@ jobs:
       - run: npx playwright test --project="firefox" --shard=${{ matrix.shard }}/4
         env:
           E2E_RECONCILE_JSON: reconcile.json
-          # Shard sizes by measured duration, not equal counts: see ci.yml's e2e job.
-          PWTEST_SHARD_WEIGHTS: "172:730:176:248"
+          # Shard sizes by measured duration, not equal counts: see ci.yml's e2e job. Run I: refitted on Playwright's own cut of run I's tree, firefox 2/4's durations (release-gates 52779179582) over run H's: slowest shard 32.1 min on two workers (172:730:176:248 models 41.7).
+          PWTEST_SHARD_WEIGHTS: "205:712:186:250"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -166,8 +166,8 @@ jobs:
       - run: npx playwright test --project="webkit" --shard=${{ matrix.shard }}/4
         env:
           E2E_RECONCILE_JSON: reconcile.json
-          # Shard sizes by measured duration, not equal counts: see ci.yml's e2e job.
-          PWTEST_SHARD_WEIGHTS: "172:730:176:248"
+          # Shard sizes by measured duration, not equal counts: see ci.yml's e2e job. Run I: one worker (ONE_AT_A_TIME), so a shard is the sum of its tests; fitted on Playwright's own cut of run I's tree and webkit 1/4, 2/4, 4/4's durations (release-gates 52779179582, model within 0.8 min of each), Mobile Chrome's scaled 0.87 for 3/4: slowest shard 32.3 min (172:730:176:248 models 42.6).
+          PWTEST_SHARD_WEIGHTS: "206:788:110:249"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -256,8 +256,8 @@ jobs:
       - run: npx playwright test --project="Mobile Safari" --shard=${{ matrix.shard }}/4
         env:
           E2E_RECONCILE_JSON: reconcile.json
-          # Shard sizes by measured duration, not equal counts: see ci.yml's e2e job.
-          PWTEST_SHARD_WEIGHTS: "172:730:176:248"
+          # Shard sizes by measured duration, not equal counts: see ci.yml's e2e job. Run I: one worker (ONE_AT_A_TIME), so a shard is the sum of its tests; fitted on Playwright's own cut of run I's tree, Mobile Safari 4/4's durations (release-gates 52779179582) and webkit's scaled 1.06 elsewhere: slowest shard 34.5 min (172:730:176:248 models 45.6).
+          PWTEST_SHARD_WEIGHTS: "205:786:114:248"
       - uses: actions/upload-artifact@v7
         if: always()
         with:

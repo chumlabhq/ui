@@ -185,7 +185,7 @@ Generated from the types by `scripts/build-subcomponent-schemas.mjs`.
 | `position` | `CornerPosition \| undefined` | Corner position for the badge. Default: `"top-end"`. |
 | `offset` | `BadgeOffset \| undefined` | Pixel offset from the default corner position. |
 | `color` | `string \| undefined` | Background color of the badge. |
-| `size` | `BadgeSize \| undefined` | Badge size preset. Default: `"sm"`. |
+| `size` | `BadgeSize \| undefined` | Badge size preset. Default: `"md"`. |
 | `variant` | `BadgeVariant \| undefined` | Visual style variant. Default: `"solid"`. |
 | `tone` | `BadgeTone \| undefined` | Token family the badge draws from. Default: `"accent"` — a count is a notification, not a fault. Use `"error"` for a badge that reports one. |
 | `overlap` | `BadgeOverlap \| undefined` | Shape of the element the badge overlaps. |

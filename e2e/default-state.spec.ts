@@ -1671,13 +1671,13 @@ const STATE_PAINT_UNRENDERED: Record<string, string> = {
   "InternationalPhoneInput data-placeholder": "a country is always chosen (`defaultCountry`), so the country trigger never shows its placeholder",
   "Table data-dragging": "set by an HTML drag-and-drop, which the fixture act tools do not perform",
   "Table data-resizing": "set by TanStack during a mouse drag on the resize handle, which the fixture act tools do not perform",
-  "Table data-disabled": "on the library Checkbox a multiple-selection row renders (run H); Table passes `disabled={!row.getCanSelect()}` and sets `enableRowSelection: true`, so every row can be selected. Checkbox's own fixtures paint it",
-  "Table data-readonly": "on the library Checkbox a multiple-selection row renders (run H); Table never passes `readOnly`. Checkbox's own fixtures paint it",
-  "Table data-error": "on the library Checkbox a multiple-selection row renders (run H); Table never passes `error`. Checkbox's own fixtures paint it",
-  "Table data-invalid": "on the library Checkbox a multiple-selection row renders (run H)'s error region, which holds nothing because Table never passes `error`",
-  "Table data-valid": "on the library Checkbox a multiple-selection row renders (run H); Table never passes `success`, so neither the box nor its success region carries it",
-  "Table data-loading": "on the library Checkbox a multiple-selection row renders (run H); Table never passes `loading`. Checkbox's own fixtures paint it",
-  "Table data-reduce-motion": "on the library Checkbox a multiple-selection row renders (run H); Table leaves `reduceMotion` at `auto`, which follows only the OS setting; fixture pages do not emulate it",
+  "Table data-disabled": "on the library Checkbox a multiple-selection row renders. Table's API has no way to make a row unselectable: it sets `enableRowSelection: true` for every row and gives the header box `disabled` false, and its `columns` cannot reach the generated selection column",
+  "Table data-readonly": "on the library Checkbox a multiple-selection row renders. No Table prop reaches the box's `readOnly`: the box takes only `checked`, `indeterminate`, `disabled`, `unstyled`, `classes.control` (Table's own `classes.control`) and `checkboxColor`",
+  "Table data-error": "on the library Checkbox a multiple-selection row renders. No Table prop reaches the box's `error`: the box takes only `checked`, `indeterminate`, `disabled`, `unstyled`, `classes.control` and `checkboxColor`",
+  "Table data-invalid": "on the library Checkbox a multiple-selection row renders's error region, which a row never mounts (`MessageRegionsContext`) and no Table prop can fill",
+  "Table data-valid": "on the library Checkbox a multiple-selection row renders's success state and region: no Table prop reaches the box's `success`, and a row never mounts the region (`MessageRegionsContext`)",
+  "Table data-loading": "on the library Checkbox a multiple-selection row renders. No Table prop reaches the box's `loading`; Table's own `loading` replaces the rows with its shimmer",
+  "Table data-reduce-motion": "on the library Checkbox a multiple-selection row renders. Table has no `reduceMotion` prop, so the box stays at `auto`, which follows only the visitor's OS setting; fixture pages do not emulate it, and it governs motion, not paint (`reduced-motion.contract`)",
 };
 
 /** Every attribute emitted or documented when the population became the union (S3). */

@@ -42,8 +42,18 @@ export interface InputClasses {
  * <Input value={text} onValueChange={setText} error errorMessage="Required" />
  * ```
  */
+/**
+ * The native `type`s Input renders: the ones a person types text into. A
+ * checkbox, radio, range, file, color or date-picker input is another control
+ * with its own component (Checkbox, RadioButton, Slider, DatePicker, TimePicker),
+ * and inside Input's text-field box it would be a native control in the wrong frame.
+ */
+export type InputType = "text" | "email" | "password" | "search" | "tel" | "url" | "number";
+
 export interface InputProps
-  extends Omit<InputHTMLAttributes<HTMLInputElement>, "size" | "prefix"> {
+  extends Omit<InputHTMLAttributes<HTMLInputElement>, "size" | "prefix" | "type"> {
+  /** The native input type, one of the text-entry types. */
+  type?: InputType;
   label?: ReactNode;
   description?: ReactNode;
   /** Error state boolean. Pass message via `errorMessage`. Do not pass a string here. */

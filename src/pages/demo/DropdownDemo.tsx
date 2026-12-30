@@ -1192,7 +1192,7 @@ const DropdownDemo = () => {
             <Dropdown
               label="Fruit"
               options={fruitOptions}
-              placeholder="Default (scrollable)"
+              placeholder="Select a fruit"
               classes={c.dropdown}
             />
           </div>
@@ -1200,7 +1200,7 @@ const DropdownDemo = () => {
             <Dropdown
               label="Fruit"
               options={fruitOptions}
-              placeholder="lockScroll enabled"
+              placeholder="Select a fruit"
               lockScroll
               classes={c.dropdown}
             />
@@ -1386,7 +1386,7 @@ const DropdownDemo = () => {
                   dropdownSide="bottom"
                   forceDropdownSide
                   lockScroll
-                  placeholder="Forced bottom + scroll locked"
+                  placeholder="Select a fruit"
                   classes={c.dropdown}
                 />
               </div>
@@ -1411,7 +1411,7 @@ const DropdownDemo = () => {
             <div className="w-full sm:max-w-64">
               <Dropdown
                 options={fruitOptions}
-                placeholder="Custom portal target..."
+                placeholder="Select a fruit"
                 portalContainer={portalEl}
                 classes={c.dropdown}
                 aria-label="Fruit"
@@ -1827,7 +1827,7 @@ const DropdownDemo = () => {
               <Dropdown
                 aria-labelledby="dropdown-empty-custom"
                 options={[]}
-                placeholder="Custom empty..."
+                placeholder="Select an item"
                 emptyContent={
                   <span className="flex flex-col items-center gap-1 py-2">
                     <span

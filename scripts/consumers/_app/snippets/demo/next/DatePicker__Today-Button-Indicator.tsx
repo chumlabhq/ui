@@ -74,7 +74,7 @@ export default function DatePickerExample() {
       <div className="w-full sm:max-w-xs">
         <DatePicker
           label="Date"
-          placeholder="Both enabled"
+          placeholder="Select a date"
           showTodayIndicator
           showTodayButton
           classes={

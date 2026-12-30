@@ -844,7 +844,7 @@ const MultiSelectDropdownDemo = () => {
               options={staticOptions}
               value={scrollUnlockedValue}
               onValueChange={setScrollUnlockedValue}
-              placeholder="Default (scrollable)"
+              placeholder="Select fruits"
               maxVisible={2}
               classes={c.dropdown}
             />
@@ -855,7 +855,7 @@ const MultiSelectDropdownDemo = () => {
               options={staticOptions}
               value={scrollLockValue}
               onValueChange={setScrollLockValue}
-              placeholder="lockScroll enabled"
+              placeholder="Select fruits"
               lockScroll
               maxVisible={2}
               classes={c.dropdown}
@@ -1072,7 +1072,7 @@ const MultiSelectDropdownDemo = () => {
                   dropdownSide="bottom"
                   forceDropdownSide
                   lockScroll
-                  placeholder="Forced bottom + scroll locked"
+                  placeholder="Select fruits"
                   classes={c.dropdown}
                 />
               </div>
@@ -1099,7 +1099,7 @@ const MultiSelectDropdownDemo = () => {
                 options={staticOptions}
                 value={[]}
                 onValueChange={() => {}}
-                placeholder="Custom portal target..."
+                placeholder="Select fruits"
                 portalContainer={portalEl}
                 classes={c.dropdown}
                 aria-label="Fruits"
@@ -1549,7 +1549,7 @@ const MultiSelectDropdownDemo = () => {
                 options={[]}
                 value={[]}
                 onValueChange={() => {}}
-                placeholder="Custom empty..."
+                placeholder="Select an item"
                 emptyContent={
                   <span className="flex flex-col items-center gap-1 py-2">
                     <span

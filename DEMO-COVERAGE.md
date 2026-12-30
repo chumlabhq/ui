@@ -11,9 +11,9 @@ recorded there because they belong next to the code that implements them.
 | | count |
 | --- | --- |
 | Components audited | 59 |
-| Library-authored props across the public surface | 1253 |
+| Library-authored props across the public surface | 1254 |
 | With no demo | 263 (21%) |
-| With no fixture | 673 (54%) |
+| With no fixture | 664 (53%) |
 | Phantom claims (documented, absent from the type) | 0 |
 | Demonstrated but undocumented | 0 |
 | Tier-A demonstrated canonically (once, for the library) | 54 |
@@ -85,10 +85,10 @@ listed here with no demo anywhere fails the generator.
 | Component | Props | Inherited | No demo | Real | No fixture | Phantom | Tier-A gaps | Real props with no demo |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Accordion | 31 | 271 | 8 | 4 | 18 | 0 | `asChild`, `unstyled` | `onKeyDown`, `preventCloseTimeout`, `onFocusCapture`, `onBlurCapture` |
-| AccordionContent | 10 | 279 | 3 | 2 | 8 | 0 | `asChild` | `animationDuration`, `animationEasing` |
-| AccordionItem | 6 | 277 | 2 | 0 | 5 | 0 | `asChild` | — |
+| AccordionContent | 10 | 279 | 3 | 2 | 7 | 0 | `asChild` | `animationDuration`, `animationEasing` |
+| AccordionItem | 6 | 277 | 2 | 0 | 2 | 0 | `asChild` | — |
 | AccordionShimmer | 11 | 278 | 7 | 1 | 3 | 0 | `reduceMotion`, `unstyled`, `variant`, `asChild` | `classes` |
-| AccordionTrigger | 10 | 277 | 1 | 0 | 9 | 0 | — | — |
+| AccordionTrigger | 10 | 277 | 1 | 0 | 7 | 0 | — | — |
 | Avatar | 21 | 278 | 2 | 1 | 12 | 0 | `asChild` | `onLoad` |
 | AvatarBadge | 15 | 278 | 6 | 3 | 9 | 0 | `variant`, `asChild` | `max`, `showZero`, `pulse` |
 | AvatarGroup | 16 | 278 | 2 | 1 | 11 | 0 | `asChild` | `classes` |
@@ -113,14 +113,14 @@ listed here with no demo anywhere fails the generator.
 | DrawerFooter | 1 | 279 | 0 | 0 | 1 | 0 | — | — |
 | DrawerHeader | 1 | 279 | 0 | 0 | 1 | 0 | — | — |
 | Dropdown | 51 | 2 | 3 | 0 | 26 | 0 | `unstyled` | — |
-| Input | 26 | 307 | 2 | 0 | 10 | 0 | `unstyled` | — |
+| Input | 27 | 306 | 2 | 0 | 11 | 0 | `unstyled` | — |
 | InputLabel | 2 | 280 | 0 | 0 | 2 | 0 | — | — |
 | InternationalPhoneInput | 49 | 296 | 10 | 5 | 31 | 0 | `unstyled`, `portalContainer` | `clearable`, `onClear`, `numberAriaLabel`, `dropdownZIndex`, `dropdownOffset` |
 | LinearLoader | 8 | 280 | 3 | 1 | 4 | 0 | `reduceMotion`, `unstyled` | `classes` |
 | Modal | 41 | 2 | 11 | 5 | 28 | 0 | `unstyled` | `minWidth`, `minHeight`, `animationDuration`, `maxNestingLevel`, `contentStyle` |
-| ModalBody | 2 | 278 | 2 | 0 | 2 | 0 | — | — |
-| ModalFooter | 2 | 278 | 2 | 0 | 2 | 0 | — | — |
-| ModalHeader | 2 | 278 | 2 | 0 | 2 | 0 | — | — |
+| ModalBody | 2 | 278 | 2 | 0 | 1 | 0 | — | — |
+| ModalFooter | 2 | 278 | 2 | 0 | 1 | 0 | — | — |
+| ModalHeader | 2 | 278 | 2 | 0 | 1 | 0 | — | — |
 | MultiSelectDropdown | 52 | 2 | 7 | 4 | 24 | 0 | `unstyled` | `clearable`, `typeaheadTimeout`, `clearIcon`, `renderTrigger` |
 | MultiSelectSearchableDropdown | 57 | 2 | 12 | 9 | 28 | 0 | `unstyled` | `shimmerCount`, `clearable`, `showChevron`, `loading`, `typeaheadTimeout`, `clearIcon`, `renderTrigger`, `searchInputAriaLabel`, `initialOptions` |
 | OtpInput | 29 | 277 | 3 | 1 | 13 | 0 | `unstyled` | `inputPattern` |
@@ -141,6 +141,6 @@ listed here with no demo anywhere fails the generator.
 | TextAreaLabel | 2 | 280 | 0 | 0 | 2 | 0 | — | — |
 | TimePicker | 45 | 276 | 1 | 0 | 24 | 0 | `portalContainer` | — |
 | Toast | 24 | 2 | 10 | 3 | 12 | 0 | `unstyled` | `providerClasses`, `providerUnstyled`, `closeOnEscape` |
-| ToastProvider | 12 | 0 | 9 | 8 | 10 | 0 | `unstyled` | `containerClassName`, `defaultDuration`, `animationDuration`, `gap`, `zIndex`, `closeOnEscape`, `containerAriaLabel`, `classes` |
+| ToastProvider | 12 | 0 | 9 | 8 | 9 | 0 | `unstyled` | `containerClassName`, `defaultDuration`, `animationDuration`, `gap`, `zIndex`, `closeOnEscape`, `containerAriaLabel`, `classes` |
 | Tooltip | 37 | 2 | 12 | 4 | 22 | 0 | `unstyled`, `portalContainer` | `hideDelayDuration`, `arrowStyle`, `baseArrowStyle`, `portal` |
 

@@ -1781,6 +1781,34 @@ describe("copyToClipboard", () => {
     expect(result).toBe(true);
     expect(execCommandSpy).toHaveBeenCalledWith("copy");
   });
+
+  // Run I: a throwing execCommand left the fallback's textarea in the page,
+  // and a refused copy still reported success.
+  it("removes its textarea when execCommand throws, and reports the failure", async () => {
+    Object.defineProperty(navigator, "clipboard", { value: undefined, writable: true, configurable: true });
+    if (!document.execCommand) {
+      (document as unknown as Record<string, unknown>).execCommand = vi.fn();
+    }
+    vi.spyOn(document, "execCommand").mockImplementation(() => {
+      throw new Error("not supported");
+    });
+
+    const result = await copyToClipboard("leak check");
+
+    expect(result).toBe(false);
+    expect(document.querySelectorAll("textarea")).toHaveLength(0);
+  });
+
+  it("reports a copy execCommand refuses", async () => {
+    Object.defineProperty(navigator, "clipboard", { value: undefined, writable: true, configurable: true });
+    if (!document.execCommand) {
+      (document as unknown as Record<string, unknown>).execCommand = vi.fn();
+    }
+    vi.spyOn(document, "execCommand").mockReturnValue(false);
+
+    expect(await copyToClipboard("refused")).toBe(false);
+    expect(document.querySelectorAll("textarea")).toHaveLength(0);
+  });
 });
 
 import {
@@ -2276,5 +2304,32 @@ describe("Table search field takes its text direction from its text", () => {
     expect(screen.getByPlaceholderText("Search...").className.split(" ")).toEqual(
       expect.arrayContaining(["[unicode-bidi:plaintext]", "placeholder:[unicode-bidi:plaintext]"]),
     );
+  });
+});
+
+describe("Table selection ids under grouping", () => {
+  // Run I: select-all over grouped rows put the synthetic group ids
+  // ("role:Engineer") in onSelectedRowIdsChange beside the data rows.
+  it("reports data row ids only", () => {
+    const onSelectedRowIdsChange = vi.fn();
+    render(
+      <Table
+        data={[
+          { id: "1", name: "Grace", role: "Admiral" },
+          { id: "2", name: "Ada", role: "Engineer" },
+          { id: "3", name: "Alan", role: "Engineer" },
+        ]}
+        columns={[
+          { id: "name", accessorKey: "name", header: "Name" },
+          { id: "role", accessorKey: "role", header: "Role" },
+        ]}
+        getRowId={(r) => r.id}
+        selectionMode="multiple"
+        groupBy={["role"]}
+        onSelectedRowIdsChange={onSelectedRowIdsChange}
+      />,
+    );
+    fireEvent.click(document.querySelector('thead input[type="checkbox"]')!);
+    expect(onSelectedRowIdsChange).toHaveBeenLastCalledWith(["1", "2", "3"]);
   });
 });

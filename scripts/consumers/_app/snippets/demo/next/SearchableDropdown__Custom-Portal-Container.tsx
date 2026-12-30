@@ -23,7 +23,7 @@ export default function SearchableDropdownExample() {
       <div className="w-full sm:max-w-64">
         <SearchableDropdown
           options={fruitOptions}
-          placeholder="Custom portal target..."
+          placeholder="Select a fruit"
           portalContainer={portalEl}
           classes={
             {

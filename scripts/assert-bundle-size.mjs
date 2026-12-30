@@ -1773,6 +1773,28 @@ const LIBRARY_TOTAL_HISTORY = [
       "spread onto the element (S5 found `as=\"button\"` rendered as an attribute). The rest, -3 to +3 B on " +
       "16 files, is chunk names in import strings. Table's declared breach moved with it (below).",
   },
+  {
+    kb: 165.33,
+    commit: "uncommitted (run I, on 425d0405)",
+    date: "2026-12-30",
+    attribution: "attributed",
+    reason:
+      "INCREASE, APPROVAL PENDING for Table, +0.48 KB (164.85 -> 165.33), on a build of 425d0405's working tree " +
+      "against a build of a git archive of 425d0405, 82 files either way, no chunk added. One import edge added: " +
+      "shared/Table -> shared/FormValue. Per file (runs/bundle-filediff-3.log in the run I report): Table +198 B, " +
+      "the one chunk at or over 0.10 KB (group-row ids kept out of onSelectedRowIdsChange +93 B, no live regions " +
+      "in a row's selection box +73 B, the copy fallback's textarea always removed +12 B; see its DECLARED_BREACHES " +
+      "entry for the smaller shape measured). Under 0.10 KB: ToastProvider +93 B (the stack's transition " +
+      "is off under prefers-reduced-motion and under `unstyled`, through useReducedMotion, already in the chunk " +
+      "through Toast; the close button gains motion-reduce:transition-none), useMenuNavigation +54 B (computeAnchoredPosition's " +
+      "belowWhenInlineFails, with MenuSurface's prop: a submenu with no room on either side opens below its row " +
+      "instead of over it), FormValue +43 B (MessageRegionsContext and the two regions' early return), " +
+      "InternationalPhoneInput +35 B (its picker in the context, and `truncate`), Pagination +31 B and Breadcrumb " +
+      "+30 B (keepMounted keeps the closed menu mounted and hidden, and the menu's focus waits for open), " +
+      "CascadingDropdown +18 B (the submenu passes belowWhenInlineFails), AccordionShimmer +3 B " +
+      "(useAccordionStateManager's defaultExpandAll waits for the items to register). The rest, -4 to +3 B on " +
+      "23 files, is chunk names in import strings.",
+  },
 ];
 
 const LIBRARY_TOTAL_KB = LIBRARY_TOTAL_HISTORY.at(-1).kb;
@@ -1826,8 +1848,11 @@ const DECLARED_BREACHES = new Map([
   [
     "Table",
     {
-      kb: 16.66,
-      why: "2026-12-30, run H: 16.57 -> 16.66 (own chunk +98 B, gzip -9, on a build of 20c52da1's working tree): the default row-selection box is the library's Checkbox, which paints the theme, not a native input painting the OS accent; Table's `unstyled` reaches it. Its chunk is imported, not inlined, so Table's exclusive gains only the call site. " +
+      kb: 16.85,
+      why: "2026-12-30, run I, APPROVAL PENDING: 16.66 -> 16.85 (own chunk +198 B, gzip -6, on a build of 425d0405's working tree against a git archive of 425d0405; one import edge added, shared/Table -> shared/FormValue). " +
+        "Each piece measured by taking it out alone: the group-row filter in onRowSelectionChange +93 B (under groupBy the consumer was sent the group row's synthetic id); MessageRegionsContext around the row's Checkbox +73 B (each row mounted an empty alert and an empty status: 200 live regions on a 100-row table, now 0); copyToClipboard's fallback +12 B (removes its textarea in finally, and returns execCommand's answer). " +
+        "Smaller shape measured: the filter reading `groupingColumnId` in place of `getIsGrouped()` is 4 B larger. Without the provider the regions return; without the filter the wrong ids return. " +
+        "2026-12-30, run H: 16.57 -> 16.66 (own chunk +98 B, gzip -9, on a build of 20c52da1's working tree): the default row-selection box is the library's Checkbox, which paints the theme, not a native input painting the OS accent; Table's `unstyled` reaches it. Its chunk is imported, not inlined, so Table's exclusive gains only the call site. " +
         "2026-11-05, run F: 16.43 -> 16.57 (own chunk +134 B on a build of cdf15a66): selectionMode single selects, Enter acts on the row, hover and header state report once, order and grouping fire with no state yet, an unchanged edit stays quiet. Without Enter -31 B. " +
         "2026-11-04, run E, keyboard and semantics: 16.37 -> 16.43 (exclusive 16,760 -> 16,827 B " +
         "gzipped, +67 B; own chunk +70 B, on a build of 36013216): a row carries aria-selected only " +
@@ -1923,8 +1948,9 @@ const DECLARED_BREACHES = new Map([
   [
     "InternationalPhoneInput",
     {
-      kb: 8.78,
-      why: "2026-11-05, run F: 8.75 -> 8.78 (own chunk +51 B on a build of cdf15a66): preferred countries in the order listed, each shared dial code's primary country, the success status. " +
+      kb: 8.82,
+      why: "2026-12-30, run I: 8.78 -> 8.82 (own chunk +35 B on a build of 425d0405's working tree): the country picker is wrapped in MessageRegionsContext false, so a phone field has one alert and one success region instead of two of each (FormValue was already imported), and the phone input's class gains `truncate`, so a placeholder too long for the field ends in an ellipsis instead of a cut letter at 320 px. " +
+        "2026-11-05, run F: 8.75 -> 8.78 (own chunk +51 B on a build of cdf15a66): preferred countries in the order listed, each shared dial code's primary country, the success status. " +
         "10.65 until the 193 countries were packed into a delimited string " +
         "parsed at module load: 4.06 KB gzipped of object literals became 1.90, " +
         "and four fifths of what was there was structure rather than " +

@@ -10,6 +10,16 @@ type Row = (typeof ROWS)[number];
 const getRowId = (r: Row) => r.id;
 
 /**
+ * A hundred rows, for what a table pays per row: anything one row mounts
+ * (a live region, a listener) shows here a hundred times over (run I, 2b).
+ */
+const MANY_ROWS: Row[] = Array.from({ length: 100 }, (_, i) => ({
+  id: String(i + 1),
+  name: `Person ${i + 1}`,
+  role: i % 2 ? "Admiral" : "Engineer",
+}));
+
+/**
  * A grid big enough to tell the navigation keys apart. On `default`'s two rows
  * and two columns, Home and ArrowLeft land on the same cell, and so do Ctrl+End
  * and one ArrowDown plus one ArrowRight; a broken key could pass for another.
@@ -120,6 +130,10 @@ const fixtures: Fixture<TableProps<Row>>[] = [
   {
     name: "selectable",
     props: { data: ROWS, columns: COLUMNS, selectionMode: "multiple", getRowId: getRowId, selectedRowIds: ["1"] },
+  },
+  {
+    name: "selectable-many",
+    props: { data: MANY_ROWS, columns: COLUMNS, selectionMode: "multiple", getRowId: getRowId },
   },
   {
     name: "expandable",

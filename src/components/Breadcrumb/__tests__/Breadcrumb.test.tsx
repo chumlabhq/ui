@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Breadcrumb } from "../index.js";
 import type { BreadcrumbItem } from "../utils/types.js";
@@ -793,5 +793,37 @@ describe("Breadcrumb", () => {
 
       expect(onItemClick).toHaveBeenCalled();
     });
+  });
+});
+
+describe("Breadcrumb keepMounted", () => {
+  const deep: BreadcrumbItem[] = Array.from({ length: 6 }, (_, i) => ({ id: `c${i}`, label: `Crumb ${i}`, href: `/c${i}` }));
+
+  // Run I: the menu mounted only while open, so keepMounted did nothing.
+  it("keeps the collapsed-items menu mounted, hidden and closed, before it is ever opened", () => {
+    render(<Breadcrumb items={deep} maxVisible={3} keepMounted />);
+    const menu = document.querySelector('[role="menu"]') as HTMLElement | null;
+    expect(menu).not.toBeNull();
+    expect(menu!.getAttribute("data-state")).toBe("closed");
+    expect(menu!.style.display).toBe("none");
+    expect(document.activeElement).toBe(document.body);
+    // Control, folded in: without the prop, nothing changes.
+    cleanup();
+    render(<Breadcrumb items={deep} maxVisible={3} />);
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+  });
+
+
+  it("opens the kept menu and focuses its first item, then hides it again on close", async () => {
+    const user = userEvent.setup();
+    render(<Breadcrumb items={deep} maxVisible={3} keepMounted />);
+    const ellipsis = screen.getByRole("button", { expanded: false });
+    await user.click(ellipsis);
+    const menu = document.querySelector('[role="menu"]') as HTMLElement;
+    expect(menu.getAttribute("data-state")).toBe("open");
+    expect(menu.contains(document.activeElement)).toBe(true);
+    await user.keyboard("{Escape}");
+    expect(menu.getAttribute("data-state")).toBe("closed");
+    expect(menu.isConnected).toBe(true);
   });
 });

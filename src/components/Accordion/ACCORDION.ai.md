@@ -186,7 +186,7 @@ Generated from the types by `scripts/build-subcomponent-schemas.mjs`.
 | `animationDuration` | `number \| undefined` | Expand and collapse duration in milliseconds. |
 | `animationEasing` | `string \| undefined` | CSS easing function for the expand and collapse transition. |
 | `asChild` | `boolean \| undefined` | Render the passed child instead of the default element, keeping behaviour, ARIA and props. |
-| `lazyLoad` | `boolean \| undefined` | Delays rendering the panel's children until it is first expanded. |
+| `lazyLoad` | `boolean \| undefined` | Has no effect. The panel already waits for its first open under the default `keepMounted` (`"visited"`), and `keepMounted={true}` mounts it before that, by design. |
 | `onOpenStart` | `(() => void) \| undefined` | Fires when the expand transition begins. |
 | `onOpenEnd` | `(() => void) \| undefined` | Fires when the expand transition finishes. |
 | `onCloseStart` | `(() => void) \| undefined` | Fires when the collapse transition begins. |

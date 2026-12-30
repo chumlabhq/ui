@@ -282,6 +282,11 @@ test("a growing flex child holding a field or nowrap text shrinks with its row",
  * The plant goes through the real component and the real read: the number
  * input's own `min-w-0` overridden back to `min-w-auto` through the fixture's
  * `classes`, which is the defect exactly, and the same fixture without it.
+ * The input also truncates (`overflow: hidden`), and a flex item that is a
+ * scroll container has an automatic minimum width of 0 (CSS Flexbox §4.5), so
+ * the plant puts overflow back to visible as well: without it WebKit, which
+ * applies that rule to inputs, shrinks the planted input to the row (run I:
+ * planted content 248 in a 248 px row; Chromium 314, Firefox 345).
  */
 test("the check reports a growing field that cannot shrink, and clears it once it can", async ({ page }) => {
   const [found] = casesFromSource().filter((c) => c.at.some((at) => at.startsWith("src/components/InternationalPhoneInput/")) && c.tokens.includes("h-10"));
@@ -297,7 +302,7 @@ test("the check reports a growing field that cannot shrink, and clears it once i
     return (await growingRows(page, [input], near)).filter((r) => r.key === input.key);
   };
 
-  const planted = await at({ input: "min-w-auto" });
+  const planted = await at({ input: "min-w-auto overflow-visible" });
   const clean = await at(undefined);
   const widths = (rows: Row[]) => rows.map((r) => `row ${r.client}, content ${r.scroll}`).join("; ");
   console.log(`FLEX_SHRINK_SELF_CHECK ${input.at.join(", ")}: planted ${widths(planted)}; clean ${widths(clean)}`);

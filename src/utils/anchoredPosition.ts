@@ -54,6 +54,15 @@ export interface AnchoredPositionOptions {
    * `maxHeight` says how tall the element may be; the caller scrolls inside.
    */
   fit?: boolean;
+  /**
+   * For a surface opened beside a row of the menu it belongs to — a submenu.
+   * When it fits on neither inline side, the clamp pulled it back over the
+   * row that opened it: at 320 px CascadingDropdown's submenu covered its
+   * own anchor and three quarters of its menu. With this it opens below the
+   * row instead, its inline-start edge on the row's like any surface opened
+   * below its trigger, so the row stays in sight.
+   */
+  belowWhenInlineFails?: boolean;
   rtl?: boolean;
   surfaceRtl?: boolean;
 }
@@ -143,6 +152,7 @@ export function computeAnchoredPosition(
     forceSide = false,
     clampOnlyWhenTriggerVisible = false,
     fit = false,
+    belowWhenInlineFails = false,
     rtl = false,
     surfaceRtl = rtl,
   } = options;
@@ -172,13 +182,18 @@ export function computeAnchoredPosition(
     }
   }
 
+  // Neither inline side holds it: below the row, aligned to its start edge.
+  const inlineFallback =
+    belowWhenInlineFails && (side === "left" || side === "right") && !fits(side, trigger, floating, viewport, gap);
+  if (inlineFallback) side = "bottom";
+
   const maxHeight = fit ? Math.max(0, space(side) - margin) : undefined;
   const height = Math.min(floating.height, maxHeight ?? Infinity);
 
   // The floating element can be wider than its trigger — a menu with longer
   // labels than the control that opens it. Clamping by the trigger's width, as
   // most copies did, leaves the overhang off screen.
-  const width = side === "left" || side === "right" ? floating.width : Math.max(trigger.width, floating.width);
+  const width = side === "left" || side === "right" || inlineFallback ? floating.width : Math.max(trigger.width, floating.width);
 
   let top: number;
   let left: number;

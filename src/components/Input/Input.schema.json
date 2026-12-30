@@ -43,6 +43,20 @@
       ],
       "description": "Sets the control's padding and type size together: a 28, 40 and 52px field, 30/42/54 with its border. Also emits data-size on the root for CSS to target; the attribute is a hook beside the sizing, not the sizing itself."
     },
+    "type": {
+      "type": "string",
+      "enum": [
+        "text",
+        "email",
+        "password",
+        "search",
+        "tel",
+        "url",
+        "number"
+      ],
+      "default": "text",
+      "description": "The native input type, one of the text-entry types. A checkbox, radio, range, file or date input is its own component (Checkbox, RadioButton, Slider, DatePicker)."
+    },
     "prefix": {
       "type": "object",
       "description": "React.ReactNode - Inline text or element rendered before the input (e.g. '$', 'https://').",

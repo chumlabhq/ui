@@ -23,7 +23,7 @@ export default function MultiSelectSearchableDropdownExample() {
           value={portalValue}
           onValueChange={(values) => setPortalValue(values)}
           portalContainer={portalEl}
-          placeholder="Custom portal target..."
+          placeholder="Select fruits"
           maxVisible={2}
           classes={
             {

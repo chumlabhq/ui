@@ -556,18 +556,18 @@ const RadioButtonDemo = () => {
               <RadioGroup
                 name="disabled-individual"
                 aria-labelledby="individual-disabled-label"
-                defaultValue="enabled"
+                defaultValue="standard"
                 size="md"
                 classes={c.group}
               >
                 <RadioButton
-                  value="enabled"
-                  label="Enabled option"
+                  value="standard"
+                  label="Standard delivery"
                   classes={c.radio}
                 />
                 <RadioButton
-                  value="disabled"
-                  label="Disabled option"
+                  value="express"
+                  label="Express delivery"
                   disabled
                   classes={c.radio}
                 />

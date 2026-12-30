@@ -6,7 +6,7 @@ export default function DatePickerExample() {
       <div className="w-full sm:max-w-xs">
         <DatePicker
           label="Date"
-          placeholder="Outside days visible & selectable"
+          placeholder="Select a date"
           showOutsideDays
           outsideDaysSelectable
           classes={
@@ -30,7 +30,7 @@ export default function DatePickerExample() {
       <div className="w-full sm:max-w-xs">
         <DatePicker
           label="Date"
-          placeholder="Outside days hidden"
+          placeholder="Select a date"
           showOutsideDays={false}
           classes={
             {

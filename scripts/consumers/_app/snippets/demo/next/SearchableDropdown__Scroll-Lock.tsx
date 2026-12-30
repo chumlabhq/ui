@@ -19,7 +19,7 @@ export default function SearchableDropdownExample() {
       <SearchableDropdown
         label="Fruit"
         options={fruitOptions}
-        placeholder="Default (scrollable)"
+        placeholder="Select a fruit"
         classes={
           {
             trigger: "flex items-center justify-between gap-2 w-full px-3 py-2 text-start rounded-cl-md transition-colors border border-cl-border-input bg-cl-bg-panel text-cl-text hover:border-cl-border-input-hover focus:outline-none focus:ring-2 focus:ring-cl-accent focus:border-transparent",
@@ -33,7 +33,7 @@ export default function SearchableDropdownExample() {
       <SearchableDropdown
         label="Fruit"
         options={fruitOptions}
-        placeholder="lockScroll enabled"
+        placeholder="Select a fruit"
         lockScroll
         classes={
           {

@@ -271,7 +271,7 @@ export interface AvatarBadgeProps extends HTMLAttributes<HTMLSpanElement> {
   offset?: BadgeOffset;
   /** Background color of the badge. */
   color?: string;
-  /** Badge size preset. Default: `"sm"`. */
+  /** Badge size preset. Default: `"md"`. */
   size?: BadgeSize;
   /** Visual style variant. Default: `"solid"`. */
   variant?: BadgeVariant;

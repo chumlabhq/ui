@@ -10,7 +10,7 @@ export default function InternationalPhoneInputExample() {
       <div className="w-full sm:max-w-md">
         <InternationalPhoneInput
           aria-label="Phone number"
-          placeholder="Default (scrollable)"
+          placeholder="Phone number"
           classes={
             {
               root: "flex flex-col gap-1",
@@ -38,7 +38,7 @@ export default function InternationalPhoneInputExample() {
           value={scrollLockValue}
           onValueChange={setScrollLockValue}
           lockScroll
-          placeholder="lockScroll enabled"
+          placeholder="Phone number"
           classes={
             {
               root: "flex flex-col gap-1",

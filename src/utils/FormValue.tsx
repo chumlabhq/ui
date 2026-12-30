@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { createContext, useContext, useEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { SR_ONLY_STYLE } from "./srOnlyStyle.js";
 
 // eslint-disable-next-line react-refresh/only-export-components -- shipped as one chunk with FormValue: its own module grows the library 0.06 KB and a file for a dev-only refresh of a hook no demo page edits
@@ -90,6 +90,8 @@ type LiveMessageProps = {
 };
 
 export function SuccessStatus({ id, className, message, ...rest }: LiveMessageProps) {
+  const mounted = useContext(MessageRegionsContext);
+  if (!message && !mounted) return null;
   return (
     <div
       id={id}
@@ -109,6 +111,8 @@ export function SuccessStatus({ id, className, message, ...rest }: LiveMessagePr
  * collapsed, then holding the message, so a screen reader announces the change.
  */
 export function ErrorAlert({ id, className, message, ...rest }: LiveMessageProps) {
+  const mounted = useContext(MessageRegionsContext);
+  if (!message && !mounted) return null;
   return (
     <div
       id={id}
@@ -122,3 +126,12 @@ export function ErrorAlert({ id, className, message, ...rest }: LiveMessageProps
     </div>
   );
 }
+
+/**
+ * Whether a field keeps its message regions mounted while they are empty.
+ * Library-internal: a Table row's selection box and InternationalPhoneInput's
+ * country picker are fields that never show a message, so each is wrapped in
+ * false and renders neither region.
+ */
+// eslint-disable-next-line react-refresh/only-export-components -- shipped in FormValue's chunk with the two regions that read it; its own module would add a chunk for a value no demo page edits
+export const MessageRegionsContext = createContext(true);

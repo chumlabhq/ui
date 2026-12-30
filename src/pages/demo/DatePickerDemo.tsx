@@ -770,7 +770,7 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
               <div className="w-full sm:max-w-xs">
                 <DatePicker
                   label="Date"
-                  placeholder="Both enabled"
+                  placeholder="Select a date"
                   showTodayIndicator
                   showTodayButton
                   classes={c.datepicker}
@@ -1276,7 +1276,7 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
               <div className="w-full sm:max-w-xs">
                 <DatePicker
                   label="Date"
-                  placeholder="Outside days visible & selectable"
+                  placeholder="Select a date"
                   showOutsideDays
                   outsideDaysSelectable
                   classes={c.datepicker}
@@ -1296,7 +1296,7 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
               <div className="w-full sm:max-w-xs">
                 <DatePicker
                   label="Date"
-                  placeholder="Outside days hidden"
+                  placeholder="Select a date"
                   showOutsideDays={false}
                   classes={c.datepicker}
                 />
@@ -1530,7 +1530,7 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
               <div className="w-full sm:max-w-xs">
                 <DatePicker
                   aria-label="Date"
-                  placeholder="Custom nav"
+                  placeholder="Select a date"
                   classes={{
                     ...c.datepicker,
                     trigger: `${c.datepicker.trigger} rounded-cl-lg border border-cl-success`,
@@ -1705,7 +1705,7 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
                   dropdownSide="bottom"
                   forceDropdownSide
                   lockScroll
-                  placeholder="Forced bottom + scroll locked"
+                  placeholder="Select a date"
                   classes={c.datepicker}
                 />
               </div>
@@ -1728,7 +1728,7 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
           <div className="w-full sm:max-w-xs">
             <DatePicker
               aria-label="Date"
-              placeholder="Custom icons"
+              placeholder="Select a date"
               calendarIcon={<span className="text-lg">📅</span>}
               clearIcon={<span className="text-sm">✕</span>}
               prevMonthIcon={<span className="text-sm">◀</span>}

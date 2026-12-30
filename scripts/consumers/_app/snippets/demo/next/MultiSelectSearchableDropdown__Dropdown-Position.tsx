@@ -139,7 +139,7 @@ export default function MultiSelectSearchableDropdownExample() {
               dropdownSide="bottom"
               forceDropdownSide
               lockScroll
-              placeholder="Forced bottom + scroll locked"
+              placeholder="Select fruits"
               classes={
                 {
                   root: "",

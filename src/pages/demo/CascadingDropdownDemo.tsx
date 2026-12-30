@@ -1450,14 +1450,14 @@ const CascadingDropdownDemo = () => {
             options={categoryOptions}
             value={{}}
             onValueChange={() => {}}
-            placeholder="Default (scrollable)"
+            placeholder="Select a category"
             classes={c.cascading}
           />
           <CascadingDropdown
             options={categoryOptions}
             value={{}}
             onValueChange={() => {}}
-            placeholder="lockScroll enabled"
+            placeholder="Select a category"
             lockScroll
             classes={c.cascading}
           />

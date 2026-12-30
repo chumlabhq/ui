@@ -37,7 +37,7 @@ import { CircularLoader } from "../Loader/index.js";
 import { SearchableDropdown } from "../SearchableDropdown/index.js";
 import type { SearchableDropdownOption } from "../SearchableDropdown/index.js";
 import { useControllableState } from "../../utils/useControllableState.js";
-import { FormValue, SuccessStatus, ErrorAlert } from "../../utils/FormValue.js";
+import { FormValue, MessageRegionsContext, SuccessStatus, ErrorAlert } from "../../utils/FormValue.js";
 import { useIsomorphicLayoutEffect } from "../../utils/useIsomorphicLayoutEffect.js";
 import { cn, composeClasses } from "../../utils/scopedCn.js";
 import { useAccessibleNameWarning } from "../../utils/useAccessibleNameWarning.js";
@@ -597,29 +597,32 @@ const InternationalPhoneInput = forwardRef<
           aria-label={label ? undefined : ariaLabel || "Phone number input"}
           aria-describedby={groupDescribedBy}
         >
-          <SearchableDropdown
-            options={dropdownOptions}
-            value={selectedCountryCode}
-            onValueChange={handleCountrySelect}
-            placeholder={countryDropdownPlaceholder}
-            disabled={disabled || readOnly || loading}
-            showSearch={true}
-            searchPlaceholder={countrySearchPlaceholder}
-            showChevron={true}
-            selectedIcon={selectedIcon}
-            aria-label={countryDropdownAriaLabel}
-            dropdownSide={dropdownSide}
-            forceDropdownSide={forceDropdownSide}
-            dropdownZIndex={dropdownZIndex}
-            dropdownOffset={dropdownOffset}
-            portalContainer={portalContainer}
-            lockScroll={lockScroll}
-            // ADR 002 R6: the child's own bag, handed over whole. `unstyled`
-            // travels the same path — baseClasses is already the unstyled set
-            // when the prop is on, and structuralOnly recurses into this object.
-            unstyled={unstyled}
-            classes={mergedClasses.countrySelect}
-          />
+          {/* The picker never shows a message: the phone field's own regions speak for both. */}
+          <MessageRegionsContext.Provider value={false}>
+            <SearchableDropdown
+              options={dropdownOptions}
+              value={selectedCountryCode}
+              onValueChange={handleCountrySelect}
+              placeholder={countryDropdownPlaceholder}
+              disabled={disabled || readOnly || loading}
+              showSearch={true}
+              searchPlaceholder={countrySearchPlaceholder}
+              showChevron={true}
+              selectedIcon={selectedIcon}
+              aria-label={countryDropdownAriaLabel}
+              dropdownSide={dropdownSide}
+              forceDropdownSide={forceDropdownSide}
+              dropdownZIndex={dropdownZIndex}
+              dropdownOffset={dropdownOffset}
+              portalContainer={portalContainer}
+              lockScroll={lockScroll}
+              // ADR 002 R6: the child's own bag, handed over whole. `unstyled`
+              // travels the same path — baseClasses is already the unstyled set
+              // when the prop is on, and structuralOnly recurses into this object.
+              unstyled={unstyled}
+              classes={mergedClasses.countrySelect}
+            />
+          </MessageRegionsContext.Provider>
 
           <input
             ref={mergedInputRef}

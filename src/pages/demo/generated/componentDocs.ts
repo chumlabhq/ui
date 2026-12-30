@@ -601,7 +601,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
             "type": "boolean",
             "required": false,
             "default": "false",
-            "description": "Delays rendering the panel's children until it is first expanded."
+            "description": "Has no effect. The panel already waits for its first open under the default `keepMounted` (`\"visited\"`), and `keepMounted={true}` mounts it before that, by design."
           },
           {
             "name": "onOpenStart",
@@ -1618,7 +1618,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
             "type": "BadgeSize",
             "required": false,
             "default": "\"md\"",
-            "description": "Badge size preset. Default: `\"sm\"`."
+            "description": "Badge size preset. Default: `\"md\"`."
           },
           {
             "name": "variant",
@@ -2529,6 +2529,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "name": "data-state",
         "values": [
           "active",
+          "closed",
           "inactive",
           "open"
         ],
@@ -7213,6 +7214,13 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "description": "Sets the control's padding and type size together: a 28, 40 and 52px field, 30/42/54 with its border. Also emits data-size on the root for CSS to target; the attribute is a hook beside the sizing, not the sizing itself."
       },
       {
+        "name": "type",
+        "type": "\"text\" | \"email\" | \"password\" | \"search\" | \"tel\" | \"url\" | \"number\"",
+        "required": false,
+        "default": "\"text\"",
+        "description": "The native input type, one of the text-entry types. A checkbox, radio, range, file or date input is its own component (Checkbox, RadioButton, Slider, DatePicker)."
+      },
+      {
         "name": "prefix",
         "type": "ReactNode",
         "required": false,
@@ -11734,6 +11742,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "name": "data-state",
         "values": [
           "active",
+          "closed",
           "open"
         ],
         "when": "varies"
@@ -15481,7 +15490,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "\"page\" | \"all\"",
         "required": false,
         "default": "\"page\"",
-        "description": "Whether select-all selects current page or all rows."
+        "description": "What the header checkbox toggles. Table never paginates, so both modes select every row the filters leave; they differ only under `groupBy`, where \"page\" also marks the group rows selected and \"all\" selects the data rows alone. `onSelectedRowIdsChange` reports data rows in both. Defaults to \"page\"."
       },
       {
         "name": "globalFilter",
@@ -15516,7 +15525,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "boolean",
         "required": false,
         "default": "false",
-        "description": "Enable per-column filtering."
+        "description": "Has no effect: filtering is always on (a `globalFilter` or `columnFilters` applies whatever this is), and the per-column filter menus come from `filterableColumns`."
       },
       {
         "name": "filterableColumns",
@@ -15677,7 +15686,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "boolean",
         "required": false,
         "default": "false",
-        "description": "When true, pagination is handled server-side."
+        "description": "Has no effect: Table never paginates, and renders every row of `data`. Pass one page of rows and drive it with Pagination."
       },
       {
         "name": "manualFiltering",

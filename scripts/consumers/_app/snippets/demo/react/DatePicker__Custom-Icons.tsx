@@ -5,7 +5,7 @@ export default function DatePickerExample() {
     <div className="w-full sm:max-w-xs">
       <DatePicker
         aria-label="Date"
-        placeholder="Custom icons"
+        placeholder="Select a date"
         calendarIcon={<span className="text-lg">📅</span>}
         clearIcon={<span className="text-sm">✕</span>}
         prevMonthIcon={<span className="text-sm">◀</span>}

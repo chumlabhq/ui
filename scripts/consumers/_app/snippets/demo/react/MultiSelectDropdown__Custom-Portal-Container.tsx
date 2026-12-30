@@ -21,7 +21,7 @@ export default function MultiSelectDropdownExample() {
           options={staticOptions}
           value={[]}
           onValueChange={() => {}}
-          placeholder="Custom portal target..."
+          placeholder="Select fruits"
           portalContainer={portalEl}
           classes={
             {

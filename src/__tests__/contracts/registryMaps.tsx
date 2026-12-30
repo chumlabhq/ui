@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { RadioButton as RadioButtonItem, RadioGroup } from "../../components/RadioButton/index.js";
-import type { AccordionProps } from "../../components/Accordion/utils/types.js";
+import { Accordion, AccordionItem } from "../../components/Accordion/index.js";
+import type { AccordionContentProps, AccordionItemProps, AccordionProps, AccordionTriggerProps } from "../../components/Accordion/utils/types.js";
+import type { AvatarBadgeProps } from "../../components/Avatar/utils/types.js";
 import type { BreadcrumbProps } from "../../components/Breadcrumb/utils/types.js";
 import type { CascadingDropdownProps } from "../../components/CascadingDropdown/utils/types.js";
 import type { CountryFlagProps } from "../../components/CountryFlag/utils/types.js";
@@ -65,6 +67,10 @@ type Minimal<P> = (P extends unknown ? Omit<P, "children"> : never) & {
 
 interface RequiredPropsShape {
   Accordion: Minimal<AccordionProps>;
+  "Accordion/AccordionItem": Minimal<AccordionItemProps>;
+  "Accordion/AccordionTrigger": Minimal<AccordionTriggerProps>;
+  "Accordion/AccordionContent": Minimal<AccordionContentProps>;
+  "Avatar/AvatarBadge": Minimal<AvatarBadgeProps>;
   Breadcrumb: Minimal<BreadcrumbProps>;
   CascadingDropdown: Minimal<CascadingDropdownProps>;
   CountryFlag: Minimal<CountryFlagProps>;
@@ -85,6 +91,13 @@ interface RequiredPropsShape {
 
 const TYPED_REQUIRED_PROPS = {
   Accordion: { selectionMode: "single", children: null },
+  // The parts render inside an open item (REQUIRED_WRAPPER below), so the
+  // content is in the document, not collapsed away.
+  "Accordion/AccordionItem": { value: "a", children: "Item" },
+  "Accordion/AccordionTrigger": { children: "Trigger" },
+  "Accordion/AccordionContent": { children: "Content" },
+  // A badge with nothing to count renders nothing (no dot, no showZero).
+  "Avatar/AvatarBadge": { count: 3 },
   Breadcrumb: { items: [{ id: "home", label: "Home" }] },
   CascadingDropdown: { options: [] },
   CountryFlag: { code: "US" },
@@ -115,4 +128,20 @@ export const REQUIRED_PROPS: Record<string, Record<string, unknown>> = { ...TYPE
  */
 export const REQUIRED_WRAPPER: Record<string, (node: ReactNode) => ReactNode> = {
   "RadioButton/RadioButton": (node) => <RadioGroup>{node}</RadioGroup>,
+  // An item reads its accordion's context, and a trigger or content its item's.
+  "Accordion/AccordionItem": (node) => (
+    <Accordion selectionMode="single" defaultValue="a">
+      {node}
+    </Accordion>
+  ),
+  "Accordion/AccordionTrigger": (node) => (
+    <Accordion selectionMode="single" defaultValue="a">
+      <AccordionItem value="a">{node}</AccordionItem>
+    </Accordion>
+  ),
+  "Accordion/AccordionContent": (node) => (
+    <Accordion selectionMode="single" defaultValue="a">
+      <AccordionItem value="a">{node}</AccordionItem>
+    </Accordion>
+  ),
 };

@@ -175,7 +175,7 @@ export default function TimePickerExample() {
         dropdownSide="bottom"
         forceDropdownSide
         lockScroll
-        placeholder="Forced bottom + scroll locked"
+        placeholder="Select a time"
         classes={
           {
              root: "inline-flex flex-col gap-1 text-cl-text",

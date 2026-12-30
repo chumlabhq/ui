@@ -156,25 +156,6 @@ const PhoneIcon = ({ className = "" }: { className?: string }) => (
 const HashIcon = ({ className = "" }: { className?: string }) => (
   <Icon d="M4 9h16|M4 15h16|M10 3L8 21|M16 3l-2 18" className={className} />
 );
-const CalendarIcon = ({ className = "" }: { className?: string }) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="16"
-    height="16"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-  >
-    <rect width="18" height="18" x="3" y="4" rx="2" ry="2" />
-    <line x1="16" x2="16" y1="2" y2="6" />
-    <line x1="8" x2="8" y1="2" y2="6" />
-    <line x1="3" x2="21" y1="10" y2="10" />
-  </svg>
-);
 
 const CheckIcon = ({ className = "" }: { className?: string }) => (
   <svg
@@ -756,7 +737,7 @@ const InputDemo = () => {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 w-full">
               <Input
                 label="Username"
-                value="Cannot edit"
+                value="ada.lovelace"
                 disabled
                 startIcon={
                   <LockIcon
@@ -771,7 +752,7 @@ const InputDemo = () => {
               />
               <Input
                 label="Nickname"
-                placeholder="Disabled placeholder"
+                placeholder="Ada"
                 disabled
                 classes={{
                   ...c.input,
@@ -781,7 +762,7 @@ const InputDemo = () => {
               />
               <Input
                 label="Account ID"
-                value="Read-only value"
+                value="ACC-20431"
                 readOnly
                 classes={{
                   ...c.input,
@@ -794,7 +775,7 @@ const InputDemo = () => {
 
         <Section
           title="Input Types"
-          description="All standard HTML input types work out of the box."
+          description="Every text-entry type: text, email, password, number, tel, url and search. For a date or a time, use DatePicker or TimePicker."
           isDarkMode={dark}
         >
           <DemoWrapper isDarkMode={dark}>
@@ -828,13 +809,6 @@ const InputDemo = () => {
                     <LinkIcon className={c.icon} />,
                   ],
                   [
-                    "Date",
-                    "date",
-                    undefined,
-                    <CalendarIcon className={c.icon} />,
-                  ],
-                  ["Time", "time", undefined, undefined],
-                  [
                     "Search",
                     "search",
                     "Search...",
@@ -845,7 +819,7 @@ const InputDemo = () => {
                 <Input
                   key={String(label)}
                   label={String(label)}
-                  type={type as string}
+                  type={type}
                   placeholder={ph as string | undefined}
                   startIcon={icon}
                   classes={c.input}
@@ -986,7 +960,7 @@ const InputDemo = () => {
                 <input
                   id="custom-input"
                   type="text"
-                  placeholder="Label sits beside this field"
+                  placeholder="Ada Lovelace"
                   className={c.nativeField}
                 />
               </div>

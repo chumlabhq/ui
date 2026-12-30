@@ -383,3 +383,43 @@ describe("computeAnchoredPosition in right-to-left", () => {
     expect(surface(r, 200, viewport, true)).toEqual({ left: 300, right: 500 });
   });
 });
+
+/**
+ * Run I, eye pass: CascadingDropdown's submenu at 320 px. The numbers are the
+ * ones measured on `CascadingDropdown/open-submenu`: a 270 px row at x=25, a
+ * 220×119 submenu, side right. Without the option the clamp pulls it to x=92,
+ * over 203 px of the row that opened it.
+ */
+describe("belowWhenInlineFails", () => {
+  const PHONE: AnchoredViewport = { width: 320, height: 640, offsetTop: 0, offsetLeft: 0 };
+  const row = { top: 108, left: 25, width: 270, height: 40 };
+  const submenu = { top: 0, left: 0, width: 220, height: 119 };
+
+
+  it("opens below the row, on its start edge, when neither side holds it", () => {
+    const p = computeAnchoredPosition(row, submenu, PHONE, { side: "right", gap: 4, belowWhenInlineFails: true });
+    expect(p.side).toBe("bottom");
+    expect(p.top).toBe(row.top + row.height + 4);
+    expect(p.inlineStart).toBe(row.left);
+    // The row is not covered at all: the submenu starts below its bottom edge.
+    expect(p.top).toBeGreaterThanOrEqual(row.top + row.height);
+    // Control, folded in: without the option the clamp still covers the row
+    // (the old state, 92/108), and with it nothing moves when a side holds it.
+    const old = computeAnchoredPosition(row, submenu, PHONE, { side: "right", gap: 4 });
+    expect(old.side).toBe("right");
+    expect(old.inlineStart).toBe(92);
+    expect(old.top).toBe(108);
+    const narrow = { top: 108, left: 25, width: 60, height: 40 };
+    expect(computeAnchoredPosition(narrow, submenu, PHONE, { side: "right", gap: 4, belowWhenInlineFails: true })).toEqual(
+      computeAnchoredPosition(narrow, submenu, PHONE, { side: "right", gap: 4 }),
+    );
+  });
+
+  it("in right-to-left, on the row's right edge", () => {
+    const p = computeAnchoredPosition(row, submenu, PHONE, { side: "left", gap: 4, belowWhenInlineFails: true, rtl: true });
+    expect(p.side).toBe("bottom");
+    // inlineStart is measured from the right in RTL: the row's right edge is 25 px from the viewport's.
+    expect(p.inlineStart).toBe(320 - (row.left + row.width));
+  });
+
+});

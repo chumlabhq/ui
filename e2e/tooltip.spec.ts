@@ -400,3 +400,39 @@ test.describe("Tooltip (fixtures)", () => {
     }).toPass({ timeout: 5000 });
   });
 });
+
+/**
+ * Eye pass (run A2): "tooltip bubble shows a focus ring on tap". Measured in
+ * run I, it does not: a tap on the trigger and then on the bubble (which takes
+ * focus, `tabIndex=-1`, so a pointer can hold it open) leaves `:focus-visible`
+ * false and paints no outline in Mobile Chrome or Mobile Safari, and neither
+ * does a click on a desktop project. Held here so a ring cannot come back: a
+ * `:focus` rule on the bubble, rather than `:focus-visible`, is the shape that
+ * would draw one on every tap.
+ */
+test.describe("Tooltip tap", () => {
+  test("a tap on the trigger and then on the bubble paints no focus ring on either", async ({ page }) => {
+    await gotoFixture(page, "Tooltip", "closed");
+    const hasTouch = await page.evaluate(() => "ontouchstart" in window || navigator.maxTouchPoints > 0);
+    const press = async (target: ReturnType<Page["locator"]>) => (hasTouch ? target.tap() : target.click());
+
+    const trigger = page.getByRole("button", { name: "Trigger" });
+    const bubble = page.getByRole("tooltip");
+    await press(trigger);
+    await expect(bubble).toBeVisible();
+    const ring = (el: Element) => {
+      const cs = getComputedStyle(el);
+      return { outline: cs.outlineStyle === "none" ? "none" : `${cs.outlineStyle} ${cs.outlineWidth}`, shadow: cs.boxShadow, focusVisible: el.matches(":focus-visible") };
+    };
+    const bubbleAtRest = await bubble.evaluate(ring);
+
+    await press(bubble);
+    await expect(bubble).toBeVisible();
+    for (const target of [trigger, bubble]) {
+      const now = await target.evaluate(ring);
+      expect(now.focusVisible, "a tap is not keyboard modality").toBe(false);
+      expect(now.outline).toBe("none");
+    }
+    expect((await bubble.evaluate(ring)).shadow, "the bubble's shadow is its own, with no ring added").toBe(bubbleAtRest.shadow);
+  });
+});

@@ -43,7 +43,7 @@ export default function CascadingDropdownExample() {
         options={categoryOptions}
         value={{}}
         onValueChange={() => {}}
-        placeholder="Default (scrollable)"
+        placeholder="Select a category"
         classes={
           {
              root: "",
@@ -69,7 +69,7 @@ export default function CascadingDropdownExample() {
         options={categoryOptions}
         value={{}}
         onValueChange={() => {}}
-        placeholder="lockScroll enabled"
+        placeholder="Select a category"
         lockScroll
         classes={
           {

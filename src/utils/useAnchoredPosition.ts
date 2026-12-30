@@ -54,6 +54,7 @@ export function useAnchoredPosition(
     forceSide,
     clampOnlyWhenTriggerVisible,
     fit,
+    belowWhenInlineFails,
   } = options;
 
   // Destructured rather than depending on `options`, which callers write as an
@@ -69,10 +70,10 @@ export function useAnchoredPosition(
         triggerEl.getBoundingClientRect(),
         floatingEl.getBoundingClientRect(),
         readViewport(),
-        { side, gap, margin, forceSide, clampOnlyWhenTriggerVisible, fit, rtl: isRtl(triggerEl), surfaceRtl: isRtl(floatingEl) },
+        { side, gap, margin, forceSide, clampOnlyWhenTriggerVisible, fit, belowWhenInlineFails, rtl: isRtl(triggerEl), surfaceRtl: isRtl(floatingEl) },
       ),
     );
-  }, [trigger, floating, side, gap, margin, forceSide, clampOnlyWhenTriggerVisible, fit]);
+  }, [trigger, floating, side, gap, margin, forceSide, clampOnlyWhenTriggerVisible, fit, belowWhenInlineFails]);
 
   // Coalesced to one frame. A capture-phase scroll listener fires for every
   // nested scroller on the way up, and Dropdown was the only copy that batched

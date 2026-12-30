@@ -61,7 +61,7 @@ export default function SwitchExample() {
   return (
     <div className="space-y-4">
       <Switch
-        label="Feature enabled"
+        label="Email notifications"
         checked={iconSwitch}
         onCheckedChange={setIconSwitch}
         checkedIcon={<CheckIcon />}

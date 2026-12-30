@@ -13,6 +13,7 @@ import { positionClasses, stackDirectionClasses, PROGRESS_KEYFRAMES } from "../u
 import { cn } from "../../../utils/scopedCn.js";
 import { useHydrated } from "../../../utils/useHydrated.js";
 import { isBrowser } from "../../../utils/isBrowser.js";
+import { useReducedMotion } from "../../../utils/useReducedMotion.js";
 
 interface ToastState extends ToastConfig {
   visible: boolean;
@@ -41,6 +42,7 @@ export const ToastProvider = ({
   // renders no container, so a first client render that portals one is a
   // subtree the server never sent. See `useHydrated`.
   const portalTarget = useHydrated() ? document.body : null;
+  const reduceStackMotion = useReducedMotion("auto", providerUnstyled);
 
   const restoreFocus = useCallback(() => {
     if (previousFocusRef.current && previousFocusRef.current.isConnected) {
@@ -228,7 +230,9 @@ export const ToastProvider = ({
                     transform: toast.visible ? "scale(1)" : "scale(0.96)",
                     marginBottom: stackDirection === "bottom" ? (toast.visible ? gap : 0) : 0,
                     marginTop: stackDirection === "top" ? (toast.visible ? gap : 0) : 0,
-                    transition: `grid-template-rows ${animationDuration}ms cubic-bezier(0.25, 0.46, 0.45, 0.94), opacity ${Math.round(animationDuration * 0.5)}ms cubic-bezier(0.25, 0.46, 0.45, 0.94), transform ${Math.round(animationDuration * 0.5)}ms cubic-bezier(0.25, 0.46, 0.45, 0.94), margin ${animationDuration}ms cubic-bezier(0.25, 0.46, 0.45, 0.94)`,
+                    // The stack's open and close: off under prefers-reduced-motion
+                    // and under `unstyled`, as each toast's own progress bar is.
+                    transition: reduceStackMotion ? undefined : `grid-template-rows ${animationDuration}ms cubic-bezier(0.25, 0.46, 0.45, 0.94), opacity ${Math.round(animationDuration * 0.5)}ms cubic-bezier(0.25, 0.46, 0.45, 0.94), transform ${Math.round(animationDuration * 0.5)}ms cubic-bezier(0.25, 0.46, 0.45, 0.94), margin ${animationDuration}ms cubic-bezier(0.25, 0.46, 0.45, 0.94)`,
                   }}
                 >
                   <div className="overflow-hidden">

@@ -22,7 +22,7 @@ export default function MultiSelectSearchableDropdownExample() {
           options={staticOptions}
           value={scrollUnlockedValue}
           onValueChange={(values) => setScrollUnlockedValue(values)}
-          placeholder="Default (scrollable)"
+          placeholder="Select fruits"
           maxVisible={2}
           classes={
             {
@@ -45,7 +45,7 @@ export default function MultiSelectSearchableDropdownExample() {
           options={staticOptions}
           value={scrollLockValue}
           onValueChange={(values) => setScrollLockValue(values)}
-          placeholder="lockScroll enabled"
+          placeholder="Select fruits"
           lockScroll
           maxVisible={2}
           classes={

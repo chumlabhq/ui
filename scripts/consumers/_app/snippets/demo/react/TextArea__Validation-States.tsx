@@ -87,7 +87,7 @@ export default function TextAreaExample() {
       />
       <TextArea
         label="Description"
-        value="This is a properly written description that meets the requirements."
+        value="A hand-bound notebook with 120 dot-grid pages and a linen cover."
         success
         successMessage={
           <>

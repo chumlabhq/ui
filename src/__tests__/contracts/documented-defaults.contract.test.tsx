@@ -22,7 +22,7 @@
  * show is not checked by rendering, and is counted apart with the reason,
  * never counted as checked.
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import type { ReactElement, ReactNode } from "react";
 import { act } from "@testing-library/react";
@@ -31,6 +31,9 @@ import { COMPONENTS, type ComponentUnderContract } from "./registry.js";
 import { fixturesFor, type Fixture } from "../fixtures/index.js";
 import { fixtureSession } from "../fixtures/_act.contract.js";
 import { setReducedMotion } from "../../test/matchMedia.js";
+import { PROBES, defaultRead, probeContext, restoreProbeSpies, type Probe } from "./_default-probes.js";
+import { EXCEPTIONS } from "./_default-exceptions.js";
+import * as BrandLogo from "../../components/BrandLogo/index.js";
 
 type SchemaProp = { default?: unknown; enum?: unknown[]; type?: string | string[]; "x-defaultUnverifiable"?: string };
 type Schema = { properties?: Record<string, SchemaProp>; oneOf?: { title?: string; properties?: Record<string, SchemaProp> }[]; subComponents?: Record<string, { properties?: Record<string, SchemaProp> }> };
@@ -50,7 +53,7 @@ const schemaFor = (c: ComponentUnderContract): Record<string, SchemaProp> => {
   const path = `src/components/${base}/${base}.schema.json`;
   if (!existsSync(path)) return {};
   const schema = JSON.parse(readFileSync(path, "utf8")) as Schema & { title?: string; oneOf?: { title?: string; properties?: Record<string, SchemaProp> }[] };
-  const display = (c.Component as { displayName?: string }).displayName ?? base;
+  const display = (c.Component as { displayName?: string }).displayName ?? c.typeId.split("/")[1] ?? base;
   const titled = (schema.oneOf ?? []).find((b) => b.title === display);
   if (titled) return { ...(schema.properties ?? {}), ...(titled.properties ?? {}) };
   if (c.name.includes("/") || display !== base) {
@@ -66,6 +69,28 @@ const schemaFor = (c: ComponentUnderContract): Record<string, SchemaProp> => {
 /** Values for props whose default no generic rule can vary: a date-fns pattern rejects a suffix. */
 const OTHER: Record<string, unknown> = {
   "DatePicker.dateFormat": "yyyy-MM-dd",
+  // Run I: these schemas give a TS type name (`AvatarSize | undefined`) and no
+  // `enum`, so the generic rule set "md-other", which every one of them maps
+  // back to its default, and the check was blind. Each is a real member of
+  // the prop's union, read from its `utils/types.ts`.
+  "Accordion/AccordionShimmer.size": "lg",
+  "Accordion/AccordionShimmer.variant": "bordered",
+  "Avatar/AvatarShimmer.size": "lg",
+  "Avatar/AvatarShimmer.shape": "square",
+  "Avatar/AvatarGroup.size": "lg",
+  "Avatar/AvatarGroup.layout": "grid",
+  "Avatar/AvatarGroupCount.size": "lg",
+  "Avatar/AvatarGroupCount.shape": "square",
+  "Avatar/AvatarGroupCount.variant": "outline",
+  "Avatar/AvatarBadge.size": "lg",
+  "Avatar/AvatarBadge.variant": "outline",
+  "Avatar/AvatarBadge.tone": "error",
+  "Avatar/AvatarBadge.overlap": "rectangular",
+  "Avatar/AvatarGroupShimmer.size": "lg",
+  "Avatar/AvatarGroupShimmer.shape": "square",
+  "Toast/ToastProvider.position": "top-start",
+  "InternationalPhoneInput.defaultCountry": "gb",
+  "Accordion/AccordionContent.keepMounted": true,
 };
 
 /** A value other than the default, of the same kind, or null when none can be invented. */
@@ -74,6 +99,9 @@ export const otherValue = (prop: SchemaProp): { value: unknown } | null => {
   if (typeof d === "boolean") return { value: !d };
   if (typeof d === "number") return { value: d === 0 ? 3 : d * 2 + 1 };
   if (prop.enum && prop.enum.length > 1) return { value: prop.enum.find((v) => v !== d) };
+  // A preset-or-number prop (`Avatar.size`) keeps its presets in a `oneOf` branch.
+  const nested = (prop as { oneOf?: { enum?: unknown[] }[] }).oneOf?.find((b) => (b.enum?.length ?? 0) > 1)?.enum;
+  if (nested) return { value: nested.find((v) => v !== d) };
   if (typeof d === "string") return { value: d === "" ? "x-other" : `${d}-other` };
   return null;
 };
@@ -85,7 +113,8 @@ export const otherValue = (prop: SchemaProp): { value: unknown } | null => {
  */
 const normalise = (html: string) => {
   const ids = new Map<string, string>();
-  return html.replace(/(_r_[0-9a-z]+_|«r[0-9a-z]+»|:r[0-9a-z]+:)/g, (m) => {
+  // ToastProvider names a toast `toast-<n>-<Date.now()>`: the clock differs between renders.
+  return html.replace(/(_r_[0-9a-z]+_|«r[0-9a-z]+»|:r[0-9a-z]+:|toast-\d+-\d+)/g, (m) => {
     if (!ids.has(m)) ids.set(m, `ID${ids.size}`);
     return ids.get(m)!;
   });
@@ -211,7 +240,78 @@ export async function measureDefault(c: ComponentUnderContract, prop: string, sc
   };
 }
 
-const ROWS = COMPONENTS.flatMap((c) =>
+/** One render of a probe: fake timers from mount to read, so a duration is the probe's to spend. */
+const runProbe = async (c: ComponentUnderContract, probe: Probe, extra: Record<string, unknown> | null, omit: string) => {
+  const log: string[] = [];
+  vi.useFakeTimers();
+  try {
+    const session = fixtureSession();
+    const own = typeof probe.props === "function" ? probe.props(log) : (probe.props ?? {});
+    const props: Record<string, unknown> = { ...c.props, ...own };
+    delete props[omit];
+    if (extra) Object.assign(props, extra);
+    const children = typeof probe.children === "function" ? probe.children(log) : probe.children;
+    const Component = c.Component;
+    // An explicit undefined child would replace a `children` passed in props.
+    const element = children === undefined ? <Component {...props} /> : <Component {...props}>{children as ReactNode}</Component>;
+    const wrap = probe.wrap ?? c.wrap;
+    const { container } = session.render((wrap ? wrap(element) : element) as ReactElement);
+    const ctx = probeContext(container, log);
+    await ctx.advance(0);
+    await probe.act?.(ctx);
+    const read = normalise((probe.read ?? defaultRead)(ctx));
+    session.unmount();
+    return read;
+  } finally {
+    vi.useRealTimers();
+    // A probe that stubbed layout leaves no stub behind, and touches no other spy.
+    restoreProbeSpies();
+  }
+};
+
+/**
+ * A default proved by its probe: omitted and set read the same, twice each
+ * way, and the other value reads differently, twice. A probe that cannot tell
+ * the other value apart is blind, and fails: it proved nothing.
+ */
+export async function measureProbe(c: ComponentUnderContract, prop: string, schema: SchemaProp, probe: Probe): Promise<Verdict> {
+  setReducedMotion(false);
+  const other = probe.other !== undefined ? { value: probe.other } : otherValue(schema);
+  if (!other) return { kind: "unobservable", reason: `probe has no other value to set (${probe.why})` };
+  const omitted = await runProbe(c, probe, null, prop);
+  if (omitted !== (await runProbe(c, probe, null, prop))) return { kind: "unobservable", reason: `probe reads differently twice (${probe.why})` };
+  const set = await runProbe(c, probe, { [prop]: schema.default }, prop);
+  if (set !== omitted && set === (await runProbe(c, probe, { [prop]: schema.default }, prop))) {
+    return { kind: "differs", fixture: `probe: ${probe.why}`, motion: false };
+  }
+  const changed = await runProbe(c, probe, { [prop]: other.value }, prop);
+  if (changed === omitted || changed !== (await runProbe(c, probe, { [prop]: other.value }, prop))) {
+    return { kind: "unobservable", reason: `probe is blind to ${JSON.stringify(other.value)} (${probe.why})` };
+  }
+  return { kind: "matches", fixture: `probe: ${probe.why}` };
+}
+
+/**
+ * BrandLogo's three marks. Site-only: excluded from the npm package
+ * (vite.config `EXCLUDED_COMPONENTS`), so not in the package roster the other
+ * contracts iterate, but shipped on the site with a schema of its own and six
+ * documented defaults. They have no fixture module; each default is proved by
+ * its probe.
+ */
+const SITE_ONLY: ComponentUnderContract[] = (["LogoMark", "LogoWordmark", "LogoFull"] as const).map((exportName) => ({
+  name: `BrandLogo/${exportName}`,
+  indexName: "BrandLogo",
+  constantName: "",
+  Component: BrandLogo[exportName] as unknown as ComponentUnderContract["Component"],
+  props: {},
+  defaults: null,
+  unstyled: null,
+  allTokenCounts: new Map(),
+  typeId: `BrandLogo/${exportName}`,
+  supports: { asChild: false, unstyled: false, open: false, keepMounted: false, classes: false },
+}));
+
+const ROWS = [...COMPONENTS, ...SITE_ONLY].flatMap((c) =>
   Object.entries(schemaFor(c))
     .filter(([, p]) => "default" in p)
     .map(([prop, p]) => ({ c, prop, p })),
@@ -260,7 +360,40 @@ export const tableDisagreements = (): string[] => {
   return out;
 };
 
+/**
+ * A description that names a default (`Default: \`"sm"\``) is a second
+ * statement of it, and nothing held the two together: run I found AvatarBadge's
+ * `size` described as defaulting to "sm" while its schema and runtime say "md".
+ * Every description naming a default must name the schema's.
+ */
+export const descriptionDisagreements = (): string[] => {
+  const out: string[] = [];
+  const unquote = (x: string) => x.replace(/^"|"$/g, "");
+  const walk = (node: Schema | undefined, path: string) => {
+    if (!node) return;
+    for (const [key, prop] of Object.entries(node.properties ?? {})) {
+      const said = /(?:\bDefault:|\b[Dd]efaults to|\b[Dd]efault is)\s*`([^`]+)`/.exec((prop as { description?: string }).description ?? "")?.[1];
+      if (said === undefined) continue;
+      const actual = "default" in prop ? JSON.stringify(prop.default) : "(none)";
+      if (unquote(said) !== unquote(actual)) out.push(`${path}.${key}: the description says ${said}, the schema ${actual}`);
+    }
+    for (const [name, sub] of Object.entries(node.subComponents ?? {})) walk(sub as Schema, `${path}/${name}`);
+    (node.oneOf ?? []).forEach((branch, i) => walk(branch as Schema, `${path}#${branch.title ?? i}`));
+  };
+  for (const dir of readdirSync("src/components")) {
+    const path = `src/components/${dir}/${dir}.schema.json`;
+    if (existsSync(path)) walk(JSON.parse(readFileSync(path, "utf8")) as Schema, dir);
+  }
+  return out;
+};
+
 describe("documented defaults", () => {
+  it("every description that names a default names the schema's", () => {
+    const bad = descriptionDisagreements();
+    for (const b of bad) console.log(`DEFAULTS_DESCRIPTION ${b}`);
+    expect(bad).toEqual([]);
+  });
+
   it("every .ai.md All Props Default cell is the schema's default", () => {
     const bad = tableDisagreements();
     for (const b of bad) console.log(`DEFAULTS_TABLE ${b}`);
@@ -270,17 +403,34 @@ describe("documented defaults", () => {
   const results: { id: string; verdict: Verdict }[] = [];
 
   for (const row of ROWS) {
-    it(`${row.c.name}.${row.prop} = ${JSON.stringify(row.p.default)}`, async () => {
-      const verdict = await measureDefault(row.c, row.prop, row.p);
-      results.push({ id: `${row.c.name}.${row.prop}`, verdict });
+    const id = `${row.c.name}.${row.prop}`;
+    it(`${id} = ${JSON.stringify(row.p.default)}`, async () => {
+      const probe = PROBES[id];
+      let verdict = await measureDefault(row.c, row.prop, row.p);
+      // A probe proves what rendering could not. It never overrides a
+      // fixture's verdict: a fixture that sees the prop has already checked it.
+      if (verdict.kind === "unobservable" && probe) verdict = await measureProbe(row.c, row.prop, row.p, probe);
+      results.push({ id, verdict });
       expect(verdict.kind, JSON.stringify(verdict)).not.toBe("differs");
+      if (probe) expect(verdict.kind, `the probe for ${id} must observe it: ${JSON.stringify(verdict)}`).not.toBe("unobservable");
     }, 60_000);
   }
 
-  it("prints the count against W1's floor", () => {
+  it("checks every documented default, apart from the measured exceptions", () => {
     const checked = results.filter((r) => r.verdict.kind === "matches").length;
     const unobservable = results.filter((r) => r.verdict.kind === "unobservable");
-    console.log(`DEFAULTS documented ${ROWS.length} (W1 floor ${W1_FLOOR}), checked ${checked}, unobservable ${unobservable.length}`);
-    for (const r of unobservable) console.log(`DEFAULTS_UNOBSERVABLE ${r.id}: ${(r.verdict as { reason: string }).reason}`);
+    const excepted = unobservable.filter((r) => EXCEPTIONS[r.id]);
+    console.log(
+      `DEFAULTS documented ${ROWS.length} (W1 floor ${W1_FLOOR}), checked ${checked}, unobservable ${unobservable.length}, ` +
+        `of them excepted with a measured reason ${excepted.length}: ` +
+        `${checked + excepted.length === ROWS.length ? "checked + excepted = documented" : "NOT ALL CHECKED"}`,
+    );
+    for (const r of unobservable) {
+      console.log(`DEFAULTS_UNOBSERVABLE ${r.id}: ${(r.verdict as { reason: string }).reason}${EXCEPTIONS[r.id] ? ` — EXCEPTED: ${EXCEPTIONS[r.id]}` : ""}`);
+    }
+    expect(results.length, "every row ran before the count").toBe(ROWS.length);
+    expect(unobservable.filter((r) => !EXCEPTIONS[r.id]).map((r) => r.id), "a default no test observes, with no measured reason").toEqual([]);
+    const stale = Object.keys(EXCEPTIONS).filter((id) => !unobservable.some((r) => r.id === id));
+    expect(stale, "an exception for a default that is checked, or no longer documented").toEqual([]);
   });
 });

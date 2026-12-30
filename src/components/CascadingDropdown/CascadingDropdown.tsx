@@ -242,6 +242,9 @@ const Submenu = memo(function Submenu({
       trigger={anchor}
       isOpen
       side={side}
+      // At 320 px neither side holds a submenu beside a full-width menu, and
+      // the clamp put it back over the row that opened it.
+      belowWhenInlineFails
       gap={4}
       zIndex={zIndex}
       portalContainer={portalContainer}

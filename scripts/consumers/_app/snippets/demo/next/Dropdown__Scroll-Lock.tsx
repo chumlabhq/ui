@@ -17,7 +17,7 @@ export default function DropdownExample() {
         <Dropdown
           label="Fruit"
           options={fruitOptions}
-          placeholder="Default (scrollable)"
+          placeholder="Select a fruit"
           classes={
             {
               root: "w-full",
@@ -32,7 +32,7 @@ export default function DropdownExample() {
         <Dropdown
           label="Fruit"
           options={fruitOptions}
-          placeholder="lockScroll enabled"
+          placeholder="Select a fruit"
           lockScroll
           classes={
             {

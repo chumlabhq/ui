@@ -48,7 +48,7 @@ export const DEFAULT_TOAST_CLASSES: Required<ToastClasses> = {
   title: "font-medium text-sm",
   description: "text-sm mt-1 opacity-80",
   range: "h-full bg-white/40",
-  closeTrigger: "cursor-pointer shrink-0 p-1 rounded hover:bg-white/20 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80",
+  closeTrigger: "cursor-pointer shrink-0 p-1 rounded hover:bg-white/20 transition-colors motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80",
   icon: "text-white",
 };
 

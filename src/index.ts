@@ -152,6 +152,7 @@ export { default as Input, InputLabel } from "./components/Input/Input.js";
 export type {
   InputProps,
   InputSize,
+  InputType,
   InputClasses,
 } from "./components/Input/utils/types.js";
 

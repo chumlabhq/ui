@@ -163,12 +163,12 @@ DOM nesting: `container > flex(pinned + unpinned(overflow-x-auto) + pinnedRight)
 | `selectionMode` | `"single"` \| `"multiple"` \| `"none"` | `"none"` | Row selection mode. `"multiple"` adds checkboxes; `"single"` selects the row pressed, or the row of the cell Enter is pressed on. |
 | `selectedRowIds` | array | — | Array of selected row IDs (controlled). |
 | `onSelectedRowIdsChange` | object | — | (selectedRowIds: string[]) => void — Fires with the new `selectedRowIds` when selection changes. |
-| `selectAllMode` | `"page"` \| `"all"` | `"page"` | Whether select-all selects current page or all rows. |
+| `selectAllMode` | `"page"` \| `"all"` | `"page"` | What the header checkbox toggles. Table never paginates, so both modes select every row the filters leave; they differ only under `groupBy`, where "page" also marks the group rows selected and "all" selects the data rows alone. `onSelectedRowIdsChange` reports data rows in both. Defaults to "page". |
 | `globalFilter` | string | — | Global filter value for searching across all columns. |
 | `onGlobalFilterChange` | object | — | (value: string) => void — Callback when global filter changes. |
 | `columnFilters` | array | — | Controlled column filters state. |
 | `onColumnFiltersChange` | object | — | (filters: ColumnFiltersState) => void — Callback when column filters change. |
-| `filterable` | boolean | `false` | Enable per-column filtering. |
+| `filterable` | boolean | `false` | Has no effect: filtering is always on (a `globalFilter` or `columnFilters` applies whatever this is), and the per-column filter menus come from `filterableColumns`. |
 | `filterableColumns` | object | — | Map of column ID to filter options configuration. |
 | `renderFilterIcon` | object | — | (state: { active: boolean; className: string }) => ReactNode — Draws the column filter button's icon. `active` is true while the column has a filter applied. |
 | `renderColumnFilter` | object | — | (columnId: string, currentValues: string[], setValues: (values: string[]) => void) => ReactNode — Custom filter dropdown renderer. |
@@ -191,7 +191,7 @@ DOM nesting: `container > flex(pinned + unpinned(overflow-x-auto) + pinnedRight)
 | `resizable` | boolean | `false` | Enable column resizing via drag handles. |
 | `columnSizing` | object | — | Controlled column sizing state. |
 | `onColumnSizingChange` | object | — | (sizing: ColumnSizingState) => void — Callback when column sizing changes. |
-| `manualPagination` | boolean | `false` | When true, pagination is handled server-side. |
+| `manualPagination` | boolean | `false` | Has no effect: Table never paginates, and renders every row of `data`. Pass one page of rows and drive it with Pagination. |
 | `manualFiltering` | boolean | `false` | When true, filtering is handled server-side. |
 | `columnOrder` | array | — | Controlled column order (array of column IDs). |
 | `onColumnOrderChange` | object | — | (order: string[]) => void — The table renders no control for this. Fires when a column's `header` or `cell` render calls `table.setColumnOrder()`. |

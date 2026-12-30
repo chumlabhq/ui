@@ -116,7 +116,7 @@ export default function DropdownExample() {
               dropdownSide="bottom"
               forceDropdownSide
               lockScroll
-              placeholder="Forced bottom + scroll locked"
+              placeholder="Select a fruit"
               classes={
                 {
                   root: "w-full",

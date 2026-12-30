@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import React, { createRef } from "react";
-import { render, screen, act } from "@testing-library/react";
+import { cleanup, render, screen, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   Accordion,
@@ -1902,4 +1902,40 @@ describe("AccordionContent keepMounted keeps every old forceMount/unmountOnClose
       expect(mounted()).toBe(afterClose);
     },
   );
+});
+
+describe("Accordion defaultExpandAll", () => {
+  beforeEach(() => setReducedMotion(false));
+
+  // Run I: the triggers register in a passive effect, after the layout effect
+  // that applied defaultExpandAll had already run against no items, and that
+  // effect never ran again, so nothing ever expanded.
+  it("expands every item on mount in multiple mode", () => {
+    render(
+      <Accordion selectionMode="multiple" defaultExpandAll>
+        {["a", "b", "c"].map((v) => (
+          <AccordionItem key={v} value={v}>
+            <AccordionTrigger>{`Item ${v}`}</AccordionTrigger>
+            <AccordionContent>{`Content ${v}`}</AccordionContent>
+          </AccordionItem>
+        ))}
+      </Accordion>,
+    );
+    const triggers = screen.getAllByRole("button");
+    expect(triggers.map((t) => t.getAttribute("aria-expanded"))).toEqual(["true", "true", "true"]);
+    // Control, folded in: without the prop, nothing changes.
+    cleanup();
+    render(
+      <Accordion selectionMode="single" defaultExpandAll>
+        {["a", "b"].map((v) => (
+          <AccordionItem key={v} value={v}>
+            <AccordionTrigger>{`Item ${v}`}</AccordionTrigger>
+            <AccordionContent>{`Content ${v}`}</AccordionContent>
+          </AccordionItem>
+        ))}
+      </Accordion>,
+    );
+    expect(screen.getAllByRole("button").map((t) => t.getAttribute("aria-expanded"))).toEqual(["false", "false"]);
+  });
+
 });

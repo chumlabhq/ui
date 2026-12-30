@@ -87,7 +87,7 @@ export default function DatePickerExample() {
           dropdownSide="bottom"
           forceDropdownSide
           lockScroll
-          placeholder="Forced bottom + scroll locked"
+          placeholder="Select a date"
           classes={
             {
               root: "",

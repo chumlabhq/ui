@@ -530,7 +530,7 @@ const TextAreaDemo = () => {
               />
               <TextArea
                 label="Description"
-                value="This is a properly written description that meets the requirements."
+                value="A hand-bound notebook with 120 dot-grid pages and a linen cover."
                 success
                 successMessage={
                   <>
@@ -667,7 +667,7 @@ const TextAreaDemo = () => {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 w-full">
               <TextArea
                 label="Description"
-                value="Cannot edit this content"
+                value="Approved by the review board on 4 March."
                 disabled
                 startIcon={
                   <LockIcon
@@ -683,7 +683,7 @@ const TextAreaDemo = () => {
               />
               <TextArea
                 label="Notes"
-                placeholder="Disabled placeholder"
+                placeholder="Add a note"
                 disabled
                 classes={{
                   ...c.textarea,
@@ -694,7 +694,7 @@ const TextAreaDemo = () => {
               />
               <TextArea
                 label="Terms"
-                value="This content can be selected and copied but not edited."
+                value="Payment is due within 30 days of the invoice date."
                 readOnly
                 classes={{
                   ...c.textarea,
@@ -826,7 +826,7 @@ const TextAreaDemo = () => {
                 />
                 <textarea
                   id="custom-ta"
-                  placeholder="Label sits beside this field"
+                  placeholder="Add a note"
                   rows={3}
                   className={c.nativeField}
                 />

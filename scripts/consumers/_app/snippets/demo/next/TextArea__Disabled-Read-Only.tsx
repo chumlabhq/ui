@@ -23,7 +23,7 @@ export default function TextAreaExample() {
     <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 w-full">
       <TextArea
         label="Description"
-        value="Cannot edit this content"
+        value="Approved by the review board on 4 March."
         disabled
         startIcon={<LockIcon className="text-cl-text-secondary" />}
         classes={
@@ -48,7 +48,7 @@ export default function TextAreaExample() {
       />
       <TextArea
         label="Notes"
-        placeholder="Disabled placeholder"
+        placeholder="Add a note"
         disabled
         classes={
           {
@@ -72,7 +72,7 @@ export default function TextAreaExample() {
       />
       <TextArea
         label="Terms"
-        value="This content can be selected and copied but not edited."
+        value="Payment is due within 30 days of the invoice date."
         readOnly
         classes={
           {

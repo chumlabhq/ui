@@ -51,3 +51,19 @@ export function ToastById() {
     </ToastProvider>
   );
 }
+
+/**
+ * Six toasts that stay, shown once on mount: one more than the provider's
+ * default `maxToasts` (5), so a different limit is visible in the markup.
+ * No `duration` of their own would let `defaultDuration` remove them mid-test.
+ */
+export function ShowSix() {
+  const toast = useToast();
+  const shown = useRef(false);
+  useEffect(() => {
+    if (shown.current) return;
+    shown.current = true;
+    for (let i = 1; i <= 6; i += 1) toast.info(`Saved ${i}`, { duration: 600000 });
+  }, [toast]);
+  return null;
+}

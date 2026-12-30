@@ -103,10 +103,14 @@ export async function copyToClipboard(text: string): Promise<boolean> {
     textarea.style.position = "fixed";
     textarea.style.left = "-9999px";
     document.body.appendChild(textarea);
-    textarea.select();
-    document.execCommand("copy");
-    document.body.removeChild(textarea);
-    return true;
+    // Removed whatever `execCommand` does: a throw (an environment without
+    // it, or one that refuses) used to leave the textarea in the page.
+    try {
+      textarea.select();
+      return document.execCommand("copy");
+    } finally {
+      textarea.remove();
+    }
   } catch {
     return false;
   }

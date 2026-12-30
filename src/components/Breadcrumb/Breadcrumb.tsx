@@ -117,9 +117,12 @@ function DropdownPortal({
   menuItemRefs,
   portalContainer,
   keepMounted,
+  isOpen,
   ellipsisAriaLabel,
 }: {
   buttonRef: React.RefObject<HTMLButtonElement | null>;
+  /** Mounted while closed only under `keepMounted`, hidden. */
+  isOpen: boolean;
   dropdownId: string;
   /** The trigger's label, reused to name the surface it opens. */
   ellipsisAriaLabel: string;
@@ -140,18 +143,19 @@ function DropdownPortal({
 }) {
   const dropdownRef = useRef<HTMLDivElement>(null);
 
+  // On each open, not on mount: a kept-mounted menu mounts closed.
   useEffect(() => {
-    if (menuItemRefs.current.length > 0) {
+    if (isOpen && menuItemRefs.current.length > 0) {
       const firstEnabled = menuItemRefs.current.find((el) => el && !el.hasAttribute("disabled"));
       firstEnabled?.focus();
     }
-  }, [menuItemRefs]);
+  }, [isOpen, menuItemRefs]);
 
   return (
     <MenuSurface
       ref={dropdownRef}
       trigger={buttonRef}
-      isOpen
+      isOpen={isOpen}
       side={position}
       gap={gap}
       zIndex={zIndex}
@@ -164,7 +168,7 @@ function DropdownPortal({
       // by the items inside it, so it announced as "menu" and nothing else.
       aria-label={ellipsisAriaLabel}
       className={dropdownClassName || undefined}
-      data-state="open"
+      data-state={isOpen ? "open" : "closed"}
       data-position={position}
       data-breadcrumb-dropdown-id={dropdownId}
     >
@@ -640,8 +644,10 @@ const Breadcrumb = forwardRef<HTMLElement, BreadcrumbProps>(
       return (
         <li key="ellipsis" className={mergedClasses.ellipsis || undefined}>
           {wrappedEllipsisButton}
-          {isDropdownOpen && (
+          {/* Closed, it stays mounted (hidden) only under keepMounted, which did nothing before run I. */}
+          {(isDropdownOpen || keepMounted) && (
             <DropdownPortal
+              isOpen={isDropdownOpen}
               buttonRef={ellipsisButtonRef}
               dropdownId={dropdownId}
               dropdownClassName={mergedClasses.content}

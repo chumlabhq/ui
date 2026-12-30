@@ -58,7 +58,7 @@ export default function RadioButtonExample() {
         <RadioGroup
           name="disabled-individual"
           aria-labelledby="individual-disabled-label"
-          defaultValue="enabled"
+          defaultValue="standard"
           size="md"
           classes={
             {
@@ -69,8 +69,8 @@ export default function RadioButtonExample() {
           }
         >
           <RadioButton
-            value="enabled"
-            label="Enabled option"
+            value="standard"
+            label="Standard delivery"
             classes={
               {
                 root: "flex items-center gap-2",
@@ -80,8 +80,8 @@ export default function RadioButtonExample() {
             }
           />
           <RadioButton
-            value="disabled"
-            label="Disabled option"
+            value="express"
+            label="Express delivery"
             disabled
             classes={
               {

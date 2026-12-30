@@ -38,6 +38,8 @@ export interface MenuSurfaceProps
    * can be taller than the viewport. The caller's classes scroll inside it.
    */
   fitAvailableHeight?: boolean;
+  /** Opens below the anchor, on its inline-start edge, when neither inline side holds it: a submenu beside its row. */
+  belowWhenInlineFails?: boolean;
   className?: string;
   style?: CSSProperties;
   children: ReactNode;
@@ -68,6 +70,7 @@ const MenuSurface = forwardRef<HTMLDivElement, MenuSurfaceProps>(function MenuSu
     keepMounted = false,
     matchTriggerWidth = true,
     fitAvailableHeight = false,
+    belowWhenInlineFails = false,
     className,
     style,
     children,
@@ -76,7 +79,7 @@ const MenuSurface = forwardRef<HTMLDivElement, MenuSurfaceProps>(function MenuSu
   ref,
 ) {
   const surfaceRef = useRef<HTMLDivElement>(null);
-  const position = useAnchoredPosition(trigger, surfaceRef, isOpen, { side, gap, forceSide, fit: fitAvailableHeight });
+  const position = useAnchoredPosition(trigger, surfaceRef, isOpen, { side, gap, forceSide, fit: fitAvailableHeight, belowWhenInlineFails });
   const isStable = useStablePositionAfterOpen(isOpen);
   const hydrated = useHydrated();
 

@@ -118,6 +118,9 @@ export function useAccordionStateManager(
   }, [expandedValues, expandedStore]);
 
   const defaultExpandAllApplied = useRef(false);
+  // Triggers register in a passive effect, after this layout effect's first
+  // run, so the first run finds no items. `itemCount` re-runs it once they
+  // have registered; without it `defaultExpandAll` never expanded anything.
   useIsomorphicLayoutEffect(() => {
     if (
       defaultExpandAll &&
@@ -131,7 +134,7 @@ export function useAccordionStateManager(
         setInternalValue(new Set(items));
       }
     }
-  }, [defaultExpandAll, selectionMode, isControlled, getOrderedItems]);
+  }, [defaultExpandAll, selectionMode, isControlled, getOrderedItems, itemCount]);
 
   const fireCallbacks = useCallback(
     (newSet: Set<string>, changedValue?: string, wasExpanded?: boolean) => {

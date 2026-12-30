@@ -233,7 +233,7 @@ export interface AccordionContentProps
   animationEasing?: AnimationEasing;
   /** Render the passed child instead of the default element, keeping behaviour, ARIA and props. */
   asChild?: boolean;
-  /** Delays rendering the panel's children until it is first expanded. */
+  /** Has no effect. The panel already waits for its first open under the default `keepMounted` (`"visited"`), and `keepMounted={true}` mounts it before that, by design. */
   lazyLoad?: boolean;
 }
 

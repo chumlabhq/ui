@@ -19,7 +19,7 @@ export default function SearchableDropdownExample() {
       <SearchableDropdown
         label="Fruit"
         options={fruitOptions}
-        placeholder="Custom search icon..."
+        placeholder="Select a fruit"
         searchIcon={
           <svg
             viewBox="0 0 20 20"

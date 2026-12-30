@@ -47,6 +47,7 @@ import {
 } from "./utils.js";
 import TableShimmer from "./TableShimmer.js";
 import Checkbox from "../Checkbox/Checkbox.js";
+import { MessageRegionsContext } from "../../utils/FormValue.js";
 import { focusAndReveal } from "../../utils/focusAndReveal.js";
 import type { FilterPanelProps } from "./FilterPanel.js";
 import {
@@ -555,24 +556,27 @@ function TableInner<TData>(
         const renderIcon = hasCustomCheckboxIcon ? checkboxIconRef.current : undefined;
         if (!renderIcon) {
           return (
-            <Checkbox
-              // 24px, the native box's drawn size (w-6 h-6) and SC 2.5.8's floor.
-              size={24}
-              checked={checked}
-              indeterminate={indeterminate}
-              disabled={disabled}
-              onCheckedChange={(next) => onChange({ target: { checked: next } })}
-              aria-label={label}
-              unstyled={unstyled}
-              classes={checkboxClassName ? { control: checkboxClassName } : undefined}
-              // `checkboxColor` was the native box's accent-color; it is the
-              // theme's accent here, the token every filled box paints from.
-              style={
-                checkboxColor
-                  ? ({ "--cl-accent": checkboxColor, "--cl-border-input-focus": checkboxColor } as CSSProperties)
-                  : undefined
-              }
-            />
+            // A row shows no message, so its box mounts no empty live regions.
+            <MessageRegionsContext.Provider value={false}>
+              <Checkbox
+                // 24px, the native box's drawn size (w-6 h-6) and SC 2.5.8's floor.
+                size={24}
+                checked={checked}
+                indeterminate={indeterminate}
+                disabled={disabled}
+                onCheckedChange={(next) => onChange({ target: { checked: next } })}
+                aria-label={label}
+                unstyled={unstyled}
+                classes={checkboxClassName ? { control: checkboxClassName } : undefined}
+                // `checkboxColor` was the native box's accent-color; it is the
+                // theme's accent here, the token every filled box paints from.
+                style={
+                  checkboxColor
+                    ? ({ "--cl-accent": checkboxColor, "--cl-border-input-focus": checkboxColor } as CSSProperties)
+                    : undefined
+                }
+              />
+            </MessageRegionsContext.Provider>
           );
         }
         const input = (
@@ -819,8 +823,15 @@ function TableInner<TData>(
             const newSelection =
               typeof updater === "function" ? updater(rowSelection) : updater;
             setInternalRowSelection(newSelection);
+            // Data rows only: selecting a group row (or select-all over
+            // grouped rows) put its synthetic "column:value" id in the state,
+            // and it reached the consumer as if it were one of theirs.
             onSelectedRowIdsChange?.(
-              Object.keys(newSelection).filter((k) => newSelection[k]),
+              Object.keys(newSelection).filter(
+                // rowsById, not getRow: a selected id can name a row that is
+                // not in `data` (server paging), and getRow throws for it.
+                (k) => newSelection[k] && !table.getPrePaginationRowModel().rowsById[k]?.getIsGrouped(),
+              ),
             );
           },
         }

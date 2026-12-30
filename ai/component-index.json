@@ -170,7 +170,7 @@
         "dropdown-open",
         "position",
         "side",
-        "state=active|inactive|open",
+        "state=active|closed|inactive|open",
         "truncated"
       ],
       "a11y": {
@@ -1477,7 +1477,7 @@
         "reduce-motion",
         "selected",
         "side",
-        "state=active|open"
+        "state=active|closed|open"
       ],
       "a11y": {
         "role": null,

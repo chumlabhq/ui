@@ -185,7 +185,7 @@ const pickConstants = (
   return out;
 };
 
-export const COMPONENTS: ComponentUnderContract[] = entries.flatMap((entry) => {
+const CLASS_SET_ENTRIES: ComponentUnderContract[] = entries.flatMap((entry) => {
   const barrel = barrelFor(entry.name);
   if (!barrel) {
     throw new Error(
@@ -251,6 +251,61 @@ export const COMPONENTS: ComponentUnderContract[] = entries.flatMap((entry) => {
     };
   });
 });
+
+/**
+ * Every documented part that owns no class set of its own: the keys of a
+ * schema's `subComponents` that the barrel exports and that no class-set entry
+ * above already covers. AccordionItem, ModalHeader, ToastProvider and the rest
+ * were in no contract until run I: S5 found 65 documented defaults on parts no
+ * test rendered. Read from the schemas, so a part documented later joins the
+ * roster without anyone editing this file.
+ */
+const schemaSources = import.meta.glob("../../components/*/*.schema.json", {
+  eager: true,
+  import: "default",
+}) as Record<string, { subComponents?: Record<string, unknown> }>;
+
+const PART_ENTRIES: ComponentUnderContract[] = entries.flatMap((entry) => {
+  const barrel = barrelFor(entry.name)!;
+  const schema = schemaSources[`../../components/${entry.name}/${entry.name}.schema.json`];
+  const covered = new Set(
+    CLASS_SET_ENTRIES.filter((c) => c.indexName === entry.name).map(
+      (c) => (c.Component as { displayName?: string }).displayName ?? c.typeId.split("/")[1],
+    ),
+  );
+  return Object.keys(schema?.subComponents ?? {})
+    .filter((part) => !covered.has(part) && typeof barrel[part] !== "undefined")
+    .map((part) => {
+      const name = `${entry.name}/${part}`;
+      const typeId = `${entry.name}/${part}`;
+      if (!declared[typeId]) {
+        throw new Error(`the props-type walk found no ${typeId} for ${name}`);
+      }
+      const has = (capability: Capability) => declared[typeId].includes(capability);
+      return {
+        name,
+        indexName: entry.name,
+        constantName: "",
+        Component: barrel[part] as ComponentType<Record<string, unknown>>,
+        props: REQUIRED_PROPS[name] ?? {},
+        wrap: REQUIRED_WRAPPER[name],
+        defaults: null,
+        unstyled: null,
+        allTokenCounts: countAllTokens([barrel, ...constantsFor(entry.name)]),
+        typeId,
+        supports: {
+          asChild: has("asChild"),
+          unstyled: has("unstyled"),
+          open: has("open"),
+          keepMounted: has("keepMounted"),
+          classes: has("classes"),
+        },
+      };
+    });
+});
+
+// eslint-disable-next-line react-refresh/only-export-components -- vitest only: nothing the dev server serves imports this file, so there is nothing to refresh
+export const COMPONENTS: ComponentUnderContract[] = [...CLASS_SET_ENTRIES, ...PART_ENTRIES];
 
 /**
  * The floor under a test gated on a capability: the entries whose props type

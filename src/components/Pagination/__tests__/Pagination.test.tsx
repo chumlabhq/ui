@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Pagination } from "../index.js";
 import { DEFAULT_PAGINATION_CLASSES, UNSTYLED_PAGINATION_CLASSES } from "../utils/constants.js";
@@ -926,5 +926,34 @@ describe("Pagination fits one row by showing fewer pages", () => {
     expect(pages()).toEqual(["1", "4", "5", "6", "20"]);
     expect(list().style.columnGap).toBe("");
     expect(page1().style.paddingInline).toBe("");
+  });
+});
+
+describe("Pagination keepMounted", () => {
+  // Run I: the rows-per-page menu mounted only while open, so keepMounted did nothing.
+  it("keeps the rows-per-page menu mounted, hidden and closed, before it is ever opened", () => {
+    render(<Pagination totalPages={5} defaultValue={1} showRowsPerPage rowsPerPage={10} keepMounted />);
+    const menu = document.querySelector('[role="listbox"]') as HTMLElement | null;
+    expect(menu).not.toBeNull();
+    expect(menu!.getAttribute("data-state")).toBe("closed");
+    expect(menu!.style.display).toBe("none");
+    expect(document.activeElement).toBe(document.body);
+    // Control, folded in: without the prop, nothing changes.
+    cleanup();
+    render(<Pagination totalPages={5} defaultValue={1} showRowsPerPage rowsPerPage={10} />);
+    expect(document.querySelector('[role="listbox"]')).toBeNull();
+  });
+
+
+  it("opens the kept menu with focus in it, then hides it again on Escape", async () => {
+    const user = userEvent.setup();
+    render(<Pagination totalPages={5} defaultValue={1} showRowsPerPage rowsPerPage={10} keepMounted />);
+    await user.click(screen.getByRole("combobox"));
+    const menu = document.querySelector('[role="listbox"]') as HTMLElement;
+    expect(menu.getAttribute("data-state")).toBe("open");
+    expect(document.activeElement).toBe(menu);
+    await user.keyboard("{Escape}");
+    expect(menu.getAttribute("data-state")).toBe("closed");
+    expect(menu.isConnected).toBe(true);
   });
 });
