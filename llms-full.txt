@@ -1581,7 +1581,7 @@ To override structural defaults (e.g., different padding), include the override 
 | `loading` | boolean | `false` | Shows a loading spinner and disables interaction. |
 | `loadingContent` | object | — | React.ReactNode — Text displayed alongside the loading spinner. |
 | `loaderPosition` | `"start"` \| `"end"` | `"end"` | Which end of the label the loader appears at: `start` before it, `end` after it. |
-| `loaderSize` | number | `16` | Pixel size of the loading spinner. |
+| `loaderSize` | number | — | Pixel size of the loading spinner. Follows the button's icon column when omitted: 12 at `sm`, 16 at `md`, 20 at `lg`. |
 | `loader` | object | — | React.ReactNode — Custom loader element replacing the default spinner. |
 | `fullWidth` | boolean | `false` | Stretches the button to fill its container width. |
 | `classes` | object | — | CSS class overrides for button sub-elements. |
@@ -7174,6 +7174,11 @@ Each is written or absent, never `"false"`.
 - `data-column-index` — the column's position, from 0
 - the pin button carries `data-state="active"` while its column is pinned; the filter button carries `data-active` while its column has a filter, and so does its icon
 
+**Row-selection checkbox** (`selectionMode="multiple"` with no `renderCheckboxIcon`): it is the library's `Checkbox` (see CHECKBOX.ai.md) and carries its attributes:
+- `data-checked`, `data-indeterminate` (the header box while some rows are selected), `data-disabled` — on the root and the box
+- `data-readonly`, `data-error`, `data-valid`, `data-loading`, `data-shape`, `data-reduce-motion` — Checkbox's own; Table sets none of them, so in a table they stay absent or at Checkbox's defaults
+- `data-invalid` / `data-valid` — on its message regions, only while one holds a message (a table row's box never has one)
+
 **Rows** (`role="row"`):
 - `data-selected` — a selected row; it takes the accent fill
 - `data-clickable` — when `onRowClick` is provided
@@ -7978,7 +7983,7 @@ DOM nesting: `root > label + description + wrapper(trigger(input + clear + chevr
 | `portalContainer` | object | — | HTMLElement \| null — Custom container element for the dropdown portal. |
 | `classes` | object | — | CSS class overrides for all sub-elements. |
 | `unstyled` | boolean | `false` | Omits built-in layout helpers so layout comes entirely from classes. |
-| `reduceMotion` | boolean \| `"auto"` | `false` | Controls motion preferences. 'auto' respects the user's OS prefers-reduced-motion setting. |
+| `reduceMotion` | boolean \| `"auto"` | `"auto"` | Controls motion preferences. 'auto' respects the user's OS prefers-reduced-motion setting. |
 | `onCancel` | object | — | () => void — Called when the clock cancel button is pressed. |
 | `onConfirm` | object | — | () => void — Called when the clock confirm button is pressed. |
 | `cancelText` | string | `"Cancel"` | Text for the clock cancel button. |
@@ -8453,7 +8458,7 @@ control that receives focus announces nothing.
 | `truncate` | boolean | `false` | Whether to truncate the trigger content with ellipsis. |
 | `truncateWidth` | number \| string | — | Width at which to truncate the trigger content. |
 | `shadow` | string | `"lg"` | Shadow preset or custom CSS shadow value. Presets: 'none', 'sm', 'md', 'lg', 'xl', '2xl'. |
-| `zIndex` | number | `9999` | Z-index for the tooltip. |
+| `zIndex` | number | `11000` | Z-index for the tooltip. |
 | `portal` | boolean | `true` | Whether to render the tooltip in a portal. |
 | `portalContainer` | object | — | HTMLElement \| null — Custom container element for the tooltip portal. Read only when `portal` is true; with `portal={false}` it chooses nothing. |
 | `asChild` | boolean | `false` | When true, the trigger renders as the child element instead of wrapping it. |

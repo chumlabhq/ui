@@ -37,7 +37,16 @@
         "announceExpanded"
       ],
       "states": [
-        "idle"
+        "accordion-expand-print",
+        "accordion-print-styles",
+        "disabled",
+        "orientation",
+        "pending",
+        "selection-mode",
+        "size",
+        "state",
+        "value",
+        "variant"
       ],
       "a11y": {
         "role": null,
@@ -99,7 +108,9 @@
         "asChild"
       ],
       "states": [
-        "idle"
+        "chumlab",
+        "has-image",
+        "shape"
       ],
       "a11y": {
         "role": null,
@@ -153,7 +164,14 @@
         "onDropdownOpenChange"
       ],
       "states": [
-        "idle"
+        "breadcrumb-dropdown-id",
+        "clickable",
+        "disabled",
+        "dropdown-open",
+        "position",
+        "side",
+        "state=active|inactive|open",
+        "truncated"
       ],
       "a11y": {
         "role": null,
@@ -214,7 +232,12 @@
         "rel"
       ],
       "states": [
-        "idle"
+        "disabled",
+        "full-width",
+        "loading",
+        "orientation",
+        "reduce-motion",
+        "size"
       ],
       "a11y": {
         "role": null,
@@ -302,7 +325,19 @@
         "aria-label"
       ],
       "states": [
-        "idle"
+        "cascading-submenu",
+        "checked",
+        "disabled",
+        "error",
+        "full-width",
+        "has-submenu",
+        "highlighted",
+        "invalid",
+        "open",
+        "selected",
+        "side",
+        "state",
+        "valid"
       ],
       "a11y": {
         "role": null,
@@ -381,7 +416,18 @@
         "required"
       ],
       "states": [
-        "idle"
+        "checked",
+        "disabled",
+        "error",
+        "indeterminate",
+        "invalid",
+        "loading",
+        "readonly",
+        "reduce-motion",
+        "shape",
+        "size",
+        "state=checked|indeterminate|unchecked",
+        "valid"
       ],
       "a11y": {
         "role": null,
@@ -428,7 +474,9 @@
         "onError"
       ],
       "states": [
-        "idle"
+        "code",
+        "error",
+        "loading"
       ],
       "a11y": {
         "role": null,
@@ -527,7 +575,27 @@
         "reduceMotion"
       ],
       "states": [
-        "idle"
+        "active",
+        "disabled",
+        "error",
+        "highlighted",
+        "in-range",
+        "invalid",
+        "loading",
+        "marked",
+        "marker-list",
+        "marker-type",
+        "open",
+        "outside",
+        "range-end",
+        "range-start",
+        "range=end|middle|start",
+        "reduce-motion",
+        "selected",
+        "side",
+        "state=active",
+        "today",
+        "valid"
       ],
       "a11y": {
         "role": null,
@@ -618,7 +686,15 @@
         "onSnapPointIndexChange"
       ],
       "states": [
-        "idle"
+        "drawer-body",
+        "drawer-close",
+        "drawer-footer",
+        "drawer-handle",
+        "drawer-header",
+        "drawer-overlay",
+        "drawer-panel",
+        "side",
+        "state=closed|open"
       ],
       "a11y": {
         "role": null,
@@ -696,7 +772,20 @@
         "loadingContent"
       ],
       "states": [
-        "idle"
+        "disabled",
+        "dropdown-id",
+        "error",
+        "full-width",
+        "highlighted",
+        "invalid",
+        "open",
+        "placeholder",
+        "position",
+        "selected",
+        "side",
+        "state=closed|open",
+        "valid",
+        "value"
       ],
       "a11y": {
         "role": null,
@@ -768,7 +857,14 @@
         "unstyled"
       ],
       "states": [
-        "idle"
+        "disabled",
+        "error",
+        "invalid",
+        "loading",
+        "readonly",
+        "reduce-motion",
+        "size",
+        "valid"
       ],
       "a11y": {
         "role": null,
@@ -850,7 +946,24 @@
         "lockScroll"
       ],
       "states": [
-        "idle"
+        "code",
+        "disabled",
+        "dropdown-id",
+        "error",
+        "full-width",
+        "highlighted",
+        "invalid",
+        "loading",
+        "open",
+        "placeholder",
+        "position",
+        "readonly",
+        "reduce-motion",
+        "selected",
+        "side",
+        "state=closed|open",
+        "valid",
+        "value"
       ],
       "a11y": {
         "role": null,
@@ -884,7 +997,7 @@
       "description": "Loading indicator components in four variants: CircularLoader, LinearLoader, DotLoader, and PulseLoader.",
       "props": [],
       "states": [
-        "idle"
+        "reduce-motion"
       ],
       "a11y": {
         "role": null,
@@ -973,7 +1086,18 @@
         "aria-describedby"
       ],
       "states": [
-        "idle"
+        "centered",
+        "fullscreen",
+        "modal-body",
+        "modal-container",
+        "modal-content",
+        "modal-footer",
+        "modal-header",
+        "modal-overlay",
+        "modal-root",
+        "nesting-level",
+        "open",
+        "reduce-motion"
       ],
       "a11y": {
         "role": null,
@@ -1062,7 +1186,20 @@
         "renderTrigger"
       ],
       "states": [
-        "idle"
+        "checked",
+        "disabled",
+        "dropdown-id",
+        "error",
+        "full-width",
+        "highlighted",
+        "invalid",
+        "open",
+        "placeholder",
+        "position",
+        "selected",
+        "side",
+        "state",
+        "valid"
       ],
       "a11y": {
         "role": null,
@@ -1165,7 +1302,20 @@
         "searchInputAriaLabel"
       ],
       "states": [
-        "idle"
+        "checked",
+        "disabled",
+        "dropdown-id",
+        "error",
+        "full-width",
+        "highlighted",
+        "invalid",
+        "open",
+        "placeholder",
+        "position",
+        "selected",
+        "side",
+        "state",
+        "valid"
       ],
       "a11y": {
         "role": null,
@@ -1245,7 +1395,14 @@
         "unstyled"
       ],
       "states": [
-        "idle"
+        "disabled",
+        "error",
+        "filled",
+        "group",
+        "index",
+        "invalid",
+        "loading",
+        "valid"
       ],
       "a11y": {
         "role": null,
@@ -1313,7 +1470,14 @@
         "pageAriaLabel"
       ],
       "states": [
-        "idle"
+        "active",
+        "direction",
+        "disabled",
+        "highlighted",
+        "reduce-motion",
+        "selected",
+        "side",
+        "state=active|open"
       ],
       "a11y": {
         "role": null,
@@ -1353,7 +1517,16 @@
         "RadioGroup"
       ],
       "states": [
-        "idle"
+        "checked",
+        "disabled",
+        "error",
+        "invalid",
+        "loading",
+        "orientation",
+        "reduce-motion",
+        "state=checked|unchecked",
+        "valid",
+        "value"
       ],
       "a11y": {
         "role": null,
@@ -1407,7 +1580,10 @@
         "unstyled"
       ],
       "states": [
-        "idle"
+        "direction",
+        "disabled",
+        "reduce-motion",
+        "resizing"
       ],
       "a11y": {
         "role": null,
@@ -1491,7 +1667,20 @@
         "loadingContent"
       ],
       "states": [
-        "idle"
+        "disabled",
+        "dropdown-id",
+        "error",
+        "full-width",
+        "highlighted",
+        "invalid",
+        "open",
+        "placeholder",
+        "position",
+        "selected",
+        "side",
+        "state=closed|open",
+        "valid",
+        "value"
       ],
       "a11y": {
         "role": null,
@@ -1574,7 +1763,15 @@
         "aria-valuetext"
       ],
       "states": [
-        "idle"
+        "disabled",
+        "dragging",
+        "error",
+        "index",
+        "invalid",
+        "loading",
+        "orientation",
+        "state=active",
+        "valid"
       ],
       "a11y": {
         "role": null,
@@ -1644,7 +1841,16 @@
         "renderStep"
       ],
       "states": [
-        "idle"
+        "align=bottom",
+        "clickable",
+        "disabled",
+        "invalid",
+        "next-status",
+        "orientation",
+        "reduce-motion",
+        "state=active|completed|inactive",
+        "status",
+        "variant"
       ],
       "a11y": {
         "role": null,
@@ -1709,7 +1915,14 @@
         "reduceMotion"
       ],
       "states": [
-        "idle"
+        "checked",
+        "disabled",
+        "error",
+        "invalid",
+        "loading",
+        "reduce-motion",
+        "state=checked|unchecked",
+        "valid"
       ],
       "a11y": {
         "role": null,
@@ -1855,7 +2068,46 @@
         "loadingMoreContent"
       ],
       "states": [
-        "idle"
+        "active",
+        "checked",
+        "clickable",
+        "column-index",
+        "disabled",
+        "drag-handle",
+        "dragging",
+        "edit-input",
+        "editing",
+        "error",
+        "expanded",
+        "expanded-content",
+        "group-row",
+        "grouped",
+        "highlighted",
+        "indeterminate",
+        "interactive",
+        "invalid",
+        "loading",
+        "loading-more",
+        "mobile-card",
+        "mobile-view",
+        "pinned",
+        "readonly",
+        "reduce-motion",
+        "resize-handle",
+        "resizing",
+        "selected",
+        "shape",
+        "side=end|start",
+        "size",
+        "sorted",
+        "state=active|checked|closed|indeterminate|open|unchecked",
+        "striped",
+        "table-container",
+        "table-filter-content",
+        "table-footer",
+        "table-search",
+        "testid=table-container",
+        "valid"
       ],
       "a11y": {
         "role": null,
@@ -1941,7 +2193,10 @@
         "keepMounted"
       ],
       "states": [
-        "idle"
+        "disabled",
+        "orientation",
+        "reduce-motion",
+        "state=active|inactive"
       ],
       "a11y": {
         "role": null,
@@ -2012,7 +2267,14 @@
         "defaultValue"
       ],
       "states": [
-        "idle"
+        "disabled",
+        "error",
+        "invalid",
+        "loading",
+        "readonly",
+        "reduce-motion",
+        "size",
+        "valid"
       ],
       "a11y": {
         "role": null,
@@ -2089,7 +2351,19 @@
         "confirmText"
       ],
       "states": [
-        "idle"
+        "active",
+        "disabled",
+        "error",
+        "highlighted",
+        "inner",
+        "invalid",
+        "loading",
+        "open",
+        "position",
+        "selected",
+        "side",
+        "state=active",
+        "valid"
       ],
       "a11y": {
         "role": null,
@@ -2166,7 +2440,8 @@
         "unstyled"
       ],
       "states": [
-        "idle"
+        "toast-id",
+        "variant"
       ],
       "a11y": {
         "role": null,
@@ -2234,9 +2509,7 @@
         "arrowStyle",
         "baseArrowStyle"
       ],
-      "states": [
-        "idle"
-      ],
+      "states": [],
       "a11y": {
         "role": null,
         "keyboard": []

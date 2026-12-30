@@ -524,10 +524,11 @@ describe("Switch Component", () => {
       expect(screen.getByRole("alert")).toHaveTextContent("Required field");
     });
 
-    it("does not render error message when error=false", () => {
+    it("renders no error message when error=false: its alert region is present and empty", () => {
       render(<Switch error={false} errorMessage="Required field" aria-label="Toggle" />);
 
-      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      // The region is there before any error (S6, run H), so the message is announced when it arrives.
+      expect(screen.getByRole("alert")).toBeEmptyDOMElement();
     });
 
     it("applies error class from classes prop to error message", () => {

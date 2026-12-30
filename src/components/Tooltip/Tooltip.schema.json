@@ -130,7 +130,7 @@
     "zIndex": {
       "type": "number",
       "description": "Z-index for the tooltip.",
-      "default": 9999
+      "default": 11000
     },
     "portal": {
       "type": "boolean",

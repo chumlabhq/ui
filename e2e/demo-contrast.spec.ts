@@ -258,7 +258,14 @@ const MEASURED_FLOOR: Readonly<Record<string, number>> = {
   // the frame's content is the /preview route's, measured on its own below.
   // D12cd, 2026-10-17, 955 -> 964 (HEAD 955 -> now 964): D Long labels (8, and 1 the new field portals).
   // S3, 2026-10-19, 964 -> 963: the loading section's number input is disabled while loading, and a disabled control's text is not measured (-1).
-  "international-phone-input": 963,
+  // Run H, 963 -> 858 (runs/h-a-rowdiff-3.log, against run G's 20c52da1 with its scanner):
+  // text clipped to nothing is not painted, so these sr-only rows go: "Selected: United States +1" x49, "United
+  //  States +1" x49, "Selected: United Kingdom +44" x3, "United Kingdom +44" x3, "Selected: India +91" x3, "India
+  //  +91" x3, "Selected: Japan +81", "Japan +81", "Selected: Singapore +65", "Singapore +65".
+  // Docs cells that changed text: "always", "when displaySuccess" -> "when message", "varies" (the slot cell lost
+  //  "error" in that diff and has it back: build-component-docs reads `cond ? "error" : undefined`).
+  // Gained: "off", "*" x7.
+  "international-phone-input": 858,
   // L11, 426 -> 425: the In Context "Processing" button is now disabled while
   // it loads, and an inactive control's label is exempt from 1.4.3.
   // D11, 2026-10-17, 425 -> 399 (HEAD 425 -> now 399): Class overrides (62) became Anatomy (36).
@@ -286,7 +293,15 @@ const MEASURED_FLOOR: Readonly<Record<string, number>> = {
   // this scan does not read aria-hidden text. Measured row by row against
   // cdf15a66 (run G, runs/a3-rowdiff.log): only "Apple", "Banana", "Basil",
   // "Olive" went.
-  "multi-select-dropdown": 744,
+  // 744 -> 746, run H (row diff against run G's 20c52da1 with G's scanner,
+  // runs/h-a-rowdiff-2.log): the scan measures painted text whatever its
+  // aria-hidden, so the chip labels (Apple x3, Banana x3, Basil, Olive) and
+  // four aria-hidden "*" required markers are measured again (+12); it skips
+  // text clipped to nothing, so the sr-only "Selected: …" x5, "Loading..." x3,
+  // "3 options available" and the hidden "Apple, Banana" / "Basil, Olive"
+  // trigger names go (-11). The docs' data-valid row reads "when message" for
+  // "always", and the new "off" is reduceMotion's default (+1 net).
+  "multi-select-dropdown": 746,
   // D11, 2026-10-17, 707 -> 685 (HEAD 709 -> now 685): Class overrides (102) became Anatomy (78).
   // The dropped Type and Default columns carried no information (string, — on every slot).
   // D12a, 2026-10-17, 685 -> 694 (HEAD 685 -> now 694): the new In a form (9); the onFocus/onBlur section
@@ -297,7 +312,11 @@ const MEASURED_FLOOR: Readonly<Record<string, number>> = {
   // G1, 2026-10-20, 707 -> 715 (now 715 in both themes, two runs): A3 aca8bcac (every demo field named; captioned DemoLabels on this page).
   // C run, 2026-11-02, 715 -> 730 (HEAD 9eac438b 716 -> now 730, both themes, both directions): the three aria-* rows in the API Reference (14, their descriptions' code spans included).
   // 730 -> 728, run F: the same, "Apple" and "Cherry" (runs/a3-rowdiff.log).
-  "multi-select-searchable-dropdown": 728,
+  // 728 -> 736, run H, as above (runs/h-a-rowdiff-2.log): chip labels (Apple
+  // x2, Banana, Cherry) and five "*" markers (+9); the sr-only
+  // "0 options available" and "Apple, Cherry" go (-2); "when message" for
+  // "always" and "off" (+1).
+  "multi-select-searchable-dropdown": 736,
   // A2f, 433 -> 429: the API Reference lost the group-name prop's row (4 cells),
   // folded into aria-label (measured A2e vs now; no other change on the page).
   // D11, 2026-10-17, 429 -> 420 (HEAD 429 -> now 420): Class overrides (40) became Anatomy (31).
@@ -314,7 +333,13 @@ const MEASURED_FLOOR: Readonly<Record<string, number>> = {
   // the frame's content is the /preview route's, measured on its own below.
   // D12cd, 2026-10-17, 629 -> 639 (HEAD 629 -> now 639): C Uncontrolled (10).
   // G1, 2026-10-20, 639 -> 640 (now 640 in both themes, two runs): not bisected: PaginationDemo.tsx is unchanged since D12cd, so the element came through the component or its generated reference (S3 1aee7467 and S4 14b8cacf touched both).
-  "pagination": 640,
+  // Run H, 640 -> 638 (runs/h-a-rowdiff-3.log, against run G's 20c52da1 with its scanner):
+  // text clipped to nothing is not painted, so these sr-only rows go: "Page 1 of 5" x2, "Page 1 of 10" x11, "Page
+  //  1 of 50", "Page 5 of 30", "Page 25 of 50", "Page 15 of 50", "Page 10 of 30", "Page 1 of 20" x2, "Page 3 of
+  //  10" x2, "Page 1 of 12", "Page 1 of 8", "Page 1 of 0", "Page 1 of 1", "Page 1 of 3", "Page 3 of 12".
+  // Docs cells that changed text: none -> none.
+  // Gained: "off", "…" x18, "…", "…" x2.
+  "pagination": 638,
   // D11, 2026-10-17, 476 -> 465 (HEAD 476 -> now 465): Class overrides (48) and the old Anatomy (3) became Anatomy (40).
   // The dropped Type and Default columns carried no information (string, — on every slot).
   // D12a, 2026-10-17, 465 -> 475 (HEAD 465 -> now 475): the new In a form (10).
@@ -337,7 +362,12 @@ const MEASURED_FLOOR: Readonly<Record<string, number>> = {
   // D12e, 2026-10-18, 762 -> 768 (HEAD 768 -> now 768): none from D12e; HEAD already read 768: L24's Starts open example open on load.
   // G1, 2026-10-20, 768 -> 807 (now 807 in both themes, two runs): A3 aca8bcac (every demo field named; captioned DemoLabels on this page).
   // C run, 2026-11-02, 807 -> 822 (HEAD 9eac438b 808 -> now 822, both themes, both directions): the three aria-* rows in the API Reference (14, their descriptions' code spans included).
-  "searchable-dropdown": 822,
+  // Run H, 822 -> 816 (runs/h-a-rowdiff-3.log, against run G's 20c52da1 with its scanner):
+  // text clipped to nothing is not painted, so these sr-only rows go: "Selected: Banana", "Selected: Cherry" x2,
+  //  "Loading..." x3, "Selected: Grape", "Selected: Apple" x3, "3 options available".
+  // Docs cells that changed text: "always" -> "when message".
+  // Gained: "off", "*" x4.
+  "searchable-dropdown": 816,
   // D11, 2026-10-17, 545 -> 534 (HEAD 546 -> now 534): Class overrides (52) became Anatomy (40).
   // The dropped Type and Default columns carried no information (string, — on every slot).
   // D12a, 2026-10-17, 534 -> 536 (HEAD 534 -> now 536): Form Integration (6) became In a form (8).
@@ -407,31 +437,71 @@ const MEASURED_FLOOR: Readonly<Record<string, number>> = {
   // D12b, 2026-10-17: the pages the phone-width frames load, one per preview
   // example, measured on their own. Each read the same count in both themes,
   // with no findings, in a Chromium scan with the spec's measurement.
-  "preview/Breadcrumb/phone": 4,
+  // Run H, 4 -> 3 (runs/h-a-rowdiff-3.log, against run G's 20c52da1 with its scanner):
+  // text clipped to nothing is not painted, so these sr-only rows go: "Breadcrumb preview".
+  "preview/Breadcrumb/phone": 3,
   // L24 added this preview without a floor; D12e records the 6 a clean run reads.
-  "preview/CascadingDropdown/phone": 6,
-  "preview/DatePicker/phone": 47,
-  "preview/Drawer/phone": 7,
-  "preview/Drawer/long-sheet": 34,
-  "preview/Dropdown/phone": 11,
-  "preview/InternationalPhoneInput/phone": 6,
-  "preview/Modal/phone": 6,
-  "preview/Modal/tall": 29,
+  // Run H, 6 -> 5 (runs/h-a-rowdiff-3.log, against run G's 20c52da1 with its scanner):
+  // text clipped to nothing is not painted, so these sr-only rows go: "CascadingDropdown preview".
+  "preview/CascadingDropdown/phone": 5,
+  // Run H, 47 -> 46 (runs/h-a-rowdiff-3.log, against run G's 20c52da1 with its scanner):
+  // text clipped to nothing is not painted, so these sr-only rows go: "DatePicker preview", "December 2026".
+  "preview/DatePicker/phone": 46,
+  // Run H, 7 -> 6 (runs/h-a-rowdiff-3.log, against run G's 20c52da1 with its scanner):
+  // text clipped to nothing is not painted, so these sr-only rows go: "Drawer preview".
+  "preview/Drawer/phone": 6,
+  // Run H, 34 -> 33 (runs/h-a-rowdiff-3.log, against run G's 20c52da1 with its scanner):
+  // text clipped to nothing is not painted, so these sr-only rows go: "Drawer preview".
+  "preview/Drawer/long-sheet": 33,
+  // Run H, 11 -> 10 (runs/h-a-rowdiff-3.log, against run G's 20c52da1 with its scanner):
+  // text clipped to nothing is not painted, so these sr-only rows go: "Dropdown preview".
+  "preview/Dropdown/phone": 10,
+  // Run H, 6 -> 3 (runs/h-a-rowdiff-3.log, against run G's 20c52da1 with its scanner):
+  // text clipped to nothing is not painted, so these sr-only rows go: "InternationalPhoneInput preview",
+  //  "Selected: United States +1", "United States +1".
+  "preview/InternationalPhoneInput/phone": 3,
+  // Run H, 6 -> 5 (runs/h-a-rowdiff-3.log, against run G's 20c52da1 with its scanner):
+  // text clipped to nothing is not painted, so these sr-only rows go: "Modal preview".
+  "preview/Modal/phone": 5,
+  // Run H, 29 -> 28 (runs/h-a-rowdiff-3.log, against run G's 20c52da1 with its scanner):
+  // text clipped to nothing is not painted, so these sr-only rows go: "Modal preview".
+  "preview/Modal/tall": 28,
   // Run G, 2026-12-30, 15 -> 12 and 15 -> 13: the selected chips' labels
   // ("Mushroom", "Olive", "Pepper"; "React", "TypeScript") are aria-hidden
   // since run F (the trigger's name carries them), and the scan skips
   // aria-hidden text. Row diff against cdf15a66: those rows and no others.
+  // Run H (runs/h-a-rowdiff-2.log): painted text is measured whatever its
+  // aria-hidden, so the chip labels are back (Mushroom, Olive, Pepper: +3;
+  // React, TypeScript: +2), and text clipped to nothing is not painted, so
+  // the sr-only h1, "8 options available" and the hidden trigger name go
+  // (-3 each). 12 -> 12 and 13 -> 12: the second is a gate correction, listed
+  // in run H's GATE CHANGES; the rows it no longer counts were never painted.
   "preview/MultiSelectDropdown/phone": 12,
-  "preview/MultiSelectSearchableDropdown/phone": 13,
-  "preview/OtpInput/phone": 3,
+  "preview/MultiSelectSearchableDropdown/phone": 12,
+  // Run H, 3 -> 2 (runs/h-a-rowdiff-3.log, against run G's 20c52da1 with its scanner):
+  // text clipped to nothing is not painted, so these sr-only rows go: "OtpInput preview".
+  "preview/OtpInput/phone": 2,
   "preview/Pagination/phone": 7,
-  "preview/ResizablePanel/phone": 2,
-  "preview/SearchableDropdown/phone": 13,
+  // Run H, 2 -> 1 (runs/h-a-rowdiff-3.log, against run G's 20c52da1 with its scanner):
+  // text clipped to nothing is not painted, so these sr-only rows go: "ResizablePanel preview".
+  "preview/ResizablePanel/phone": 1,
+  // Run H, 13 -> 11 (runs/h-a-rowdiff-3.log, against run G's 20c52da1 with its scanner):
+  // text clipped to nothing is not painted, so these sr-only rows go: "SearchableDropdown preview", "8 options
+  //  available".
+  "preview/SearchableDropdown/phone": 11,
   "preview/Stepper/phone": 9,
-  "preview/TabPanel/phone": 7,
-  "preview/TimePicker/phone": 99,
-  "preview/Toast/phone": 4,
-  "preview/Tooltip/phone": 3,
+  // Run H, 7 -> 6 (runs/h-a-rowdiff-3.log, against run G's 20c52da1 with its scanner):
+  // text clipped to nothing is not painted, so these sr-only rows go: "TabPanel preview".
+  "preview/TabPanel/phone": 6,
+  // Run H, 99 -> 98 (runs/h-a-rowdiff-3.log, against run G's 20c52da1 with its scanner):
+  // text clipped to nothing is not painted, so these sr-only rows go: "TimePicker preview".
+  "preview/TimePicker/phone": 98,
+  // Run H, 4 -> 3 (runs/h-a-rowdiff-3.log, against run G's 20c52da1 with its scanner):
+  // text clipped to nothing is not painted, so these sr-only rows go: "Toast preview".
+  "preview/Toast/phone": 3,
+  // Run H, 3 -> 2 (runs/h-a-rowdiff-3.log, against run G's 20c52da1 with its scanner):
+  // text clipped to nothing is not painted, so these sr-only rows go: "Tooltip preview".
+  "preview/Tooltip/phone": 2,
 };
 
 /**

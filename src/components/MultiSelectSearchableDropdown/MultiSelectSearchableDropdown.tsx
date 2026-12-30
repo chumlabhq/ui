@@ -3,7 +3,7 @@ import { useLayer } from "../../utils/layers.js";
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
 import { CHIP_LAYER_STYLE, CHIP_REMOVE_STYLE, isBrowser, pointerMoved, TEXT_DIRECTION_FROM_CONTENT, TRIGGER_STACK, returnFocusAfterOutsidePress } from "../../utils/isBrowser.js";
 import { SR_ONLY_STYLE } from "../../utils/srOnlyStyle.js";
-import { FormValue, SuccessStatus } from "../../utils/FormValue.js";
+import { FormValue, SuccessStatus, ErrorAlert } from "../../utils/FormValue.js";
 import { mergeRefs, setRef } from "../../utils/mergeRefs.js";
 import { useAnchoredPosition } from "../../utils/useAnchoredPosition.js";
 import type { MultiSelectOption, MultiSelectSearchableDropdownProps, MultiSelectSearchableDropdownClasses } from "./utils/types.js";
@@ -306,6 +306,7 @@ const MultiSelectSearchableDropdown = forwardRef<
 
   useAccessibleNameWarning("MultiSelectSearchableDropdown", { label, "aria-label": ariaLabel, "aria-labelledby": ariaLabelledBy });
     const errorId = `${dropdownId}-error`;
+    const successId = `${dropdownId}-success`;
     const descriptionId = `${dropdownId}-description`;
 
     const triggerRef = useRef<HTMLButtonElement>(null);
@@ -531,7 +532,7 @@ const MultiSelectSearchableDropdown = forwardRef<
       "aria-activedescendant": showSearch ? undefined : activeDescendantId,
       ...comboboxNameProps({ valueId, labelId, hasLabel: !!label, ariaLabel, ariaLabelledBy, hasValueElement: !renderTrigger }),
       "aria-invalid": (error || undefined) as boolean | undefined,
-      "aria-describedby": [ariaDescribedBy, description && descriptionId, error && errorMessage ? errorId : undefined].filter(Boolean).join(" ") || undefined,
+      "aria-describedby": [ariaDescribedBy, description && descriptionId, error && errorMessage ? errorId : undefined, success && !error && successMessage ? successId : undefined].filter(Boolean).join(" ") || undefined,
       "aria-required": (required || undefined) as boolean | undefined,
       disabled,
       onClick: handleToggle,
@@ -763,18 +764,9 @@ const MultiSelectSearchableDropdown = forwardRef<
 
         <div id={`${dropdownId}-status`} role="status" aria-live="polite" aria-atomic="true" style={SR_ONLY_STYLE}>{statusMessage}</div>
 
-        {error && errorMessage && (
-          <div
-            id={errorId}
-            role="alert"
-            data-invalid
-            className={mergedClasses.message || undefined}
-          >
-            {errorMessage}
-          </div>
-        )}
+        <ErrorAlert id={errorId} className={mergedClasses.message || undefined} message={error && errorMessage} />
 
-        <SuccessStatus className={mergedClasses.message || undefined} message={success && !error && successMessage} />
+        <SuccessStatus id={successId} className={mergedClasses.message || undefined} message={success && !error && successMessage} />
       </div>
     );
   }

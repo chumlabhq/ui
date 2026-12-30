@@ -110,6 +110,79 @@ export function staticFixtures(dir = DIR): StaticFixture[] {
   return out;
 }
 
+/**
+ * Whether a fixture shows a toast on load, before any press, read from source.
+ *
+ * A fixture with no `render` renders `<Toast>` from its props. A `render` shows
+ * one when its JSX names `<Toast`, or names a helper from the fixtures folder
+ * (`_*.tsx`) that does: one whose returned JSX holds `<Toast`, or that calls
+ * `toast.<variant>(` inside an effect, which runs on mount (`_toast.tsx`'s
+ * `ShowOnce`). A call made from an event handler (`ShowById`'s `onClick`) waits
+ * for a press, so at rest that fixture holds no toast and no close button. This
+ * replaced run G's `<ToastById` regex, a name that excused one helper and would
+ * have kept excusing it had it started showing a toast on mount.
+ */
+export function showsToastAtRest(f: StaticFixture, dir = DIR): boolean {
+  if (!f.render) return true;
+  const helpers = toastHelpers(dir);
+  const seen = new Set<string>();
+  const shows = (jsx: string): boolean => {
+    if (/<Toast[\s/>]/.test(jsx)) return true;
+    for (const [, tag] of jsx.matchAll(/<([A-Z]\w*)/g)) {
+      if (seen.has(tag) || !helpers.has(tag)) continue;
+      seen.add(tag);
+      const h = helpers.get(tag)!;
+      if (h.mountCall || shows(h.jsx)) return true;
+    }
+    return false;
+  };
+  return shows(f.render);
+}
+
+let toastHelperCache: Map<string, { jsx: string; mountCall: boolean }> | null = null;
+function toastHelpers(dir: string): Map<string, { jsx: string; mountCall: boolean }> {
+  if (toastHelperCache && dir === DIR) return toastHelperCache;
+  const out = new Map<string, { jsx: string; mountCall: boolean }>();
+  for (const file of readdirSync(dir).filter((f) => /^_.*\.tsx$/.test(f))) {
+    const sf = ts.createSourceFile(file, readFileSync(`${dir}/${file}`, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    for (const st of sf.statements) {
+      if (!ts.isFunctionDeclaration(st) || !st.name || !st.body) continue;
+      let jsx = "";
+      let mountCall = false;
+      const walk = (n: ts.Node, inEffect: boolean, inHandler: boolean) => {
+        if (ts.isJsxElement(n) || ts.isJsxSelfClosingElement(n) || ts.isJsxFragment(n)) {
+          // The tags only, without what event handlers do.
+          const tags: string[] = [];
+          const collectTags = (m: ts.Node) => {
+            if (ts.isJsxAttribute(m) && /^on[A-Z]/.test(m.name.getText(sf))) return;
+            if (ts.isJsxOpeningElement(m) || ts.isJsxSelfClosingElement(m)) tags.push(`<${m.tagName.getText(sf)} `);
+            ts.forEachChild(m, collectTags);
+          };
+          collectTags(n);
+          jsx += tags.join("");
+        }
+        if (ts.isCallExpression(n)) {
+          const callee = n.expression.getText(sf);
+          if (/^use(Layout)?Effect$/.test(callee)) {
+            n.arguments.forEach((a) => walk(a, true, inHandler));
+            return;
+          }
+          if (/^toast\.\w+$/.test(callee) && inEffect && !inHandler) mountCall = true;
+        }
+        if (ts.isJsxAttribute(n) && /^on[A-Z]/.test(n.name.getText(sf))) {
+          ts.forEachChild(n, (c) => walk(c, inEffect, true));
+          return;
+        }
+        ts.forEachChild(n, (c) => walk(c, inEffect, inHandler));
+      };
+      walk(st.body, false, false);
+      out.set(st.name.text, { jsx, mountCall });
+    }
+  }
+  if (dir === DIR) toastHelperCache = out;
+  return out;
+}
+
 const CLIPPED: Record<string, { clipper: string; swept: (f: StaticFixture) => boolean }> = {
   Accordion: {
     clipper: "overflow-hidden on the bordered and separated variants (Accordion/utils/constants.ts:64,70)",
@@ -157,12 +230,13 @@ const CLIPPED: Record<string, { clipper: string; swept: (f: StaticFixture) => bo
   Toast: {
     clipper: "the root's overflow-hidden (Toast/utils/constants.ts:45), around the close button",
     /**
-     * `<ToastById />` (`Toast/callbacks`, run F) renders a Show button and no
-     * toast: the toast `callbacks.spec` spies on mounts only when that button is
-     * pressed, so the fixture holds no close button to focus. Read as swept, it
-     * failed every release-gates and CI shard that reached it (run G).
+     * Only a fixture with a toast in the DOM at rest has a close button to
+     * focus (`showsToastAtRest`). `Toast/callbacks` (run F) renders a Show
+     * button and no toast until it is pressed; read as swept, it failed every
+     * shard that reached it (run G). Its pressed state is covered by its own
+     * test in `focus-not-obscured.spec.ts`.
      */
-    swept: (f) => !/showCloseButton: false/.test(f.props) && !/<ToastById/.test(f.render),
+    swept: (f) => !/showCloseButton: false/.test(f.props) && showsToastAtRest(f),
   },
   Tooltip: {
     clipper: "the trigger's `truncate` (Tooltip/utils/constants.ts:40) around an element child; a disabled tooltip renders the child bare",

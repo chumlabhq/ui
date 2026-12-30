@@ -95,7 +95,7 @@ control that receives focus announces nothing.
 | `truncate` | boolean | `false` | Whether to truncate the trigger content with ellipsis. |
 | `truncateWidth` | number \| string | — | Width at which to truncate the trigger content. |
 | `shadow` | string | `"lg"` | Shadow preset or custom CSS shadow value. Presets: 'none', 'sm', 'md', 'lg', 'xl', '2xl'. |
-| `zIndex` | number | `9999` | Z-index for the tooltip. |
+| `zIndex` | number | `11000` | Z-index for the tooltip. |
 | `portal` | boolean | `true` | Whether to render the tooltip in a portal. |
 | `portalContainer` | object | — | HTMLElement \| null — Custom container element for the tooltip portal. Read only when `portal` is true; with `portal={false}` it chooses nothing. |
 | `asChild` | boolean | `false` | When true, the trigger renders as the child element instead of wrapping it. |

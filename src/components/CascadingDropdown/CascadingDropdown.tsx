@@ -15,7 +15,7 @@ import MenuSurface from "../../utils/menu/MenuSurface.js";
 import { focusAndReveal } from "../../utils/focusAndReveal.js";
 import { setRef } from "../../utils/mergeRefs.js";
 import { focusTriggerOnMouseDown } from "../../utils/menu/focusTriggerOnMouseDown.js";
-import { FormValue, SuccessStatus } from "../../utils/FormValue.js";
+import { FormValue, SuccessStatus, ErrorAlert } from "../../utils/FormValue.js";
 import {
   DEFAULT_CASCADINGDROPDOWN_CLASSES,
   UNSTYLED_CASCADINGDROPDOWN_CLASSES,
@@ -470,6 +470,7 @@ const CascadingDropdown = forwardRef<HTMLButtonElement, CascadingDropdownProps>(
     const submenuId = `${dropdownId}-submenu`;
     const triggerId = id ?? `${dropdownId}-trigger`;
     const errorId = `${dropdownId}-error`;
+    const successId = `${dropdownId}-success`;
     const descriptionId = `${dropdownId}-description`;
 
     const containerRef = useRef<HTMLDivElement>(null);
@@ -730,7 +731,7 @@ const CascadingDropdown = forwardRef<HTMLButtonElement, CascadingDropdownProps>(
       "aria-haspopup": "true" as const,
       "aria-controls": isOpen ? menuId : undefined,
       "aria-invalid": (error || undefined) as boolean | undefined,
-      "aria-describedby": [ariaDescribedBy, description && descriptionId, error && errorMessage ? errorId : undefined].filter(Boolean).join(" ") || undefined,
+      "aria-describedby": [ariaDescribedBy, description && descriptionId, error && errorMessage ? errorId : undefined, success && !error && successMessage ? successId : undefined].filter(Boolean).join(" ") || undefined,
       "aria-label": ariaLabel,
       "aria-labelledby": ariaLabelledBy,
       disabled,
@@ -964,13 +965,9 @@ const CascadingDropdown = forwardRef<HTMLButtonElement, CascadingDropdownProps>(
           />
         )}
 
-        {error && errorMessage && (
-          <div id={errorId} role="alert" data-invalid className={mergedClasses.message || undefined}>
-            {errorMessage}
-          </div>
-        )}
+        <ErrorAlert id={errorId} className={mergedClasses.message || undefined} message={error && errorMessage} />
 
-        <SuccessStatus className={mergedClasses.message || undefined} message={success && !error && successMessage} />
+        <SuccessStatus id={successId} className={mergedClasses.message || undefined} message={success && !error && successMessage} />
       </div>
     );
   },

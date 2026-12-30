@@ -69,6 +69,11 @@ export function unmatchedPaths(argv: string[], specFiles: string[]): { named: nu
     }
     paths.push(arg);
   }
+  // Both sides in forward slashes. The pattern always was; the files were not,
+  // so on Windows (`D:\a\ui\ui\e2e\open-close.spec.ts`) every named spec
+  // "matched no file" and release-gates' scroll-lock job failed with its two
+  // tests passed (run H, 52718648823).
+  const files = specFiles.map((file) => file.replace(/\\/g, "/"));
   const unmatched = paths.filter((path) => {
     const pattern = path.replace(/:\d+(:\d+)?$/, "").replace(/\\/g, "/");
     let matches: (file: string) => boolean;
@@ -78,7 +83,7 @@ export function unmatchedPaths(argv: string[], specFiles: string[]): { named: nu
     } catch {
       matches = (file) => file.includes(pattern);
     }
-    return !specFiles.some(matches);
+    return !files.some(matches);
   });
   return { named: paths.length, unmatched };
 }

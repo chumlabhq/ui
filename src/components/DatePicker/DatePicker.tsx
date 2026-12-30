@@ -11,7 +11,7 @@ import {
 } from "react";
 import { useLayer } from "../../utils/layers.js";
 import { mergeRefs } from "../../utils/mergeRefs.js";
-import { FormValue, SuccessStatus } from "../../utils/FormValue.js";
+import { FormValue, SuccessStatus, ErrorAlert } from "../../utils/FormValue.js";
 import { cycleTabWithin } from "../../utils/focusUtils.js";
 import { comboboxNameProps } from "../../utils/comboboxName.js";
 import { useAccessibleNameWarning } from "../../utils/useAccessibleNameWarning.js";
@@ -577,6 +577,7 @@ const DatePicker = forwardRef<HTMLButtonElement, DatePickerProps>(
   useAccessibleNameWarning("DatePicker", { label, "aria-label": ariaLabel, "aria-labelledby": ariaLabelledBy });
     const calendarId = `${datePickerId}-calendar`;
     const errorId = `${datePickerId}-error`;
+    const successId = `${datePickerId}-success`;
     const descriptionId = `${datePickerId}-description`;
 
     const containerRef = useRef<HTMLDivElement>(null);
@@ -908,7 +909,7 @@ const DatePicker = forwardRef<HTMLButtonElement, DatePickerProps>(
             aria-controls={isOpen ? calendarId : undefined}
             {...comboboxNameProps({ valueId, labelId, hasLabel: !!label, ariaLabel, ariaLabelledBy })}
             aria-invalid={error || undefined}
-            aria-describedby={[ariaDescribedBy, description && descriptionId, error && errorMessage ? errorId : undefined].filter(Boolean).join(" ") || undefined}
+            aria-describedby={[ariaDescribedBy, description && descriptionId, error && errorMessage ? errorId : undefined, success && !error && successMessage ? successId : undefined].filter(Boolean).join(" ") || undefined}
             aria-required={required || undefined}
             aria-busy={loading || undefined}
             disabled={disabled || loading}
@@ -1216,13 +1217,9 @@ const DatePicker = forwardRef<HTMLButtonElement, DatePickerProps>(
           )}
         </div>
 
-        {error && errorMessage && (
-          <div id={errorId} role="alert" data-invalid className={mergedClasses.message}>
-            {errorMessage}
-          </div>
-        )}
+        <ErrorAlert id={errorId} className={mergedClasses.message} message={error && errorMessage} />
 
-        <SuccessStatus className={mergedClasses.message || undefined} message={success && !error && successMessage} />
+        <SuccessStatus id={successId} className={mergedClasses.message || undefined} message={success && !error && successMessage} />
       </div>
     );
   },

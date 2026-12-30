@@ -117,7 +117,7 @@ To override structural defaults (e.g., different padding), include the override 
 | `loading` | boolean | `false` | Shows a loading spinner and disables interaction. |
 | `loadingContent` | object | — | React.ReactNode — Text displayed alongside the loading spinner. |
 | `loaderPosition` | `"start"` \| `"end"` | `"end"` | Which end of the label the loader appears at: `start` before it, `end` after it. |
-| `loaderSize` | number | `16` | Pixel size of the loading spinner. |
+| `loaderSize` | number | — | Pixel size of the loading spinner. Follows the button's icon column when omitted: 12 at `sm`, 16 at `md`, 20 at `lg`. |
 | `loader` | object | — | React.ReactNode — Custom loader element replacing the default spinner. |
 | `fullWidth` | boolean | `false` | Stretches the button to fill its container width. |
 | `classes` | object | — | CSS class overrides for button sub-elements. |

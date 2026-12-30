@@ -2,7 +2,7 @@ import { useId, useMemo, useRef, forwardRef, useCallback } from "react";
 import type { SwitchProps, SwitchClasses, SwitchRenderProps } from "./utils/types.js";
 import { DEFAULT_SWITCH_CLASSES, UNSTYLED_SWITCH_CLASSES } from "./utils/constants.js";
 import { useControllableState } from "../../utils/useControllableState.js";
-import { FormValue, SuccessStatus } from "../../utils/FormValue.js";
+import { FormValue, SuccessStatus, ErrorAlert } from "../../utils/FormValue.js";
 import { mergeRefs } from "../../utils/mergeRefs.js";
 import { useReducedMotion } from "../../utils/useReducedMotion.js";
 import { cn } from "../../utils/scopedCn.js";
@@ -65,6 +65,7 @@ const Switch = forwardRef<HTMLButtonElement, SwitchProps>(
     const generatedId = useId();
     const switchId = id || generatedId;
     const errorId = `${switchId}-error`;
+    const successId = `${switchId}-success`;
     const descriptionId =
       description || renderDescription ? `${switchId}-description` : undefined;
 
@@ -182,7 +183,7 @@ const Switch = forwardRef<HTMLButtonElement, SwitchProps>(
             aria-label={ariaLabel}
             aria-labelledby={ariaLabelledBy}
             aria-describedby={
-              [ariaDescribedBy, descriptionId, error && errorMessage ? errorId : undefined]
+              [ariaDescribedBy, descriptionId, error && errorMessage ? errorId : undefined, success && !error && successMessage ? successId : undefined]
                 .filter(Boolean)
                 .join(" ") || undefined
             }
@@ -251,11 +252,9 @@ const Switch = forwardRef<HTMLButtonElement, SwitchProps>(
           )}
         </div>
 
-        {error && errorMessage && (
-          <div id={errorId} role="alert" data-invalid className={mergedClasses.message || undefined}>{errorMessage}</div>
-        )}
+        <ErrorAlert id={errorId} className={mergedClasses.message || undefined} message={error && errorMessage} />
 
-        <SuccessStatus className={mergedClasses.message || undefined} message={success && !error && successMessage} />
+        <SuccessStatus id={successId} className={mergedClasses.message || undefined} message={success && !error && successMessage} />
       </div>
     );
   },

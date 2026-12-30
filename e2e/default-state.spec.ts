@@ -1608,7 +1608,10 @@ const isHook = (dir: string, attribute: string) => (STATE_PAINT_HOOKS[dir] ?? []
 
 const ECHO = "reports a prop whose paint the component resolves from the prop itself, so removing the attribute changes nothing: the attribute echoes the configuration, it does not cause it";
 for (const [attribute, components] of [
-  ["data-orientation", ["Accordion", "Button", "Slider"]], ["data-shape", ["Avatar", "Checkbox"]],
+  // Table: run H, the attribute on the library Checkbox its multiple-selection
+  // rows render, Checkbox's own element with Checkbox's own echo (measured:
+  // "Table data-shape" paints like rest, as "Checkbox data-shape" does).
+  ["data-orientation", ["Accordion", "Button", "Slider"]], ["data-shape", ["Avatar", "Checkbox", "Table"]],
   ["data-size", ["Accordion", "Button", "Checkbox", "Input", "Table", "TextArea"]],
   ["data-full-width", ["Button", "CascadingDropdown", "Dropdown", "InternationalPhoneInput", "MultiSelectDropdown", "MultiSelectSearchableDropdown", "SearchableDropdown"]],
   ["data-centered", ["Modal"]], ["data-fullscreen", ["Modal"]], ["data-mobile-view", ["Table"]],
@@ -1668,6 +1671,13 @@ const STATE_PAINT_UNRENDERED: Record<string, string> = {
   "InternationalPhoneInput data-placeholder": "a country is always chosen (`defaultCountry`), so the country trigger never shows its placeholder",
   "Table data-dragging": "set by an HTML drag-and-drop, which the fixture act tools do not perform",
   "Table data-resizing": "set by TanStack during a mouse drag on the resize handle, which the fixture act tools do not perform",
+  "Table data-disabled": "on the library Checkbox a multiple-selection row renders (run H); Table passes `disabled={!row.getCanSelect()}` and sets `enableRowSelection: true`, so every row can be selected. Checkbox's own fixtures paint it",
+  "Table data-readonly": "on the library Checkbox a multiple-selection row renders (run H); Table never passes `readOnly`. Checkbox's own fixtures paint it",
+  "Table data-error": "on the library Checkbox a multiple-selection row renders (run H); Table never passes `error`. Checkbox's own fixtures paint it",
+  "Table data-invalid": "on the library Checkbox a multiple-selection row renders (run H)'s error region, which holds nothing because Table never passes `error`",
+  "Table data-valid": "on the library Checkbox a multiple-selection row renders (run H); Table never passes `success`, so neither the box nor its success region carries it",
+  "Table data-loading": "on the library Checkbox a multiple-selection row renders (run H); Table never passes `loading`. Checkbox's own fixtures paint it",
+  "Table data-reduce-motion": "on the library Checkbox a multiple-selection row renders (run H); Table leaves `reduceMotion` at `auto`, which follows only the OS setting; fixture pages do not emulate it",
 };
 
 /** Every attribute emitted or documented when the population became the union (S3). */

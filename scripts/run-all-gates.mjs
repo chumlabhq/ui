@@ -125,6 +125,13 @@ const GATES = [
     claims: { script: "audit-fixture-gap.mjs" }, pop: /holds at (\d+) props/ },
   { id: "component-docs", cmd: "node scripts/build-component-docs.mjs --check",
     claims: { script: "build-component-docs.mjs" }, pop: /(\d+) components/ },
+  /**
+   * ai/component-index.json's `states`, read from the data-* attributes each
+   * component's source emits. Every entry was `["idle"]` until run H, a field
+   * nobody wrote that the prompt builder handed the model as fact.
+   */
+  { id: "component-index", cmd: "node scripts/build-component-index.mjs --check",
+    claims: { script: "build-component-index.mjs" }, pop: /(\d+) states/ },
   { id: "subcomponent-schemas", cmd: "node scripts/build-subcomponent-schemas.mjs --check",
     claims: { script: "build-subcomponent-schemas.mjs" } },
   { id: "guide-claims", cmd: "npm run verify:guide-claims",

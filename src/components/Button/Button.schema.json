@@ -68,8 +68,8 @@
     },
     "loaderSize": {
       "type": "number",
-      "description": "Pixel size of the loading spinner.",
-      "default": 16
+      "description": "Pixel size of the loading spinner. Follows the button's icon column when omitted: 12 at `sm`, 16 at `md`, 20 at `lg`.",
+      "x-defaultSource": "BUTTON_LOADER_SIZE[size]"
     },
     "loader": {
       "type": "object",

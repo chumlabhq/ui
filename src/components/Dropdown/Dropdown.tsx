@@ -42,7 +42,7 @@ import { comboboxNameProps } from "../../utils/comboboxName.js";
 import { useAccessibleNameWarning } from "../../utils/useAccessibleNameWarning.js";
 import MenuSurface from "../../utils/menu/MenuSurface.js";
 import { focusTriggerOnMouseDown } from "../../utils/menu/focusTriggerOnMouseDown.js";
-import { FormValue, SuccessStatus } from "../../utils/FormValue.js";
+import { FormValue, SuccessStatus, ErrorAlert } from "../../utils/FormValue.js";
 import { pointerMoved, returnFocusAfterOutsidePress } from "../../utils/isBrowser.js";
 const DropdownOptionItem = memo(function DropdownOptionItem({
   option,
@@ -322,6 +322,7 @@ const Dropdown = forwardRef<HTMLButtonElement, DropdownProps>(
 
   useAccessibleNameWarning("Dropdown", { label, "aria-label": ariaLabel, "aria-labelledby": ariaLabelledBy });
     const errorId = `${dropdownId}-error`;
+    const successId = `${dropdownId}-success`;
     const descriptionId = `${dropdownId}-description`;
     const statusId = `${dropdownId}-status`;
 
@@ -499,7 +500,7 @@ const Dropdown = forwardRef<HTMLButtonElement, DropdownProps>(
       "aria-controls": isOpen ? listboxId : undefined,
       "aria-activedescendant": activeDescendantId,
       "aria-invalid": (error || undefined) as boolean | undefined,
-      "aria-describedby": [ariaDescribedBy, description && descriptionId, error && errorMessage ? errorId : undefined].filter(Boolean).join(" ") || undefined,
+      "aria-describedby": [ariaDescribedBy, description && descriptionId, error && errorMessage ? errorId : undefined, success && !error && successMessage ? successId : undefined].filter(Boolean).join(" ") || undefined,
       "aria-required": (required || undefined) as boolean | undefined,
       ...comboboxNameProps({ valueId, labelId, hasLabel: !!label, ariaLabel, ariaLabelledBy, hasValueElement: !renderTrigger }),
       disabled,
@@ -662,18 +663,9 @@ const Dropdown = forwardRef<HTMLButtonElement, DropdownProps>(
           {statusMessage}
         </div>
 
-        {error && errorMessage && (
-          <div
-            id={errorId}
-            role="alert"
-            data-invalid
-            className={mergedClasses.message || undefined}
-          >
-            {errorMessage}
-          </div>
-        )}
+        <ErrorAlert id={errorId} className={mergedClasses.message || undefined} message={error && errorMessage} />
 
-        <SuccessStatus className={mergedClasses.message || undefined} message={success && !error && successMessage} />
+        <SuccessStatus id={successId} className={mergedClasses.message || undefined} message={success && !error && successMessage} />
       </div>
     );
   },

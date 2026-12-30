@@ -81,7 +81,7 @@ interface ButtonSharedProps {
   loadingContent?: ReactNode;
   /** Which end of the label the loader appears at: `start` before it, `end` after it. */
   loaderPosition?: "start" | "end";
-  /** Pixel size of the loading spinner. */
+  /** Pixel size of the loading spinner. Follows the button's icon column when omitted: 12 at `sm`, 16 at `md`, 20 at `lg` (`BUTTON_LOADER_SIZE`). */
   loaderSize?: number;
   /** Custom loader element replacing the default spinner. */
   loader?: ReactNode;

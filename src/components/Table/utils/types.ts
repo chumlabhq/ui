@@ -74,7 +74,7 @@ export interface TableClasses {
   loadingItem?: string;
   /** Shimmer bar animation. */
   loadingBar?: string;
-  /** Checkbox input for row selection. */
+  /** The row-selection checkbox's box: handed to its `Checkbox` as `classes.control`. */
   control?: string;
   /** Sort direction indicator icon. */
   sortIcon?: string;

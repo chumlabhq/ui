@@ -142,9 +142,10 @@ describe("Input", () => {
       expect(screen.getByRole("alert")).toHaveTextContent("Invalid input");
     });
 
-    it("does not render error message when error=false", () => {
+    it("renders no error message when error=false: its alert region is present and empty", () => {
       render(<Input aria-label="test" error={false} errorMessage="Invalid input" />);
-      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      // The region is there before any error (S6, run H), so the message is announced when it arrives.
+      expect(screen.getByRole("alert")).toBeEmptyDOMElement();
     });
 
     it("sets aria-describedby to error element", () => {

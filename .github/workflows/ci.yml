@@ -113,14 +113,21 @@ jobs:
       # workers taking the next test in --list order, gave 11.2 and 4.2 for the
       # shards that finished in 11.4 and 4.4; surface-fit at its 8.7 min from
       # run 41801071505), so 9.4 min of a stalled apt mirror in `install-deps`
-      # ran it out of its 30. At 10:12:6:12 the worst
-      # shard models at 16.0 min here and 30.0 for release-gates' firefox. The
+      # ran it out of its 30. Run G set 10:12:6:12. Run H split aria's row loop
+      # (49 tests) and icon-bounds' fixture loop (573 tests), which moved the
+      # count-based boundaries: at 10:12:6:12 release-gates' firefox shard 4
+      # models at 47.2 min against its 45. At 172:730:176:248, chosen jointly
+      # over ci 52718643195's chromium durations and two firefox runs
+      # (release-gates 52718648823 and run F's), the worst shard models at
+      # 18.4 min here and 36.2 for release-gates' firefox (35.7 on run F's
+      # durations). The first choice, 196:820:62:248, modelled 40.1 on the
+      # second firefox run. The
       # variable is Playwright's own (lib/runner/testGroups.js `filterForShard`)
       # and undocumented: a Playwright that drops it falls back to equal counts,
       # and the release-gates reconcile still proves every listed test ran.
       - run: npm run test:e2e -- --shard=${{ matrix.shard }}/4
         env:
-          PWTEST_SHARD_WEIGHTS: "10:12:6:12"
+          PWTEST_SHARD_WEIGHTS: "172:730:176:248"
       - uses: actions/upload-artifact@v7
         if: failure()
         with:

@@ -82,22 +82,38 @@ export function FormValue({ entries, required, disabled, form, missing, onReset,
 
 const EMPTY_STATUS_STYLE: CSSProperties = { position: "absolute", width: 0, height: 0 };
 
-export function SuccessStatus({
-  id,
-  className,
-  message,
-  ...rest
-}: {
+type LiveMessageProps = {
   id?: string;
   className?: string;
   message: ReactNode;
   "data-slot"?: string;
-}) {
+};
+
+export function SuccessStatus({ id, className, message, ...rest }: LiveMessageProps) {
   return (
     <div
       id={id}
       role="status"
       data-valid={message ? true : undefined}
+      className={message ? className : undefined}
+      style={message ? undefined : EMPTY_STATUS_STYLE}
+      {...rest}
+    >
+      {message || null}
+    </div>
+  );
+}
+
+/**
+ * A field's error region: in the document before there is an error, empty and
+ * collapsed, then holding the message, so a screen reader announces the change.
+ */
+export function ErrorAlert({ id, className, message, ...rest }: LiveMessageProps) {
+  return (
+    <div
+      id={id}
+      role="alert"
+      data-invalid={message ? true : undefined}
       className={message ? className : undefined}
       style={message ? undefined : EMPTY_STATUS_STYLE}
       {...rest}

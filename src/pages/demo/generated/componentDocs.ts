@@ -2698,8 +2698,8 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "name": "loaderSize",
         "type": "number",
         "required": false,
-        "default": "16",
-        "description": "Pixel size of the loading spinner."
+        "default": "BUTTON_LOADER_SIZE[size]",
+        "description": "Pixel size of the loading spinner. Follows the button's icon column when omitted: 12 at `sm`, 16 at `md`, 20 at `lg`."
       },
       {
         "name": "loader",
@@ -3754,7 +3754,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-invalid",
         "values": [],
-        "when": "always"
+        "when": "when message"
       },
       {
         "name": "data-open",
@@ -4141,7 +4141,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-invalid",
         "values": [],
-        "when": "always"
+        "when": "when message"
       },
       {
         "name": "data-loading",
@@ -5769,7 +5769,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-invalid",
         "values": [],
-        "when": "always"
+        "when": "when message"
       },
       {
         "name": "data-loading",
@@ -5823,7 +5823,9 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "data-state",
-        "values": [],
+        "values": [
+          "active"
+        ],
         "when": "when isActive"
       },
       {
@@ -5834,7 +5836,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-valid",
         "values": [],
-        "when": "when (!error && success)"
+        "when": "varies"
       }
     ],
     "cssVariables": [],
@@ -7000,7 +7002,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-invalid",
         "values": [],
-        "when": "always"
+        "when": "when message"
       },
       {
         "name": "data-open",
@@ -7453,9 +7455,14 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "when": "when error"
       },
       {
+        "name": "data-loading",
+        "values": [],
+        "when": "when loading"
+      },
+      {
         "name": "data-readonly",
         "values": [],
-        "when": "when readOnly"
+        "when": "varies"
       },
       {
         "name": "data-size",
@@ -7464,19 +7471,27 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
           "md",
           "sm"
         ],
-        "when": "when size"
+        "when": "varies"
       },
       {
         "name": "data-slot",
         "values": [
-          "input"
+          "container",
+          "count",
+          "description",
+          "error",
+          "input",
+          "prefix",
+          "success",
+          "suffix",
+          "wrapper"
         ],
-        "when": "always"
+        "when": "varies"
       },
       {
         "name": "data-valid",
         "values": [],
-        "when": "when (!error && success)"
+        "when": "varies"
       }
     ],
     "cssVariables": [],
@@ -8198,7 +8213,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-invalid",
         "values": [],
-        "when": "always"
+        "when": "when message"
       },
       {
         "name": "data-loading",
@@ -8217,6 +8232,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
           "input",
           "label",
           "root",
+          "success",
           "wrapper"
         ],
         "when": "varies"
@@ -8224,7 +8240,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-valid",
         "values": [],
-        "when": "when displaySuccess"
+        "when": "varies"
       }
     ],
     "cssVariables": [],
@@ -9980,7 +9996,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-invalid",
         "values": [],
-        "when": "always"
+        "when": "when message"
       },
       {
         "name": "data-open",
@@ -10830,7 +10846,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-invalid",
         "values": [],
-        "when": "always"
+        "when": "when message"
       },
       {
         "name": "data-open",
@@ -11265,7 +11281,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-invalid",
         "values": [],
-        "when": "always"
+        "when": "when message"
       },
       {
         "name": "data-loading",
@@ -11275,7 +11291,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-valid",
         "values": [],
-        "when": "when (!error && success)"
+        "when": "varies"
       }
     ],
     "cssVariables": [],
@@ -11717,6 +11733,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-state",
         "values": [
+          "active",
           "open"
         ],
         "when": "varies"
@@ -12153,7 +12170,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-invalid",
         "values": [],
-        "when": "always"
+        "when": "when message"
       },
       {
         "name": "data-loading",
@@ -13141,7 +13158,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-invalid",
         "values": [],
-        "when": "always"
+        "when": "when message"
       },
       {
         "name": "data-open",
@@ -13686,7 +13703,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-invalid",
         "values": [],
-        "when": "always"
+        "when": "when message"
       },
       {
         "name": "data-loading",
@@ -13703,13 +13720,15 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "data-state",
-        "values": [],
+        "values": [
+          "active"
+        ],
         "when": "varies"
       },
       {
         "name": "data-valid",
         "values": [],
-        "when": "when (!error && success)"
+        "when": "varies"
       }
     ],
     "cssVariables": [],
@@ -14361,7 +14380,9 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
     "dataAttributes": [
       {
         "name": "data-align",
-        "values": [],
+        "values": [
+          "bottom"
+        ],
         "when": "when isLabelBottom"
       },
       {
@@ -14813,7 +14834,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-invalid",
         "values": [],
-        "when": "always"
+        "when": "when message"
       },
       {
         "name": "data-loading",
@@ -14836,7 +14857,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-valid",
         "values": [],
-        "when": "when (!error && success)"
+        "when": "varies"
       }
     ],
     "cssVariables": [
@@ -15003,8 +15024,8 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         {
           "part": "Table",
           "slot": "control",
-          "element": "input",
-          "description": "Checkbox input for row selection."
+          "element": "span",
+          "description": "The row-selection checkbox's box: handed to its `Checkbox` as `classes.control`."
         },
         {
           "part": "Table",
@@ -15992,7 +16013,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
             "name": "control",
             "type": "string",
             "required": false,
-            "description": "Checkbox input for row selection."
+            "description": "The row-selection checkbox's box: handed to its `Checkbox` as `classes.control`."
           },
           {
             "name": "sortIcon",
@@ -16261,6 +16282,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-state",
         "values": [
+          "active",
           "closed",
           "open"
         ],
@@ -16299,7 +16321,10 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "when": "always"
       }
     ],
-    "cssVariables": [],
+    "cssVariables": [
+      "--cl-accent",
+      "--cl-border-input-focus"
+    ],
     "accessibility": [
       "`role=\"columnheader\"` with `aria-sort` on sortable headers",
       "`role=\"gridcell\"` on body cells",
@@ -17280,9 +17305,14 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "when": "when error"
       },
       {
+        "name": "data-loading",
+        "values": [],
+        "when": "when loading"
+      },
+      {
         "name": "data-readonly",
         "values": [],
-        "when": "when readOnly"
+        "when": "varies"
       },
       {
         "name": "data-size",
@@ -17291,19 +17321,27 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
           "md",
           "sm"
         ],
-        "when": "when size"
+        "when": "varies"
       },
       {
         "name": "data-slot",
         "values": [
-          "textarea"
+          "container",
+          "count",
+          "description",
+          "error",
+          "prefix",
+          "success",
+          "suffix",
+          "textarea",
+          "wrapper"
         ],
-        "when": "always"
+        "when": "varies"
       },
       {
         "name": "data-valid",
         "values": [],
-        "when": "when (!error && success)"
+        "when": "varies"
       }
     ],
     "cssVariables": [],
@@ -17809,7 +17847,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "name": "reduceMotion",
         "type": "boolean | \"auto\"",
         "required": false,
-        "default": "false",
+        "default": "\"auto\"",
         "description": "Controls motion preferences. 'auto' respects the user's OS prefers-reduced-motion setting."
       },
       {
@@ -18156,7 +18194,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-invalid",
         "values": [],
-        "when": "always"
+        "when": "when message"
       },
       {
         "name": "data-loading",
@@ -18180,13 +18218,15 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "data-state",
-        "values": [],
+        "values": [
+          "active"
+        ],
         "when": "varies"
       },
       {
         "name": "data-valid",
         "values": [],
-        "when": "when (!error && success)"
+        "when": "varies"
       }
     ],
     "cssVariables": [],
@@ -18999,7 +19039,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "name": "zIndex",
         "type": "number",
         "required": false,
-        "default": "9999",
+        "default": "11000",
         "description": "Z-index for the tooltip."
       },
       {

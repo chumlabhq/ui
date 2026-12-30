@@ -40,7 +40,13 @@ const CONTROLS: Array<{
   { component: "MultiSelectSearchableDropdown", fixture: "multi-value", selector: '[aria-label^="Remove"]', label: "MSSD chip remove" },
   { component: "MultiSelectDropdown", fixture: "multi-value", selector: '[aria-label="Clear all selections"]', label: "MSD clear-all", dismiss: true },
   { component: "MultiSelectSearchableDropdown", fixture: "multi-value", selector: '[aria-label="Clear all selections"]', label: "MSSD clear-all", dismiss: true },
-  { component: "Table", fixture: "selectable", selector: 'input[type="checkbox"][aria-label^="Select row"]', label: "Table row select" },
+  // Run H: the row's box is the library's Checkbox. Its native input is
+  // transparent and inset inside the box's 2px border (20x20 at size 24); the
+  // painted target is the 24px box, inside a <label> that takes the click
+  // across the cell. Measured on that box (measured: box 24x24, input 20x20,
+  // label 221x24 on Table/selectable at 1024px). Before, the native input was
+  // itself the painted 24px box.
+  { component: "Table", fixture: "selectable", selector: 'span:has(> input[type="checkbox"][aria-label^="Select row"])', label: "Table row select" },
   { component: "Table", fixture: "expandable", selector: '[aria-label$=" row"]', label: "Table row expand" },
   { component: "Table", fixture: "draggable", selector: "[data-drag-handle]", label: "Table drag handle" },
   { component: "Table", fixture: "grouped", selector: 'td[data-grouped="true"] button', label: "Table group toggle" },

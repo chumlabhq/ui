@@ -1,3 +1,4 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import type { Locator, Page } from "@playwright/test";
 import { test, expect } from "./_test";
 import { gotoFixture } from "./_nav";
@@ -85,21 +86,58 @@ const ROWS: Row[] = [
   ].map(([component, fixture]): Row => ({ component, fixture, property: "decorative svg hidden from the tree", read: noExposedSvg })),
 ];
 
-/** Fixed properties, counted from run E's findings (REPORT.md, phase 2): nine loading rows, four busy, and 19 others. */
+/**
+ * The counts, against sources that are not this list.
+ *
+ * - The success rows: one per field that renders the success status, read
+ *   from `src/components` (a component importing `SuccessStatus`, or
+ *   `FieldWrapper`, which renders its own copy of it, FieldWrapper.tsx:274). A field gaining the status without a
+ *   row fails here by name.
+ * - The rest: run E's findings (REPORT.md, phase 2): nine loading rows, four
+ *   busy, and 19 others, 32, plus run F's two chip rows.
+ */
+const RUN_E_ROWS = 32;
+const RUN_F_CHIP_ROWS = 2;
 const FLOOR = 49;
 
+const fieldsWithSuccessStatus = (): string[] => {
+  const dir = "src/components";
+  return readdirSync(dir)
+    .filter((name) => existsSync(`${dir}/${name}/${name}.tsx`))
+    .filter((name) => /\b(SuccessStatus|FieldWrapper)\b/.test(readFileSync(`${dir}/${name}/${name}.tsx`, "utf8")))
+    .sort();
+};
+
 test.describe("accessibility tree", () => {
-  test("every fixed property reads as fixed", async ({ page }) => {
-    test.slow();
-    const failed: string[] = [];
-    for (const row of ROWS) {
+  test("the rows cover their independent sources", async () => {
+    const fields = fieldsWithSuccessStatus();
+    const rows = Object.keys(SUCCESS_FIELDS).sort();
+    const others = ROWS.length - rows.length - RUN_F_CHIP_ROWS;
+    const ok = JSON.stringify(fields) === JSON.stringify(rows) && others === RUN_E_ROWS && ROWS.length >= FLOOR;
+    console.log(
+      `ARIA rows ${ROWS.length} (floor ${FLOOR}): success rows ${rows.length} vs ${fields.length} fields rendering the status in src/components; ` +
+        `others ${others} vs run E's ${RUN_E_ROWS}; chips ${RUN_F_CHIP_ROWS}: ${ok ? "covered" : "NOT covered"}`,
+    );
+    expect(rows, "the success rows against the fields that render SuccessStatus").toEqual(fields);
+    expect(others, "run E's 32 rows").toBe(RUN_E_ROWS);
+    expect(ROWS.length, "a property fell off the list").toBeGreaterThanOrEqual(FLOOR);
+  });
+
+  /**
+   * One test per row, each at the project's default timeout.
+   *
+   * This was one `test.slow()` test over every row, and on CI's macOS Firefox
+   * it ran 1.5-1.6 min against its 90 s, three times (run G, F1), with all of
+   * the time in page loads (775 ms a row on this Mac). A slow runner decided
+   * the verdict, and a red named no row. Now each row is its own test, and a
+   * wrong property fails under its own name.
+   */
+  for (const row of ROWS) {
+    test(`${row.component}/${row.fixture}: ${row.property}`, async ({ page }) => {
       await page.emulateMedia({ reducedMotion: "reduce" });
       await gotoFixture(page, row.component, row.fixture);
       await settle(page, `${row.component}/${row.fixture}`);
-      if (!(await row.read(page))) failed.push(`${row.component}/${row.fixture}: ${row.property}`);
-    }
-    console.log(`ARIA rows ${ROWS.length}, floor ${FLOOR}, failed ${failed.length}`);
-    expect(ROWS.length, "a property fell off the list").toBeGreaterThanOrEqual(FLOOR);
-    expect(failed).toEqual([]);
-  });
+      expect(await row.read(page), `${row.component}/${row.fixture}: ${row.property}`).toBe(true);
+    });
+  }
 });

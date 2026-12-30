@@ -82,6 +82,11 @@ Each is written or absent, never `"false"`.
 - `data-column-index` — the column's position, from 0
 - the pin button carries `data-state="active"` while its column is pinned; the filter button carries `data-active` while its column has a filter, and so does its icon
 
+**Row-selection checkbox** (`selectionMode="multiple"` with no `renderCheckboxIcon`): it is the library's `Checkbox` (see CHECKBOX.ai.md) and carries its attributes:
+- `data-checked`, `data-indeterminate` (the header box while some rows are selected), `data-disabled` — on the root and the box
+- `data-readonly`, `data-error`, `data-valid`, `data-loading`, `data-shape`, `data-reduce-motion` — Checkbox's own; Table sets none of them, so in a table they stay absent or at Checkbox's defaults
+- `data-invalid` / `data-valid` — on its message regions, only while one holds a message (a table row's box never has one)
+
 **Rows** (`role="row"`):
 - `data-selected` — a selected row; it takes the accent fill
 - `data-clickable` — when `onRowClick` is provided

@@ -9,6 +9,7 @@ import {
   forwardRef,
   Fragment,
   isValidElement,
+  type CSSProperties,
 } from "react";
 import { createPortal } from "react-dom";
 import { isBrowser, isRtl, readDirection, MIRROR_IN_RTL, TEXT_DIRECTION_FROM_CONTENT, type Direction } from "../../utils/isBrowser.js";
@@ -45,6 +46,7 @@ import {
   copyToClipboard,
 } from "./utils.js";
 import TableShimmer from "./TableShimmer.js";
+import Checkbox from "../Checkbox/Checkbox.js";
 import { focusAndReveal } from "../../utils/focusAndReveal.js";
 import type { FilterPanelProps } from "./FilterPanel.js";
 import {
@@ -536,8 +538,12 @@ function TableInner<TData>(
     }
 
     if (selectionMode === "multiple") {
-      // The default checkbox, every time. With a custom icon the same input is
-      // visually hidden inside a label beside the icon, which is presentational.
+      // The default is the library's Checkbox, so it paints the theme. It was a
+      // native <input type="checkbox">, which paints the OS accent: run G found
+      // Table/selectable's box in macOS's Graphite grey on one machine and blue
+      // on CI (G-D9a), the one native control in the library left unthemed.
+      // With a custom icon a native input is visually hidden inside a label
+      // beside the icon, which is presentational, so nothing native is painted.
       const selectBox = (
         checked: boolean,
         indeterminate: boolean,
@@ -547,11 +553,32 @@ function TableInner<TData>(
         iconClassName?: string,
       ) => {
         const renderIcon = hasCustomCheckboxIcon ? checkboxIconRef.current : undefined;
+        if (!renderIcon) {
+          return (
+            <Checkbox
+              // 24px, the native box's drawn size (w-6 h-6) and SC 2.5.8's floor.
+              size={24}
+              checked={checked}
+              indeterminate={indeterminate}
+              disabled={disabled}
+              onCheckedChange={(next) => onChange({ target: { checked: next } })}
+              aria-label={label}
+              unstyled={unstyled}
+              classes={checkboxClassName ? { control: checkboxClassName } : undefined}
+              // `checkboxColor` was the native box's accent-color; it is the
+              // theme's accent here, the token every filled box paints from.
+              style={
+                checkboxColor
+                  ? ({ "--cl-accent": checkboxColor, "--cl-border-input-focus": checkboxColor } as CSSProperties)
+                  : undefined
+              }
+            />
+          );
+        }
         const input = (
           <input
             type="checkbox"
-            className={renderIcon ? TABLE_CUSTOM_CHECKBOX_INPUT : `${TABLE_CHECKBOX_SIZE} ${checkboxClassName ?? ""}`}
-            style={!renderIcon && checkboxColor ? { accentColor: checkboxColor } : undefined}
+            className={TABLE_CUSTOM_CHECKBOX_INPUT}
             checked={checked}
             ref={(el) => {
               if (el) {
@@ -563,7 +590,6 @@ function TableInner<TData>(
             aria-label={label}
           />
         );
-        if (!renderIcon) return input;
         return (
           <label data-interactive className={cn(TABLE_CUSTOM_CHECKBOX, disabled && TABLE_CUSTOM_CHECKBOX_DISABLED)}>
             {input}
@@ -676,6 +702,7 @@ function TableInner<TData>(
     dragHandleClassName,
     hasCustomCheckboxIcon,
     checkboxColor,
+    unstyled,
     hasCustomDragHandleIcon,
     hasCustomExpandIcon,
     expandColumnPosition,

@@ -18,7 +18,7 @@ import {
 } from "./utils/constants.js";
 import { useTimePickerState } from "./useTimePicker.js";
 import { useControllableState } from "../../utils/useControllableState.js";
-import { FormValue, SuccessStatus } from "../../utils/FormValue.js";
+import { FormValue, SuccessStatus, ErrorAlert } from "../../utils/FormValue.js";
 import { useReducedMotion } from "../../utils/useReducedMotion.js";
 import { useAnchoredPosition } from "../../utils/useAnchoredPosition.js";
 import { ChevronDownIcon, CheckIcon as CheckIconDefault, ClearIcon as ClearIconDefault } from "./icons.js";
@@ -770,11 +770,7 @@ const TimePicker = forwardRef<HTMLInputElement, TimePickerProps>(
         </div>
 
         {loading && <span role="status" style={SR_ONLY_STYLE}>Loading</span>}
-        {error && errorMessage && (
-          <div id={errorId} role="alert" data-invalid className={mergedClasses.message}>
-            {errorMessage}
-          </div>
-        )}
+        <ErrorAlert id={errorId} className={mergedClasses.message} message={error && errorMessage} />
         <SuccessStatus id={successId} className={mergedClasses.message || undefined} message={success && !error && successMessage} />
       </div>
     );

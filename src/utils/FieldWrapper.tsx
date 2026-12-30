@@ -2,6 +2,7 @@ import { forwardRef, type CSSProperties, type MouseEvent, type ReactNode } from 
 import { FieldLabel } from "./FieldLabel.js";
 import { CircularLoader } from "../components/Loader/index.js";
 import { cn } from "./cn.js";
+import { ErrorAlert, SuccessStatus } from "./FormValue.js";
 
 export interface FieldWrapperProps {
   fieldId: string;
@@ -257,28 +258,19 @@ export const FieldWrapper = forwardRef<HTMLDivElement, FieldWrapperProps>(
             part, so validity has to be readable on the message element itself.
             The root carries data-valid too (above), but a consumer styling the
             merged part can only reach it from here. */}
-        {error && errorMessage && (
-          <div
-            id={errorId}
-            role="alert"
-            data-slot="error"
-            data-invalid
-            className={errorClassName}
-          >
-            {errorMessage}
-          </div>
-        )}
+        <ErrorAlert
+          id={errorId}
+          data-slot={error && errorMessage ? "error" : undefined}
+          className={errorClassName}
+          message={error && errorMessage}
+        />
 
-        <div
+        <SuccessStatus
           id={successId}
-          role="status"
           data-slot={shownSuccess ? "success" : undefined}
-          data-valid={shownSuccess ? true : undefined}
-          className={shownSuccess ? successClassName : undefined}
-          style={shownSuccess ? undefined : { position: "absolute", width: 0, height: 0 }}
-        >
-          {shownSuccess || null}
-        </div>
+          className={successClassName}
+          message={shownSuccess}
+        />
       </div>
     );
   },

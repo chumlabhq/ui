@@ -12,7 +12,7 @@ import { cn } from "../../utils/scopedCn.js";
 import { mergeSlot } from "../../utils/mergeSlot.js";
 import { mergeRefs } from "../../utils/mergeRefs.js";
 import { useControllableState } from "../../utils/useControllableState.js";
-import { FormValue, SuccessStatus } from "../../utils/FormValue.js";
+import { FormValue, SuccessStatus, ErrorAlert } from "../../utils/FormValue.js";
 
 import { motionSafeClasses } from "../../utils/classLayers.js";
 import { useReducedMotion } from "../../utils/useReducedMotion.js";
@@ -75,6 +75,13 @@ const OtpInput = forwardRef<HTMLInputElement, OtpInputProps>(
     const generatedId = useId();
     const inputId = id || generatedId;
     const errorId = `${inputId}-error`;
+    const successId = `${inputId}-success`;
+    const descriptionId = `${inputId}-description`;
+    // What a cell reads on focus: focus lands on the cells, never the group.
+    const cellDescribedBy =
+      [description ? descriptionId : null, error && errorMessage ? errorId : null, success && !error && successMessage ? successId : null]
+        .filter(Boolean)
+        .join(" ") || undefined;
 
     const [value, setValue, resetValue] = useControllableState({
       value: controlledValue,
@@ -293,7 +300,7 @@ const OtpInput = forwardRef<HTMLInputElement, OtpInputProps>(
             : `${digitsOnly ? "Digit" : "Character"} ${index + 1} of ${length}`,
           "aria-invalid": error || undefined,
           "aria-required": required || undefined,
-          "aria-describedby": error && errorMessage ? errorId : undefined,
+          "aria-describedby": cellDescribedBy,
           value: valueArray[index],
           onChange: (e: React.ChangeEvent<HTMLInputElement>) => handleChange(index, e.target.value),
           onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => handleKeyDown(index, e),
@@ -312,7 +319,7 @@ const OtpInput = forwardRef<HTMLInputElement, OtpInputProps>(
           "data-filled": valueArray[index] ? true : undefined,
         };
       },
-      [inputClassNames, inputId, inputType, inputPattern, digitsOnly, length, error, success, required, errorMessage, errorId, valueArray, handleChange, handleKeyDown, handleFocus, disabled, loading, mergedClasses, inputAriaLabel, allowPaste, mergedRef],
+      [inputClassNames, inputId, inputType, inputPattern, digitsOnly, length, error, success, required, cellDescribedBy, valueArray, handleChange, handleKeyDown, handleFocus, disabled, loading, mergedClasses, inputAriaLabel, allowPaste, mergedRef],
     );
 
     const renderSingleInput = (index: number) => {
@@ -362,7 +369,7 @@ const OtpInput = forwardRef<HTMLInputElement, OtpInputProps>(
           <OtpInputLabel label={label} required={required} htmlFor={inputId} className={mergedClasses.label || undefined} />
         )}
         {description && (
-          <div className={mergedClasses.description || undefined}>{description}</div>
+          <div id={descriptionId} className={mergedClasses.description || undefined}>{description}</div>
         )}
         <div
           className={cn(mergedClasses.control) || undefined}
@@ -386,10 +393,8 @@ const OtpInput = forwardRef<HTMLInputElement, OtpInputProps>(
           />
         )}
         {loading && <span role="status" style={SR_ONLY_STYLE}>Loading</span>}
-        {error && errorMessage && (
-          <div id={errorId} role="alert" data-invalid className={mergedClasses.message || undefined}>{errorMessage}</div>
-        )}
-        <SuccessStatus className={mergedClasses.message || undefined} message={success && !error && successMessage} />
+        <ErrorAlert id={errorId} className={mergedClasses.message || undefined} message={error && errorMessage} />
+        <SuccessStatus id={successId} className={mergedClasses.message || undefined} message={success && !error && successMessage} />
       </div>
     );
   },

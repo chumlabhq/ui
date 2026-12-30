@@ -84,8 +84,12 @@ interface Finding {
  *
  * The rules it applies are the ones a checker applies, and each exclusion is a
  * WCAG one rather than a convenience:
- *  - invisible elements paint nothing;
- *  - `aria-hidden` and inactive controls are exempt under 1.4.3;
+ *  - invisible elements paint nothing (display none, visibility hidden,
+ *    opacity 0, a zero-size or clipped-away box);
+ *  - inactive controls are exempt under 1.4.3. `aria-hidden` text is NOT:
+ *    1.4.3 is about what is painted, and run F's chip labels are painted and
+ *    aria-hidden (run H; `_contrast-measure.ts`). The 1.4.11 sweep below still
+ *    skips aria-hidden graphics, which there mark decorative ones;
  *  - a background image or gradient has no single colour to measure, so it is
  *    reported as unmeasurable rather than guessed at.
  */

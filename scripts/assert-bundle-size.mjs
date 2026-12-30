@@ -1751,6 +1751,28 @@ const LIBRARY_TOTAL_HISTORY = [
       "Dropdown +14 B, SearchableDropdown +12 B, the rest under 10 B. API descriptions only " +
       "in src/components and src/utils.",
   },
+  {
+    kb: 164.85,
+    commit: "uncommitted (run H, on 20c52da1)",
+    date: "2026-12-30",
+    attribution: "attributed",
+    reason:
+      "INCREASE, +0.16 KB (164.69 -> 164.85), on a build of 20c52da1's working tree against a build of a " +
+      "git archive of 20c52da1, 82 files either way, no chunk added, no chunk up 0.10 KB or more. Two import " +
+      "edges added: shared/Table -> shared/Checkbox and shared/FieldWrapper -> shared/FormValue. Per file, " +
+      "gzip -9 (runs/bundle-filediff.log in the run H report): Table +98 B, its default row-selection box is " +
+      "the library's Checkbox, passed Table's `unstyled` instead of a native input that painted the OS accent (item 1b; Table's closure " +
+      "+4.15 KB because it now loads Checkbox's chunk, Checkbox's exclusive 3.06 -> 0.19 because that chunk " +
+      "is now shared). OtpInput +55 B: a description id on the description, and a success status with an id, " +
+      "both in the cells' aria-describedby (S6). FormValue +21 B, FieldWrapper -32 B: one ErrorAlert and one " +
+      "SuccessStatus, each a live region present and empty before its message, used by every field instead " +
+      "of an alert mounted with the error (S6). SearchableDropdown +8 B, Dropdown +5 B, RadioButton +5 B, " +
+      "MultiSelectDropdown +3 B, Checkbox +3 B, Switch +1 B: a success id in aria-describedby (S6). " +
+      "TimePicker -12 B, CascadingDropdown -5 B, DatePicker -5 B, InternationalPhoneInput -2 B, Slider -2 B: " +
+      "their inline error markup replaced by ErrorAlert. Button +4 B: `as` destructured out of the props " +
+      "spread onto the element (S5 found `as=\"button\"` rendered as an attribute). The rest, -3 to +3 B on " +
+      "16 files, is chunk names in import strings. Table's declared breach moved with it (below).",
+  },
 ];
 
 const LIBRARY_TOTAL_KB = LIBRARY_TOTAL_HISTORY.at(-1).kb;
@@ -1804,8 +1826,9 @@ const DECLARED_BREACHES = new Map([
   [
     "Table",
     {
-      kb: 16.57,
-      why: "2026-11-05, run F: 16.43 -> 16.57 (own chunk +134 B on a build of cdf15a66): selectionMode single selects, Enter acts on the row, hover and header state report once, order and grouping fire with no state yet, an unchanged edit stays quiet. Without Enter -31 B. " +
+      kb: 16.66,
+      why: "2026-12-30, run H: 16.57 -> 16.66 (own chunk +98 B, gzip -9, on a build of 20c52da1's working tree): the default row-selection box is the library's Checkbox, which paints the theme, not a native input painting the OS accent; Table's `unstyled` reaches it. Its chunk is imported, not inlined, so Table's exclusive gains only the call site. " +
+        "2026-11-05, run F: 16.43 -> 16.57 (own chunk +134 B on a build of cdf15a66): selectionMode single selects, Enter acts on the row, hover and header state report once, order and grouping fire with no state yet, an unchanged edit stays quiet. Without Enter -31 B. " +
         "2026-11-04, run E, keyboard and semantics: 16.37 -> 16.43 (exclusive 16,760 -> 16,827 B " +
         "gzipped, +67 B; own chunk +70 B, on a build of 36013216): a row carries aria-selected only " +
         "with selection, the expand toggle reports aria-expanded, the expand and drag columns' headers " +

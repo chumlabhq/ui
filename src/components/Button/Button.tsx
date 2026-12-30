@@ -69,11 +69,11 @@ const Button = forwardRef<HTMLElement, ButtonProps>((props, ref) => {
     reduceMotion = "auto",
     tooltip,
     tooltipProps,
+    as: asProp,
     ...rest
   } = props;
 
-  const as =
-    "asChild" in props && props.asChild ? undefined : (props.as ?? "button");
+  const as = "asChild" in props && props.asChild ? undefined : (asProp ?? "button");
   const disabled = "disabled" in rest ? (rest.disabled ?? false) : false;
   const isDisabled = disabled || loading;
 

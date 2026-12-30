@@ -15,7 +15,7 @@ import {
 } from "./utils/constants.js";
 import { isBrowser, isRtl, INLINE_SIGN, inlineSigned } from "../../utils/isBrowser.js";
 import { useControllableState } from "../../utils/useControllableState.js";
-import { FormValue, SuccessStatus } from "../../utils/FormValue.js";
+import { FormValue, SuccessStatus, ErrorAlert } from "../../utils/FormValue.js";
 import { setRef } from "../../utils/mergeRefs.js";
 import { useIsomorphicLayoutEffect } from "../../utils/useIsomorphicLayoutEffect.js";
 import { cn } from "../../utils/scopedCn.js";
@@ -263,6 +263,7 @@ const Slider = forwardRef<HTMLDivElement, SliderProps>(
     const labelId = `${sliderId}-label`;
     const descriptionId = `${sliderId}-description`;
     const errorId = `${sliderId}-error`;
+    const successId = `${sliderId}-success`;
 
     const firstThumbRef = useRef<HTMLDivElement>(null);
     const mergedThumbRef = useCallback(
@@ -553,6 +554,7 @@ const Slider = forwardRef<HTMLDivElement, SliderProps>(
         ariaDescribedByProp,
         description ? descriptionId : null,
         error && errorMessage ? errorId : null,
+        success && !error && successMessage ? successId : null,
       ]
         .filter(Boolean)
         .join(" ") || undefined;
@@ -793,13 +795,9 @@ const Slider = forwardRef<HTMLDivElement, SliderProps>(
         )}
 
         {loading && <span role="status" style={SR_ONLY_STYLE}>Loading</span>}
-        {error && errorMessage && (
-          <div id={errorId} role="alert" data-invalid className={mc.message || undefined}>
-            {errorMessage}
-          </div>
-        )}
+        <ErrorAlert id={errorId} className={mc.message || undefined} message={error && errorMessage} />
 
-        <SuccessStatus className={mc.message || undefined} message={success && !error && successMessage} />
+        <SuccessStatus id={successId} className={mc.message || undefined} message={success && !error && successMessage} />
       </div>
     );
   },

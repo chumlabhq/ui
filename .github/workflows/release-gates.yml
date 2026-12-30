@@ -54,7 +54,7 @@ jobs:
     name: e2e chromium (${{ matrix.shard }}/4)
     needs: [e2e-mobile-safari, e2e-a11y-full]
     if: ${{ !cancelled() }}
-    # 72.8 min on one worker (2026-10-31), 2 workers here, the same four weighted shards as ci.yml. Run G, from run 42048760472's firefox logs: 3/4 took 44.0 of its 45 min at equal counts; weighted, the slowest firefox shard models at 30.0 min.
+    # 72.8 min on one worker (2026-10-31), 2 workers here, the same four weighted shards as ci.yml. Run G, from run 42048760472's firefox logs: 3/4 took 44.0 of its 45 min at equal counts; weighted (run G 10:12:6:12), the slowest firefox shard modelled at 30.0 min; run H re-weighted to 172:730:176:248 after splitting aria and icon-bounds into per-row tests: 36.2 min on release-gates 52718648823's firefox durations, 35.7 on run F's (see ci.yml).
     runs-on: macos-26
     timeout-minutes: 45
     strategy:
@@ -79,7 +79,7 @@ jobs:
         env:
           E2E_RECONCILE_JSON: reconcile.json
           # Shard sizes by measured duration, not equal counts: see ci.yml's e2e job.
-          PWTEST_SHARD_WEIGHTS: "10:12:6:12"
+          PWTEST_SHARD_WEIGHTS: "172:730:176:248"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -124,7 +124,7 @@ jobs:
         env:
           E2E_RECONCILE_JSON: reconcile.json
           # Shard sizes by measured duration, not equal counts: see ci.yml's e2e job.
-          PWTEST_SHARD_WEIGHTS: "10:12:6:12"
+          PWTEST_SHARD_WEIGHTS: "172:730:176:248"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -167,7 +167,7 @@ jobs:
         env:
           E2E_RECONCILE_JSON: reconcile.json
           # Shard sizes by measured duration, not equal counts: see ci.yml's e2e job.
-          PWTEST_SHARD_WEIGHTS: "10:12:6:12"
+          PWTEST_SHARD_WEIGHTS: "172:730:176:248"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -212,7 +212,7 @@ jobs:
         env:
           E2E_RECONCILE_JSON: reconcile.json
           # Shard sizes by measured duration, not equal counts: see ci.yml's e2e job.
-          PWTEST_SHARD_WEIGHTS: "10:12:6:12"
+          PWTEST_SHARD_WEIGHTS: "172:730:176:248"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -257,7 +257,7 @@ jobs:
         env:
           E2E_RECONCILE_JSON: reconcile.json
           # Shard sizes by measured duration, not equal counts: see ci.yml's e2e job.
-          PWTEST_SHARD_WEIGHTS: "10:12:6:12"
+          PWTEST_SHARD_WEIGHTS: "172:730:176:248"
       - uses: actions/upload-artifact@v7
         if: always()
         with:

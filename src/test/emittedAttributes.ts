@@ -378,3 +378,31 @@ export function documentedAttributes(
 /** Everything one component, and anything it renders, emits. */
 export const emittedBy = (name: string, read: Read = (file) => readFileSync(file, "utf8")) =>
   emitted(graph(join(resolve(process.cwd(), "src/components", name), "index.ts"), read), read);
+
+/**
+ * Attributes that name a part, not a state. `data-slot` says which element a
+ * node is (ADR 002 Amendment B), whatever state the component is in.
+ */
+const NOT_STATES = new Set(["data-slot"]);
+
+/**
+ * The states `ai/component-index.json` lists for a component, read from source:
+ * every `data-*` attribute its render graph emits, without the `data-` prefix,
+ * with the values where the source fixes them (`state=checked|indeterminate|unchecked`).
+ * A flag that is present or absent (`flag || undefined`, a bare attribute) is
+ * its name alone. Sorted, so the index diff is the change and nothing else.
+ *
+ * The index listed `["idle"]` for all thirty from the day it was written:
+ * nothing generated the field and nothing compared it with anything.
+ * `scripts/build-component-index.mjs` writes it from here, and
+ * `component-index.contract` fails when the two disagree.
+ */
+export const statesOf = (name: string, read: Read = (file) => readFileSync(file, "utf8")): string[] =>
+  [...emittedBy(name, read).entries()]
+    .filter(([attr]) => !NOT_STATES.has(attr))
+    .map(([attr, values]) => {
+      const state = attr.replace(/^data-/, "");
+      const named = values ? [...values].filter((v) => v !== "true" && v !== "").sort() : [];
+      return named.length > 0 ? `${state}=${named.join("|")}` : state;
+    })
+    .sort();

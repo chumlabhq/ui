@@ -545,9 +545,43 @@ function dataAttributesOf(name, schema) {
     }
   }
   const found = new Map();
-  for (const file of walkSource(join(SRC, name))) {
-    if (!/\.tsx$/.test(file)) continue;
-    const sf = parse(file);
+  /**
+   * The shared parts a component renders from `src/utils` (`<ErrorAlert>`,
+   * `<SuccessStatus>` from FormValue.tsx): the attributes those put on the
+   * page are the component's too. Read from each one's own declaration, so a
+   * util file's other exports add nothing. The walk read the component's
+   * folder alone, which left every field's `data-valid` out of this table,
+   * and would have dropped `data-invalid` when run H moved the error region
+   * into FormValue.
+   */
+  const utilParts = [];
+  const scanned = new Set();
+  const queueUtilParts = (sf) => {
+    const imported = new Map();
+    for (const st of sf.statements) {
+      if (!ts.isImportDeclaration(st) || !ts.isStringLiteral(st.moduleSpecifier)) continue;
+      const spec = st.moduleSpecifier.text;
+      if (!/\/utils\//.test(spec)) continue;
+      const bindings = st.importClause?.namedBindings;
+      if (!bindings || !ts.isNamedImports(bindings)) continue;
+      const file = resolve(dirname(sf.fileName), spec.replace(/\.js$/, "")) + ".tsx";
+      if (!existsSync(file)) continue;
+      for (const el of bindings.elements) imported.set(el.name.text, { file, exported: el.propertyName?.text ?? el.name.text });
+    }
+    const v = (node) => {
+      if ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && ts.isIdentifier(node.tagName)) {
+        const hit = imported.get(node.tagName.text);
+        const key = hit && `${hit.file}#${hit.exported}`;
+        if (hit && !scanned.has(key)) {
+          scanned.add(key);
+          utilParts.push(hit);
+        }
+      }
+      ts.forEachChild(node, v);
+    };
+    v(sf);
+  };
+  const scan = (sf, root) => {
     const visit = (node) => {
       /**
        * A `data-` key written as a quoted property in an object literal that is
@@ -596,7 +630,13 @@ function dataAttributesOf(name, schema) {
             const whenFalse = expr.whenFalse.getText(sf);
             const literals = [whenTrue, whenFalse].filter((t) => /^["'].*["']$/.test(t));
             if (literals.length === 2) values = literals.map((t) => t.slice(1, -1));
-            else if (whenFalse === "undefined") when = `when ${expr.condition.getText(sf)}`;
+            else if (whenFalse === "undefined") {
+              when = `when ${expr.condition.getText(sf)}`;
+              // `cond ? "error" : undefined`: one value, present while cond
+              // holds. InternationalPhoneInput's error slot is written so
+              // since run H, and the slot table lost "error" without this.
+              if (literals.length === 1) values = [literals[0].slice(1, -1)];
+            }
           } else if (
             ts.isBinaryExpression(expr) &&
             expr.operatorToken.kind === ts.SyntaxKind.BarBarToken &&
@@ -620,7 +660,23 @@ function dataAttributesOf(name, schema) {
       }
       ts.forEachChild(node, visit);
     };
-    visit(sf);
+    visit(root);
+  };
+  for (const file of walkSource(join(SRC, name))) {
+    if (!/\.tsx$/.test(file)) continue;
+    const sf = parse(file);
+    scan(sf, sf);
+    queueUtilParts(sf);
+  }
+  for (let i = 0; i < utilParts.length; i += 1) {
+    const { file, exported } = utilParts[i];
+    const sf = parse(file);
+    const decl = sf.statements.find(
+      (st) =>
+        (ts.isFunctionDeclaration(st) && st.name?.text === exported) ||
+        (ts.isVariableStatement(st) && st.declarationList.declarations.some((d) => ts.isIdentifier(d.name) && d.name.text === exported)),
+    );
+    if (decl) scan(sf, decl);
   }
   return [...found.values()].sort((a, b) => a.name.localeCompare(b.name));
 }

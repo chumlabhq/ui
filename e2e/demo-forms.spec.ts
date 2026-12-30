@@ -152,7 +152,13 @@ const PAGES: Page_[] = [
   },
   {
     route: "radio-button", section: "In a form", focus: "input[type=radio] >> nth=0",
-    fill: async (form) => form.getByText("Pro", { exact: true }).click(),
+    // By keyboard, from the radio the refused submit focused. Firefox shows its
+    // validation bubble under that radio, and in this vertical group the bubble
+    // covers "Pro": the click lands on browser chrome and never reaches the page
+    // (release-gates 52718648823, firefox 1/4, three attempts; reproduced with a
+    // plain vertical native form and no library code, run H). Chromium and
+    // WebKit place no such bubble over it. ArrowDown checks the next radio, Pro.
+    fill: async (form) => form.locator("input[type=radio]").first().press("ArrowDown"),
     submits: [/^plan=pro$/],
     defaultShown: async (form) => {
       await expect(form.locator("input[type=radio]").first()).toBeAttached();

@@ -16,7 +16,7 @@ import {
   UNSTYLED_MULTISELECTDROPDOWN_CLASSES,
 } from "./utils/constants.js";
 import { SR_ONLY_STYLE } from "../../utils/srOnlyStyle.js";
-import { FormValue, SuccessStatus } from "../../utils/FormValue.js";
+import { FormValue, SuccessStatus, ErrorAlert } from "../../utils/FormValue.js";
 import { mergeRefs, setRef } from "../../utils/mergeRefs.js";
 
 import { motionSafeClasses } from "../../utils/classLayers.js";
@@ -231,6 +231,7 @@ const MultiSelectDropdown = forwardRef<
 
   useAccessibleNameWarning("MultiSelectDropdown", { label, "aria-label": ariaLabel, "aria-labelledby": ariaLabelledBy });
     const errorId = `${dropdownId}-error`;
+    const successId = `${dropdownId}-success`;
     const descriptionId = `${dropdownId}-description`;
 
     const triggerRef = useRef<HTMLButtonElement>(null);
@@ -432,7 +433,7 @@ const MultiSelectDropdown = forwardRef<
       "aria-activedescendant": activeDescendantId,
       ...comboboxNameProps({ valueId, labelId, hasLabel: !!label, ariaLabel, ariaLabelledBy, hasValueElement: !renderTrigger }),
       "aria-invalid": (error || undefined) as boolean | undefined,
-      "aria-describedby": [ariaDescribedBy, description && descriptionId, error && errorMessage ? errorId : undefined].filter(Boolean).join(" ") || undefined,
+      "aria-describedby": [ariaDescribedBy, description && descriptionId, error && errorMessage ? errorId : undefined, success && !error && successMessage ? successId : undefined].filter(Boolean).join(" ") || undefined,
       "aria-required": (required || undefined) as boolean | undefined,
       disabled,
       onClick: handleToggle,
@@ -638,18 +639,9 @@ const MultiSelectDropdown = forwardRef<
           {statusMessage}
         </div>
 
-        {error && errorMessage && (
-          <div
-            id={errorId}
-            role="alert"
-            data-invalid
-            className={mergedClasses.message || undefined}
-          >
-            {errorMessage}
-          </div>
-        )}
+        <ErrorAlert id={errorId} className={mergedClasses.message || undefined} message={error && errorMessage} />
 
-        <SuccessStatus className={mergedClasses.message || undefined} message={success && !error && successMessage} />
+        <SuccessStatus id={successId} className={mergedClasses.message || undefined} message={success && !error && successMessage} />
       </div>
     );
   },

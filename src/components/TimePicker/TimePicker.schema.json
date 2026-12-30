@@ -316,7 +316,7 @@
         }
       ],
       "description": "Controls motion preferences. 'auto' respects the user's OS prefers-reduced-motion setting.",
-      "default": false
+      "default": "auto"
     },
     "onCancel": {
       "type": "object",

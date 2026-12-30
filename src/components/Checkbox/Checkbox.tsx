@@ -11,7 +11,7 @@ import {
 } from "./utils/constants.js";
 import { CheckIcon as CheckIconDefault, IndeterminateIcon } from "./utils/icons.js";
 import { useControllableState } from "../../utils/useControllableState.js";
-import { useFormReset, SuccessStatus } from "../../utils/FormValue.js";
+import { useFormReset, SuccessStatus, ErrorAlert } from "../../utils/FormValue.js";
 import { cn } from "../../utils/scopedCn.js";
 import { mergeSlot } from "../../utils/mergeSlot.js";
 import { useAccessibleNameWarning } from "../../utils/useAccessibleNameWarning.js";
@@ -89,6 +89,7 @@ const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
       title: (rest as Record<string, unknown>).title,
     });
     const errorId = `${checkboxId}-error`;
+    const successId = `${checkboxId}-success`;
     const descriptionId = `${checkboxId}-description`;
 
     const internalRef = useRef<HTMLInputElement>(null);
@@ -176,6 +177,7 @@ const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
       ariaDescribedBy,
       description ? descriptionId : null,
       error && errorMessage ? errorId : null,
+      success && !error && successMessage ? successId : null,
     ]
       .filter(Boolean)
       .join(" ");
@@ -262,13 +264,9 @@ const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
         </label>
 
         {loading && <span role="status" style={SR_ONLY_STYLE}>Loading</span>}
-        {error && errorMessage && (
-          <div id={errorId} role="alert" data-invalid className={mergedClasses.message || undefined}>
-            {errorMessage}
-          </div>
-        )}
+        <ErrorAlert id={errorId} className={mergedClasses.message || undefined} message={error && errorMessage} />
 
-        <SuccessStatus className={mergedClasses.message || undefined} message={success && !error && successMessage} />
+        <SuccessStatus id={successId} className={mergedClasses.message || undefined} message={success && !error && successMessage} />
       </div>
     );
   },

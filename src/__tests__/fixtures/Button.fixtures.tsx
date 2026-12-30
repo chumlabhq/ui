@@ -8,6 +8,11 @@ import { SlotFillGlyph } from "./_icons.js";
 const fixtures: Fixtures<typeof Button> = [
   { name: "default", props: {}, children: "Save" },
   { name: "loading", props: { loading: true }, children: "Save" },
+  // The loader at the other two sizes. Its size follows the button's (12 / 16
+  // / 20, BUTTON_LOADER_SIZE), and the schema documented one number, 16, which
+  // no fixture could contradict while every loading fixture was md (W1, S5).
+  { name: "loading-sm", props: { loading: true, size: "sm" as const }, children: "Save" },
+  { name: "loading-lg", props: { loading: true, size: "lg" as const }, children: "Save" },
   {
     // Loading ON a filled button, which is the only place the loader's colour
     // can collide: the library paints no background, so `loading` above sits on

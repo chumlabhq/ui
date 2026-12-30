@@ -94,14 +94,39 @@ export const PAINT_HELPERS = `  /**
  * compositing, the floors, or which elements count.
  */
 const measureSource = (roots: string) => `(() => {
-${PAINT_HELPERS}  const hidden = (el) => {
-    if (el.closest("[aria-hidden='true']")) return true;
+${PAINT_HELPERS}  /**
+   * Whether the text is not painted, or is exempt (inactive controls).
+   *
+   * Contrast is about what a sighted reader sees, so the test is paint, never
+   * the accessibility tree. This skipped \`[aria-hidden='true']\` until run H,
+   * and run F's chip labels went unmeasured: they are painted on every
+   * selected chip and aria-hidden only because the trigger's name repeats them.
+   * Painted text is measured whatever its aria-hidden; text nobody can see is
+   * not: display none, visibility hidden, opacity 0, a zero-size box, or a box
+   * clipped away (the sr-only shape: clip rect(0 0 0 0), clip-path inset(50%),
+   * or an overflow-hidden ancestor of 1 px or less).
+   */
+  const clippedAway = (style) => {
+    const clip = style.clip;
+    if (clip && clip !== "auto" && /rect\\(\\s*0(px)?[\\s,]+0(px)?[\\s,]+0(px)?[\\s,]+0(px)?\\s*\\)/.test(clip)) return true;
+    const path = style.clipPath;
+    if (path && /inset\\(\\s*(50|100)%/.test(path)) return true;
+    return false;
+  };
+  const hidden = (el) => {
     if (el.closest("[disabled],[aria-disabled='true']")) return true;
     if (!el.getClientRects().length) return true;
+    const own = el.getBoundingClientRect();
+    if (own.width === 0 || own.height === 0) return true;
     for (let node = el; node; node = node.parentElement) {
       const style = getComputedStyle(node);
       if (style.visibility === "hidden" || style.display === "none") return true;
       if (parseFloat(style.opacity) === 0) return true;
+      if (clippedAway(style)) return true;
+      if (style.overflow !== "visible" || style.overflowX !== "visible" || style.overflowY !== "visible") {
+        const box = node.getBoundingClientRect();
+        if (box.width <= 1 || box.height <= 1) return true;
+      }
     }
     return false;
   };

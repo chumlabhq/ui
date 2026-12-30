@@ -20,7 +20,7 @@ import {
   UNSTYLED_RADIO_GROUP_CLASSES,
 } from "./utils/constants.js";
 import { useControllableState } from "../../utils/useControllableState.js";
-import { useFormReset, SuccessStatus } from "../../utils/FormValue.js";
+import { useFormReset, SuccessStatus, ErrorAlert } from "../../utils/FormValue.js";
 import { mergeRefs } from "../../utils/mergeRefs.js";
 import { cn } from "../../utils/scopedCn.js";
 import { mergeSlot } from "../../utils/mergeSlot.js";
@@ -114,6 +114,7 @@ const RadioGroup = forwardRef<HTMLDivElement, RadioGroupProps>(
     });
     const descriptionId = `${groupId}-description`;
     const errorId = `${groupId}-error`;
+    const successId = `${groupId}-success`;
 
     const [selectedValue, setSelectedValue, resetSelected] = useControllableState({
       value: controlledValue,
@@ -165,6 +166,7 @@ const RadioGroup = forwardRef<HTMLDivElement, RadioGroupProps>(
       ariaDescribedBy,
       description ? descriptionId : null,
       error && errorMessage ? errorId : null,
+      success && !error && successMessage ? successId : null,
     ]
       .filter(Boolean)
       .join(" ");
@@ -231,13 +233,9 @@ const RadioGroup = forwardRef<HTMLDivElement, RadioGroupProps>(
             {loading && <CircularLoader size={16} thickness={2} reduceMotion={reduceMotion} unstyled={unstyled} />}
           </div>
 
-          {error && errorMessage && (
-            <div id={errorId} role="alert" data-invalid className={mergedClasses.message || undefined}>
-              {errorMessage}
-            </div>
-          )}
+          <ErrorAlert id={errorId} className={mergedClasses.message || undefined} message={error && errorMessage} />
 
-          <SuccessStatus className={mergedClasses.message || undefined} message={success && !error && successMessage} />
+          <SuccessStatus id={successId} className={mergedClasses.message || undefined} message={success && !error && successMessage} />
         </div>
       </RadioGroupContext.Provider>
     );

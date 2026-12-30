@@ -122,7 +122,11 @@ test("focus is never entirely obscured by a clipping ancestor", async ({ page })
  * than only described above.
  */
 test("the check notices an obscured focus, and clears a scrollable one", async ({ page }) => {
-  await page.goto("/__fixtures", { waitUntil: "domcontentloaded" });
+  // The index finished, not just parsed: measured straight after
+  // `domcontentloaded` the page was still enumerating fixtures, and this test
+  // failed its first attempt on CI WebKit and Mobile Safari (release-gates
+  // 52718648823, shard 1 of each) and passed its retry.
+  await gotoFixtureIndex(page);
 
   const result = await page.evaluate(async () => {
     const measure = async (overflow: string) => {
@@ -141,11 +145,22 @@ test("the check notices an obscured focus, and clears a scrollable one", async (
       document.body.appendChild(host);
       const last = strip.lastElementChild as HTMLElement;
       last.focus();
-      // After one frame: WebKit performs the focus scroll at its next rendering
-      // update rather than inside `focus()`, and nothing here animates after
-      // it. `_clip.ts` waits for every scroll container to hold still, which is
-      // planted below.
-      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      // The sweep's rule (`settled` in `_clip.ts`): sampled from the first
+      // frame on, until the strip holds the same scrollLeft across two
+      // consecutive frames, capped at a second. This read one frame and
+      // assumed WebKit's focus scroll was done by then; on a loaded CI runner
+      // it was not (release-gates 52718648823, webkit 1/4, passed on retry),
+      // so the self-check measured under a weaker rule than the gate it proves.
+      const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      const start = performance.now();
+      await frame();
+      let previous = strip.scrollLeft;
+      for (;;) {
+        await frame();
+        if (strip.scrollLeft === previous) break;
+        if (performance.now() - start > 1000) throw new Error(`the strip was still scrolling 1000ms after focus (${overflow})`);
+        previous = strip.scrollLeft;
+      }
       const a = last.getBoundingClientRect();
       const c = strip.getBoundingClientRect();
       const visible =
@@ -166,6 +181,56 @@ test("the check notices an obscured focus, and clears a scrollable one", async (
   // so a frame after `focus()`, which a synchronous read took for "never".
   expect(result.hidden.visible, "overflow:hidden should scroll the focused control into view").toBe(true);
   expect(result.hidden.scrolled).toBeGreaterThan(0);
+});
+
+/**
+ * `Toast/callbacks` after its Show button is pressed.
+ *
+ * At rest the fixture renders a button and no toast (`showsToastAtRest` in
+ * `_clipped-fixtures.ts`), so the sweep above has no close button to focus in
+ * it. The toast `callbacks.spec` spies on exists only after the press, and its
+ * close button sits inside the root's overflow-hidden like every other toast's,
+ * so that state is read here, through the same `focusFindings`.
+ *
+ * The plant is a real unreachable close button: the root made `overflow: clip`
+ * (which, unlike hidden, cannot scroll on focus) and the button pushed past its
+ * inline end. Exported for its self-check below, which runs it planted.
+ */
+const PRESSED_TOAST_PLANT =
+  "[data-toast-close-plant] { overflow: clip !important } " +
+  "[data-toast-close-plant] button[aria-label] { position: relative; inset-inline-start: 2000px }";
+
+async function pressedToastFindings(page: import("@playwright/test").Page, plant: boolean) {
+  await gotoFixture(page, "Toast", "callbacks");
+  await page.locator("[data-show-toast]").click();
+  const close = page.getByRole("button", { name: "Close notification" });
+  await expect(close, "pressing Show rendered no toast with a close button").toBeVisible();
+  if (plant) {
+    await close.evaluate((button, css) => {
+      const style = document.createElement("style");
+      style.textContent = css;
+      document.head.appendChild(style);
+      // The nearest clipping ancestor, which is the toast's root.
+      let n = button.parentElement;
+      while (n && !/hidden|clip|auto|scroll/.test(getComputedStyle(n).overflowX + getComputedStyle(n).overflowY)) n = n.parentElement;
+      n?.setAttribute("data-toast-close-plant", "");
+    }, PRESSED_TOAST_PLANT);
+  }
+  return focusFindings(page);
+}
+
+test("Toast/callbacks: the close button is reachable after Show is pressed", async ({ page }) => {
+  const r = await pressedToastFindings(page, false);
+  console.log(`FOCUS_OBSCURED Toast/callbacks pressed: focused ${r.n}, obscured ${r.bad.length}`);
+  expect(r.n, "the pressed toast's close button sits in its root's overflow-hidden, and nothing was focused").toBeGreaterThan(0);
+  expect(r.bad, "the pressed toast's close button is outside its clipping root after taking focus").toEqual([]);
+});
+
+test("the pressed-toast check fails on a planted unreachable close button", async ({ page }) => {
+  const r = await pressedToastFindings(page, true);
+  console.log(`FOCUS_OBSCURED Toast/callbacks planted: focused ${r.n}, obscured ${r.bad.length}`);
+  expect(r.n).toBeGreaterThan(0);
+  expect(r.bad.length, "a close button pushed outside an overflow:clip root went unnoticed").toBeGreaterThan(0);
 });
 
 /**
