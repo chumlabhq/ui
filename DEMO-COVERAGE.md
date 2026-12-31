@@ -13,7 +13,7 @@ recorded there because they belong next to the code that implements them.
 | Components audited | 59 |
 | Library-authored props across the public surface | 1254 |
 | With no demo | 263 (21%) |
-| With no fixture | 664 (53%) |
+| With no fixture | 663 (53%) |
 | Phantom claims (documented, absent from the type) | 0 |
 | Demonstrated but undocumented | 0 |
 | Tier-A demonstrated canonically (once, for the library) | 54 |
@@ -136,7 +136,7 @@ listed here with no demo anywhere fails the generator.
 | Stepper | 32 | 2 | 7 | 1 | 17 | 0 | `reduceMotion`, `unstyled` | `indicatorSize` |
 | Switch | 28 | 277 | 5 | 2 | 11 | 0 | `reduceMotion` | `loader`, `loaderSize` |
 | TabPanel | 26 | 2 | 6 | 0 | 15 | 0 | `reduceMotion`, `unstyled` | — |
-| Table | 103 | 0 | 14 | 6 | 65 | 0 | `unstyled` | `showHeader`, `pinnableColumns`, `onCursorPositionChange`, `onHeaderHoverChange`, `minHeight`, `onGroupByChange` |
+| Table | 103 | 0 | 14 | 6 | 64 | 0 | `unstyled` | `showHeader`, `pinnableColumns`, `onCursorPositionChange`, `onHeaderHoverChange`, `minHeight`, `onGroupByChange` |
 | TextArea | 25 | 293 | 1 | 0 | 6 | 0 | `unstyled` | — |
 | TextAreaLabel | 2 | 280 | 0 | 0 | 2 | 0 | — | — |
 | TimePicker | 45 | 276 | 1 | 0 | 24 | 0 | `portalContainer` | — |

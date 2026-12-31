@@ -197,58 +197,69 @@ test("everything clickable declares a cursor", async ({ page, browserName }) => 
 
   const actFailures: string[] = [];
 
-  for (const path of paths) {
-    await page.goto(path, { waitUntil: "domcontentloaded" });
-    /**
-     * Swept once the page has finished becoming the fixture, not when its
-     * element attaches.
-     *
-     * This read the page the moment `[data-fixture]` attached, with that wait's
-     * timeout swallowed, and the population read 1517, 1515, 1512 and 1502 for
-     * one source tree — a number that moved with how fast Vite answered.
-     * Waiting on the act fixed `Dropdown/async-load-resolved` (2 warm, 0 cold)
-     * and not `TimePicker/open-clock` (6 warm, 1 cold), which has no act and so
-     * reports a terminal act status at mount. `data-fixture-still` is the
-     * harness's own holds-still answer, published after the act for every
-     * fixture. 30s: the accessibility-full audit's 20s for the act, plus the
-     * harness's 1.5s quiet cap and 3s holds-still deadline, with margin.
-     */
-    await awaitFixture(page, path);
-    const settled = await page
-      .waitForFunction(
-        () => {
-          const main = document.querySelector("main[data-fixture-act]");
-          const act = main?.getAttribute("data-fixture-act");
-          const still = main?.getAttribute("data-fixture-still");
-          return act && act !== "pending" && still && still !== "pending" ? `${act}|${still}` : null;
-        },
-        undefined,
-        { timeout: 30000 },
-      )
-      .then((handle) => handle.jsonValue() as Promise<string>)
-      .catch(() => "never settled|never settled");
-    const [actStatus, stillStatus] = settled.split("|");
-    const fixtureName = path.replace("/__fixtures/", "");
-    if (actStatus.startsWith("error") || actStatus === "never settled") {
-      actFailures.push(`${fixtureName}: act ${actStatus}`);
+  // Playwright prints a failure's message only in its end-of-run summary, which a
+  // job killed at its time limit never reaches: WebKit 3/4 of release-gates
+  // 52828800882 failed here after 6.8 min and the log never said where. This
+  // line says it as it happens; the error is rethrown untouched.
+  let at = "";
+  try {
+    for (const path of paths) {
+      at = path;
+      await page.goto(path, { waitUntil: "domcontentloaded" });
+      /**
+       * Swept once the page has finished becoming the fixture, not when its
+       * element attaches.
+       *
+       * This read the page the moment `[data-fixture]` attached, with that wait's
+       * timeout swallowed, and the population read 1517, 1515, 1512 and 1502 for
+       * one source tree — a number that moved with how fast Vite answered.
+       * Waiting on the act fixed `Dropdown/async-load-resolved` (2 warm, 0 cold)
+       * and not `TimePicker/open-clock` (6 warm, 1 cold), which has no act and so
+       * reports a terminal act status at mount. `data-fixture-still` is the
+       * harness's own holds-still answer, published after the act for every
+       * fixture. 30s: the accessibility-full audit's 20s for the act, plus the
+       * harness's 1.5s quiet cap and 3s holds-still deadline, with margin.
+       */
+      await awaitFixture(page, path);
+      const settled = await page
+        .waitForFunction(
+          () => {
+            const main = document.querySelector("main[data-fixture-act]");
+            const act = main?.getAttribute("data-fixture-act");
+            const still = main?.getAttribute("data-fixture-still");
+            return act && act !== "pending" && still && still !== "pending" ? `${act}|${still}` : null;
+          },
+          undefined,
+          { timeout: 30000 },
+        )
+        .then((handle) => handle.jsonValue() as Promise<string>)
+        .catch(() => "never settled|never settled");
+      const [actStatus, stillStatus] = settled.split("|");
+      const fixtureName = path.replace("/__fixtures/", "");
+      if (actStatus.startsWith("error") || actStatus === "never settled") {
+        actFailures.push(`${fixtureName}: act ${actStatus}`);
+      }
+      if (stillStatus !== "still") actFailures.push(`${fixtureName}: page ${stillStatus === "unsettled" ? "never held still" : stillStatus}`);
+      const portals = await markPortalRoots(page);
+      const roots = ["[data-fixture]", ...(portals > 0 ? [`[${PORTAL_MARK}]`] : [])];
+
+      const r = await page.evaluate(sweepCursors, {
+        scopes: roots,
+        interactive: INTERACTIVE,
+        allowed: [...MEANINGFUL],
+        surfaces: NOT_AN_INVITATION,
+        removed: REMOVED_FROM_PAGE,
+        autoOnTextEntry: browserName === "webkit",
+        textEntryTypes: TEXT_ENTRY_TYPES,
+      });
+
+      handlerBound += r.bound;
+      checked += r.seen;
+      for (const b of new Set(r.bad)) findings.push({ fixture: path.replace("/__fixtures/", ""), detail: b });
     }
-    if (stillStatus !== "still") actFailures.push(`${fixtureName}: page ${stillStatus === "unsettled" ? "never held still" : stillStatus}`);
-    const portals = await markPortalRoots(page);
-    const roots = ["[data-fixture]", ...(portals > 0 ? [`[${PORTAL_MARK}]`] : [])];
-
-    const r = await page.evaluate(sweepCursors, {
-      scopes: roots,
-      interactive: INTERACTIVE,
-      allowed: [...MEANINGFUL],
-      surfaces: NOT_AN_INVITATION,
-      removed: REMOVED_FROM_PAGE,
-      autoOnTextEntry: browserName === "webkit",
-      textEntryTypes: TEXT_ENTRY_TYPES,
-    });
-
-    handlerBound += r.bound;
-    checked += r.seen;
-    for (const b of new Set(r.bad)) findings.push({ fixture: path.replace("/__fixtures/", ""), detail: b });
+  } catch (error) {
+    console.log(`POINTER_AFFORDANCE_THREW at ${at} (${paths.indexOf(at) + 1} of ${paths.length}): ${String((error as Error)?.message ?? error).split("\n")[0]}`);
+    throw error;
   }
 
   console.log(`POINTER_AFFORDANCE checked=${checked} withReactHandler=${handlerBound} findings=${findings.length}`);

@@ -177,11 +177,16 @@ async function resizablePanel(page: Page, dir: Dir): Promise<Row[]> {
 }
 
 /** The pages walked for icons, and which icons on them point along the inline axis. */
-const ICON_PAGES: Array<[string, string]> = [
+const ICON_PAGES: Array<[string, string, "narrow"?]> = [
   ["Pagination", "default"],
   ["Breadcrumb", "default"],
+  // `open-submenu` is full width at 1024: no room on either side, so its
+  // submenu opens under its row (run I). Its `narrow` pass makes the fixture
+  // 320 px and centred and reopens the submenu, so it has room and is drawn
+  // beside its row. `open-submenu-start` is drawn beside its row already.
   ["CascadingDropdown", "open-submenu"],
   ["CascadingDropdown", "open-submenu-start"],
+  ["CascadingDropdown", "open-submenu", "narrow"],
   ["DatePicker", "open"],
   ["Table", "expandable"],
   ["Table", "sortable"],
@@ -194,6 +199,9 @@ const ICON_PAGES: Array<[string, string]> = [
   ["Toast", "dismissable"],
   ["Modal", "open"],
 ];
+
+/** The side each submenu fixture asks for (`submenuSide`): a submenu under its row has no side of its own, so its chevron is held to this. */
+const SUBMENU_ASKS: Record<string, "start" | "end"> = { "open-submenu": "end", "open-submenu-start": "start" };
 
 /** The inline side a directional icon points to, by the control or role that holds it; anything else has no direction. */
 const POINTS_TO: Record<string, "start" | "end"> = {
@@ -209,8 +217,26 @@ const POINTS_TO: Record<string, "start" | "end"> = {
 
 async function icons(page: Page, dir: Dir): Promise<Row[]> {
   const rows: Row[] = [];
-  for (const [component, fixture] of ICON_PAGES) {
+  for (const [component, fixture, layout] of ICON_PAGES) {
     await load(page, dir, component, fixture);
+    if (layout === "narrow") {
+      await page.evaluate(() => {
+        const host = document.querySelector<HTMLElement>("[data-fixture]");
+        if (host) Object.assign(host.style, { width: "320px", marginInline: "auto" });
+      });
+      // Placed again from the narrow layout: everything closed, the menu opened
+      // from its trigger, and the submenu opened by pointing at its row.
+      // The fixture keeps its surfaces mounted, so "open" is read from the row's aria-expanded.
+      const trigger = page.locator("[data-fixture] button[aria-haspopup]").first();
+      // A press outside closes it: after the fixture's act, focus is not in the menu for Escape to reach.
+      await page.mouse.click(4, 796);
+      await expect(trigger).toHaveAttribute("aria-expanded", "false");
+      await trigger.click();
+      const fruit = page.locator('[role="menuitem"]', { hasText: "Fruit" });
+      await expect(fruit).toBeVisible();
+      await fruit.hover();
+      await expect(fruit).toHaveAttribute("aria-expanded", "true");
+    }
     const found = await page.evaluate(() =>
       [...document.body.querySelectorAll("svg")].map((svg) => {
         const pts: Array<[number, number]> = [];
@@ -254,6 +280,8 @@ async function icons(page: Page, dir: Dir): Promise<Row[]> {
         const to = submenu?.getBoundingClientRect();
         return {
           submenu: from && to ? Math.sign(to.left + to.width / 2 - (from.left + from.width / 2)) : 0,
+          // Under its row (no room on either side, run I): no inline side to point at.
+          below: !!(from && to && to.top >= from.bottom - 1),
           label: host?.getAttribute("aria-label") ?? host?.getAttribute("role") ?? host?.tagName.toLowerCase() ?? "?",
           points: own * across,
           mirrored: mirror < 0,
@@ -263,9 +291,16 @@ async function icons(page: Page, dir: Dir): Promise<Row[]> {
     );
     for (const icon of found) {
       const side = POINTS_TO[icon.label];
-      const name = `${component}/${fixture} ${icon.label} @x${icon.x}`;
+      const name = `${component}/${fixture}${layout ? ` ${layout}` : ""} ${icon.label} @x${icon.x}`;
       const pointsWord = icon.points > 0 ? "right" : icon.points < 0 ? "left" : "nowhere along the axis";
-      if (icon.label === "menuitem") {
+      if (icon.label === "menuitem" && layout === "narrow" && icon.below) {
+        rows.push({ name, ok: false, detail: "its menu's submenu painted under its row, with room beside it in a 320 px menu" });
+      } else if (icon.label === "menuitem" && icon.below) {
+        // A submenu under its row has no side; the chevron keeps the side the fixture asks for, which the arrow that opens it points to.
+        const asked = SUBMENU_ASKS[fixture];
+        const want = (asked === "end") === (dir === "ltr") ? 1 : -1;
+        rows.push({ name, ok: !!asked && icon.points === want, detail: `points ${pointsWord}, its menu's submenu painted under its row: want the inline ${asked} (${want > 0 ? "right" : "left"})` });
+      } else if (icon.label === "menuitem") {
         const toward = icon.submenu > 0 ? "right" : icon.submenu < 0 ? "left" : "nowhere: no open submenu";
         rows.push({ name, ok: icon.submenu !== 0 && icon.points === icon.submenu, detail: `points ${pointsWord}, its menu's submenu painted ${toward}` });
       } else if (side) {

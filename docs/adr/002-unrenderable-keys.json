@@ -20,7 +20,6 @@
       "cursor-pointer",
       "select-none",
       "opacity-50",
-      "px-3",
       "rounded",
       "focus:outline-none",
       "focus:ring-2",

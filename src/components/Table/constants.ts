@@ -15,6 +15,16 @@ export const TABLE_HIT_AREA = "inline-flex items-center justify-center min-w-6 m
 export const TABLE_DRAG_HANDLE = `${TABLE_HIT_AREA} cursor-grab select-none`;
 export const TABLE_SELECT_CONTROL = `${TABLE_HIT_AREA} cursor-pointer`;
 export const TABLE_CHECKBOX_SIZE = "w-6 h-6";
+/** The row-selection box's size in px: the Checkbox's `size`. */
+export const TABLE_SELECT_BOX = 24;
+/**
+ * The selection column's cells: as wide as the box plus the cell's own padding,
+ * at every `size` and in either layout. A cell with a width takes no share of
+ * the table's spare width, and content-box sizing adds whatever padding the
+ * cell's classes give it. Without a width the column was handed a share of the
+ * table, ~250 px around the box at 1024.
+ */
+export const TABLE_SELECTION_CELL_STYLE = { boxSizing: "content-box", width: TABLE_SELECT_BOX } as const;
 /** The box `renderExpandIcon` and `renderFilterIcon` are handed as `className`, the size their defaults draw at. */
 export const TABLE_EXPAND_ICON_SIZE = "w-4 h-4";
 export const TABLE_FILTER_ICON_SIZE = "w-3.5 h-3.5";

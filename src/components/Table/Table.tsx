@@ -27,6 +27,7 @@ import {
   flexRender,
   type Row,
   type Cell,
+  type Column,
   type Header,
   type SortingState,
   type ColumnFiltersState,
@@ -56,6 +57,8 @@ import {
   TABLE_HIT_AREA,
   TABLE_DRAG_HANDLE,
   TABLE_CHECKBOX_SIZE,
+  TABLE_SELECT_BOX,
+  TABLE_SELECTION_CELL_STYLE,
   TABLE_EXPAND_ICON_SIZE,
   TABLE_FILTER_ICON_SIZE,
   TABLE_CUSTOM_CHECKBOX,
@@ -560,7 +563,7 @@ function TableInner<TData>(
             <MessageRegionsContext.Provider value={false}>
               <Checkbox
                 // 24px, the native box's drawn size (w-6 h-6) and SC 2.5.8's floor.
-                size={24}
+                size={TABLE_SELECT_BOX}
                 checked={checked}
                 indeterminate={indeterminate}
                 disabled={disabled}
@@ -715,7 +718,11 @@ function TableInner<TData>(
     selectAllMode,
   ]);
 
-  const sizeClass = sizePaddingMap[size] || "";
+  // Padding and type size only, nothing structural: `unstyled` drops it like
+  // every other decorative class. It kept it before run J, which no fixture
+  // showed until `selectable-sm` rendered the one token (text-xs) no default
+  // class set also gives.
+  const sizeClass = unstyled ? "" : sizePaddingMap[size] || "";
 
   const needsFiltering =
     globalFilter !== undefined ||
@@ -1255,6 +1262,32 @@ function TableInner<TData>(
     [columnSizing, onColumnSizingChange, table],
   );
 
+  // A resizable table is `table-fixed`, and its one column with no width took
+  // all the spare width: the selection column, ~670 px around its box at 1024.
+  // It has a width now (TABLE_SELECTION_CELL_STYLE), so when every other column
+  // of its part can resize, those columns share the table in proportion to
+  // their sizes, as they do in a table with no selection column; otherwise a
+  // column with no width still takes the spare.
+  const centerColumns = table
+    .getVisibleLeafColumns()
+    .filter((c) => !pinnedColumnIds.has(c.id) && !pinnedRightColumnIds.has(c.id));
+  const shareTotal =
+    resizable &&
+    centerColumns.some((c) => c.id === "__selection") &&
+    centerColumns.every((c) => c.id === "__selection" || c.getCanResize())
+      ? centerColumns.reduce((t, c) => (c.id === "__selection" ? t : t + c.getSize()), 0)
+      : 0;
+  /** A sized column's width: its share of the table beside the selection column, or its size held fixed. */
+  const columnWidth = useCallback(
+    (column: Column<TData, unknown>): React.CSSProperties => {
+      const size = column.getSize();
+      return shareTotal && !pinnedColumnIds.has(column.id) && !pinnedRightColumnIds.has(column.id)
+        ? { width: `${(size / shareTotal) * 100}%` }
+        : { width: size, minWidth: size, maxWidth: size };
+    },
+    [shareTotal, pinnedColumnIds, pinnedRightColumnIds],
+  );
+
   const startResize = useCallback(
     (header: Header<TData, unknown>) => (event: React.MouseEvent | React.TouchEvent) => {
       setResizeDirection(readDirection(event.currentTarget));
@@ -1289,14 +1322,14 @@ function TableInner<TData>(
       const isSortableColumn = sortable && header.column.getCanSort();
       const sortDir = header.column.getIsSorted();
 
-      const headerStyle: React.CSSProperties = {};
+      const isSelectionColumn = header.column.id === "__selection";
+      // The selection column never resizes (enableResizing: false).
+      const headerStyle: React.CSSProperties = isSelectionColumn
+        ? { ...TABLE_SELECTION_CELL_STYLE }
+        : resizable && header.column.getCanResize()
+          ? columnWidth(header.column)
+          : {};
       const hasFilter = filterableColumns && filterableColumns[columnId];
-      if (resizable && header.column.getCanResize()) {
-        const size = header.getSize();
-        headerStyle.width = size;
-        headerStyle.minWidth = size;
-        headerStyle.maxWidth = size;
-      }
       if ((resizable && header.column.getCanResize()) || hasFilter) {
         headerStyle.position = "relative";
       }
@@ -1315,7 +1348,8 @@ function TableInner<TData>(
           style={Object.keys(headerStyle).length > 0 ? headerStyle : undefined}
         >
           <div
-            className={`${resizable ? "overflow-hidden pe-3" : ""} ${headerCellContentClassName}`}
+            // pe-3 keeps the label clear of the resize handle; the selection column has none.
+            className={`${resizable && !isSelectionColumn ? "overflow-hidden pe-3" : ""} ${headerCellContentClassName}`}
           >
             <span
               className={`flex items-center gap-1 ${resizable ? "truncate" : ""}`}
@@ -1481,6 +1515,7 @@ function TableInner<TData>(
       openFilterColumn,
       getColumnFilterValues,
       FilterPanel,
+      columnWidth,
     ],
   );
 
@@ -1519,13 +1554,12 @@ function TableInner<TData>(
         ? () => startEdit(rowId, columnId, cell.getValue())
         : undefined;
 
-      const cellStyle: React.CSSProperties = {};
-      if (resizable) {
-        const size = cell.column.getSize();
-        cellStyle.width = size;
-        cellStyle.minWidth = size;
-        cellStyle.maxWidth = size;
-      }
+      // A share is only ever on when every other column in the part can resize.
+      const cellStyle: React.CSSProperties = isCheckboxColumn
+        ? { ...TABLE_SELECTION_CELL_STYLE }
+        : resizable
+          ? columnWidth(cell.column)
+          : {};
 
       const isGrouped = cell.getIsGrouped();
       const isAggregated = cell.getIsAggregated();
@@ -1650,6 +1684,7 @@ function TableInner<TData>(
       copyOnClick,
       handleCellClick,
       resizable,
+      columnWidth,
     ],
   );
 

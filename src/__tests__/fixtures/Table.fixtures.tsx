@@ -135,6 +135,25 @@ const fixtures: Fixture<TableProps<Row>>[] = [
     name: "selectable-many",
     props: { data: MANY_ROWS, columns: COLUMNS, selectionMode: "multiple", getRowId: getRowId },
   },
+  // The selection column in each layout Table has: fixed (resizable), split
+  // into a pinned part, and each density. table-selection-width.spec measures
+  // its width against the box and the cell's padding in every one.
+  {
+    name: "selectable-resizable",
+    props: { data: ROWS, columns: COLUMNS, selectionMode: "multiple", getRowId: getRowId, selectedRowIds: ["1"], resizable: true },
+  },
+  {
+    name: "selectable-pinned",
+    props: { data: ROWS, columns: COLUMNS, selectionMode: "multiple", getRowId: getRowId, selectedRowIds: ["1"], pinnableColumns: ["name", "role"], pinnedColumns: ["name"] },
+  },
+  {
+    name: "selectable-sm",
+    props: { data: ROWS, columns: COLUMNS, selectionMode: "multiple", getRowId: getRowId, selectedRowIds: ["1"], size: "sm" },
+  },
+  {
+    name: "selectable-lg",
+    props: { data: ROWS, columns: COLUMNS, selectionMode: "multiple", getRowId: getRowId, selectedRowIds: ["1"], size: "lg" },
+  },
   {
     name: "expandable",
     props: { data: ROWS, columns: COLUMNS, expandable: true, getRowId: getRowId, expandedRowIds: ["1"], renderExpandedRow: () => <div>More</div> },

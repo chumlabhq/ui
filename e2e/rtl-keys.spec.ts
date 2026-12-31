@@ -29,8 +29,12 @@ import { settle } from "./_surfaces";
  *   open; the arrow pointing at that side must open it there, the opposite
  *   arrow must close it from inside and open nothing from its parent.
  *   `open-submenu-left`'s wrapper is pushed to the right edge, where a
- *   right-to-left `start` submenu has no room and flips; it is centred here so
- *   the side measured is the side asked for in both directions.
+ *   right-to-left `start` submenu has no room and flips; here the fixture is
+ *   made 320 px wide and centred, so the submenu has room on both sides, and a
+ *   row checks it is drawn on the side asked for in both directions. A third
+ *   case leaves `closed` full width, so neither side has room and the submenu
+ *   opens under its row: a row checks that, and the inline-end arrow, as the
+ *   WAI-ARIA menu pattern has it, must open it.
  * - DatePicker, `keyboard-focus`: a mid-week day of the calendar's third row.
  * - Table, `keyboard-grid`: row 3, from a middle cell and from each end.
  * - OtpInput, `default`: the second box.
@@ -124,11 +128,17 @@ async function cascading(page: Page, dir: Dir): Promise<Row[]> {
   const rows: Row[] = [];
   const SURFACE = "[data-cascading-submenu]";
   const parent = page.locator('[role="menuitem"]', { hasText: "Fruit" });
+  // Where the submenu is drawn against the row that opened it. A submenu
+  // with no room on either side opens under its row (run I), and has no inline
+  // side: comparing centres called that "Left" in a left-to-right page, because
+  // it sits on the row's start edge, and "Right" in a right-to-left one.
   const submenuSide = () =>
     page.evaluate((sel) => {
       const sub = document.querySelector(sel)?.getBoundingClientRect();
+      const row = document.querySelector('[role="menuitem"][aria-expanded="true"]')?.getBoundingClientRect();
       const menu = document.querySelector('[role="menu"]')?.getBoundingClientRect();
-      if (!sub || !menu) return null;
+      if (!sub || !menu || !row) return null;
+      if (sub.top >= row.bottom - 1) return "Below";
       return sub.left + sub.width / 2 < menu.left + menu.width / 2 ? "Left" : "Right";
     }, SURFACE);
   const state = async () => ({
@@ -138,12 +148,27 @@ async function cascading(page: Page, dir: Dir): Promise<Row[]> {
     onParent: await parent.evaluate((el) => el === document.activeElement),
   });
 
-  for (const [fixture, asked] of [["closed", "end"], ["open-submenu-left", "start"]] as const) {
+  // `narrow`: the fixture 320 px wide in the middle of a 1024 px page, so the
+  // submenu has room on either side and is drawn on the side it asks for. This
+  // is what the step always meant to do; its selector, `[data-fixture] > div[style]`,
+  // matched nothing, so the menu spanned the page and the submenu was clamped
+  // back over its own row (425d0405: data-side right at x 836 in a 974 px menu).
+  // `wide`: that full-width menu, which has room on neither side, so the
+  // submenu opens under its row and the inline-end arrow opens it, as the
+  // WAI-ARIA menu pattern has it.
+  const cases = [
+    ["closed", "end", "narrow"],
+    ["open-submenu-left", "start", "narrow"],
+    ["closed", "end", "wide"],
+  ] as const;
+  for (const [fixture, asked, layout] of cases) {
     await load(page, dir, "CascadingDropdown", fixture);
-    await page.evaluate(() => {
-      const wrapper = document.querySelector<HTMLElement>("[data-fixture] > div[style]");
-      if (wrapper) wrapper.style.marginInline = "auto";
-    });
+    if (layout === "narrow") {
+      await page.evaluate(() => {
+        const host = document.querySelector<HTMLElement>("[data-fixture]");
+        if (host) Object.assign(host.style, { width: "320px", marginInline: "auto" });
+      });
+    }
     for (let i = 0; i < 3 && (await page.locator('[role="menu"]').count()); i++) await page.keyboard.press("Escape");
     await page.locator("[data-fixture] button[aria-haspopup]").first().focus();
     await page.keyboard.press("ArrowDown");
@@ -152,12 +177,22 @@ async function cascading(page: Page, dir: Dir): Promise<Row[]> {
     await page.keyboard.press("Enter");
     await expect(page.locator(SURFACE)).toHaveCount(1);
     const side = await submenuSide();
+    // Room on both sides: drawn on the side asked for. No room on either: under the row.
+    const startSide = inlineStartIsLeft(dir) ? "Left" : "Right";
+    const endSide = startSide === "Left" ? "Right" : "Left";
+    const want = layout === "wide" ? "Below" : asked === "start" ? startSide : endSide;
+    rows.push({
+      name: `${fixture} ${layout} (submenuSide ${asked}): drawn ${want.toLowerCase()}`,
+      ok: side === want,
+      detail: `drawn ${side?.toLowerCase() ?? "nowhere"}`,
+    });
     await page.keyboard.press("Escape");
     await expect(page.locator(SURFACE)).toHaveCount(0);
     await expect(parent).toBeFocused();
-    const toward = `Arrow${side}`;
-    const away = side === "Left" ? "ArrowRight" : "ArrowLeft";
-    const label = `${fixture} (submenuSide ${asked}, drawn ${side?.toLowerCase()})`;
+    const endArrow = inlineStartIsLeft(dir) ? "ArrowRight" : "ArrowLeft";
+    const toward = side === "Below" ? endArrow : `Arrow${side}`;
+    const away = toward === "ArrowLeft" ? "ArrowRight" : "ArrowLeft";
+    const label = `${fixture} ${layout} (submenuSide ${asked}, drawn ${side?.toLowerCase()})`;
 
     await page.keyboard.press(toward);
     const opened = await state();

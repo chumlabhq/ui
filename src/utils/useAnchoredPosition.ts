@@ -60,15 +60,21 @@ export function useAnchoredPosition(
   // Destructured rather than depending on `options`, which callers write as an
   // object literal: a fresh identity every render would re-subscribe the scroll
   // listener on each one.
+  /** The surface width the last position was computed from. */
+  const measuredWidthRef = useRef(0);
+  /** Corrective measurements since the last one something else asked for. */
+  const correctionsRef = useRef(0);
   const measure = useCallback(() => {
     const triggerEl = resolve(trigger);
     const floatingEl = resolve(floating);
     if (!triggerEl || !floatingEl) return;
 
+    const floatingRect = floatingEl.getBoundingClientRect();
+    measuredWidthRef.current = floatingRect.width;
     setPosition(
       computeAnchoredPosition(
         triggerEl.getBoundingClientRect(),
-        floatingEl.getBoundingClientRect(),
+        floatingRect,
         readViewport(),
         { side, gap, margin, forceSide, clampOnlyWhenTriggerVisible, fit, belowWhenInlineFails, rtl: isRtl(triggerEl), surfaceRtl: isRtl(floatingEl) },
       ),
@@ -84,6 +90,7 @@ export function useAnchoredPosition(
     if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
     frameRef.current = requestAnimationFrame(() => {
       frameRef.current = null;
+      correctionsRef.current = 0;
       measure();
     });
   }, [measure]);
@@ -93,8 +100,33 @@ export function useAnchoredPosition(
       setPosition(null);
       return;
     }
+    correctionsRef.current = 0;
     measure();
   }, [isOpen, measure]);
+
+  /**
+   * A position computed from a width the surface no longer has is measured
+   * again before it paints.
+   *
+   * The surface takes its width from the position (the trigger's, under
+   * `matchTriggerWidth`), so the first measurement after the trigger resizes
+   * reads the old width. In an RTL page resized from 1024 to 360, Dropdown's
+   * 976 px surface was clamped as if it were still that wide and painted
+   * 16 px off its 312 px trigger, [40..352] against [24..336], until the
+   * ResizeObserver's next frame measured it again. On release-gates
+   * 52828800882's WebKit that frame never came: 39 surfaces in rtl-surfaces
+   * stayed off. Corrected here, the check runs in the commit that applied the
+   * width, so no frame is painted from the stale one and nothing waits on the
+   * observer. Two corrections at most, for a width that answers its position.
+   */
+  useIsomorphicLayoutEffect(() => {
+    const floatingEl = resolve(floating);
+    if (!position || !floatingEl || correctionsRef.current >= 2) return;
+    if (Math.abs(floatingEl.getBoundingClientRect().width - measuredWidthRef.current) > 0.5) {
+      correctionsRef.current += 1;
+      measure();
+    }
+  }, [position, floating, measure]);
 
   useEffect(() => {
     if (!isOpen || !isBrowser) return;

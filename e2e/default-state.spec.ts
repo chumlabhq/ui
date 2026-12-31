@@ -1612,7 +1612,10 @@ for (const [attribute, components] of [
   // rows render, Checkbox's own element with Checkbox's own echo (measured:
   // "Table data-shape" paints like rest, as "Checkbox data-shape" does).
   ["data-orientation", ["Accordion", "Button", "Slider"]], ["data-shape", ["Avatar", "Checkbox", "Table"]],
-  ["data-size", ["Accordion", "Button", "Checkbox", "Input", "Table", "TextArea"]],
+  // Table left this list in run J: `Table/selectable-sm` and `-lg` render its
+  // sizes side by side, and sm and lg paint differently (12 and 14 px type, 16
+  // and 20 px padding), so the attribute is measured as painted, not excused.
+  ["data-size", ["Accordion", "Button", "Checkbox", "Input", "TextArea"]],
   ["data-full-width", ["Button", "CascadingDropdown", "Dropdown", "InternationalPhoneInput", "MultiSelectDropdown", "MultiSelectSearchableDropdown", "SearchableDropdown"]],
   ["data-centered", ["Modal"]], ["data-fullscreen", ["Modal"]], ["data-mobile-view", ["Table"]],
 ] as const) exempt([...components], attribute, ECHO);
@@ -1646,7 +1649,9 @@ exempt(["DatePicker", "Table"], "data-highlighted", "the roving keyboard positio
 exempt(["Table"], "data-expanded", `${SHOWN} the expand control changes its icon and its label, not its paint`);
 exempt(["Table"], "data-editing", `${SHOWN} the cell holds the edit input in place of its text`);
 exempt(["Table"], "data-group-row", `${SHOWN} the row holds the group's label, count and toggle in place of a record`);
-exempt(["Table"], "data-pinned", `${SHOWN} a pinned column's header and cells move into the pinned region`);
+// Table `data-pinned` was excused here until run J's `Table/selectable-pinned`
+// rendered a pinned header beside unpinned peers: it paints differently from
+// them, so it is measured, not excused.
 exempt(["OtpInput"], "data-filled", `${SHOWN} a filled cell shows its digit`);
 exempt(["Avatar"], "data-has-image", `${SHOWN} the avatar renders the image instead of its initials`);
 exempt(["Stepper"], "data-status", `${SHOWN} the active step's indicator paints the accent fill`);

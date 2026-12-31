@@ -1779,7 +1779,7 @@ const LIBRARY_TOTAL_HISTORY = [
     date: "2026-12-30",
     attribution: "attributed",
     reason:
-      "INCREASE, APPROVAL PENDING for Table, +0.48 KB (164.85 -> 165.33), on a build of 425d0405's working tree " +
+      "INCREASE, approved by Aditya 2026-12-31, commit 0343f9e1, for Table, +0.48 KB (164.85 -> 165.33), on a build of 425d0405's working tree " +
       "against a build of a git archive of 425d0405, 82 files either way, no chunk added. One import edge added: " +
       "shared/Table -> shared/FormValue. Per file (runs/bundle-filediff-3.log in the run I report): Table +198 B, " +
       "the one chunk at or over 0.10 KB (group-row ids kept out of onSelectedRowIdsChange +93 B, no live regions " +
@@ -1794,6 +1794,21 @@ const LIBRARY_TOTAL_HISTORY = [
       "CascadingDropdown +18 B (the submenu passes belowWhenInlineFails), AccordionShimmer +3 B " +
       "(useAccordionStateManager's defaultExpandAll waits for the items to register). The rest, -4 to +3 B on " +
       "23 files, is chunk names in import strings.",
+  },
+  {
+    kb: 165.56,
+    commit: "uncommitted (run J, on 0343f9e1)",
+    date: "2026-12-31",
+    attribution: "attributed",
+    reason:
+      "INCREASE, APPROVAL PENDING, for Table, +0.23 KB (165.33 -> 165.56), on a build of 0343f9e1's working tree " +
+      "against a build of a git archive of 0343f9e1, 338 files either way, no chunk and no import edge added " +
+      "(runs/bundle-filediff-3.log in the run J report). Per file: Table +157 B, the one chunk at or over 0.10 KB " +
+      "(the selection column sized to its box and padding; see its DECLARED_BREACHES entry for the pieces and the " +
+      "smaller shape measured). Under 0.10 KB: useMenuNavigation +89 B (useAnchoredPosition measures again, before " +
+      "paint, when the surface's width after a commit is not the width its position was computed from: a resized " +
+      "page painted Dropdown's and the menus' surfaces 16 px off their trigger for a frame, and on release-gates " +
+      "52828800882's WebKit for good). The rest, -2 to +2 B on 17 files, is chunk names in import strings.",
   },
 ];
 
@@ -1848,8 +1863,11 @@ const DECLARED_BREACHES = new Map([
   [
     "Table",
     {
-      kb: 16.85,
-      why: "2026-12-30, run I, APPROVAL PENDING: 16.66 -> 16.85 (own chunk +198 B, gzip -6, on a build of 425d0405's working tree against a git archive of 425d0405; one import edge added, shared/Table -> shared/FormValue). " +
+      kb: 17.01,
+      why: "2026-12-31, run J, APPROVAL PENDING: 16.85 -> 17.01 (own chunk +157 B on a build of 0343f9e1's working tree against a git archive of 0343f9e1; no import edge added, no import changed but the type-only `Column`). " +
+        "The selection column had no width, so the browser handed it a share of the table's spare width (253.5 px around a 24 px box at 1024; 674 px in a resizable table). Each piece measured by taking it out alone: the resizable table's share mode +114 B (the other columns of the part take percentages of their sizes, so the spare width goes to them: without it the selection column takes 113 px at 768 and 153 px at 1024 again, table-selection-width.spec's plant P4); the selection cells' content-box width, `unstyled` dropping the size padding, and the rest +43 B. " +
+        "Smaller shape measured: the first shape, a width function returning a number or a percentage with the header and the cell each setting width, minWidth and maxWidth, was +230 B (gzip 16.85 -> 17.08); this one, one function returning the whole style for both, is +157 B. " +
+        "2026-12-30, run I, approved by Aditya 2026-12-31, commit 0343f9e1: 16.66 -> 16.85 (own chunk +198 B, gzip -6, on a build of 425d0405's working tree against a git archive of 425d0405; one import edge added, shared/Table -> shared/FormValue). " +
         "Each piece measured by taking it out alone: the group-row filter in onRowSelectionChange +93 B (under groupBy the consumer was sent the group row's synthetic id); MessageRegionsContext around the row's Checkbox +73 B (each row mounted an empty alert and an empty status: 200 live regions on a 100-row table, now 0); copyToClipboard's fallback +12 B (removes its textarea in finally, and returns execCommand's answer). " +
         "Smaller shape measured: the filter reading `groupingColumnId` in place of `getIsGrouped()` is 4 B larger. Without the provider the regions return; without the filter the wrong ids return. " +
         "2026-12-30, run H: 16.57 -> 16.66 (own chunk +98 B, gzip -9, on a build of 20c52da1's working tree): the default row-selection box is the library's Checkbox, which paints the theme, not a native input painting the OS accent; Table's `unstyled` reaches it. Its chunk is imported, not inlined, so Table's exclusive gains only the call site. " +
