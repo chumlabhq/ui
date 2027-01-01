@@ -1816,7 +1816,7 @@ const LIBRARY_TOTAL_HISTORY = [
     date: "2026-12-31",
     attribution: "attributed",
     reason:
-      "INCREASE, APPROVAL PENDING for Table, +0.32 KB (165.56 -> 165.88), on a build of a37b7425's working tree " +
+      "INCREASE, approved by Aditya 2027-01-01, commit 1c69fa07, for Table, +0.32 KB (165.56 -> 165.88), on a build of a37b7425's working tree " +
       "against a build of a git archive of a37b7425, 338 files either way, no chunk and no import edge added " +
       "(runs/bundle-filediff-4.log in the run K report). Table +180 B, the one chunk at or over 0.10 KB: see its " +
       "DECLARED_BREACHES entry for the pieces and the smaller shape measured (the size's padding and type merged into " +
@@ -1828,6 +1828,19 @@ const LIBRARY_TOTAL_HISTORY = [
       "longer paints the surface where the old width put it ([-640..336] against a [24..336] trigger; release-gates " +
       "52952396185's Mobile Safari read that frame as settled). The rest, -1 to +2 B on 16 files, is chunk names in " +
       "import strings.",
+  },
+  {
+    kb: 165.91,
+    commit: "uncommitted (run L, on 1c69fa07)",
+    date: "2027-01-01",
+    attribution: "attributed",
+    reason:
+      "INCREASE for Table, +0.03 KB (165.88 -> 165.91), on a build of 1c69fa07's working tree against a build of a git " +
+      "archive of 1c69fa07, 338 files either way, no chunk and no import edge added (runs/bundle-filediff-1.log in the " +
+      "run L report). Table +40 B, under 0.10 KB: the column filter trigger closes its panel on Escape while the panel's " +
+      "lazy chunk is still loading (release-gates 53093595365, WebKit: Escape pressed in that window left the panel " +
+      "opening after the key, open and focused). The rest, +1 B on components/Table/index.js, is the chunk name in its " +
+      "import string.",
   },
 ];
 
@@ -1882,8 +1895,9 @@ const DECLARED_BREACHES = new Map([
   [
     "Table",
     {
-      kb: 17.18,
-      why: "2026-12-31, run K, APPROVAL PENDING: 17.01 -> 17.18 (own chunk +180 B on a build of a37b7425's working tree against a git archive of a37b7425, runs/bundle-filediff-4.log; no import edge added: Table.tsx imports TABLE_SYNTHETIC_COLUMN_IDS, TABLE_ROW_CONTROL and TABLE_PART_LINE from its own constants.ts and no longer TABLE_HIT_AREA). Pieces, each measured by building without it: the size's padding and type merged into the cell's classes, the expand and drag columns sized to their control and a pinned part's rows level with the scrolling part's, +73 B together (runs/bundle-filediff-1.log); the expand and drag cells giving their tab stop to their control, with the grid's entry moved past them (axe target-size on the cell its control obscured, a11y-full), +107 B. Smaller shape measured: the control-cell test without its grouped, aggregated and placeholder guards, +168 B in all (runs/bundle-filediff-shapeS1.log), 12 B less, not taken: a placeholder cell renders no control and must keep the tab stop. " +
+      kb: 17.22,
+      why: "2027-01-01, run L: 17.18 -> 17.22 (own chunk +40 B on a build of 1c69fa07's working tree against a git archive of 1c69fa07, runs/bundle-filediff-1.log; no import edge added). One piece: the filter trigger's onKeyDown, closing the panel on Escape while its lazy chunk is in flight (release-gates 53093595365, WebKit), and closeFilterPanel in renderHeaderCell's dependencies. Under 0.10 KB, so no approval row. " +
+        "2026-12-31, run K, approved by Aditya 2027-01-01, commit 1c69fa07: 17.01 -> 17.18 (own chunk +180 B on a build of a37b7425's working tree against a git archive of a37b7425, runs/bundle-filediff-4.log; no import edge added: Table.tsx imports TABLE_SYNTHETIC_COLUMN_IDS, TABLE_ROW_CONTROL and TABLE_PART_LINE from its own constants.ts and no longer TABLE_HIT_AREA). Pieces, each measured by building without it: the size's padding and type merged into the cell's classes, the expand and drag columns sized to their control and a pinned part's rows level with the scrolling part's, +73 B together (runs/bundle-filediff-1.log); the expand and drag cells giving their tab stop to their control, with the grid's entry moved past them (axe target-size on the cell its control obscured, a11y-full), +107 B. Smaller shape measured: the control-cell test without its grouped, aggregated and placeholder guards, +168 B in all (runs/bundle-filediff-shapeS1.log), 12 B less, not taken: a placeholder cell renders no control and must keep the tab stop. " +
         "2026-12-31, run J, approved by Aditya 2026-12-31, commit a37b7425: 16.85 -> 17.01 (own chunk +157 B on a build of 0343f9e1's working tree against a git archive of 0343f9e1; no import edge added, no import changed but the type-only `Column`). " +
         "The selection column had no width, so the browser handed it a share of the table's spare width (253.5 px around a 24 px box at 1024; 674 px in a resizable table). Each piece measured by taking it out alone: the resizable table's share mode +114 B (the other columns of the part take percentages of their sizes, so the spare width goes to them: without it the selection column takes 113 px at 768 and 153 px at 1024 again, table-selection-width.spec's plant P4); the selection cells' content-box width, `unstyled` dropping the size padding, and the rest +43 B. " +
         "Smaller shape measured: the first shape, a width function returning a number or a percentage with the header and the cell each setting width, minWidth and maxWidth, was +230 B (gzip 16.85 -> 17.08); this one, one function returning the whole style for both, is +157 B. " +

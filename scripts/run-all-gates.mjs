@@ -193,6 +193,14 @@ const GATES = [
      */
     pop: /DEMO_CONTRAST pages=(\d+)/ },
   /**
+   * The site's own pages at 320, 375, 414 and 768: no sideways scroll, the
+   * header's controls at their edges, the home headline near the top. Its own
+   * entry beside demo-contrast, so a site or demo change names it rather than
+   * finding it inside `e2e:rest`. PAGES, floored on App.tsx's route list.
+   */
+  { id: "e2e:site-layout", slow: true, cmd: pw("e2e/site-layout.spec.ts --project=chromium"),
+    claims: { spec: ["site-layout.spec.ts"] }, pop: /SITE_LAYOUT pages=(\d+)/ },
+  /**
    * Every other spec, by running the chromium project rather than naming them.
    * A spec added tomorrow is run tomorrow: playwright routes it here by
    * default, and the discovery check above catches the one case where it would

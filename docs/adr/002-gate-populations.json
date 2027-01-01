@@ -14,6 +14,7 @@
     "e2e:visual": "visual subjects photographed (subject x theme x width)",
     "e2e:icon-bounds": "SVGs measured",
     "e2e:demo-contrast": "demo PAGES walked, NOT colour pairs measured. It was keyed to rows until 2026-09-12 and read 41289/41429/41445/41461/41585 on consecutive green runs, because the dropdown pages fetch country lists and the row count moves with network timing. Pages is the coverage figure; rows never were one. Do not compare any number here to a row count.",
+    "e2e:site-layout": "site PAGES walked (home, FAQ, the blog listing, every post, every guide and docs page), each at 320, 375, 414 and 768 px; read from the SITE_LAYOUT pages= line. The spec itself refuses a walk below the count of App.tsx's routes, with /blog/:id expanded to BLOG_POSTS.",
     "e2e:rest": "tests collected across the specs no other gate claims (49 on 2026-10-20, 32 when this was first recorded; run-all-gates prints the list)",
     "e2e:pointer-affordance": "library-rendered elements that act on a click — by a React onClick/onPointerDown read off the node's props, or by an interactive role — excluding dismissal surfaces and disabled controls",
     "demo-scenarios": "cells of docs/demo-scenarios.json checked: the 30 public components (from the root barrel) x the 22 scenarios",
@@ -57,7 +58,8 @@
     "2026-10-31, CI fix (lint, runner OS, action majors): `ci-runners` new at 3, hand-edited, not re-recorded: the jobs that launch or install a Playwright browser (ci.yml e2e on ubuntu-24.04, release-gates.yml e2e-matrix on macos-latest, release-gates.yml consumers on ubuntu-24.04, which launched Chromium with no install step until this change), read by the gate itself. `lint` is new and has no population (eslint reports problems, not subjects). Nothing else moved by this change.",
     "2026-11-05, `fixture-gap`: 161 → 156. Hand-edited, not --record: run F's callback fixtures gave five props their first fixture, and the `no-chevron` fixtures cover MultiSelectDropdown and MultiSelectSearchableDropdown's showChevron (docs/adr/002-fixture-gap.json holds the rank moves).",
     "2026-12-31, run J, `fixture-gap`: 156 → 148. Hand-edited, not --record: run I (0343f9e1) added nine part fixtures (AccordionItem, AccordionTrigger, AccordionContent, AvatarGroupShimmer, CountryFlagGroupShimmer, ModalHeader, ModalBody, ModalFooter, ToastProvider), which render the markup of 8 props that no fixture produced before (run I REPORT §1); the ratchet docs/adr/002-fixture-gap.json already reads 148, re-recorded downward in that commit.",
-    "2026-12-31, run K, `e2e:visual`: 539 → 1011. Hand-edited, not --record. Each theme is its own test now (visual.spec.ts `THEMES`), so the 460 screenshot tests that compared light then dark are 920 that compare one theme each, read by `playwright test --list --project=visual` (550 at a37b7425 → 1011 on the tree: +460 for the split, +1 for the new count test \"every subject is photographed in both themes, one test each\"). 539 was the recorded figure and 550 what a37b7425 already collected (release-gates 52952396185 reconcile.json), 11 tests the record never caught up with; the baselines are unchanged in number, 920. Nothing else is re-recorded here."
+    "2026-12-31, run K, `e2e:visual`: 539 → 1011. Hand-edited, not --record. Each theme is its own test now (visual.spec.ts `THEMES`), so the 460 screenshot tests that compared light then dark are 920 that compare one theme each, read by `playwright test --list --project=visual` (550 at a37b7425 → 1011 on the tree: +460 for the split, +1 for the new count test \"every subject is photographed in both themes, one test each\"). 539 was the recorded figure and 550 what a37b7425 already collected (release-gates 52952396185 reconcile.json), 11 tests the record never caught up with; the baselines are unchanged in number, 920. Nothing else is re-recorded here.",
+    "2027-01-01, run L, `e2e:site-layout`: new, 65. Hand-edited, not --record: the gate is new in this run (e2e/site-layout.spec.ts), and 65 is what its SITE_LAYOUT line printed on the tree (runs/site-layout-tree-chromium-2.log): 3 site pages + 25 posts + 37 docs routes, equal to its App.tsx floor. No other population moves."
   ],
   "$secondsNote": "Wall-clock per gate on a green run, for the slowdown check in run-all-gates. The multiple is DERIVED, not chosen: across green runs the widest healthy spread for one gate was unit+contracts at 88s to 149s, a factor of 1.69, with e2e:demo-contrast at 1.24 and the rest at or under 1.25. Under memory pressure the same gates ran e2e:icon-bounds 436->948 (2.17), e2e:visual 296->926 (3.13), e2e:a11y-full 352->1431 (4.07) and e2e:demo-contrast 70->624 (8.9). So healthy tops out at 1.69 and the mildest pressure observed is 2.17; 2.0 sits between them and is the only round number that does. Gates under 10s are exempt, because 1s to 3s is a factor of three and means nothing.",
   "ratchets": {
@@ -91,6 +93,7 @@
     "e2e:visual": 1011,
     "e2e:icon-bounds": 407,
     "e2e:demo-contrast": 57,
+    "e2e:site-layout": 65,
     "e2e:rest": 653,
     "e2e:pointer-affordance": 2696,
     "demo-scenarios": 660,

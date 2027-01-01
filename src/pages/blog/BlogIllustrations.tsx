@@ -807,15 +807,17 @@ export function DiagramDomUpdateCycle() {
 export function DiagramFlexboxLayout() {
   const items = ["Logo", "Home", "About", "Contact", "Login"];
   return (
-    <div className="rounded-xl border border-white/8 bg-white/3 p-6">
+    <div className="rounded-xl border border-white/8 bg-white/3 p-4 sm:p-6">
       <div className="text-xs text-gray-500 font-medium uppercase tracking-wider mb-3">display: flex</div>
-      {/* Container outline */}
-      <div className="rounded-lg border border-dashed border-pink-500/30 bg-pink-500/3 p-4">
-        <div className="flex items-center justify-between gap-3">
+      {/* Container outline. Below sm the five items are tighter, and wrap
+          rather than push the page sideways: at px-4 and gap-3 the row was
+          474 px wide, and a 320-414 px phone scrolled by up to 154 px. */}
+      <div className="rounded-lg border border-dashed border-pink-500/30 bg-pink-500/3 p-3 sm:p-4">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 sm:gap-3">
           {items.map((item, i) => (
             <div
               key={item}
-              className="px-4 py-2.5 rounded-lg border text-sm font-medium text-center animate-pipeline-glow"
+              className="px-2 sm:px-4 py-2 sm:py-2.5 rounded-lg border text-xs sm:text-sm font-medium text-center animate-pipeline-glow"
               style={{
                 borderColor: "#ec4899" + "30",
                 backgroundColor: "#ec4899" + (i === 0 ? "18" : "0a"),

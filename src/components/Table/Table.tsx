@@ -1438,6 +1438,15 @@ function TableInner<TData>(
                     setFilterDropdownState({ columnId });
                   }
                 }}
+                // Escape while the panel's chunk is still loading: focus is
+                // still here, the panel's own Escape does not exist yet, and
+                // the panel opened after the key (release-gates 53093595365,
+                // WebKit). Closing here keeps the key's meaning.
+                onKeyDown={(e) => {
+                  if (e.key !== "Escape" || openFilterColumn !== columnId) return;
+                  e.stopPropagation();
+                  closeFilterPanel();
+                }}
                 className={filterIconClassName}
                 data-active={getColumnFilterValues(columnId).length > 0 || undefined}
                 aria-label={`Filter ${columnId}`}
@@ -1549,6 +1558,7 @@ function TableInner<TData>(
       renderFilterIcon,
       filterIconClassName,
       openFilterColumn,
+      closeFilterPanel,
       getColumnFilterValues,
       FilterPanel,
       columnWidth,

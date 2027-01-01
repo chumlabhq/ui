@@ -536,19 +536,29 @@ body {
   color: var(--bg-base);
 }
 
-/* Hero — full viewport height with vertical centering. The duplicated
-   `min-height` is intentional: browsers that understand `dvh` use the
-   second declaration (which accounts for mobile browser chrome collapsing
+/* Hero. Below 768 px it is as tall as its content: forced to the viewport's
+   height and centred, the headline sat under an empty band (107 px at
+   375 x 667, 222 at 414 x 896) with as much again under the buttons.
+   From 768 px up it is the full viewport height with vertical centering. The
+   duplicated `min-height` is intentional: browsers that understand `dvh` use
+   the second declaration (which accounts for mobile browser chrome collapsing
    in/out); older browsers silently ignore it and use the `vh` fallback. */
 .hero-section {
-  min-height: 100vh;
-  min-height: 100dvh;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding-top: var(--header-height);
+  padding-top: calc(var(--header-height) + 40px);
+  padding-bottom: 64px;
   position: relative;
+}
+@media (min-width: 768px) {
+  .hero-section {
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding-top: var(--header-height);
+    padding-bottom: 0;
+  }
 }
 
 /* ─── Editorial primitives ──────────────────────────────────────────────── */

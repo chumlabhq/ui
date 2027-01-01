@@ -169,7 +169,8 @@ jobs:
           # Shard sizes by measured duration, not equal counts: see ci.yml's e2e job. Run I: one worker (ONE_AT_A_TIME), so a shard is the sum of its tests; fitted on Playwright's own cut of run I's tree and webkit 1/4, 2/4, 4/4's durations (release-gates 52779179582, model within 0.8 min of each), Mobile Chrome's scaled 0.87 for 3/4: slowest shard 32.3 min (172:730:176:248 models 42.6).
           # Run J: refitted on webkit's own durations for all four shards (release-gates 52828800882: 1/4, 2/4, 4/4 within 0.5 min of the model; 3/4, killed at 45 min after pointer-affordance's retry and rtl-surfaces' failures, from its first passing attempts) and on Playwright's cut of run J's tree, 1361 tests: 206:788:110:249 models 40.4 / 22.8 / 28.6 / 25.1 min there, this 30.8 / 30.8 / 30.2 / 25.2. The weights sum to the test count, so they are the cut's exact counts until tests are added.
           # Run K: webkit's four shards on a37b7425 ran 34.3 / 31.8 / 29.6 / 23.5 min of tests (release-gates 52952396185), under 40, but run K's tree adds 57 tests (1418) and 206:753:150:252 models 44.3 / 22.4 / 29.6 / 21.8 on its cut; refitted on those durations: 27.4 / 34.2 / 34.2 / 22.4 (runs/realfit-webkit-K.log in the run K report).
-          PWTEST_SHARD_WEIGHTS: "212:711:220:275"
+          # Run L: webkit's four shards on 1c69fa07 ran within the 45 min (release-gates 53093595365, slowest job 34.6 min), but run L's tree adds 66 tests (e2e/site-layout.spec.ts, 1484) and 212:711:220:275 models 43.9 / 18.7 / 33.5 / 29.7 min on its cut (that run's webkit durations; the new tests from local chromium scaled to CI by demo-contrast's 390/204 s, then by webkit's median ratio 0.88); refitted: 27.4 / 33.6 / 33.6 / 31.2 (runs/shards/fit.log in the run L report).
+          PWTEST_SHARD_WEIGHTS: "212:724:242:306"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -260,7 +261,8 @@ jobs:
           E2E_RECONCILE_JSON: reconcile.json
           # Shard sizes by measured duration, not equal counts: see ci.yml's e2e job. Run I: one worker (ONE_AT_A_TIME), so a shard is the sum of its tests; fitted on Playwright's own cut of run I's tree, Mobile Safari 4/4's durations (release-gates 52779179582) and webkit's scaled 1.06 elsewhere: slowest shard 34.5 min (172:730:176:248 models 45.6).
           # Run K: 3/4 was cancelled at the 45 min timeout on release-gates 52952396185 (rtl-surfaces failed after 13.5 min, then its retry), and 205:786:114:248 models 41.7 / 24.3 / 33.4 / 22.5 min on run K's tree (1418 tests) from that run's Mobile Safari durations, the failing walk's 13.5 min included; refitted: 30.9 / 34.3 / 34.3 / 22.6 (runs/realfit-msafari-K.log in the run K report).
-          PWTEST_SHARD_WEIGHTS: "214:807:136:261"
+          # Run L: run L's tree adds 66 tests (e2e/site-layout.spec.ts, 1484) and 214:807:136:261 models 43.8 / 32.4 / 17.7 / 28.8 min on its cut from release-gates 53093595365's Mobile Safari durations (slowest job there 36.1 min; the new tests estimated as for webkit, ratio 0.79); refitted: 33.8 / 31.3 / 28.8 / 28.8 (runs/shards/fit.log in the run L report).
+          PWTEST_SHARD_WEIGHTS: "213:848:150:273"
       - uses: actions/upload-artifact@v7
         if: always()
         with:

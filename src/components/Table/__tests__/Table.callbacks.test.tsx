@@ -4,6 +4,7 @@ import { Table } from "../index.js";
 import type { TableProps } from "../index.js";
 import type { HeaderContext } from "@tanstack/react-table";
 import { setReducedMotion } from "../../../test/matchMedia.js";
+import { lazyLoaded, setLazyDelay } from "../../../test/lazyLoads.js";
 
 beforeEach(() => setReducedMotion(false));
 
@@ -110,5 +111,31 @@ describe("Table onRowClick", () => {
     expect(onRowClick).not.toHaveBeenCalled();
     fireEvent.keyDown(cell("Ada"), { key: "Enter" });
     expect(onRowClick.mock.calls).toEqual([[ROWS[0]]]);
+  });
+});
+
+describe("Table filter trigger", () => {
+  // release-gates 53093595365, WebKit: Escape pressed while the filter panel's
+  // chunk was still in flight reached nothing (the panel's own Escape did not
+  // exist yet), and the panel then opened and took focus. Nothing else in this
+  // file opens a filter, so the panel's chunk is not cached yet and the delay
+  // holds it in flight for the key.
+  it("Escape while its panel is still loading closes it, and the panel never opens", async () => {
+    setLazyDelay(50);
+    try {
+      render(<Table {...base} filterableColumns={{ role: { options: [{ label: "Engineer", value: "Engineer" }] } }} />);
+      const trigger = screen.getByRole("button", { name: "Filter role" });
+      trigger.focus();
+      fireEvent.click(trigger);
+      expect(trigger).toHaveAttribute("aria-expanded", "true");
+      expect(screen.queryByRole("dialog"), "the panel was already loaded, so this is not the in-flight case").toBeNull();
+      fireEvent.keyDown(trigger, { key: "Escape" });
+      await lazyLoaded();
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(trigger).toHaveAttribute("aria-expanded", "false");
+      expect(document.activeElement).toBe(trigger);
+    } finally {
+      setLazyDelay(0);
+    }
   });
 });

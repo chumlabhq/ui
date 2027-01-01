@@ -1,8 +1,8 @@
 {
   "$comment": "Derived from `npm run verify:consumers`. Every component is rendered on its own route in three server-rendered frameworks and hydrated with React 19's onRecoverableError read directly; `ssr` is what that measured, not a claim. `ai/component-index.json` must agree — see scripts/assert-ssr-record.mjs. A `__case` route is the same component in the state that makes the question askable, such as a Modal open at first paint.",
-  "generatedAt": "2026-12-31",
+  "generatedAt": "2027-01-01",
   "package": "0.1.0",
-  "sourceFingerprint": "sha256:7c80fa700261457fde7bc91c19a7452f:512",
+  "sourceFingerprint": "sha256:758deb0ce0de82a57d755f4fad79a080:512",
   "templates": [
     "next-app",
     "next-pages",
