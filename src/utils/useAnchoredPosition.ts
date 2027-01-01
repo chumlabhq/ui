@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { flushSync } from "react-dom";
 import { isBrowser, isRtl } from "./isBrowser.js";
 import { useIsomorphicLayoutEffect } from "./useIsomorphicLayoutEffect.js";
 import {
@@ -69,16 +70,23 @@ export function useAnchoredPosition(
     const floatingEl = resolve(floating);
     if (!triggerEl || !floatingEl) return;
 
+    // The surface's own width, without the `minWidth` a previous position gave
+    // it: measured with it, a submenu once widened to its row below that row
+    // would carry the row's width into every later decision and never fit
+    // beside it again.
+    const heldMinWidth = floatingEl.style.minWidth;
+    if (heldMinWidth) floatingEl.style.minWidth = "";
     const floatingRect = floatingEl.getBoundingClientRect();
-    measuredWidthRef.current = floatingRect.width;
-    setPosition(
-      computeAnchoredPosition(
-        triggerEl.getBoundingClientRect(),
-        floatingRect,
-        readViewport(),
-        { side, gap, margin, forceSide, clampOnlyWhenTriggerVisible, fit, belowWhenInlineFails, rtl: isRtl(triggerEl), surfaceRtl: isRtl(floatingEl) },
-      ),
+    if (heldMinWidth) floatingEl.style.minWidth = heldMinWidth;
+    const next = computeAnchoredPosition(
+      triggerEl.getBoundingClientRect(),
+      floatingRect,
+      readViewport(),
+      { side, gap, margin, forceSide, clampOnlyWhenTriggerVisible, fit, belowWhenInlineFails, rtl: isRtl(triggerEl), surfaceRtl: isRtl(floatingEl) },
     );
+    // The width the surface will have once this position applies.
+    measuredWidthRef.current = Math.max(floatingRect.width, next.minWidth ?? 0);
+    setPosition(next);
   }, [trigger, floating, side, gap, margin, forceSide, clampOnlyWhenTriggerVisible, fit, belowWhenInlineFails]);
 
   // Coalesced to one frame. A capture-phase scroll listener fires for every
@@ -93,6 +101,33 @@ export function useAnchoredPosition(
       correctionsRef.current = 0;
       measure();
     });
+  }, [measure]);
+
+  /**
+   * A resize is measured where it is reported, and the position committed
+   * before the frame paints.
+   *
+   * Through `schedule` the measurement waited for the next animation frame and
+   * its state for React's next task, so the frame that showed the page at its
+   * new width painted the surface where the old width put it: an RTL page
+   * resized from 1024 to 360 showed Dropdown's surface at [-640..336] against
+   * its [24..336] trigger, in Chromium, Firefox and WebKit, for one frame
+   * locally (run K, runs/msafari-frames-tree*.log) and, on release-gates
+   * 52952396185's Mobile Safari, for long enough that rtl-surfaces' two
+   * equal reads two frames apart took the stale frame as settled. The resize
+   * event runs in the rendering steps ahead of the frame's animation
+   * callbacks and paint, so measuring there and flushing the commit leaves
+   * no such frame. Scroll keeps the coalesced path (it fires many times per
+   * frame), and so does the ResizeObserver: a measurement inside its callback
+   * resizes the surface it observes, which the browser reports as a loop.
+   */
+  const measureNow = useCallback(() => {
+    if (frameRef.current !== null) {
+      cancelAnimationFrame(frameRef.current);
+      frameRef.current = null;
+    }
+    correctionsRef.current = 0;
+    flushSync(measure);
   }, [measure]);
 
   useIsomorphicLayoutEffect(() => {
@@ -134,14 +169,14 @@ export function useAnchoredPosition(
     // `true` for capture, so a scroll inside any ancestor moves the floating
     // element rather than only a scroll of the document.
     window.addEventListener("scroll", schedule, true);
-    window.addEventListener("resize", schedule);
+    window.addEventListener("resize", measureNow);
     // The visual viewport moves independently of the layout one; without these
     // the element stays where the layout viewport put it while the keyboard is
     // up.
     // Optional on the method, not just the property: a `visualViewport` that
     // exists without `addEventListener` is a shape jsdom and older Safari both
     // produce, and Dropdown's copy guarded for it.
-    window.visualViewport?.addEventListener?.("resize", schedule);
+    window.visualViewport?.addEventListener?.("resize", measureNow);
     window.visualViewport?.addEventListener?.("scroll", schedule);
 
     // The floating element's own size decides where it is allowed to sit, so a
@@ -180,13 +215,13 @@ export function useAnchoredPosition(
     return () => {
       fonts?.removeEventListener?.("loadingdone", schedule);
       window.removeEventListener("scroll", schedule, true);
-      window.removeEventListener("resize", schedule);
-      window.visualViewport?.removeEventListener?.("resize", schedule);
+      window.removeEventListener("resize", measureNow);
+      window.visualViewport?.removeEventListener?.("resize", measureNow);
       window.visualViewport?.removeEventListener?.("scroll", schedule);
       observer?.disconnect();
       if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
     };
-  }, [isOpen, schedule, trigger, floating]);
+  }, [isOpen, schedule, measureNow, trigger, floating]);
 
   return position;
 }

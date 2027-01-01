@@ -727,6 +727,26 @@ test("a disabled item paints differently from an enabled one, in both themes", a
           { timeout: 30000 },
         )
         .catch(() => null);
+      // The recipe's subject itself, not only the page's settled signal. A
+      // part the component fetches on mount (TimePicker's clock face, behind
+      // `useClockFace`'s dynamic import) is not on the page until its chunk
+      // lands, and while the request is in flight the document holds still:
+      // nothing changes and no resource entry is added until the response
+      // ends, so `data-fixture-still` reads "still" before the clock exists.
+      // On release-gates 52952396185's a11y-full 2/2 the first, cold visit
+      // (dark) measured no clock number and the retry, warm, measured it.
+      // Bounded by the same 30 s; a recipe that reaches no disabled item still
+      // reads as unmeasured below and fails.
+      await page
+        .locator(
+          (recipe.item || "[role='option'], [role^='menuitem'], [role='gridcell']")
+            .split(",")
+            .map((part) => `${part.trim()}[data-disabled]`)
+            .join(", "),
+        )
+        .first()
+        .waitFor({ state: "attached", timeout: 30000 })
+        .catch(() => null);
       await page.addStyleTag({
         content: "*,*::before,*::after{transition:none!important;animation:none!important}",
       });
@@ -1714,7 +1734,7 @@ test("every state a component emits or documents paints", async ({ page }) => {
   const paths = await page.locator("[data-fixture-index] li a").evaluateAll((els) =>
     els.map((e) => new URL((e as HTMLAnchorElement).href).pathname),
   );
-  type Seen = { path: string; kin: string; tokens: string[]; others: string; value: string | null; paint: string; toggled: boolean };
+  type Seen = { path: string; kin: string; part: string; tokens: string[]; others: string; value: string | null; paint: string; toggled: boolean };
   const seen = new Map<string, Seen[]>();
   const dirs = [...new Set(states.map((s) => s.dir))];
   for (const dir of dirs) {
@@ -1768,6 +1788,9 @@ test("every state a component emits or documents paints", async ({ page }) => {
         // is how an active preset that painted nothing passed until S3.
         const sig = (el: Element) => `${el.tagName.toLowerCase()}|${el.getAttribute("role") ?? ""}|${el.getAttribute("data-slot") ?? ""}`;
         const kin = (el: Element) => `${sig(el)}^${el.parentElement?.tagName ?? ""}.${el.parentElement?.getAttribute("class") ?? ""}`;
+        // Which table it is in: a pinned Table renders each part as a <table>
+        // of its own (see `painted` below for why that matters).
+        const part = (el: Element) => el.closest("table")?.getAttribute("aria-label") ?? "";
         const tokens = (el: Element) => (el.getAttribute("class") ?? "").split(/\s+/).filter(Boolean);
         // Every other state the element is in, and focus, so it is compared
         // only with a peer that differs by the one attribute.
@@ -1777,7 +1800,7 @@ test("every state a component emits or documents paints", async ({ page }) => {
         const mirrored = (a: string, b: string) => mirrors.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
         const others = (el: Element, attribute: string) =>
           [...attrs.filter((a) => a !== attribute && !mirrored(a, attribute) && !hooks.includes(a) && el.hasAttribute(a)).map((a) => `${a}=${el.getAttribute(a)}`), el === document.activeElement ? ":focus" : ""].join(" ");
-        const out: Record<string, { kin: string; tokens: string[]; others: string; value: string | null; paint: string; toggled: boolean }[]> = {};
+        const out: Record<string, { kin: string; part: string; tokens: string[]; others: string; value: string | null; paint: string; toggled: boolean }[]> = {};
         for (const attribute of attrs) {
           // Every element that carries it, not only the innermost: a radio's
           // label dims on `data-disabled` while the circle inside it carries
@@ -1791,11 +1814,11 @@ test("every state a component emits or documents paints", async ({ page }) => {
             el.removeAttribute(attribute);
             const toggled = around(el) !== before;
             el.setAttribute(attribute, value);
-            return { kin: kin(el), tokens: tokens(el), others: others(el, attribute), value, paint: paint(el), toggled };
+            return { kin: kin(el), part: part(el), tokens: tokens(el), others: others(el, attribute), value, paint: paint(el), toggled };
           });
           const peers = [...document.body.querySelectorAll("*")]
             .filter((el) => !el.hasAttribute(attribute) && kins.has(kin(el)))
-            .map((el) => ({ kin: kin(el), tokens: tokens(el), others: others(el, attribute), value: null, paint: paint(el), toggled: false }));
+            .map((el) => ({ kin: kin(el), part: part(el), tokens: tokens(el), others: others(el, attribute), value: null, paint: paint(el), toggled: false }));
           out[attribute] = [...rows, ...peers];
         }
         freeze.remove();
@@ -1831,7 +1854,15 @@ test("every state a component emits or documents paints", async ({ page }) => {
     for (const c of carriers) {
       const peers = rows.filter((r) => r.value === null && r.kin === c.kin && r.others === c.others && alike(r, c));
       const local = peers.filter((r) => r.path === c.path);
-      if ((local.length ? local : peers).some((r) => r.paint !== c.paint)) return true;
+      // In the same part of a pinned Table where there is a peer there: the
+      // parts share their body classes, so a pinned part's one-cell row was
+      // compared with the scrolling part's five-cell row and what they hold
+      // read as `data-expanded` painting (run K's `Table/expandable-pinned`,
+      // the first pinned fixture with an expanded row). A state only one part
+      // carries, `data-pinned`, has no peer in its own part and is still
+      // compared across them.
+      const samePart = local.filter((r) => r.part === c.part);
+      if ((samePart.length ? samePart : local.length ? local : peers).some((r) => r.paint !== c.paint)) return true;
     }
     const groups = new Map<string, Map<string, string>>();
     for (const c of carriers) {

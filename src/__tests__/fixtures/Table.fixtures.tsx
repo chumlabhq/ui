@@ -158,6 +158,30 @@ const fixtures: Fixture<TableProps<Row>>[] = [
     name: "expandable",
     props: { data: ROWS, columns: COLUMNS, expandable: true, getRowId: getRowId, expandedRowIds: ["1"], renderExpandedRow: () => <div>More</div> },
   },
+  // The expand and drag columns in each layout, as the selection column has
+  // above: fixed (resizable), split into a pinned part, and all three synthetic
+  // columns in one fixed table. table-synthetic-width.spec measures each
+  // synthetic column against its control and the cell's padding (run K).
+  {
+    name: "expandable-resizable",
+    props: { data: ROWS, columns: COLUMNS, expandable: true, getRowId: getRowId, expandedRowIds: ["1"], renderExpandedRow: () => <div>More</div>, resizable: true },
+  },
+  {
+    name: "expandable-pinned",
+    props: { data: ROWS, columns: COLUMNS, expandable: true, getRowId: getRowId, expandedRowIds: ["1"], renderExpandedRow: () => <div>More</div>, pinnableColumns: ["name", "role"], pinnedColumns: ["name"] },
+  },
+  {
+    name: "draggable-resizable",
+    props: { data: ROWS, columns: COLUMNS, reorderable: true, getRowId: getRowId, resizable: true },
+  },
+  {
+    name: "draggable-pinned",
+    props: { data: ROWS, columns: COLUMNS, reorderable: true, getRowId: getRowId, pinnableColumns: ["name", "role"], pinnedColumns: ["name"] },
+  },
+  {
+    name: "synthetic-all-resizable",
+    props: { data: ROWS, columns: COLUMNS, selectionMode: "multiple", expandable: true, reorderable: true, getRowId: getRowId, selectedRowIds: ["1"], expandedRowIds: ["1"], renderExpandedRow: () => <div>More</div>, resizable: true },
+  },
   { name: "sortable", props: { data: ROWS, columns: COLUMNS, sortable: true } },
   { name: "resizable", props: { data: ROWS, columns: COLUMNS, resizable: true } },
   {

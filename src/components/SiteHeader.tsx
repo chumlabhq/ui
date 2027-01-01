@@ -97,11 +97,14 @@ export function SiteHeader() {
         >
           <div className="w-full px-5 sm:px-6 md:px-8">
             {/* Equal 1fr side columns keep the nav (middle auto column) centred
-                on the page regardless of the logo/actions widths. */}
+                on the page regardless of the logo/actions widths. Each child is
+                pinned to its column: below md the nav is display:none and takes
+                no cell, and auto-placement would put the actions in the middle
+                column, stranded mid-header with the right column empty. */}
             <div className="grid grid-cols-[1fr_auto_1fr] items-center h-[64px] gap-4">
             <Link
               to="/"
-              className="flex items-center text-cl-text -ml-1 justify-self-start"
+              className="col-start-1 flex items-center text-cl-text -ml-1 justify-self-start"
               aria-label="Chumlab home"
               data-track-event="nav_click"
               data-track-location="header"
@@ -114,7 +117,7 @@ export function SiteHeader() {
               />
             </Link>
 
-            <nav className="hidden md:flex items-center justify-center gap-8">
+            <nav className="col-start-2 hidden md:flex items-center justify-center gap-8">
               <Link
                 to="/accordion"
                 className={navLink}
@@ -154,7 +157,7 @@ export function SiteHeader() {
               </button>
             </nav>
 
-            <div className="flex items-center gap-3 justify-self-end -mr-2">
+            <div className="col-start-3 flex items-center gap-3 justify-self-end -mr-2">
               <button
                 type="button"
                 onClick={toggleTheme}

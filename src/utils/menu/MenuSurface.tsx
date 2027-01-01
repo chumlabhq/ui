@@ -96,6 +96,7 @@ const MenuSurface = forwardRef<HTMLDivElement, MenuSurfaceProps>(function MenuSu
         ...(matchTriggerWidth ? { width: position.width } : {}),
         maxHeight: position.maxHeight,
         maxWidth: position.maxWidth,
+        ...(position.minWidth === undefined ? {} : { minWidth: position.minWidth }),
       }
     : null;
   const positioned = surfaceStyle(placed, isStable);

@@ -549,6 +549,37 @@ describe("Table", () => {
       const cell = screen.getAllByRole("gridcell")[0];
       for (const cls of classes.split(" ")) expect(cell.className.split(/\s+/)).toContain(cls);
     });
+
+    // Run K, item 2b: the size's classes must replace the base cell's padding
+    // and type, not sit beside them. Beside them, Tailwind's stylesheet order
+    // decided, and `px-4 py-3 text-sm` won over sm's and md's padding and lg's
+    // type: sm, md and lg painted 16 / 16 / 20 px and lg 14 px type. The class
+    // list is what decides the paint, so no conflicting base class may remain.
+    it.each([
+      ["sm", ["px-4", "py-3", "text-sm"]],
+      ["md", ["px-4", "py-3"]],
+      ["lg", ["px-4", "py-3", "text-sm"]],
+    ] as const)("size %s leaves none of the base cell's %j beside its own", (size, losers) => {
+      render(
+        <Table columns={columns} data={data} size={size} selectionMode="multiple" expandable renderExpandedRow={() => null} />,
+      );
+
+      const cells = [...screen.getAllByRole("gridcell"), ...screen.getAllByRole("columnheader")];
+      expect(cells.length).toBeGreaterThan(4);
+      for (const cell of cells) {
+        const list = cell.className.split(/\s+/);
+        for (const loser of losers) expect(list, `${cell.tagName} ${cell.className}`).not.toContain(loser);
+      }
+    });
+
+    it("a consumer's classes.cell padding still replaces the size's", () => {
+      render(<Table columns={columns} data={data} size="sm" classes={{ cell: "px-7" }} />);
+
+      const list = screen.getAllByRole("gridcell")[0].className.split(/\s+/);
+      expect(list).toContain("px-7");
+      expect(list).not.toContain("px-2");
+      expect(list).toContain("py-1");
+    });
   });
 
   describe("Striped rows", () => {
@@ -841,6 +872,28 @@ describe("Table", () => {
   });
 
   describe("Keyboard navigation", () => {
+    // Run K: sized to its control, an expand or drag cell that kept the tab
+    // stop was a 48 px focusable target its own control obscured to a 12 px
+    // strip (axe target-size, a11y-full). The control holds the cell's focus,
+    // and the grid's entry is the first cell that is not one of them.
+    it.each([
+      ["expandable", { expandable: true, renderExpandedRow: () => null }, "Expand row"],
+      ["reorderable", { reorderable: true, onRowReorder: () => {} }, "Reorder row 1. Use the arrow keys to move it."],
+    ] as const)("a %s table's control cell gives its tab stop to its control", (_name, props, label) => {
+      render(<Table columns={columns} data={data} {...props} />);
+      const row = screen.getAllByRole("row")[1];
+      const cells = within(row).getAllByRole("gridcell");
+      const control = within(cells[0]).getByRole("button", { name: label });
+      expect(cells[0]).toHaveAttribute("tabindex", "-1");
+      expect(control).not.toHaveAttribute("tabindex", "-1");
+      expect(cells[1]).toHaveAttribute("tabindex", "0");
+      // Arrowing onto the control cell focuses its control, not the cell.
+      act(() => cells[1].focus());
+      fireEvent.keyDown(cells[1], { key: "ArrowLeft" });
+      expect(control).toHaveFocus();
+      expect(cells[0]).toHaveAttribute("tabindex", "-1");
+    });
+
     it("moves focus right with ArrowRight key", async () => {
       render(<Table columns={columns} data={data} />);
 

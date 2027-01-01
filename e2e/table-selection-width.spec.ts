@@ -24,13 +24,21 @@ import { gotoFixture, servedRtl } from "./_nav";
 const FIXTURES = ["selectable", "selectable-resizable", "selectable-pinned", "selectable-sm", "selectable-lg", "custom-checkbox"];
 const WIDTHS = [320, 768, 1024, 1920];
 
+/*
+ * One test per fixture, direction and theme (run K). Run J's four tests each
+ * walked all six fixtures at four widths, 24 loads in one test: 20.4–30.8 s on
+ * release-gates 52952396185's WebKit and Mobile Safari, and Mobile Safari 4/4's
+ * `ltr dark` ran past the 30 s default once (passing on retry), which fails the
+ * job. Split, each test loads four pages; the reads, the tolerance and the
+ * cells counted are the same, and every case still fails on its own.
+ */
 for (const dir of ["ltr", "rtl"] as const) {
   for (const theme of ["light", "dark"] as const) {
-    test(`${dir} ${theme}: the selection column is as wide as its box and the cell's padding`, async ({ page }) => {
-      if (dir === "rtl") await servedRtl(page);
-      const wrong: string[] = [];
-      let cells = 0;
-      for (const fixture of FIXTURES) {
+    for (const fixture of FIXTURES) {
+      test(`${dir} ${theme}: Table/${fixture}'s selection column is as wide as its box and the cell's padding`, async ({ page }) => {
+        if (dir === "rtl") await servedRtl(page);
+        const wrong: string[] = [];
+        let cells = 0;
         for (const width of WIDTHS) {
           await page.setViewportSize({ width, height: 800 });
           await gotoFixture(page, "Table", fixture);
@@ -74,10 +82,10 @@ for (const dir of ["ltr", "rtl"] as const) {
             if (!row.inside) wrong.push(`${at}: the box runs outside the cell's content box`);
           }
         }
-      }
-      console.log(`TABLE_SELECTION_WIDTH ${dir} ${theme}: cells ${cells}, wrong ${wrong.length}`);
-      for (const w of wrong) console.log(`TABLE_SELECTION_WIDTH_WRONG ${w}`);
-      expect(wrong).toEqual([]);
-    });
+        console.log(`TABLE_SELECTION_WIDTH ${dir} ${theme} ${fixture}: cells ${cells}, wrong ${wrong.length}`);
+        for (const w of wrong) console.log(`TABLE_SELECTION_WIDTH_WRONG ${w}`);
+        expect(wrong).toEqual([]);
+      });
+    }
   }
 }

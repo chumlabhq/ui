@@ -102,6 +102,68 @@ test.describe("CascadingDropdown submenu placement", () => {
     }
   }
 
+  /**
+   * Run K, item 2c: a submenu that falls back to opening below its row is at
+   * least that row's width, and stays inside the frame.
+   *
+   * Measured at a37b7425: the fallback (run I) kept the submenu's own width,
+   * 220 px under a 270 px row at 320, so the sibling row it covered showed its
+   * chevron beside the submenu, a control that looked like the submenu's own.
+   * Each case reads the painted surface, its row, and every sibling row under
+   * it: the submenu must span the row (within half a pixel), start and end
+   * inside the viewport, and cover each covered sibling's chevron.
+   */
+  for (const fixture of ["open-submenu", "open-submenu-near-right", "open-submenu-near-left", "open-submenu-left", "open-submenu-start", "open-submenu-rtl"]) {
+    test(`${fixture}: a submenu below its row is at least the row's width, inside the frame`, async ({ page }) => {
+      const wrong: string[] = [];
+      let below = 0;
+      for (const width of [320, 375, 768, 1024]) {
+        await page.setViewportSize({ width, height: 900 });
+        await gotoFixture(page, "CascadingDropdown", fixture);
+        await page.locator(SURFACE).waitFor({ state: "attached" });
+        await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+        const g = await page.evaluate((selector) => {
+          const surface = document.querySelector(selector)!;
+          const box = surface.getBoundingClientRect();
+          const row = document.querySelector('[role="menuitem"][aria-expanded="true"]')!;
+          const r = row.getBoundingClientRect();
+          const siblings = [...document.querySelectorAll('[role="menuitem"][aria-expanded]')]
+            .filter((el) => el !== row && !surface.contains(el))
+            .map((el) => {
+              const rr = el.getBoundingClientRect();
+              const icons = el.querySelectorAll("svg");
+              const chevron = icons[icons.length - 1]?.getBoundingClientRect();
+              return { top: rr.top, bottom: rr.bottom, chevron: chevron ? { left: chevron.left, right: chevron.right, top: chevron.top, bottom: chevron.bottom } : null };
+            });
+          return {
+            side: surface.getAttribute("data-side"),
+            box: { left: box.left, right: box.right, top: box.top, bottom: box.bottom, width: box.width },
+            row: { left: r.left, right: r.right, width: r.width, bottom: r.bottom },
+            vw: document.documentElement.clientWidth,
+            siblings,
+          };
+        }, SURFACE);
+        if (g.side !== "bottom") continue;
+        below += 1;
+        const at = `${fixture} @${width}`;
+        if (g.box.width < g.row.width - 0.5) wrong.push(`${at}: submenu ${g.box.width.toFixed(1)} px under a ${g.row.width.toFixed(1)} px row`);
+        if (g.box.left < 0 || g.box.right > g.vw) wrong.push(`${at}: submenu [${g.box.left.toFixed(1)}..${g.box.right.toFixed(1)}] outside a ${g.vw} px viewport`);
+        if (g.box.top < g.row.bottom - 0.5) wrong.push(`${at}: submenu top ${g.box.top.toFixed(1)} above its row's bottom ${g.row.bottom.toFixed(1)}`);
+        for (const s of g.siblings) {
+          if (!s.chevron || s.chevron.bottom <= g.box.top || s.chevron.top >= g.box.bottom) continue;
+          if (s.chevron.left < g.box.left - 0.5 || s.chevron.right > g.box.right + 0.5) {
+            wrong.push(`${at}: a covered sibling's chevron [${s.chevron.left.toFixed(1)}..${s.chevron.right.toFixed(1)}] shows beside the submenu [${g.box.left.toFixed(1)}..${g.box.right.toFixed(1)}]`);
+          }
+        }
+      }
+      console.log(`CASCADING_FALLBACK_WIDTH ${fixture}: below ${below}, wrong ${wrong.length}`);
+      for (const w of wrong) console.log(`CASCADING_FALLBACK_WIDTH_WRONG ${w}`);
+      // 320 and 375 hold the submenu on neither side of these menus, so the fallback is exercised at least twice.
+      expect(below, `${fixture}: the fallback never applied, so nothing was measured`).toBeGreaterThanOrEqual(2);
+      expect(wrong).toEqual([]);
+    });
+  }
+
   test("opens on the side `submenuSide` asks for when it fits", async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 900 });
     await gotoFixture(page, "CascadingDropdown", "open-submenu-left");

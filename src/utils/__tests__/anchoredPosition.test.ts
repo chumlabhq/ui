@@ -422,4 +422,31 @@ describe("belowWhenInlineFails", () => {
     expect(p.inlineStart).toBe(320 - (row.left + row.width));
   });
 
+  // Run K, item 2c: below its row the submenu kept its own 220 px under a
+  // 270 px row, so the sibling row it covered showed its chevron beside it.
+  it("below the row, is at least the row's width, in either direction", () => {
+    for (const rtl of [false, true]) {
+      const p = computeAnchoredPosition(row, submenu, PHONE, { side: rtl ? "left" : "right", gap: 4, belowWhenInlineFails: true, rtl });
+      expect(p.side).toBe("bottom");
+      expect(p.minWidth).toBe(row.width);
+      // On the row's start edge, so it spans the row exactly.
+      expect(p.inlineStart).toBe(rtl ? 320 - (row.left + row.width) : row.left);
+    }
+  });
+
+  it("below the row, never wider than the viewport inside its margin", () => {
+    const wide = { top: 108, left: 0, width: 320, height: 40 };
+    const p = computeAnchoredPosition(wide, submenu, PHONE, { side: "right", gap: 4, belowWhenInlineFails: true });
+    expect(p.minWidth).toBe(320 - 2 * 8);
+    expect(p.inlineStart).toBe(8);
+  });
+
+  it("keeps a submenu wider than its row at its own width, and sets no minimum beside the row", () => {
+    const short = { top: 108, left: 25, width: 150, height: 40 };
+    const big = { top: 0, left: 0, width: 260, height: 119 };
+    expect(computeAnchoredPosition(short, big, PHONE, { side: "right", gap: 4, belowWhenInlineFails: true }).minWidth).toBe(260);
+    const narrow = { top: 108, left: 25, width: 60, height: 40 };
+    expect(computeAnchoredPosition(narrow, submenu, PHONE, { side: "right", gap: 4, belowWhenInlineFails: true }).minWidth).toBeUndefined();
+  });
+
 });

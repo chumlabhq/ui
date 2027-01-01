@@ -54,11 +54,13 @@ import type { FilterPanelProps } from "./FilterPanel.js";
 import {
   DEFAULT_TABLE_CLASSES,
   UNSTYLED_TABLE_CLASSES,
-  TABLE_HIT_AREA,
   TABLE_DRAG_HANDLE,
+  TABLE_ROW_CONTROL,
+  TABLE_PART_LINE,
   TABLE_CHECKBOX_SIZE,
   TABLE_SELECT_BOX,
   TABLE_SELECTION_CELL_STYLE,
+  TABLE_SYNTHETIC_COLUMN_IDS,
   TABLE_EXPAND_ICON_SIZE,
   TABLE_FILTER_ICON_SIZE,
   TABLE_CUSTOM_CHECKBOX,
@@ -303,11 +305,29 @@ function TableInner<TData>(
   const tableClassName = mergeSlot(base.list, classesProp?.list);
   const headerClassName = mergeSlot(base.header, classesProp?.header);
   const headerRowClassName = mergeSlot(base.headerRow, classesProp?.headerRow);
-  const headerCellClassName = mergeSlot(base.headerCell, classesProp?.headerCell);
+  // Padding and type size only, nothing structural: `unstyled` drops it like
+  // every other decorative class (run J).
+  //
+  // Merged INTO the cell's library classes, not appended beside them. Appended,
+  // the base cell's `px-4 py-3 text-sm` and the size's classes were both on the
+  // element, and Tailwind's stylesheet order decided: `px-4` beat sm's `px-2`
+  // and md's `px-3`, `py-3` beat `py-1` and `py-2.5`, and `text-sm` beat lg's
+  // `text-base`, so sm, md and lg painted 16 / 16 / 20 px of padding and lg
+  // 14 px type (run K, item 2b). Merged, the size replaces the base's padding
+  // and type, and a consumer's `classes.cell` still replaces both.
+  const sizeClass = unstyled ? "" : sizePaddingMap[size] || "";
+  // A pinned part's rows match the scrolling part's: see TABLE_PART_LINE.
+  const partLine =
+    !unstyled &&
+    (pinnedColumns.length > 0 || pinnedEndColumns.length > 0) &&
+    (selectionMode === "multiple" || expandable || reorderable)
+      ? TABLE_PART_LINE
+      : "";
+  const headerCellClassName = mergeSlot(cn(base.headerCell, sizeClass, partLine), classesProp?.headerCell);
   const headerCellContentClassName = mergeSlot(base.headerCellText, classesProp?.headerCellText);
   const bodyClassName = mergeSlot(base.body, classesProp?.body);
   const rowClassName = mergeSlot(base.item, classesProp?.item);
-  const cellClassName = mergeSlot(base.cell, classesProp?.cell);
+  const cellClassName = mergeSlot(cn(base.cell, sizeClass, partLine), classesProp?.cell);
   const pinnedContainerClassName = mergeSlot(base.pinnedRegion, classesProp?.pinnedRegion);
   const pinnedTableClassName = mergeSlot(base.pinnedList, classesProp?.pinnedList);
   const unpinnedContainerClassName = mergeSlot(base.scrollRegion, classesProp?.scrollRegion);
@@ -320,7 +340,7 @@ function TableInner<TData>(
   const shimmerCellClassName = mergeSlot(base.loadingItem, classesProp?.loadingItem);
   const shimmerBarClassName = mergeSlot(base.loadingBar, classesProp?.loadingBar);
   const checkboxClassName = mergeSlot(base.control, classesProp?.control);
-  const checkboxCellClassName = mergeSlot(base.cell, classesProp?.cell);
+  const checkboxCellClassName = mergeSlot(cn(base.cell, sizeClass, partLine), classesProp?.cell);
   const sortIconClassName = mergeSlot(base.sortIcon, classesProp?.sortIcon);
   const expandIconClassName = mergeSlot(base.expandTrigger, classesProp?.expandTrigger);
   const pinnedRightContainerClassName = mergeSlot(base.pinnedEndRegion, classesProp?.pinnedEndRegion);
@@ -648,7 +668,7 @@ function TableInner<TData>(
                   e.stopPropagation();
                   row.toggleExpanded();
                 }}
-                className={`${TABLE_HIT_AREA} shrink-0 transition-transform cursor-pointer ${expandIconClassName}`}
+                className={`${TABLE_ROW_CONTROL} shrink-0 transition-transform cursor-pointer ${expandIconClassName}`}
                 aria-label={isExpanded ? "Collapse row" : "Expand row"}
                 aria-expanded={isExpanded}
                 data-expanded={isExpanded || undefined}
@@ -717,12 +737,6 @@ function TableInner<TData>(
     filterableColumns,
     selectAllMode,
   ]);
-
-  // Padding and type size only, nothing structural: `unstyled` drops it like
-  // every other decorative class. It kept it before run J, which no fixture
-  // showed until `selectable-sm` rendered the one token (text-xs) no default
-  // class set also gives.
-  const sizeClass = unstyled ? "" : sizePaddingMap[size] || "";
 
   const needsFiltering =
     globalFilter !== undefined ||
@@ -891,6 +905,22 @@ function TableInner<TData>(
 
   const hasPinnedColumns = pinnedColumns.length > 0;
   const hasPinnedRightColumns = pinnedEndColumns.length > 0;
+  /**
+   * The column of the grid's first tab stop, before anything has been focused.
+   *
+   * The first cell, unless it is an expand or drag cell: those give their tab
+   * stop to the control inside (see the cell's `tabIndex`), and a grid whose
+   * entry cell takes none has no cell a keyboard user can Tab to. Synthetic
+   * columns live in the scrolling part only, so with a pinned part the entry
+   * is that part's first cell; they lead the column order, so the count stops
+   * at the first other column.
+   */
+  let entryColumn = 0;
+  if (!hasPinnedColumns)
+    for (const column of table.getVisibleLeafColumns()) {
+      if (column.id !== "__expand" && column.id !== "__dragHandle") break;
+      entryColumn += 1;
+    }
 
   const containerStyle = useMemo(() => {
     const style: React.CSSProperties & {
@@ -1107,7 +1137,13 @@ function TableInner<TData>(
     const td = containerRef.current?.querySelector<HTMLElement>(
       'td[data-highlighted="true"]',
     );
-    if (td && !td.contains(document.activeElement)) focusAndReveal(td);
+    if (td && !td.contains(document.activeElement)) {
+      // The expand and drag cells' control holds their focus: the one cell
+      // the tab stop can be on and still carry tabIndex -1 (see the cell's
+      // tabIndex; an editing cell holds focus in its editor, so it never gets
+      // here). Every other cell takes focus itself.
+      focusAndReveal((td.tabIndex < 0 && td.querySelector("button")) || td);
+    }
   }, [focusedCell]);
 
   const isRowSelected = useCallback(
@@ -1262,20 +1298,21 @@ function TableInner<TData>(
     [columnSizing, onColumnSizingChange, table],
   );
 
-  // A resizable table is `table-fixed`, and its one column with no width took
-  // all the spare width: the selection column, ~670 px around its box at 1024.
-  // It has a width now (TABLE_SELECTION_CELL_STYLE), so when every other column
-  // of its part can resize, those columns share the table in proportion to
-  // their sizes, as they do in a table with no selection column; otherwise a
-  // column with no width still takes the spare.
+  // A resizable table is `table-fixed`, and a column with no width took all
+  // the spare width: the selection column, ~670 px around its box at 1024, and
+  // the expand and drag columns the same way. They have a width now
+  // (TABLE_SELECTION_CELL_STYLE), so when every other column of their part can
+  // resize, those columns share the table in proportion to their sizes, as they
+  // do in a table with no synthetic column; otherwise a column with no width
+  // still takes the spare.
   const centerColumns = table
     .getVisibleLeafColumns()
     .filter((c) => !pinnedColumnIds.has(c.id) && !pinnedRightColumnIds.has(c.id));
   const shareTotal =
     resizable &&
-    centerColumns.some((c) => c.id === "__selection") &&
-    centerColumns.every((c) => c.id === "__selection" || c.getCanResize())
-      ? centerColumns.reduce((t, c) => (c.id === "__selection" ? t : t + c.getSize()), 0)
+    centerColumns.some((c) => TABLE_SYNTHETIC_COLUMN_IDS.has(c.id)) &&
+    centerColumns.every((c) => TABLE_SYNTHETIC_COLUMN_IDS.has(c.id) || c.getCanResize())
+      ? centerColumns.reduce((t, c) => (TABLE_SYNTHETIC_COLUMN_IDS.has(c.id) ? t : t + c.getSize()), 0)
       : 0;
   /** A sized column's width: its share of the table beside the selection column, or its size held fixed. */
   const columnWidth = useCallback(
@@ -1303,7 +1340,7 @@ function TableInner<TData>(
           <th
             key={header.id}
             colSpan={header.colSpan}
-            className={`${headerCellClassName} ${sizeClass}`}
+            className={headerCellClassName}
             role="columnheader"
             data-column-index={index}
           />
@@ -1322,9 +1359,9 @@ function TableInner<TData>(
       const isSortableColumn = sortable && header.column.getCanSort();
       const sortDir = header.column.getIsSorted();
 
-      const isSelectionColumn = header.column.id === "__selection";
-      // The selection column never resizes (enableResizing: false).
-      const headerStyle: React.CSSProperties = isSelectionColumn
+      const isSyntheticHeader = TABLE_SYNTHETIC_COLUMN_IDS.has(header.column.id);
+      // A synthetic column never resizes (enableResizing: false).
+      const headerStyle: React.CSSProperties = isSyntheticHeader
         ? { ...TABLE_SELECTION_CELL_STYLE }
         : resizable && header.column.getCanResize()
           ? columnWidth(header.column)
@@ -1338,7 +1375,7 @@ function TableInner<TData>(
         <th
           key={header.id}
           colSpan={header.colSpan > 1 ? header.colSpan : undefined}
-          className={`group/header ${headerCellClassName} ${sizeClass}`}
+          className={`group/header ${headerCellClassName}`}
           role="columnheader"
           aria-label={SERVICE_COLUMN_NAMES[header.column.id]}
           aria-sort={getSortDirection(header.column.getIsSorted())}
@@ -1348,8 +1385,8 @@ function TableInner<TData>(
           style={Object.keys(headerStyle).length > 0 ? headerStyle : undefined}
         >
           <div
-            // pe-3 keeps the label clear of the resize handle; the selection column has none.
-            className={`${resizable && !isSelectionColumn ? "overflow-hidden pe-3" : ""} ${headerCellContentClassName}`}
+            // pe-3 keeps the label clear of the resize handle; a synthetic column has none.
+            className={`${resizable && !isSyntheticHeader ? "overflow-hidden pe-3" : ""} ${headerCellContentClassName}`}
           >
             <span
               className={`flex items-center gap-1 ${resizable ? "truncate" : ""}`}
@@ -1506,7 +1543,6 @@ function TableInner<TData>(
       pinnedIcon,
       sortable,
       sortIconClassName,
-      sizeClass,
       resizable,
       resizeHandleClassName,
       filterableColumns,
@@ -1527,7 +1563,7 @@ function TableInner<TData>(
       // focused, otherwise every cell is -1 and the grid is unreachable.
       const isTabStop = focusedCell
         ? isFocused
-        : rowIndex === 0 && colIndex === 0;
+        : rowIndex === 0 && colIndex === entryColumn;
       const columnId = getColumnId(
         cell.column.columnDef as { accessorKey?: string; id?: string },
       );
@@ -1555,7 +1591,7 @@ function TableInner<TData>(
         : undefined;
 
       // A share is only ever on when every other column in the part can resize.
-      const cellStyle: React.CSSProperties = isCheckboxColumn
+      const cellStyle: React.CSSProperties = isSyntheticColumn
         ? { ...TABLE_SELECTION_CELL_STYLE }
         : resizable
           ? columnWidth(cell.column)
@@ -1564,12 +1600,14 @@ function TableInner<TData>(
       const isGrouped = cell.getIsGrouped();
       const isAggregated = cell.getIsAggregated();
       const isPlaceholder = cell.getIsPlaceholder();
+      const cellHoldsControl =
+        (isExpandColumn || isDragColumn) && !isGrouped && !isAggregated && !isPlaceholder;
 
       if (isPlaceholder) {
         return (
           <td
             key={cell.id}
-            className={`${cellClassName} ${sizeClass}`}
+            className={cellClassName}
             role="gridcell"
             style={Object.keys(cellStyle).length > 0 ? cellStyle : undefined}
           />
@@ -1630,11 +1668,15 @@ function TableInner<TData>(
       return (
         <td
           key={cell.id}
-          className={`${cellClassName} ${isSyntheticColumn ? checkboxCellClassName : ""} ${sizeClass}`}
+          className={`${cellClassName} ${isSyntheticColumn ? checkboxCellClassName : ""}`}
           role="gridcell"
           // While it edits, the editor holds the tab stop: a focusable cell under
-          // it is a target the editor obscures (axe target-size).
-          tabIndex={isTabStop && !isEditing ? 0 : -1}
+          // it is a target the editor obscures (axe target-size). The expand and
+          // drag cells hold one control each, and it holds the tab stop the same
+          // way (APG grid: a cell with a single widget gives focus to the widget):
+          // sized to that control (run K), the cell around it was a 48 px target
+          // the control obscured to a 12 px strip.
+          tabIndex={isTabStop && !isEditing && !cellHoldsControl ? 0 : -1}
           onKeyDown={(e) => {
             // Enter and F2 open the editor from the cell itself, the keyboard
             // equal of the double-click (APG grid, SC 2.1.1).
@@ -1670,9 +1712,9 @@ function TableInner<TData>(
     [
       cellClassName,
       focusedCell,
+      entryColumn,
       handleKeyDown,
       checkboxCellClassName,
-      sizeClass,
       editingCell,
       editValue,
       editable,
@@ -2121,11 +2163,7 @@ function TableInner<TData>(
       getColumnId(col.columnDef as { accessorKey?: string; id?: string }),
     );
 
-  const syntheticColumnIds = new Set([
-    "__selection",
-    "__expand",
-    "__dragHandle",
-  ]);
+  const syntheticColumnIds = TABLE_SYNTHETIC_COLUMN_IDS;
 
   // Pinned columns are tables of their own, but the body is one grid: each
   // part's cells continue the column index where the part before it stopped,

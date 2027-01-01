@@ -85,7 +85,10 @@ export function GetStartedSection() {
       ref={sectionRef}
       id="get-started"
       aria-labelledby="get-started-heading"
-      className="relative py-20 sm:py-24 md:py-28 lg:py-32"
+      // overflow-x-clip: the terminal card's glow (-inset-6) reaches 8 px past
+      // a phone's viewport and made the whole page scroll sideways. clip, not
+      // hidden: no scroll container, and the card's drop shadow (y) is kept.
+      className="relative overflow-x-clip py-20 sm:py-24 md:py-28 lg:py-32"
     >
       <script
         type="application/ld+json"

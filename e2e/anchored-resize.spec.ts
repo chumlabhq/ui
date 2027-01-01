@@ -17,15 +17,25 @@ import { gotoFixture, servedRtl } from "./_nav";
  *
  * useAnchoredPosition now measures again in the commit that applied the width,
  * so the frame is never painted. This samples every animation frame across
- * the resize and fails on any frame where a surface already at its new width
- * has its inline-start edge off its trigger's. The frames before the first
- * measurement, still at the old width, are the resize itself, not this.
+ * the resize and fails on any frame where the trigger is at its new place and
+ * the surface's inline-start edge is off it.
+ *
+ * Run K: the frames before the first measurement counted too. Run J left them
+ * out as "the resize itself", and that frame was the defect release-gates
+ * 52952396185's Mobile Safari failed on: the page at 360 with the surface
+ * still where 1024 put it, [-640..336] against a [24..336] trigger, painted
+ * in Chromium, Firefox and WebKit for one frame (runs/msafari-frames-tree*.log)
+ * and on the runner for long enough that rtl-surfaces read it as settled. The
+ * resize is now measured in its own event, before the frame. Two of the five
+ * fixtures that runner reported are added beside run J's four.
  */
 const FIXTURES: Array<[string, string]> = [
   ["Dropdown", "loading"],
   ["MultiSelectDropdown", "open"],
   ["MultiSelectSearchableDropdown", "loading"],
   ["CascadingDropdown", "open"],
+  ["CascadingDropdown", "open-with-selection"],
+  ["MultiSelectSearchableDropdown", "open-empty"],
 ];
 
 for (const dir of ["ltr", "rtl"] as const) {
@@ -72,17 +82,25 @@ for (const dir of ["ltr", "rtl"] as const) {
         () => (window as unknown as { __frames: Array<{ s: [number, number]; a: [number, number] }> }).__frames,
       );
       const final = frames[frames.length - 1];
-      const finalWidth = final.s[1] - final.s[0];
       // The surface's own end state must be against its trigger, or the frames
       // say nothing.
       const startOf = (box: [number, number]) => (dir === "rtl" ? box[1] : box[0]);
       expect(Math.abs(startOf(final.s) - startOf(final.a)), `${component}/${fixture}: settled off its trigger`).toBeLessThanOrEqual(1);
       frames.forEach((f, i) => {
-        if (Math.abs(f.s[1] - f.s[0] - finalWidth) > 0.5) return;
+        // Every frame once the trigger is where it ends, whatever the
+        // surface's width: a surface still at its old width there is the
+        // stale frame, not the resize.
+        // In RTL the stale frame's inline-start (right) edge sits on the
+        // trigger's, so the edge alone passes it: [-640..336] against
+        // [24..336]. Once the trigger is where it ends, the surface must be
+        // where it ends too, both edges.
+        if (Math.abs(f.a[0] - final.a[0]) > 0.5 || Math.abs(f.a[1] - final.a[1]) > 0.5) return;
         sampled += 1;
         const off = startOf(f.s) - startOf(f.a);
         if (Math.abs(off) > 1)
           wrong.push(`${component}/${fixture} frame ${i}: surface [${f.s[0]}..${f.s[1]}] against its trigger [${f.a[0]}..${f.a[1]}], inline-start edge ${off > 0 ? "+" : ""}${off} px off`);
+        else if (Math.abs(f.s[0] - final.s[0]) > 1 || Math.abs(f.s[1] - final.s[1]) > 1)
+          wrong.push(`${component}/${fixture} frame ${i}: surface [${f.s[0]}..${f.s[1]}] beside a trigger already at [${f.a[0]}..${f.a[1]}], where it settles at [${final.s[0]}..${final.s[1]}]`);
       });
     }
     console.log(`ANCHORED_RESIZE ${dir}: frames at the new width ${sampled}, wrong ${wrong.length}`);

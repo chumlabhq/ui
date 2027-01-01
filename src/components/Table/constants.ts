@@ -12,19 +12,40 @@ export {
  * sites, which is where the four of them were written first.
  */
 export const TABLE_HIT_AREA = "inline-flex items-center justify-center min-w-6 min-h-6";
-export const TABLE_DRAG_HANDLE = `${TABLE_HIT_AREA} cursor-grab select-none`;
+/**
+ * The row controls a cell holds on its own line: the expand button and the drag
+ * handle. Top-aligned in the cell's line box, so the line is the control's 24 px
+ * and no more. On the text baseline the strut's descent added a pixel below it,
+ * and their rows were 46 px where a selection row is 45 (md, run K).
+ */
+export const TABLE_ROW_CONTROL = `${TABLE_HIT_AREA} align-top`;
+export const TABLE_DRAG_HANDLE = `${TABLE_ROW_CONTROL} cursor-grab select-none`;
+/**
+ * Every cell of a table with a pinned part and a synthetic column: a 24 px line,
+ * the synthetic control's height. A pinned part is a table of its own, so its
+ * rows never share a height with the part beside them: the selection box made
+ * the scrolling part's rows 45 px while the pinned part's text rows stayed at
+ * 41, and every row below the first sat 4 px further off its neighbour (md;
+ * `Table/selectable-pinned`, measured in run K).
+ */
+export const TABLE_PART_LINE = "leading-6";
 export const TABLE_SELECT_CONTROL = `${TABLE_HIT_AREA} cursor-pointer`;
 export const TABLE_CHECKBOX_SIZE = "w-6 h-6";
 /** The row-selection box's size in px: the Checkbox's `size`. */
 export const TABLE_SELECT_BOX = 24;
 /**
- * The selection column's cells: as wide as the box plus the cell's own padding,
- * at every `size` and in either layout. A cell with a width takes no share of
- * the table's spare width, and content-box sizing adds whatever padding the
- * cell's classes give it. Without a width the column was handed a share of the
- * table, ~250 px around the box at 1024.
+ * The synthetic columns' cells (selection, expand, drag handle): as wide as
+ * their 24 px control plus the cell's own padding, at every `size` and in
+ * either layout. A cell with a width takes no share of the table's spare
+ * width, and content-box sizing adds whatever padding the cell's classes give
+ * it. Without a width each column was handed a share of the table, ~250 px
+ * around its control at 1024 (run J for selection, run K for expand and drag).
+ * A wider custom icon still widens its cell: a table cell is never narrower
+ * than its content.
  */
 export const TABLE_SELECTION_CELL_STYLE = { boxSizing: "content-box", width: TABLE_SELECT_BOX } as const;
+/** The columns Table generates itself; each is sized by `TABLE_SELECTION_CELL_STYLE`. */
+export const TABLE_SYNTHETIC_COLUMN_IDS: ReadonlySet<string> = new Set(["__selection", "__expand", "__dragHandle"]);
 /** The box `renderExpandIcon` and `renderFilterIcon` are handed as `className`, the size their defaults draw at. */
 export const TABLE_EXPAND_ICON_SIZE = "w-4 h-4";
 export const TABLE_FILTER_ICON_SIZE = "w-3.5 h-3.5";

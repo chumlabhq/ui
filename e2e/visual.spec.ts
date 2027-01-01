@@ -2,6 +2,7 @@ import { test, expect } from "./_test";
 import { readdirSync, existsSync, readFileSync, statSync } from "node:fs";
 import { gotoFixture, fixturePath } from "./_nav";
 import { decodePng, inkOf } from "./_png";
+import { staticFixtures } from "./_clipped-fixtures";
 
 /**
  * Visual baselines, from the fixtures.
@@ -20,7 +21,7 @@ import { decodePng, inkOf } from "./_png";
  *
  * Both themes, because the `--cl-*` token work moved values in each
  * independently, and a change that only shows in dark is exactly what a
- * light-only baseline misses.
+ * light-only baseline misses. Each theme is its own test (see `THEMES`).
  *
  * Six widths — the ones `validation.responsive` claims coverage at. The suite's
  * five projects render four device viewports between them and none of 320,
@@ -380,6 +381,26 @@ async function setTheme(page: import("@playwright/test").Page, theme: "light" | 
 }
 
 /**
+ * One test per theme.
+ *
+ * Light and dark were one test that compared light, then dark, and stopped at
+ * the first mismatch. A change painted in both themes therefore showed only its
+ * light actual, and the dark one could only fail on the next CI run: run J
+ * adopted five light baselines whose dark pairs were owed a cycle later. Each
+ * theme is its own test now (run K), so one run yields every failing actual,
+ * and a change that shows in one theme fails that theme's test alone.
+ */
+const THEMES = ["light", "dark"] as const;
+
+/**
+ * The fewest screenshot tests this file may generate: every subject list above,
+ * read against the fixture registry, times its widths, times the two themes.
+ * At run K, (62 x 6 + 12 x 2 + 26 x 2 + 2 x 6) x 2 = 920, one per baseline. A subject removed by
+ * mistake, a width list cut short or a theme loop lost drops the count under it.
+ */
+const VISUAL_TEST_FLOOR = 920;
+
+/**
  * Animation frozen identically in every capture, or the diff is the frame.
  *
  * And the accent pinned. A native control with no `accent-color` (Table's
@@ -445,16 +466,16 @@ test.describe("focus baselines", () => {
   for (const width of WIDTHS) {
     test.describe(`${width}px`, () => {
       for (const { component, fixture, target, drive } of FOCUS_SUBJECTS) {
-        test(`${component}/${fixture} focused renders as recorded`, async ({ page }) => {
-          await page.setViewportSize({ width, height: 900 });
-          await gotoFixture(page, component, fixture);
-          await page.locator("[data-fixture]").waitFor({ state: "attached" });
-          await freeze(page);
+        for (const theme of THEMES) {
+          test(`${component}/${fixture} focused, ${theme}, renders as recorded`, async ({ page }) => {
+            await page.setViewportSize({ width, height: 900 });
+            await gotoFixture(page, component, fixture);
+            await page.locator("[data-fixture]").waitFor({ state: "attached" });
+            await freeze(page);
 
-          const el = page.locator(target).first();
-          await el.waitFor({ state: "visible" });
+            const el = page.locator(target).first();
+            await el.waitFor({ state: "visible" });
 
-          for (const theme of ["light", "dark"] as const) {
             // Theme first, then focus. `setTheme` re-renders through the theme
             // context, and a component holding its highlight in state loses it
             // — Dropdown's `data-highlighted` survived the keypress and was
@@ -472,8 +493,8 @@ test.describe("focus baselines", () => {
               `focus-${component}-${fixture}-${theme}-${width}.png`,
               { animations: "disabled", maxDiffPixels: 1, threshold: 0.05 },
             );
-          }
-        });
+          });
+        }
       }
     });
   }
@@ -486,16 +507,16 @@ test.describe("visual baselines", () => {
         // The fixture is in the title because a component can have more than one
         // subject now — `Checkbox/labelled` and `Checkbox/checked`. Snapshot
         // filenames already carried it, so no baseline is renamed by this.
-        test(`${component}/${fixture} renders as recorded`, async ({ page }) => {
-          await page.setViewportSize({ width, height: 900 });
-          await gotoFixture(page, component, fixture);
-          const subject = page.locator("[data-fixture]");
-          // Attached, not visible: Modal and Drawer portal everything, leaving
-          // a host element with no box of its own.
-          await subject.waitFor({ state: "attached" });
-          await freeze(page);
+        for (const theme of THEMES) {
+          test(`${component}/${fixture} ${theme} renders as recorded`, async ({ page }) => {
+            await page.setViewportSize({ width, height: 900 });
+            await gotoFixture(page, component, fixture);
+            const subject = page.locator("[data-fixture]");
+            // Attached, not visible: Modal and Drawer portal everything, leaving
+            // a host element with no box of its own.
+            await subject.waitFor({ state: "attached" });
+            await freeze(page);
 
-          for (const theme of ["light", "dark"] as const) {
             await setTheme(page, theme);
             // A portalled surface is outside `[data-fixture]`, so an open
             // overlay is captured from the page rather than the host.
@@ -571,8 +592,8 @@ test.describe("visual baselines", () => {
                 threshold: 0.05,
               },
             );
-          }
-        });
+          });
+        }
       }
     });
   }
@@ -580,15 +601,15 @@ test.describe("visual baselines", () => {
   for (const width of RTL_WIDTHS) {
     test.describe(`${width}px right-to-left`, () => {
       for (const { component, fixture } of RTL_SUBJECTS) {
-        test(`${component}/${fixture} renders as recorded`, async ({ page }) => {
-          await page.setViewportSize({ width, height: 900 });
-          await gotoFixture(page, component, fixture);
-          const subject = page.locator("[data-fixture]");
-          await subject.waitFor({ state: "attached" });
-          expect(await page.evaluate(() => document.documentElement.dir), "the fixture did not set the page right-to-left").toBe("rtl");
-          await freeze(page);
+        for (const theme of THEMES) {
+          test(`${component}/${fixture} ${theme} renders as recorded`, async ({ page }) => {
+            await page.setViewportSize({ width, height: 900 });
+            await gotoFixture(page, component, fixture);
+            const subject = page.locator("[data-fixture]");
+            await subject.waitFor({ state: "attached" });
+            expect(await page.evaluate(() => document.documentElement.dir), "the fixture did not set the page right-to-left").toBe("rtl");
+            await freeze(page);
 
-          for (const theme of ["light", "dark"] as const) {
             await setTheme(page, theme);
             const portalled = await page
               .locator("[role='dialog'],[role='listbox'],[role='menu'],[role='tooltip']")
@@ -607,8 +628,8 @@ test.describe("visual baselines", () => {
               maxDiffPixels: 1,
               threshold: 0.05,
             });
-          }
-        });
+          });
+        }
       }
     });
   }
@@ -648,6 +669,35 @@ test.describe("visual baselines", () => {
         `${WIDTHS.length} widths x 2 themes, plus ${RTL_SUBJECTS.length} right-to-left subjects x ` +
         `${RTL_WIDTHS.length} widths x 2 themes`,
     ).toBe(resting + open + focus + rtl);
+  });
+
+  test("every subject is photographed in both themes, one test each", () => {
+    // Read from source, the way fixtures/index.ts globs the registry, so a
+    // subject naming a fixture that no longer exists is caught without a browser.
+    const registry = new Set(staticFixtures().map((f) => f.id));
+    const lists = [
+      ["resting", SUBJECTS, WIDTHS],
+      ["open", OPEN_SUBJECTS, OPEN_WIDTHS],
+      ["right-to-left", RTL_SUBJECTS, RTL_WIDTHS],
+      ["focus", FOCUS_SUBJECTS, WIDTHS],
+    ] as const;
+    const missing: string[] = [];
+    let tests = 0;
+    const parts: string[] = [];
+    for (const [name, subjects, widths] of lists) {
+      const found = subjects.filter(({ component, fixture }) => registry.has(`${component}/${fixture}`));
+      for (const { component, fixture } of subjects) {
+        if (!registry.has(`${component}/${fixture}`)) missing.push(`${name} ${component}/${fixture}`);
+      }
+      tests += found.length * widths.length * THEMES.length;
+      parts.push(`${name} ${found.length} x ${widths.length} widths`);
+    }
+    console.log(
+      `VISUAL_TESTS ${parts.join(", ")}, x ${THEMES.length} themes: ${tests} screenshot tests, one per theme ` +
+        `(floor ${VISUAL_TEST_FLOOR}; registry ${registry.size} fixtures)`,
+    );
+    expect(missing, "these subjects name a fixture the registry does not have").toEqual([]);
+    expect(tests, "fewer screenshot tests than the subject lists held at run K").toBeGreaterThanOrEqual(VISUAL_TEST_FLOOR);
   });
 
   /**
@@ -1009,29 +1059,29 @@ test.describe("open surfaces", () => {
   for (const width of OPEN_WIDTHS) {
     test.describe(`${width}px`, () => {
       for (const { component, fixture, surface } of OPEN_SUBJECTS) {
-        test(`${component} ${fixture} renders as recorded`, async ({ page }) => {
-          await page.setViewportSize({ width, height: 900 });
-          await gotoFixture(page, component, fixture);
-          await page.locator("[data-fixture]").waitFor({ state: "attached" });
-          // Three of these open from their fixture's `act`, which the fixture
-          // page runs itself. It did not until _act.ts, and they were captured
-          // through an explicit trigger click instead — a workaround that hid
-          // the fact that the act was doing nothing.
-          await page
-            .locator("main[data-fixture-act='applied'], main[data-fixture-act='none']")
-            .waitFor({ state: "attached" });
+        for (const theme of THEMES) {
+          test(`${component} ${fixture} ${theme} renders as recorded`, async ({ page }) => {
+            await page.setViewportSize({ width, height: 900 });
+            await gotoFixture(page, component, fixture);
+            await page.locator("[data-fixture]").waitFor({ state: "attached" });
+            // Three of these open from their fixture's `act`, which the fixture
+            // page runs itself. It did not until _act.ts, and they were captured
+            // through an explicit trigger click instead — a workaround that hid
+            // the fact that the act was doing nothing.
+            await page
+              .locator("main[data-fixture-act='applied'], main[data-fixture-act='none']")
+              .waitFor({ state: "attached" });
 
-          // The surface itself, not the host. Every one of these is portalled,
-          // so `[data-fixture]` is an empty box and the panel is elsewhere in
-          // the document — which is why the resting-state capture rule already
-          // falls back to the page when it finds one.
-          await page
-            .locator(surface ?? "[role='listbox'],[role='menu'],[role='dialog'],[role='tooltip']")
-            .first()
-            .waitFor({ state: "visible" });
-          await freeze(page);
+            // The surface itself, not the host. Every one of these is portalled,
+            // so `[data-fixture]` is an empty box and the panel is elsewhere in
+            // the document — which is why the resting-state capture rule already
+            // falls back to the page when it finds one.
+            await page
+              .locator(surface ?? "[role='listbox'],[role='menu'],[role='dialog'],[role='tooltip']")
+              .first()
+              .waitFor({ state: "visible" });
+            await freeze(page);
 
-          for (const theme of ["light", "dark"] as const) {
             await setTheme(page, theme);
             await expect(page).toHaveScreenshot(
               `open-${component}-${fixture}-${theme}-${width}.png`,
@@ -1041,8 +1091,8 @@ test.describe("open surfaces", () => {
               // open surfaces were still comparing on the tool's number.
               { animations: "disabled", maxDiffPixels: 1, threshold: 0.05 },
             );
-          }
-        });
+          });
+        }
       }
     });
   }

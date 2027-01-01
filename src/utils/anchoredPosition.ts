@@ -60,7 +60,9 @@ export interface AnchoredPositionOptions {
    * row that opened it: at 320 px CascadingDropdown's submenu covered its
    * own anchor and three quarters of its menu. With this it opens below the
    * row instead, its inline-start edge on the row's like any surface opened
-   * below its trigger, so the row stays in sight.
+   * below its trigger, so the row stays in sight. Below the row it is at least
+   * the row's width (`minWidth`): at its own 220 px under a 270 px row, the
+   * sibling row it covered showed its chevron beside it (run K).
    */
   belowWhenInlineFails?: boolean;
   rtl?: boolean;
@@ -77,6 +79,8 @@ export interface AnchoredPosition {
   /** With `fit`: the height available on that side, inside the margin. */
   maxHeight?: number;
   maxWidth: number;
+  /** With `belowWhenInlineFails`, when it applied: the width the surface must reach, its anchor's, inside the margin. */
+  minWidth?: number;
 }
 
 /** Reads the viewport, including the offsets no existing copy read. */
@@ -185,7 +189,11 @@ export function computeAnchoredPosition(
   // Neither inline side holds it: below the row, aligned to its start edge.
   const inlineFallback =
     belowWhenInlineFails && (side === "left" || side === "right") && !fits(side, trigger, floating, viewport, gap);
-  if (inlineFallback) side = "bottom";
+  if (inlineFallback) {
+    side = "bottom";
+    // As wide as the row it opened from, never wider than the viewport allows.
+    floating.width = Math.min(Math.max(floating.width, trigger.width), maxWidth);
+  }
 
   const maxHeight = fit ? Math.max(0, space(side) - margin) : undefined;
   const height = Math.min(floating.height, maxHeight ?? Infinity);
@@ -241,5 +249,6 @@ export function computeAnchoredPosition(
     side,
     maxHeight,
     maxWidth,
+    ...(inlineFallback ? { minWidth: floating.width } : {}),
   };
 }
