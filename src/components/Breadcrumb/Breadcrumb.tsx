@@ -7,70 +7,27 @@ import {
   forwardRef,
   useId,
 } from "react";
-import { createPortal } from "react-dom";
+import { useLayer } from "../../utils/layers.js";
 import type {
   BreadcrumbItem,
   BreadcrumbProps,
   BreadcrumbClasses,
-  BreadcrumbTooltipProps,
-} from "./utils/types";
+} from "./utils/types.js";
 import {
   DEFAULT_BREADCRUMB_CLASSES,
   UNSTYLED_BREADCRUMB_CLASSES,
-} from "./utils/constants";
-import { ChevronRightIcon, EllipsisIcon as DefaultEllipsisIcon } from "./icons";
-import BreadcrumbItemContent from "./components/BreadcrumbItemContent";
-import Tooltip from "../Tooltip/Tooltip";
-import { cn } from "../../utils/cn";
-import { isBrowser } from "../../utils/isBrowser";
+} from "./utils/constants.js";
+import { ChevronRightIcon, EllipsisIcon as DefaultEllipsisIcon } from "./icons.js";
+import BreadcrumbItemContent from "./components/BreadcrumbItemContent.js";
+import Tooltip from "../Tooltip/Tooltip.js";
+import { cn } from "../../utils/scopedCn.js";
+import { mergeSlot } from "../../utils/mergeSlot.js";
+import { isBrowser, MIRROR_IN_RTL, returnFocusAfterOutsidePress } from "../../utils/isBrowser.js";
 
-interface DropdownCoords {
-  top: number;
-  left: number;
-}
-
-function computeDropdownCoords(
-  buttonEl: HTMLButtonElement,
-  dropdownEl: HTMLDivElement,
-  position: "top" | "bottom" | "left" | "right",
-  gap: number,
-): DropdownCoords {
-  const rect = buttonEl.getBoundingClientRect();
-  const dropdownRect = dropdownEl.getBoundingClientRect();
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
-  const MARGIN = 8;
-
-  let top: number;
-  let left: number;
-  switch (position) {
-    case "top":
-      top = rect.top - dropdownRect.height - gap;
-      left = rect.left;
-      break;
-    case "bottom":
-      top = rect.bottom + gap;
-      left = rect.left;
-      break;
-    case "left":
-      top = rect.top;
-      left = rect.left - dropdownRect.width - gap;
-      break;
-    case "right":
-      top = rect.top;
-      left = rect.right + gap;
-      break;
-  }
-
-  // Clamp to viewport so the dropdown never bleeds past an edge when the
-  // trigger sits near a boundary (e.g. last breadcrumb on a narrow window).
-  left = Math.max(MARGIN, Math.min(left, vw - dropdownRect.width - MARGIN));
-  top = Math.max(MARGIN, Math.min(top, vh - dropdownRect.height - MARGIN));
-
-  return { top, left };
-}
-
-// ─── Dropdown Item ─────────────────────────────────────────────────────────
+import { motionSafeClasses } from "../../utils/classLayers.js";
+import { useReducedMotion } from "../../utils/useReducedMotion.js";
+import MenuSurface from "../../utils/menu/MenuSurface.js";
+import { useMenuNavigation } from "../../utils/menu/useMenuNavigation.js";
 
 function CollapsedDropdownItem({
   item,
@@ -81,33 +38,37 @@ function CollapsedDropdownItem({
   onKeyDown,
   setRef,
   index,
-  showTooltips,
-  tooltipPosition,
-  tooltipOffset,
-  defaultTooltipProps,
 }: {
   item: BreadcrumbItem;
   itemClassName?: string;
   itemDisabledClassName?: string;
   iconClassName?: string;
-  onClick: (item: BreadcrumbItem) => void;
+  onClick: (item: BreadcrumbItem, event?: React.MouseEvent) => void;
   onKeyDown: (e: React.KeyboardEvent, index: number) => void;
-  setRef: (index: number, el: HTMLButtonElement | null) => void;
+  setRef: (index: number, el: HTMLElement | null) => void;
   index: number;
-  showTooltips: boolean;
-  tooltipPosition: BreadcrumbTooltipProps["side"];
-  tooltipOffset: number;
-  defaultTooltipProps?: BreadcrumbTooltipProps;
 }) {
   const isDisabled = !!item.disabled;
 
-  const handleClick = () => {
-    if (!isDisabled) onClick(item);
+  const handleClick = (event: React.MouseEvent) => {
+    if (!isDisabled) onClick(item, event);
   };
 
-  const mergedTooltipProps = { ...defaultTooltipProps, ...item.tooltipProps };
+  const content = <BreadcrumbItemContent item={item} iconClassName={iconClassName} />;
 
-  const button = (
+  const button = item.href && !isDisabled ? (
+    <a
+      ref={(el) => setRef(index, el)}
+      href={item.href}
+      role="menuitem"
+      tabIndex={-1}
+      className={itemClassName || undefined}
+      onClick={handleClick}
+      onKeyDown={(e) => onKeyDown(e, index)}
+    >
+      {content}
+    </a>
+  ) : (
     <button
       ref={(el) => setRef(index, el)}
       type="button"
@@ -120,31 +81,24 @@ function CollapsedDropdownItem({
       data-disabled={isDisabled || undefined}
       aria-disabled={isDisabled || undefined}
     >
-      <BreadcrumbItemContent item={item} iconClassName={iconClassName} />
+      {content}
     </button>
   );
 
-  if (showTooltips && item.tooltip) {
-    return (
-      <Tooltip
-        content={item.tooltip}
-        side={mergedTooltipProps.side ?? tooltipPosition}
-        sideOffset={mergedTooltipProps.sideOffset ?? tooltipOffset}
-        maxWidth={mergedTooltipProps.maxWidth}
-        delayDuration={mergedTooltipProps.delayDuration}
-        showArrow={mergedTooltipProps.showArrow}
-      >
-        {button}
-      </Tooltip>
-    );
-  }
-
+  /**
+   * No tooltip in here, unlike the trail.
+   *
+   * A tooltip on a trail item earns its place: the label may be truncated and
+   * the trail is one line. In the dropdown the full label is already on screen,
+   * so the tooltip repeats it — and the menu focuses its first item on open, so
+   * it opens with no pointer anywhere near it and lands on the row BELOW. With
+   * the default `side="bottom"` and 36px rows, `View all projects` covered
+   * `Web Development` the moment the menu opened.
+   */
   return button;
 }
 
 CollapsedDropdownItem.displayName = "CollapsedDropdownItem";
-
-// ─── Dropdown Portal ───────────────────────────────────────────────────────
 
 function DropdownPortal({
   buttonRef,
@@ -161,14 +115,17 @@ function DropdownPortal({
   onMenuKeyDown,
   setMenuItemRef,
   menuItemRefs,
-  showTooltips,
-  tooltipPosition,
-  tooltipOffset,
-  defaultTooltipProps,
   portalContainer,
+  keepMounted,
+  isOpen,
+  ellipsisAriaLabel,
 }: {
   buttonRef: React.RefObject<HTMLButtonElement | null>;
+  /** Mounted while closed only under `keepMounted`, hidden. */
+  isOpen: boolean;
   dropdownId: string;
+  /** The trigger's label, reused to name the surface it opens. */
+  ellipsisAriaLabel: string;
   dropdownClassName?: string;
   dropdownItemClassName?: string;
   dropdownItemDisabledClassName?: string;
@@ -179,70 +136,39 @@ function DropdownPortal({
   gap: number;
   onItemClick: (item: BreadcrumbItem) => void;
   onMenuKeyDown: (e: React.KeyboardEvent, index: number) => void;
-  setMenuItemRef: (index: number, el: HTMLButtonElement | null) => void;
-  menuItemRefs: React.RefObject<(HTMLButtonElement | null)[]>;
-  showTooltips: boolean;
-  tooltipPosition: BreadcrumbTooltipProps["side"];
-  tooltipOffset: number;
-  defaultTooltipProps?: BreadcrumbTooltipProps;
+  setMenuItemRef: (index: number, el: HTMLElement | null) => void;
+  menuItemRefs: React.RefObject<(HTMLElement | null)[]>;
   portalContainer?: HTMLElement | null;
+  keepMounted?: boolean;
 }) {
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const [coords, setCoords] = useState<DropdownCoords | null>(null);
 
-  const updatePosition = useCallback(() => {
-    if (!buttonRef.current || !dropdownRef.current) return;
-    setCoords(
-      computeDropdownCoords(buttonRef.current, dropdownRef.current, position, gap),
-    );
-  }, [buttonRef, position, gap]);
-
+  // On each open, not on mount: a kept-mounted menu mounts closed.
   useEffect(() => {
-    requestAnimationFrame(updatePosition);
-  }, [updatePosition]);
-
-  // Reposition on resize and any ancestor scroll (capture phase)
-  useEffect(() => {
-    if (!isBrowser) return;
-    let rafId: number;
-    const handleReposition = () => {
-      cancelAnimationFrame(rafId);
-      rafId = requestAnimationFrame(updatePosition);
-    };
-    window.addEventListener("resize", handleReposition);
-    window.addEventListener("scroll", handleReposition, true);
-    return () => {
-      window.removeEventListener("resize", handleReposition);
-      window.removeEventListener("scroll", handleReposition, true);
-      cancelAnimationFrame(rafId);
-    };
-  }, [updatePosition]);
-
-  // Auto-focus first enabled item
-  useEffect(() => {
-    if (menuItemRefs.current.length > 0) {
-      const firstEnabled = menuItemRefs.current.find((el) => el && !el.disabled);
+    if (isOpen && menuItemRefs.current.length > 0) {
+      const firstEnabled = menuItemRefs.current.find((el) => el && !el.hasAttribute("disabled"));
       firstEnabled?.focus();
     }
-  }, [menuItemRefs]);
+  }, [isOpen, menuItemRefs]);
 
-  const dropdownStyle: React.CSSProperties = {
-    position: "fixed",
-    zIndex,
-    ...(coords
-      ? { top: coords.top, left: coords.left }
-      : { visibility: "hidden" as const, top: 0, left: 0 }),
-  };
-
-  if (!isBrowser) return null;
-
-  return createPortal(
-    <div
+  return (
+    <MenuSurface
       ref={dropdownRef}
+      trigger={buttonRef}
+      isOpen={isOpen}
+      side={position}
+      gap={gap}
+      zIndex={zIndex}
+      portalContainer={portalContainer}
+      keepMounted={keepMounted}
+      matchTriggerWidth={false}
+      id={dropdownId}
       role="menu"
+      // The trigger's own label, on the surface it opens: a `menu` is not named
+      // by the items inside it, so it announced as "menu" and nothing else.
+      aria-label={ellipsisAriaLabel}
       className={dropdownClassName || undefined}
-      style={dropdownStyle}
-      data-state="open"
+      data-state={isOpen ? "open" : "closed"}
       data-position={position}
       data-breadcrumb-dropdown-id={dropdownId}
     >
@@ -257,20 +183,13 @@ function DropdownPortal({
           onClick={onItemClick}
           onKeyDown={onMenuKeyDown}
           setRef={setMenuItemRef}
-          showTooltips={showTooltips}
-          tooltipPosition={tooltipPosition}
-          tooltipOffset={tooltipOffset}
-          defaultTooltipProps={defaultTooltipProps}
         />
       ))}
-    </div>,
-    portalContainer ?? document.body,
+    </MenuSurface>
   );
 }
 
 DropdownPortal.displayName = "DropdownPortal";
-
-// ─── Breadcrumb ────────────────────────────────────────────────────────────
 
 /**
  * Component: Breadcrumb
@@ -281,7 +200,7 @@ DropdownPortal.displayName = "DropdownPortal";
  *
  * AI Usage Guidelines:
  * - Pass an `items` array — last item is always the active page
- * - Use `maxVisibleItems` to collapse deep hierarchies
+ * - Use `maxVisible` to collapse deep hierarchies
  * - Items with `href` render as links, others as buttons
  * - Use `onItemClick` for SPA navigation (preventDefault is handled)
  *
@@ -298,7 +217,7 @@ const Breadcrumb = forwardRef<HTMLElement, BreadcrumbProps>(
   (
     {
       items,
-      maxVisibleItems = 4,
+      maxVisible = 4,
       separator,
       onItemClick,
       "aria-label": ariaLabel = "Breadcrumb",
@@ -306,67 +225,94 @@ const Breadcrumb = forwardRef<HTMLElement, BreadcrumbProps>(
       unstyled = false,
       className,
       style,
-      separatorIcon: SeparatorIconProp,
-      ellipsisIcon: EllipsisIconProp,
+      ellipsisIcon,
       iconSize = 16,
       showTooltips = true,
-      tooltipPosition = "bottom",
+      tooltipSide = "bottom",
       tooltipOffset = 4,
       defaultTooltipProps,
       ellipsisTooltip,
       ellipsisTooltipProps,
-      dropdownPosition = "top",
-      dropdownZIndex = 50,
+      dropdownSide = "top",
+      dropdownZIndex: dropdownZIndexProp,
       portalContainer,
+      keepMounted = false,
       ellipsisAriaLabel = "Show collapsed breadcrumb items",
       onDropdownOpenChange,
       ...rest
     },
     ref,
   ) => {
+    const dropdownZIndex = useLayer(dropdownZIndexProp);
+
     const generatedId = useId();
     const dropdownId = `breadcrumb-dropdown-${generatedId}`;
 
     const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+    const shouldRestoreFocusRef = useRef(false);
     const ellipsisButtonRef = useRef<HTMLButtonElement>(null);
-    const menuItemRefs = useRef<(HTMLButtonElement | null)[]>([]);
+    const menuItemRefs = useRef<(HTMLElement | null)[]>([]);
     // Tight gap so the dropdown reads as anchored to the ellipsis trigger
     // rather than floating away from it. 4 px felt visually closer to 20 px
     // once the dropdown's own py-1 padding stacked on top.
-    const dropdownGap = 0;
-    const mountedRef = useRef(false);
+    const dropdownOffset = 0;
 
-    // ─── Notify on dropdown state change (skip initial mount) ────────
-    useEffect(() => {
-      if (!mountedRef.current) {
-        mountedRef.current = true;
-        return;
-      }
-      onDropdownOpenChange?.(isDropdownOpen);
-    }, [isDropdownOpen, onDropdownOpenChange]);
+    /**
+     * Every path that changes the dropdown's state reports it, rather than an
+     * effect watching the state.
+     *
+     * The effect was guarded by a `mountedRef` so it would not fire on mount,
+     * and StrictMode's double invoke walks straight through that: the first
+     * pass sets the ref, the cleanup runs, the second pass sees a mounted ref
+     * and calls back with `false`. The demo page's `onDropdownOpenChange`
+     * example printed "Dropdown closed" on arrival, before anything had opened.
+     * A callback that reports a change is called BY the change.
+     */
+    const openRef = useRef(false);
+    const setDropdownOpen = useCallback(
+      (next: boolean) => {
+        // The guard reads a ref rather than the state: several of the callers
+        // are document listeners that close over the value they were bound
+        // with. Outside the updater, too — React may run an updater twice, so
+        // a callback fired inside one is fired twice.
+        if (openRef.current === next) return;
+        openRef.current = next;
+        setIsDropdownOpen(next);
+        onDropdownOpenChange?.(next);
+      },
+      [onDropdownOpenChange],
+    );
 
-    // ─── Merged classes system ────────────────────────────────────────
-    const baseClasses = unstyled ? UNSTYLED_BREADCRUMB_CLASSES : DEFAULT_BREADCRUMB_CLASSES;
-    const mergedClasses: Required<BreadcrumbClasses> = useMemo(
+    const prefersReducedMotion = useReducedMotion();
+    const baseClassesRaw = unstyled ? UNSTYLED_BREADCRUMB_CLASSES : DEFAULT_BREADCRUMB_CLASSES;
+    const baseClasses = motionSafeClasses(baseClassesRaw, prefersReducedMotion);
+    // `linkAndItem` is internal: the anchor's combined class, not a slot a
+    // consumer can name.
+    const mergedClasses: Required<BreadcrumbClasses> & { linkAndItem: string } = useMemo(
       () => ({
-        root: classesProp?.root ?? baseClasses.root,
-        list: classesProp?.list ?? baseClasses.list,
-        item: classesProp?.item ?? baseClasses.item,
-        itemActive: classesProp?.itemActive ?? baseClasses.itemActive,
-        itemDisabled: classesProp?.itemDisabled ?? baseClasses.itemDisabled,
-        link: classesProp?.link ?? baseClasses.link,
-        separator: classesProp?.separator ?? baseClasses.separator,
-        icon: classesProp?.icon ?? baseClasses.icon,
-        ellipsis: classesProp?.ellipsis ?? baseClasses.ellipsis,
-        ellipsisButton: classesProp?.ellipsisButton ?? baseClasses.ellipsisButton,
-        dropdown: classesProp?.dropdown ?? baseClasses.dropdown,
-        dropdownItem: classesProp?.dropdownItem ?? baseClasses.dropdownItem,
-        dropdownItemDisabled: classesProp?.dropdownItemDisabled ?? baseClasses.dropdownItemDisabled,
+        root: mergeSlot(baseClasses.root, classesProp?.root),
+        list: mergeSlot(baseClasses.list, classesProp?.list),
+        item: mergeSlot(baseClasses.item, classesProp?.item),
+        link: mergeSlot(baseClasses.link, classesProp?.link),
+        // The anchor paints from `link` AND `item`. Composing each slot on its
+        // own and joining them applied the library's `item` after the
+        // consumer's `link` override and beat it — both carry `rounded`. Library
+        // halves first, then consumer halves, so the consumer stays last however
+        // many slots land on one element.
+        linkAndItem: mergeSlot(
+          cn(baseClasses.link, baseClasses.item),
+          cn(classesProp?.link, classesProp?.item),
+        ),
+        separator: mergeSlot(baseClasses.separator, classesProp?.separator),
+        itemIcon: mergeSlot(baseClasses.itemIcon, classesProp?.itemIcon),
+        ellipsis: mergeSlot(baseClasses.ellipsis, classesProp?.ellipsis),
+        ellipsisTrigger: mergeSlot(baseClasses.ellipsisTrigger, classesProp?.ellipsisTrigger),
+        content: mergeSlot(baseClasses.content, classesProp?.content),
+        collapsedItem: mergeSlot(baseClasses.collapsedItem, classesProp?.collapsedItem),
       }),
       [classesProp, baseClasses],
     );
 
-    // ─── Click outside ───────────────────────────────────────────────
     const handleClickOutside = useCallback(
       (event: MouseEvent | TouchEvent) => {
         const target = event.target as Node;
@@ -375,14 +321,14 @@ const Breadcrumb = forwardRef<HTMLElement, BreadcrumbProps>(
         for (const el of menuEls) {
           if (el?.contains(target)) return;
         }
-        // Use instance-specific selector
         const portalDropdown = (target as HTMLElement).closest?.(
           `[data-breadcrumb-dropdown-id="${dropdownId}"]`,
         );
         if (portalDropdown) return;
-        setIsDropdownOpen(false);
+        setDropdownOpen(false);
+        returnFocusAfterOutsidePress(ellipsisButtonRef.current, event);
       },
-      [dropdownId],
+      [dropdownId, setDropdownOpen],
     );
 
     useEffect(() => {
@@ -395,34 +341,31 @@ const Breadcrumb = forwardRef<HTMLElement, BreadcrumbProps>(
       };
     }, [isDropdownOpen, handleClickOutside]);
 
-    // ─── Close on scroll ─────────────────────────────────────────────
     useEffect(() => {
       if (!isDropdownOpen || !isBrowser) return;
-      const handleScroll = () => setIsDropdownOpen(false);
+      const handleScroll = () => setDropdownOpen(false);
       window.addEventListener("scroll", handleScroll, true);
       return () => window.removeEventListener("scroll", handleScroll, true);
-    }, [isDropdownOpen]);
+    }, [isDropdownOpen, setDropdownOpen]);
 
-    // ─── Close on Escape (document level) ────────────────────────────
     useEffect(() => {
       if (!isDropdownOpen || !isBrowser) return;
       const handleEscape = (e: KeyboardEvent) => {
         if (e.key === "Escape") {
-          setIsDropdownOpen(false);
-          ellipsisButtonRef.current?.focus();
+          e.preventDefault();
+          setDropdownOpen(false);
+          ellipsisButtonRef.current?.focus({ preventScroll: true });
         }
       };
       document.addEventListener("keydown", handleEscape);
       return () => document.removeEventListener("keydown", handleEscape);
-    }, [isDropdownOpen]);
+    }, [isDropdownOpen, setDropdownOpen]);
 
-    // ─── Close on focus leaving ──────────────────────────────────────
     useEffect(() => {
       if (!isDropdownOpen || !isBrowser) return;
       const handleFocusOut = (e: FocusEvent) => {
         const related = e.relatedTarget as Node | null;
         if (!related) return;
-        // If focus is going to the ellipsis button or a menu item, keep open
         if (ellipsisButtonRef.current?.contains(related)) return;
         for (const el of menuItemRefs.current) {
           if (el?.contains(related)) return;
@@ -431,95 +374,49 @@ const Breadcrumb = forwardRef<HTMLElement, BreadcrumbProps>(
           `[data-breadcrumb-dropdown-id="${dropdownId}"]`,
         );
         if (portalDropdown) return;
-        setIsDropdownOpen(false);
+        setDropdownOpen(false);
       };
       document.addEventListener("focusout", handleFocusOut);
       return () => document.removeEventListener("focusout", handleFocusOut);
-    }, [isDropdownOpen, dropdownId]);
+    }, [isDropdownOpen, dropdownId, setDropdownOpen]);
 
-    // ─── Item click ──────────────────────────────────────────────────
     const handleItemClick = useCallback(
-      (item: BreadcrumbItem) => {
+      (item: BreadcrumbItem, event?: React.MouseEvent) => {
         if (item.disabled) return;
+        if (item.onClick || onItemClick) event?.preventDefault();
         item.onClick?.();
         onItemClick?.(item);
-        setIsDropdownOpen(false);
+        if (openRef.current) shouldRestoreFocusRef.current = true;
+        setDropdownOpen(false);
       },
-      [onItemClick],
+      [onItemClick, setDropdownOpen],
     );
 
     const handleEllipsisClick = useCallback(() => {
-      setIsDropdownOpen((prev) => !prev);
-    }, []);
+      setDropdownOpen(!openRef.current);
+    }, [setDropdownOpen]);
 
     const handleEllipsisKeyDown = useCallback(
       (e: React.KeyboardEvent) => {
         // Enter/Space handled natively by <button> — only add non-native keys
         if (e.key === "ArrowDown" && !isDropdownOpen) {
           e.preventDefault();
-          setIsDropdownOpen(true);
+          setDropdownOpen(true);
         }
       },
-      [isDropdownOpen],
-    );
-
-    const handleMenuKeyDown = useCallback(
-      (e: React.KeyboardEvent, index: number) => {
-        const enabledItems = menuItemRefs.current.filter((el) => el && !el.disabled);
-        const currentEnabledIndex = enabledItems.indexOf(menuItemRefs.current[index]);
-
-        switch (e.key) {
-          case "ArrowDown": {
-            e.preventDefault();
-            const next = enabledItems[(currentEnabledIndex + 1) % enabledItems.length];
-            next?.focus();
-            break;
-          }
-          case "ArrowUp": {
-            e.preventDefault();
-            const prev = enabledItems[(currentEnabledIndex - 1 + enabledItems.length) % enabledItems.length];
-            prev?.focus();
-            break;
-          }
-          case "Home":
-            e.preventDefault();
-            enabledItems[0]?.focus();
-            break;
-          case "End":
-            e.preventDefault();
-            enabledItems[enabledItems.length - 1]?.focus();
-            break;
-          case "Escape":
-            e.preventDefault();
-            setIsDropdownOpen(false);
-            ellipsisButtonRef.current?.focus();
-            break;
-          case "Tab":
-            setIsDropdownOpen(false);
-            break;
-          case "Enter":
-          case " ": {
-            e.preventDefault();
-            const el = menuItemRefs.current[index];
-            el?.click();
-            break;
-          }
-        }
-      },
-      [],
+      [isDropdownOpen, setDropdownOpen],
     );
 
     const setMenuItemRef = useCallback(
-      (index: number, el: HTMLButtonElement | null) => {
+      (index: number, el: HTMLElement | null) => {
         menuItemRefs.current[index] = el;
       },
       [],
     );
 
-    // ─── Truncation logic ────────────────────────────────────────────
     const { visibleItems, collapsedItems, shouldTruncate } = useMemo(() => {
       const totalItems = items.length;
-      const effectiveMaxVisible = Math.max(maxVisibleItems, 2);
+      const effectiveMaxVisible = Math.max(maxVisible, 2);
 
       if (totalItems <= effectiveMaxVisible) {
         return { visibleItems: items, collapsedItems: [], shouldTruncate: false };
@@ -535,15 +432,69 @@ const Breadcrumb = forwardRef<HTMLElement, BreadcrumbProps>(
         collapsedItems: collapsed,
         shouldTruncate: true,
       };
-    }, [items, maxVisibleItems]);
+    }, [items, maxVisible]);
 
     useEffect(() => {
       menuItemRefs.current = menuItemRefs.current.slice(0, collapsedItems.length);
     }, [collapsedItems.length]);
 
-    // ─── Icons ───────────────────────────────────────────────────────
-    const SeparatorComponent = SeparatorIconProp || ChevronRightIcon;
-    const EllipsisComponent = EllipsisIconProp || DefaultEllipsisIcon;
+    /**
+     * The shared keyboard model, driving real DOM focus.
+     *
+     * This menu moves focus rather than pointing with `aria-activedescendant`,
+     * so the index the primitive owns is applied to the item refs here. The
+     * navigation itself — wrap, skip disabled, Home/End, Enter and Space — is
+     * no longer written out per component.
+     */
+    const {
+      activeIndex: activeItemIndex,
+      setActiveIndex: setActiveItemIndex,
+      onKeyDown: onMenuKeyDown,
+    } = useMenuNavigation<BreadcrumbItem>({
+      items: collapsedItems,
+      isOpen: isDropdownOpen,
+      isDisabled: (item) => !!item.disabled,
+      onSelect: (item) => handleItemClick(item),
+      onClose: (reason) => {
+        setDropdownOpen(false);
+        // Escape returns to the trigger; Tab is already leaving.
+        if (reason === "escape") shouldRestoreFocusRef.current = true;
+      },
+    });
+
+    useEffect(() => {
+      if (isDropdownOpen && activeItemIndex >= 0) {
+        menuItemRefs.current[activeItemIndex]?.focus();
+      }
+    }, [isDropdownOpen, activeItemIndex]);
+
+    /**
+     * Focus returns to the ellipsis through a flag, not from the Escape handler.
+     *
+     * Calling `.focus()` inline runs before React has removed the menu, so the
+     * browser can move focus again in the same tick.
+     */
+    useEffect(() => {
+      if (!isDropdownOpen && shouldRestoreFocusRef.current) {
+        shouldRestoreFocusRef.current = false;
+        ellipsisButtonRef.current?.focus({ preventScroll: true });
+      }
+    }, [isDropdownOpen]);
+
+    const handleMenuKeyDown = useCallback(
+      (e: React.KeyboardEvent, index: number) => {
+        // The item under the pointer is the one the keys act from.
+        if (activeItemIndex !== index) setActiveItemIndex(index);
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          (e.currentTarget as HTMLElement).click();
+          return;
+        }
+        onMenuKeyDown(e);
+      },
+      [activeItemIndex, setActiveItemIndex, onMenuKeyDown],
+    );
+
 
     const iconSizeProps = useMemo(() => {
       if (typeof iconSize === "number") {
@@ -552,14 +503,13 @@ const Breadcrumb = forwardRef<HTMLElement, BreadcrumbProps>(
       return { className: iconSize };
     }, [iconSize]);
 
-    // ─── Render helpers ──────────────────────────────────────────────
     const renderSeparator = useCallback(
       (key: string) => (
         <li key={key} role="presentation" aria-hidden="true" className={mergedClasses.separator || undefined}>
-          {separator || <SeparatorComponent {...iconSizeProps} />}
+          {separator || <ChevronRightIcon {...iconSizeProps} className={cn(MIRROR_IN_RTL, iconSizeProps.className)} />}
         </li>
       ),
-      [separator, mergedClasses.separator, SeparatorComponent, iconSizeProps],
+      [separator, mergedClasses.separator, iconSizeProps],
     );
 
     const renderItem = useCallback(
@@ -568,9 +518,8 @@ const Breadcrumb = forwardRef<HTMLElement, BreadcrumbProps>(
         const isDisabled = !!item.disabled;
         const isClickable = !isDisabled && (!!item.onClick || !!onItemClick);
 
-        const content = <BreadcrumbItemContent item={item} iconClassName={mergedClasses.icon} />;
+        const content = <BreadcrumbItemContent item={item} iconClassName={mergedClasses.itemIcon} />;
 
-        // Only merge when tooltip is actually shown to avoid unnecessary object creation
         const mergedTooltipProps = showTooltips && item.tooltip
           ? { ...defaultTooltipProps, ...item.tooltipProps }
           : null;
@@ -581,7 +530,7 @@ const Breadcrumb = forwardRef<HTMLElement, BreadcrumbProps>(
               <li key={key}>
                 <Tooltip
                   content={item.tooltip}
-                  side={mergedTooltipProps.side ?? tooltipPosition}
+                  side={mergedTooltipProps.side ?? tooltipSide}
                   sideOffset={mergedTooltipProps.sideOffset ?? tooltipOffset}
                   maxWidth={mergedTooltipProps.maxWidth}
                   delayDuration={mergedTooltipProps.delayDuration}
@@ -599,7 +548,7 @@ const Breadcrumb = forwardRef<HTMLElement, BreadcrumbProps>(
           return wrapWithTooltip(
             <a
               href={item.href}
-              className={cn(mergedClasses.link, isActive ? mergedClasses.itemActive : mergedClasses.item) || undefined}
+              className={mergedClasses.linkAndItem || undefined}
               onClick={(e) => {
                 if (item.onClick || onItemClick) {
                   e.preventDefault();
@@ -619,7 +568,7 @@ const Breadcrumb = forwardRef<HTMLElement, BreadcrumbProps>(
         if (isActive) {
           return wrapWithTooltip(
             <span
-              className={mergedClasses.itemActive || undefined}
+              className={mergedClasses.item || undefined}
               aria-current="page"
               data-state="active"
             >
@@ -634,7 +583,7 @@ const Breadcrumb = forwardRef<HTMLElement, BreadcrumbProps>(
             type="button"
             disabled={isDisabled}
             tabIndex={isDisabled ? -1 : 0}
-            className={cn(mergedClasses.item, isDisabled && mergedClasses.itemDisabled) || undefined}
+            className={mergedClasses.item || undefined}
             onClick={() => handleItemClick(item)}
             data-state="inactive"
             data-disabled={isDisabled || undefined}
@@ -651,7 +600,7 @@ const Breadcrumb = forwardRef<HTMLElement, BreadcrumbProps>(
         onItemClick,
         handleItemClick,
         showTooltips,
-        tooltipPosition,
+        tooltipSide,
         tooltipOffset,
         defaultTooltipProps,
       ],
@@ -666,13 +615,13 @@ const Breadcrumb = forwardRef<HTMLElement, BreadcrumbProps>(
           type="button"
           onClick={handleEllipsisClick}
           onKeyDown={handleEllipsisKeyDown}
-          className={mergedClasses.ellipsisButton || undefined}
+          className={mergedClasses.ellipsisTrigger || undefined}
           aria-expanded={isDropdownOpen}
           aria-haspopup="menu"
           aria-controls={isDropdownOpen ? dropdownId : undefined}
           aria-label={ellipsisAriaLabel}
         >
-          <EllipsisComponent {...iconSizeProps} />
+          {ellipsisIcon ?? <DefaultEllipsisIcon {...iconSizeProps} />}
         </button>
       );
 
@@ -680,7 +629,7 @@ const Breadcrumb = forwardRef<HTMLElement, BreadcrumbProps>(
         showTooltips && ellipsisTooltip && !isDropdownOpen ? (
           <Tooltip
             content={ellipsisTooltip}
-            side={mergedEllipsisTp.side ?? tooltipPosition}
+            side={mergedEllipsisTp.side ?? tooltipSide}
             sideOffset={mergedEllipsisTp.sideOffset ?? tooltipOffset}
             maxWidth={mergedEllipsisTp.maxWidth}
             delayDuration={mergedEllipsisTp.delayDuration}
@@ -695,27 +644,26 @@ const Breadcrumb = forwardRef<HTMLElement, BreadcrumbProps>(
       return (
         <li key="ellipsis" className={mergedClasses.ellipsis || undefined}>
           {wrappedEllipsisButton}
-          {isDropdownOpen && (
+          {/* Closed, it stays mounted (hidden) only under keepMounted, which did nothing before run I. */}
+          {(isDropdownOpen || keepMounted) && (
             <DropdownPortal
+              isOpen={isDropdownOpen}
               buttonRef={ellipsisButtonRef}
               dropdownId={dropdownId}
-              dropdownClassName={mergedClasses.dropdown}
-              dropdownItemClassName={mergedClasses.dropdownItem}
-              dropdownItemDisabledClassName={mergedClasses.dropdownItemDisabled}
-              iconClassName={mergedClasses.icon}
+              dropdownClassName={mergedClasses.content}
+              dropdownItemClassName={mergedClasses.collapsedItem}
+              iconClassName={mergedClasses.itemIcon}
               collapsedItems={collapsedItems}
-              position={dropdownPosition}
+              position={dropdownSide}
               zIndex={dropdownZIndex}
-              gap={dropdownGap}
+              gap={dropdownOffset}
               onItemClick={handleItemClick}
               onMenuKeyDown={handleMenuKeyDown}
               setMenuItemRef={setMenuItemRef}
               menuItemRefs={menuItemRefs}
-              showTooltips={showTooltips}
-              tooltipPosition={tooltipPosition}
-              tooltipOffset={tooltipOffset}
-              defaultTooltipProps={defaultTooltipProps}
               portalContainer={portalContainer}
+              keepMounted={keepMounted}
+              ellipsisAriaLabel={ellipsisAriaLabel}
             />
           )}
         </li>
@@ -729,22 +677,22 @@ const Breadcrumb = forwardRef<HTMLElement, BreadcrumbProps>(
       handleItemClick,
       handleMenuKeyDown,
       setMenuItemRef,
-      EllipsisComponent,
+      ellipsisIcon,
       iconSizeProps,
       showTooltips,
-      tooltipPosition,
+      tooltipSide,
       tooltipOffset,
       ellipsisTooltip,
       ellipsisTooltipProps,
       defaultTooltipProps,
-      dropdownPosition,
+      dropdownSide,
       dropdownZIndex,
       dropdownId,
       ellipsisAriaLabel,
       portalContainer,
+      keepMounted,
     ]);
 
-    // ─── Build rendered items ────────────────────────────────────────
     const renderedItems = useMemo(() => {
       const result: React.ReactNode[] = [];
 

@@ -11,21 +11,23 @@ export interface SwitchRenderProps {
 }
 
 export interface SwitchClasses {
+  /** Outer container div */
   root?: string;
-  innerRow?: string;
-  labelContainer?: string;
+  /** The line holding the label group and the track, which is what `labelPosition` reorders. */
+  row?: string;
+  /** The label and description stacked together, so they move as one. */
+  group?: string;
+  /** Label element */
   label?: string;
-  disabledLabel?: string;
+  /** Description span element */
   description?: string;
-  tracker?: string;
-  disabledTracker?: string;
+  /** The track the thumb slides along. */
+  control?: string;
+  /** Thumb (handle) span element */
   thumb?: string;
-  checkedTracker?: string;
-  uncheckedTracker?: string;
-  checkedThumb?: string;
-  uncheckedThumb?: string;
-  error?: string;
-  success?: string;
+  /** The error or hint line under the row. */
+  message?: string;
+  /** The spinner shown on the thumb while the change is in flight. */
   loading?: string;
 }
 
@@ -34,7 +36,7 @@ export interface SwitchClasses {
  *
  * @example
  * ```tsx
- * <Switch checked={on} onValueChange={setOn} />
+ * <Switch checked={on} onCheckedChange={setOn} />
  * ```
  */
 export interface SwitchProps
@@ -47,8 +49,8 @@ export interface SwitchProps
   description?: ReactNode;
   checked?: boolean;
   defaultChecked?: boolean;
-  /** Fires when the checked state changes. */
-  onValueChange?: (checked: boolean) => void;
+  /** Fires with the new `checked` state. The `value` prop below is form data and is never reported here. */
+  onCheckedChange?: (checked: boolean) => void;
   name?: string;
   value?: string;
   required?: boolean;
@@ -63,7 +65,8 @@ export interface SwitchProps
   loaderSize?: number;
   checkedIcon?: ReactNode;
   uncheckedIcon?: ReactNode;
-  transitionDuration?: number;
+  /** How long the thumb takes to slide, in milliseconds. */
+  animationDuration?: number;
   transitionTimingFunction?: string;
   renderLabel?: (props: SwitchRenderProps) => ReactNode;
   renderDescription?: (props: SwitchRenderProps) => ReactNode;

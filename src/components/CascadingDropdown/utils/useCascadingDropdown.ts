@@ -1,11 +1,13 @@
 import { useState, useCallback, useMemo, useRef, useEffect } from "react";
+import { useMenuNavigation } from "../../../utils/menu/useMenuNavigation.js";
 import type {
   CascadingOption,
   CascadingValue,
   UseCascadingDropdownProps,
   UseCascadingDropdownReturn,
-} from "./types";
-import { useControllableState } from "../../../utils/useControllableState";
+} from "./types.js";
+import { useControllableState } from "../../../utils/useControllableState.js";
+import { physicalSide } from "./side.js";
 
 export const useCascadingDropdown = ({
   options,
@@ -14,22 +16,22 @@ export const useCascadingDropdown = ({
   disabled = false,
   closeOnSelect = true,
   onValueChange,
-  onLoadChildren,
+  loadChildren,
   onLoadError,
   open: openProp,
   defaultOpen = false,
   onOpenChange,
   showMenuSearch = false,
   showSubmenuSearch = false,
-  onMenuSearch,
-  onSubmenuSearch,
-  searchDebounceMs = 300,
+  searchMenu,
+  searchSubmenu,
+  searchDebounce = 300,
+  submenuSide = "end",
 }: UseCascadingDropdownProps): UseCascadingDropdownReturn => {
-  const [internalValue, setInternalValue] = useControllableState<CascadingValue>({
+  const [internalValue, setInternalValue, resetValue] = useControllableState<CascadingValue>({
     value,
     defaultValue: defaultValue ?? {},
     onChange: () => {
-      // onChange with path is handled directly in updateValue
     },
   });
 
@@ -46,7 +48,6 @@ export const useCascadingDropdown = ({
   const submenuTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isHoveringSubmenuRef = useRef(false);
 
-  // ─── Search state ─────────────────────────────────────────────────
   const [menuSearchQuery, setMenuSearchQuery] = useState("");
   const [submenuSearchQuery, setSubmenuSearchQuery] = useState("");
   const [isMenuSearching, setIsMenuSearching] = useState(false);
@@ -56,8 +57,7 @@ export const useCascadingDropdown = ({
   const menuSearchVersionRef = useRef(0);
   const submenuSearchVersionRef = useRef(0);
 
-  // ─── Menu search: useEffect-based debounce (matches SearchableDropdown pattern)
-  const hasActiveMenuSearch = !!onMenuSearch && !!menuSearchQuery.trim();
+  const hasActiveMenuSearch = !!searchMenu && !!menuSearchQuery.trim();
 
   useEffect(() => {
     if (!hasActiveMenuSearch) {
@@ -69,7 +69,7 @@ export const useCascadingDropdown = ({
     const currentVersion = ++menuSearchVersionRef.current;
 
     const timer = setTimeout(() => {
-      onMenuSearch!(menuSearchQuery)
+      searchMenu!(menuSearchQuery)
         .then((results) => {
           if (menuSearchVersionRef.current === currentVersion) {
             setAsyncMenuResults(results);
@@ -85,17 +85,16 @@ export const useCascadingDropdown = ({
             setIsMenuSearching(false);
           }
         });
-    }, searchDebounceMs);
+    }, searchDebounce);
 
     return () => clearTimeout(timer);
-  }, [hasActiveMenuSearch, menuSearchQuery, onMenuSearch, searchDebounceMs]);
+  }, [hasActiveMenuSearch, menuSearchQuery, searchMenu, searchDebounce]);
 
-  // ─── Submenu search: useEffect-based debounce
   const activeSubmenuParent = useMemo(
     () => (activeSubmenu ? options.find((opt) => opt.value === activeSubmenu) ?? null : null),
     [activeSubmenu, options],
   );
-  const hasActiveSubmenuSearch = !!onSubmenuSearch && !!submenuSearchQuery.trim() && !!activeSubmenuParent;
+  const hasActiveSubmenuSearch = !!searchSubmenu && !!submenuSearchQuery.trim() && !!activeSubmenuParent;
 
   useEffect(() => {
     if (!hasActiveSubmenuSearch || !activeSubmenuParent) {
@@ -108,7 +107,7 @@ export const useCascadingDropdown = ({
     const parent = activeSubmenuParent;
 
     const timer = setTimeout(() => {
-      onSubmenuSearch!(submenuSearchQuery, parent)
+      searchSubmenu!(submenuSearchQuery, parent)
         .then((results) => {
           if (submenuSearchVersionRef.current === currentVersion) {
             setAsyncSubmenuResults(results);
@@ -124,16 +123,14 @@ export const useCascadingDropdown = ({
             setIsSubmenuSearching(false);
           }
         });
-    }, searchDebounceMs);
+    }, searchDebounce);
 
     return () => clearTimeout(timer);
-  }, [hasActiveSubmenuSearch, submenuSearchQuery, onSubmenuSearch, searchDebounceMs, activeSubmenuParent]);
+  }, [hasActiveSubmenuSearch, submenuSearchQuery, searchSubmenu, searchDebounce, activeSubmenuParent]);
 
-  // ─── Derived filtered options ─────────────────────────────────────
-  const isMenuAsync = !!onMenuSearch;
+  const isMenuAsync = !!searchMenu;
   const filteredOptions = useMemo(() => {
     if (isMenuAsync) {
-      // Async mode: show async results when searching, otherwise show all options
       if (menuSearchQuery.trim()) {
         return asyncMenuResults ?? options;
       }
@@ -142,12 +139,11 @@ export const useCascadingDropdown = ({
     if (!showMenuSearch || !menuSearchQuery.trim()) {
       return options;
     }
-    // Client-side filter
     const q = menuSearchQuery.toLowerCase();
     return options.filter((opt) => opt.label.toLowerCase().includes(q));
   }, [isMenuAsync, showMenuSearch, menuSearchQuery, options, asyncMenuResults]);
 
-  const isSubmenuAsync = !!onSubmenuSearch;
+  const isSubmenuAsync = !!searchSubmenu;
   const getFilteredSubmenuOptions = useCallback(
     (parent: CascadingOption): CascadingOption[] => {
       const dynamicChildren = loadedChildren[parent.value];
@@ -168,7 +164,6 @@ export const useCascadingDropdown = ({
     [isSubmenuAsync, showSubmenuSearch, submenuSearchQuery, asyncSubmenuResults, loadedChildren],
   );
 
-  // ─── Search change handlers (simple state setters) ────────────────
   const onMenuSearchChange = useCallback(
     (query: string) => {
       setMenuSearchQuery(query);
@@ -225,16 +220,18 @@ export const useCascadingDropdown = ({
     [setInternalValue, onValueChange]
   );
 
+  const clearValue = useCallback(() => updateValue({}, []), [updateValue]);
+
   const loadChildrenForOption = useCallback(
     async (option: CascadingOption) => {
-      if (!onLoadChildren) return;
+      if (!loadChildren) return;
       if (loadedChildren[option.value]) return;
       if (loadingChildren[option.value]) return;
 
       setLoadingChildren((prev) => ({ ...prev, [option.value]: true }));
 
       try {
-        const children = await onLoadChildren(option);
+        const children = await loadChildren(option);
         setLoadedChildren((prev) => ({ ...prev, [option.value]: children }));
       } catch (error: unknown) {
         onLoadError?.(error);
@@ -242,27 +239,51 @@ export const useCascadingDropdown = ({
         setLoadingChildren((prev) => ({ ...prev, [option.value]: false }));
       }
     },
-    [onLoadChildren, loadedChildren, loadingChildren, onLoadError]
+    [loadChildren, loadedChildren, loadingChildren, onLoadError]
+  );
+
+  /**
+   * Whether an option opens a submenu instead of committing a value.
+   *
+   * Three ways to be a parent: declared children, children already fetched, or
+   * `hasChildren` with a loader that has not run yet. Hover and click each
+   * decided this for themselves and disagreed — click tested `option.children`
+   * alone, so a lazy parent was a leaf to it and clicking one committed
+   * `{ root: value }` and closed the menu, before and after its children
+   * arrived. One predicate, so they cannot drift apart again.
+   */
+  const isParentOption = useCallback(
+    (option: CascadingOption) =>
+      (option.children?.length ?? 0) > 0 ||
+      (loadedChildren[option.value]?.length ?? 0) > 0 ||
+      !!(option.hasChildren && loadChildren),
+    [loadedChildren, loadChildren]
+  );
+
+  /** Opens a parent's submenu, fetching its children if they are not in yet. */
+  const openSubmenuFor = useCallback(
+    (option: CascadingOption, enter?: boolean) => {
+      if (option.disabled) return;
+      setActiveSubmenu(option.value);
+      setSubmenuFocusedIndex(enter ? Math.max(0, (loadedChildren[option.value] || option.children || []).findIndex((child) => !child.disabled)) : -1);
+      setSubmenuSearchQuery("");
+      setAsyncSubmenuResults(null);
+
+      if (option.hasChildren && loadChildren && !loadedChildren[option.value]) {
+        loadChildrenForOption(option);
+      }
+    },
+    [loadedChildren, loadChildren, loadChildrenForOption]
   );
 
   const handleMenuItemHover = useCallback(
     (option: CascadingOption, index: number) => {
+      if (option.disabled) return;
       setFocusedIndex(index);
       clearSubmenuTimeout();
 
-      const hasStaticChildren = option.children && option.children.length > 0;
-      const hasLoadedChildren = loadedChildren[option.value]?.length > 0;
-      const canLoadChildren = option.hasChildren && onLoadChildren && !loadedChildren[option.value];
-
-      if (hasStaticChildren || hasLoadedChildren || canLoadChildren) {
-        setActiveSubmenu(option.value);
-        setSubmenuFocusedIndex(-1);
-        setSubmenuSearchQuery("");
-        setAsyncSubmenuResults(null);
-
-        if (canLoadChildren) {
-          loadChildrenForOption(option);
-        }
+      if (isParentOption(option)) {
+        openSubmenuFor(option);
       } else if (!isHoveringSubmenuRef.current) {
         submenuTimeoutRef.current = setTimeout(() => {
           if (!isHoveringSubmenuRef.current) {
@@ -272,22 +293,35 @@ export const useCascadingDropdown = ({
         }, 150);
       }
     },
-    [clearSubmenuTimeout, loadedChildren, onLoadChildren, loadChildrenForOption]
+    [clearSubmenuTimeout, isParentOption, openSubmenuFor]
   );
 
   const handleMenuItemClick = useCallback(
     (option: CascadingOption) => {
       if (option.disabled) return;
 
-      if (!option.children || option.children.length === 0) {
-        const newValue = { ...internalValue, root: option.value };
-        updateValue(newValue, [option]);
-        if (closeOnSelect) {
-          handleClose();
-        }
+      // A parent is a way into its submenu, never a value. Pointer users reach
+      // it by hover; click has to agree, or the same gesture means "open" on
+      // one option and "choose" on another that looks identical.
+      if (isParentOption(option)) {
+        openSubmenuFor(option);
+        return;
+      }
+
+      const newValue = { ...internalValue, root: option.value };
+      updateValue(newValue, [option]);
+      if (closeOnSelect) {
+        handleClose();
       }
     },
-    [internalValue, updateValue, closeOnSelect, handleClose]
+    [
+      internalValue,
+      updateValue,
+      closeOnSelect,
+      handleClose,
+      isParentOption,
+      openSubmenuFor,
+    ]
   );
 
   const handleSubmenuItemClick = useCallback(
@@ -350,186 +384,137 @@ export const useCascadingDropdown = ({
     return option;
   }, [activeSubmenu, options, loadedChildren]);
 
+  /**
+   * Two lists, not one two-level list.
+   *
+   * The menu and its open submenu each navigate exactly the way every other
+   * surface does — wrap at the ends, skip disabled, Home and End to the enabled
+   * extremes, Enter and Space commit. So this runs two independent
+   * `useMenuNavigation` instances rather than teaching the primitive about
+   * submenus: a concept only this component has would otherwise be paid for by
+   * the eight surfaces that do not have it.
+   *
+   * What is genuinely this component's own is the router below — which level a
+   * key belongs to, and the two keys that move between them.
+   */
+  const activeParent = getActiveParent();
+  const submenuOptions = useMemo(
+    () => (activeParent ? getFilteredSubmenuOptions(activeParent) : []),
+    [activeParent, getFilteredSubmenuOptions],
+  );
+  const isInSubmenu = !!activeSubmenu && submenuFocusedIndex >= 0;
+
+  const menuNav = useMenuNavigation<CascadingOption>({
+    items: filteredOptions,
+    isOpen,
+    activeIndex: focusedIndex,
+    onActiveIndexChange: setFocusedIndex,
+    isDisabled: (option) => !!option.disabled,
+    typeahead: { getLabel: (option) => option.label },
+    onSelect: (option) => {
+      // Committing a parent from the keyboard opens its submenu *and* lands on
+      // the first item, so arrows can carry straight on. Hover and click open
+      // it with nothing highlighted, which is what `openSubmenuFor` does — the
+      // difference is the point, not an inconsistency.
+      if (isParentOption(option)) {
+        openSubmenuFor(option, true);
+        return;
+      }
+      handleMenuItemClick(option);
+    },
+    onOpen: handleToggle,
+    onClose: (reason) => {
+      if (reason === "escape" || reason === "tab") handleClose();
+    },
+  });
+
+  const submenuNav = useMenuNavigation<CascadingOption>({
+    items: submenuOptions,
+    isOpen,
+    activeIndex: submenuFocusedIndex,
+    onActiveIndexChange: setSubmenuFocusedIndex,
+    isDisabled: (option) => !!option.disabled,
+    typeahead: { getLabel: (option) => option.label },
+    onSelect: (option) => {
+      if (activeParent) handleSubmenuItemClick(activeParent, option);
+    },
+    // Escape inside a submenu closes the submenu, not the menu; Tab closes
+    // everything. The outer level owns both of those, so this instance is only
+    // ever asked to move and to commit.
+    onClose: () => {},
+  });
+
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent) => {
       if (disabled) return;
 
-      const activeParent = getActiveParent();
-      const submenuOpts = activeParent ? getFilteredSubmenuOptions(activeParent) : [];
-      const isInSubmenu = activeSubmenu && submenuFocusedIndex >= 0;
-      const menuOpts = filteredOptions;
+      const side = physicalSide(submenuSide, event.currentTarget);
+      const toward = side === "left" ? "ArrowLeft" : "ArrowRight";
 
       switch (event.key) {
-        case "Enter":
-        case " ":
+        case toward: {
           event.preventDefault();
-          if (isInSubmenu && submenuOpts[submenuFocusedIndex]) {
-            handleSubmenuItemClick(
-              activeParent!,
-              submenuOpts[submenuFocusedIndex]
-            );
-          } else if (focusedIndex >= 0 && menuOpts[focusedIndex]) {
-            const option = menuOpts[focusedIndex];
-            const dynamicChildren = loadedChildren[option.value] || [];
-            const staticChildren = option.children || [];
-            const hasSubmenu = dynamicChildren.length > 0 || staticChildren.length > 0 || option.hasChildren;
-            if (hasSubmenu) {
-              setActiveSubmenu(option.value);
-              setSubmenuFocusedIndex(0);
-              if (option.hasChildren && !loadedChildren[option.value]) {
-                loadChildrenForOption(option);
-              }
-            } else {
-              handleMenuItemClick(option);
-            }
-          } else if (!isOpen) {
-            handleToggle();
-          }
-          break;
-
-        case "Escape":
+          if (!isOpen || focusedIndex < 0) return;
+          const option = filteredOptions[focusedIndex];
+          if (option && isParentOption(option)) openSubmenuFor(option, true);
+          return;
+        }
+        case "ArrowLeft":
+        case "ArrowRight":
           event.preventDefault();
           if (isInSubmenu) {
+            setSubmenuFocusedIndex(-1);
+            setActiveSubmenu(null);
+          }
+          return;
+        case "Escape":
+          // Marked only when something closes, so a closed trigger leaves the
+          // key to whatever else is listening — a toast, a parent dialog.
+          if (isInSubmenu) {
+            event.preventDefault();
             setSubmenuFocusedIndex(-1);
             setActiveSubmenu(null);
           } else if (isOpen) {
+            event.preventDefault();
             handleClose();
           }
-          break;
-
-        case "ArrowDown":
-          event.preventDefault();
-          if (!isOpen) {
-            setIsOpen(true);
-            setFocusedIndex(0);
-          } else if (isInSubmenu) {
-            setSubmenuFocusedIndex((prev) => {
-              const next = prev < submenuOpts.length - 1 ? prev + 1 : 0;
-              for (let i = next; i < submenuOpts.length; i++) {
-                if (!submenuOpts[i].disabled) return i;
-              }
-              for (let i = 0; i < next; i++) {
-                if (!submenuOpts[i].disabled) return i;
-              }
-              return prev;
-            });
-          } else {
-            setFocusedIndex((prev) => {
-              const next = prev < menuOpts.length - 1 ? prev + 1 : 0;
-              for (let i = next; i < menuOpts.length; i++) {
-                if (!menuOpts[i].disabled) return i;
-              }
-              for (let i = 0; i < next; i++) {
-                if (!menuOpts[i].disabled) return i;
-              }
-              return prev;
-            });
-          }
-          break;
-
-        case "ArrowUp":
-          event.preventDefault();
-          if (isOpen) {
-            if (isInSubmenu) {
-              setSubmenuFocusedIndex((prev) => {
-                const next = prev > 0 ? prev - 1 : submenuOpts.length - 1;
-                for (let i = next; i >= 0; i--) {
-                  if (!submenuOpts[i].disabled) return i;
-                }
-                for (let i = submenuOpts.length - 1; i > next; i--) {
-                  if (!submenuOpts[i].disabled) return i;
-                }
-                return prev;
-              });
-            } else {
-              setFocusedIndex((prev) => {
-                const next = prev > 0 ? prev - 1 : menuOpts.length - 1;
-                for (let i = next; i >= 0; i--) {
-                  if (!menuOpts[i].disabled) return i;
-                }
-                for (let i = menuOpts.length - 1; i > next; i--) {
-                  if (!menuOpts[i].disabled) return i;
-                }
-                return prev;
-              });
-            }
-          }
-          break;
-
-        case "ArrowRight":
-          event.preventDefault();
-          if (isOpen && focusedIndex >= 0) {
-            const option = menuOpts[focusedIndex];
-            if (option?.children && option.children.length > 0) {
-              setActiveSubmenu(option.value);
-              setSubmenuFocusedIndex(0);
-            }
-          }
-          break;
-
-        case "ArrowLeft":
-          event.preventDefault();
-          if (isInSubmenu) {
-            setSubmenuFocusedIndex(-1);
-            setActiveSubmenu(null);
-          }
-          break;
-
-        case "Home":
-          event.preventDefault();
-          if (isOpen) {
-            if (isInSubmenu) {
-              const firstEnabled = submenuOpts.findIndex((o) => !o.disabled);
-              if (firstEnabled !== -1) setSubmenuFocusedIndex(firstEnabled);
-            } else {
-              const firstEnabled = menuOpts.findIndex((o) => !o.disabled);
-              if (firstEnabled !== -1) setFocusedIndex(firstEnabled);
-            }
-          }
-          break;
-
-        case "End":
-          event.preventDefault();
-          if (isOpen) {
-            if (isInSubmenu) {
-              for (let i = submenuOpts.length - 1; i >= 0; i--) {
-                if (!submenuOpts[i].disabled) {
-                  setSubmenuFocusedIndex(i);
-                  break;
-                }
-              }
-            } else {
-              for (let i = menuOpts.length - 1; i >= 0; i--) {
-                if (!menuOpts[i].disabled) {
-                  setFocusedIndex(i);
-                  break;
-                }
-              }
-            }
-          }
-          break;
-
+          return;
         case "Tab":
           handleClose();
+          return;
+        case "Enter":
+        case " ":
+          if (!isOpen) {
+            event.preventDefault();
+            handleToggle();
+            setFocusedIndex(menuNav.firstEnabledIndex);
+            return;
+          }
           break;
+        default:
+          if (
+            event.key.length === 1 &&
+            (!isOpen || (event.target as HTMLElement).tagName === "INPUT")
+          ) {
+            return;
+          }
       }
+
+      (isInSubmenu ? submenuNav : menuNav).onKeyDown(event);
     },
     [
-      disabled,
-      isOpen,
-      focusedIndex,
-      activeSubmenu,
-      submenuFocusedIndex,
-      filteredOptions,
-      getActiveParent,
-      getFilteredSubmenuOptions,
       handleToggle,
+      disabled,
+      submenuSide,
+      isOpen,
+      isInSubmenu,
+      focusedIndex,
+      filteredOptions,
       handleClose,
-      handleMenuItemClick,
-      handleSubmenuItemClick,
-      setIsOpen,
-      loadedChildren,
-      loadChildrenForOption,
+      menuNav,
+      submenuNav,
+      isParentOption,
+      openSubmenuFor,
     ]
   );
 
@@ -599,6 +584,8 @@ export const useCascadingDropdown = ({
       isMenuSearching,
       isSubmenuSearching,
       getFilteredSubmenuOptions,
+      clearValue,
+      resetValue,
     }),
     [
       isOpen,
@@ -627,6 +614,8 @@ export const useCascadingDropdown = ({
       isMenuSearching,
       isSubmenuSearching,
       getFilteredSubmenuOptions,
+      clearValue,
+      resetValue,
     ]
   );
 };

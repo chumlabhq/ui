@@ -1,19 +1,25 @@
-import { useState, useRef, useEffect } from "react";
-import { Pagination } from "../../components/Pagination";
-import { useTheme } from "./ThemeContext";
+import type { PaginationClasses } from "../../components/Pagination/index.js";
+import {
+  useState,
+  useRef,
+  useEffect } from "react";
+import { Pagination } from "../../components/Pagination/index.js";
+import { Button } from "../../components/Button/index.js";
+import { useTheme } from "./ThemeContext.js";
 import {
   DocsHero,
   Section,
   DemoWrapper,
   DemoLabel,
-  PropsTable,
-  PropRow,
   DocControlledPattern,
   DocEdgeCases,
   DocDoDont,
-} from "./components";
-
-// ─── Icons ───────────────────────────────────────────────────────────────────
+  ComponentDocs,
+  ComponentAnatomy,
+  CopyPasteBlock,
+  SetupNote,
+} from "./components/index.js";
+import { PhoneFrame } from "./components/PhoneFrame.js";
 
 const ArrowLeftIcon = ({ className }: { className?: string }) => (
   <svg
@@ -89,15 +95,11 @@ const DoubleArrowRightIcon = ({ className }: { className?: string }) => (
   </svg>
 );
 
-// ─── Jump-to-Page Ellipsis ───────────────────────────────────────────────────
-
 const JumpToPageEllipsis = ({
   onValueChange,
-  dark: _dark,
   variant = "default",
 }: {
   onValueChange: (page: number) => void;
-  dark: boolean;
   variant?: "default" | "pill" | "ghost";
 }) => {
   const [isEditing, setIsEditing] = useState(false);
@@ -120,15 +122,15 @@ const JumpToPageEllipsis = ({
   };
 
   const buttonStyles = {
-    default: `px-2.5 py-1 rounded-cl-md text-sm cursor-pointer transition-colors text-cl-text-tertiary hover:bg-cl-bg-hover hover:text-cl-text-secondary dark:text-cl-text-tertiary dark:hover:bg-cl-bg-elevated dark:hover:text-cl-text`,
- pill: `w-9 h-9 rounded-full flex items-center justify-center text-sm cursor-pointer transition-all text-cl-text-tertiary border border-cl-border hover:bg-cl-bg-hover hover:text-cl-text-secondary hover:border-cl-border-input dark:text-cl-text-tertiary dark:border dark:border-cl-border dark:hover:bg-cl-bg-elevated dark:hover:text-cl-text dark:hover:border-cl-border`,
-    ghost: `px-2 py-1 rounded-cl-md text-sm cursor-pointer transition-colors text-cl-text-tertiary hover:text-cl-text-secondary dark:text-cl-text-tertiary dark:hover:text-cl-text-secondary`,
+    default: `px-2.5 py-1 rounded-cl-md text-sm cursor-pointer transition-colors text-cl-text-tertiary hover:bg-cl-bg-hover hover:text-cl-text-secondary`,
+ pill: `w-9 h-9 rounded-full flex items-center justify-center text-sm cursor-pointer transition-all text-cl-text-tertiary border border-cl-border hover:bg-cl-bg-hover hover:text-cl-text-secondary`,
+    ghost: `px-2 py-1 rounded-cl-md text-sm cursor-pointer transition-colors text-cl-text-tertiary hover:text-cl-text-secondary`,
   };
 
   const inputStyles = {
- default: `w-12 px-1 py-1 text-sm text-center rounded-cl-md outline-none transition-colors [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none bg-white border border-cl-border-input text-cl-text placeholder-gray-400 focus:border-cl-border-input-focus focus:ring-1 focus:ring-cl-accent/30 dark:bg-cl-bg-elevated dark:border dark:border-cl-border dark:text-white dark:placeholder-gray-500 dark:focus:border-cl-border-input-focus dark:focus:ring-1 dark:focus:ring-cl-accent/40`,
- pill: `w-9 h-9 text-sm text-center rounded-full outline-none transition-colors [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none bg-white border border-cl-border-input-focus text-cl-text placeholder-gray-400 ring-1 ring-cl-accent/30 dark:bg-cl-bg-elevated dark:border dark:border-cl-border-input-focus dark:text-white dark:placeholder-gray-500 dark:ring-1 dark:ring-cl-accent/40`,
-    ghost: `w-10 px-1 py-1 text-sm text-center rounded-cl-md border-b-2 border-t-0 border-x-0 outline-none transition-colors bg-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none border border-cl-border-input-focus text-cl-text placeholder-gray-400 dark:border dark:border-cl-border-input-focus dark:text-white dark:placeholder-gray-500`,
+ default: `w-12 px-1 py-1 text-sm text-center rounded-cl-md outline-none transition-colors [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none bg-cl-bg-panel border border-cl-border-input text-cl-text placeholder:text-cl-text-tertiary focus:border-cl-border-input-focus focus:ring-1 focus:ring-cl-accent-halo`,
+ pill: `w-9 h-9 text-sm text-center rounded-full outline-none transition-colors [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none bg-cl-bg-panel border border-cl-border-input-focus text-cl-text placeholder:text-cl-text-tertiary ring-1 ring-cl-accent-halo`,
+    ghost: `w-10 px-1 py-1 text-sm text-center rounded-cl-md border-b-2 border-t-0 border-x-0 outline-none transition-colors bg-transparent [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none border border-cl-border-input-focus text-cl-text placeholder:text-cl-text-tertiary`,
   };
 
   if (!isEditing) {
@@ -168,43 +170,35 @@ const JumpToPageEllipsis = ({
   );
 };
 
-// ─── Themed Classes ──────────────────────────────────────────────────────────
-
-const getClasses = (_dark: boolean) => ({
+const getClasses = () => ({
   pagination: {
     root: "flex flex-wrap items-center gap-2",
-    nav: "flex items-center gap-2",
-    pageButtons: "flex flex-wrap items-center gap-2",
- pageButton: `px-3 py-1 rounded-cl-md transition-colors cursor-pointer border border-cl-border hover:bg-cl-bg-hover text-cl-text dark:border dark:border-cl-border dark:hover:bg-cl-bg-elevated dark:text-cl-text-secondary`,
-    activePageButton:
-      "px-3 py-1 rounded-cl-md bg-cl-accent text-white border border-cl-border-input-focus",
- navButton: `p-2 rounded-cl-md transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer border border-cl-border hover:bg-cl-bg-hover text-cl-text-secondary dark:border dark:border-cl-border dark:hover:bg-cl-bg-elevated dark:text-cl-text-secondary`,
+    navTrigger: `p-2 rounded-cl-md transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer border border-cl-border hover:bg-cl-bg-hover text-cl-text-secondary`,
     ellipsis: `px-2 select-none text-cl-text-tertiary`,
-    selector: "flex items-center gap-2",
- selectorButton: `flex items-center gap-2 px-3 py-1.5 rounded-cl-md transition-colors cursor-pointer border border-cl-border bg-white hover:bg-cl-bg-hover dark:border dark:border-cl-border dark:bg-cl-bg-elevated dark:text-cl-text dark:hover:bg-cl-text/10`,
- selectorDropdown: `rounded-cl-md shadow-lg py-1 min-w-[64px] bg-white border border-cl-border dark:bg-cl-bg-elevated dark:border dark:border-cl-border`,
-    selectorDropdownWrapper: "",
-    selectorOption: `px-4 py-1.5 w-full text-left cursor-pointer transition-colors hover:bg-cl-bg-hover data-[selected]:bg-cl-accent/10 data-[selected]:text-cl-accent data-[highlighted]:bg-cl-bg-hover dark:text-cl-text dark:hover:bg-cl-text/10 dark:data-[selected]:bg-cl-accent/60 dark:data-[selected]:text-cl-accent dark:data-[highlighted]:bg-cl-text/10`,
+    rowsPerPage: {
+      trigger: `flex items-center gap-2 px-3 py-1.5 rounded-cl-md transition-colors cursor-pointer border border-cl-border bg-cl-bg-panel hover:bg-cl-bg-hover text-cl-text`,
+      content: `rounded-cl-md shadow-lg py-1 min-w-[64px] bg-cl-bg-panel border border-cl-border`,
+      icon: `w-4 h-4 transition-transform text-cl-text-secondary`,
+      positioner: "",
+      item: `px-4 py-1.5 w-full text-start cursor-pointer transition-colors hover:bg-cl-bg-hover data-[selected]:bg-cl-accent-bg data-[selected]:text-cl-accent-hover data-[highlighted]:bg-cl-bg-hover text-cl-text`,
+    },
     label: `text-sm text-cl-text-secondary`,
-    dropdownIcon: `w-4 h-4 transition-transform text-cl-text-secondary`,
-    prevIcon: `w-5 h-5 text-cl-text-secondary`,
-    nextIcon: `w-5 h-5 text-cl-text-secondary`,
     pageInfo: "flex items-center",
-  },
+  } satisfies PaginationClasses,
  card: `rounded-cl-lg p-5 bg-cl-bg-elevated`,
  kbd: `px-2 py-1 rounded-cl-md text-[11px] font-mono min-w-[2.5rem] text-center font-medium bg-cl-bg-elevated border border-cl-border text-cl-text-secondary`,
   label: `text-xs font-medium text-cl-text-tertiary`,
  note: `mt-3 p-3 rounded-cl-md text-xs bg-cl-bg-elevated border border-cl-border text-cl-accent`,
-  btn: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-bg-elevated text-cl-text hover:bg-cl-bg-elevated`,
+  btn: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover cursor-pointer`,
   btnPrimary: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-text text-cl-bg hover:opacity-90`,
 });
 
-// ─── Demo ────────────────────────────────────────────────────────────────────
-
 const PaginationDemo = () => {
   const { isDarkMode: dark } = useTheme();
-  const c = getClasses(dark);
+  const c = getClasses();
   const paginationRef = useRef<HTMLElement>(null);
+  const [refNote, setRefNote] = useState("");
+  const [valueLog, setValueLog] = useState<number[]>([]);
 
   // Each demo section gets its own independent state
   const [basicPage, setBasicPage] = useState(1);
@@ -252,14 +246,17 @@ const PaginationDemo = () => {
         code={`import { Pagination } from "@chumlab/ui/pagination";`}
       />
 
-      {/* ─── Basic ──────────────────────────────────────────────────────── */}
+      <SetupNote />
+
+      <ComponentAnatomy name="Pagination" />
+
       <Section
         title="Basic Usage"
         description="Minimal setup with value, totalPages, and onValueChange."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
-          {/* Basic usage — works out-of-the-box with built-in styles */}
+          {}
           <Pagination
             value={basicPage}
             totalPages={5}
@@ -268,7 +265,6 @@ const PaginationDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ─── With Rows Per Page ───────────────────────────────────────── */}
       <Section
         title="With Rows Per Page"
         description="Enable the rows-per-page selector with showRowsPerPage, rowsPerPage, and onRowsPerPageChange."
@@ -293,7 +289,6 @@ const PaginationDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ─── Many Pages & Sibling Count ──────────────────────────────── */}
       <Section
         title="Many Pages & Sibling Count"
         description="Ellipsis appear automatically for large page counts. Use siblingCount to control how many pages surround the current one."
@@ -329,7 +324,6 @@ const PaginationDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ─── Custom Ellipsis (Jump to Page) ──────────────────────────── */}
       <Section
         title="Custom Ellipsis (Jump to Page)"
         description="Replace the default ellipsis with interactive content via renderEllipsis. Click an ellipsis to type a page number and press Enter."
@@ -346,7 +340,6 @@ const PaginationDemo = () => {
                 renderEllipsis={({ onValueChange }) => (
                   <JumpToPageEllipsis
                     onValueChange={onValueChange}
-                    dark={dark}
                     variant="default"
                   />
                 )}
@@ -367,20 +360,16 @@ const PaginationDemo = () => {
                   renderEllipsis={({ onValueChange }) => (
                     <JumpToPageEllipsis
                       onValueChange={onValueChange}
-                      dark={dark}
                       variant="pill"
                     />
                   )}
                   classes={{
                     ...c.pagination,
                     root: "flex flex-wrap items-center gap-1",
- navButton: `p-2 rounded-full shadow-sm transition-shadow disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer bg-white border border-cl-border dark:bg-cl-bg-elevated dark:border dark:border-cl-border dark:text-cl-text-secondary`,
- pageButton: `w-9 h-9 rounded-full shadow-sm flex items-center justify-center text-sm transition-shadow cursor-pointer bg-white border border-cl-border dark:bg-cl-bg-elevated dark:border dark:border-cl-border dark:text-cl-text`,
-                    activePageButton:
-                      "w-9 h-9 rounded-full shadow-md flex items-center justify-center text-sm bg-cl-accent text-white",
-                    pageButtons: "flex items-center gap-1",
-                    prevIcon: `w-4 h-4 text-cl-text-secondary`,
-                    nextIcon: `w-4 h-4 text-cl-text-secondary`,
+ navTrigger: `p-2 rounded-full shadow-sm transition-shadow disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer bg-cl-bg-panel border border-cl-border text-cl-text-secondary`,
+ item: `w-9 h-9 rounded-full shadow-sm flex items-center justify-center text-sm transition-shadow cursor-pointer bg-cl-bg-panel border border-cl-border text-cl-text data-[active]:bg-cl-accent-bg data-[active]:text-cl-accent-hover data-[active]:border data-[active]:border-cl-accent data-[active]:hover:text-cl-accent-hover`,
+                    list: "flex items-center gap-1",
+                    navIcon: "w-4 h-4 text-cl-text-secondary",
                   }}
                 />
               </div>
@@ -399,19 +388,16 @@ const PaginationDemo = () => {
                   renderEllipsis={({ onValueChange }) => (
                     <JumpToPageEllipsis
                       onValueChange={onValueChange}
-                      dark={dark}
                       variant="ghost"
                     />
                   )}
                   classes={{
                     ...c.pagination,
                     root: "flex items-center",
-                    navButton: `p-1.5 rounded-cl-md transition-colors disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer hover:bg-cl-bg-hover text-cl-text-tertiary dark:hover:bg-cl-bg-elevated dark:text-cl-text-tertiary`,
-                    pageButton: `min-w-[36px] h-9 rounded-cl-md flex items-center justify-center text-sm font-medium transition-colors cursor-pointer text-cl-text-secondary hover:bg-cl-bg-hover hover:text-cl-text dark:text-cl-text-tertiary dark:hover:bg-cl-bg-elevated dark:hover:text-cl-text`,
-                    activePageButton: `min-w-[36px] h-9 rounded-cl-md flex items-center justify-center text-sm font-medium bg-cl-bg text-white dark:bg-cl-bg-elevated dark:text-white`,
-                    pageButtons: "flex items-center gap-0.5",
-                    prevIcon: "w-4 h-4",
-                    nextIcon: "w-4 h-4",
+                    navTrigger: `p-1.5 rounded-cl-md transition-colors disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer hover:bg-cl-bg-hover text-cl-text-secondary`,
+                    item: `min-w-[36px] h-9 rounded-cl-md flex items-center justify-center text-sm font-medium transition-colors cursor-pointer text-cl-text-secondary hover:bg-cl-bg-hover hover:text-cl-text data-[active]:bg-cl-accent-bg data-[active]:text-cl-accent-hover data-[active]:border data-[active]:border-cl-accent data-[active]:hover:text-cl-accent-hover`,
+                    list: "flex items-center gap-0.5",
+                    navIcon: "w-4 h-4",
                   }}
                 />
               </div>
@@ -420,7 +406,6 @@ const PaginationDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ─── Page Info Display ────────────────────────────────────────── */}
       <Section
         title="Page Info Display"
         description='Use renderPageInfo to show contextual information like "Page X of Y" between sections.'
@@ -501,23 +486,21 @@ const PaginationDemo = () => {
                 Items per page:
               </span>
               {[10, 25, 50, 100].map((r) => (
-                <button
+                <Button
                   key={r}
-                  type="button"
+                  size="md"
                   onClick={() => {
                     setExternalRows(r);
                     setExternalPage(1);
                   }}
-                  className={`px-3 py-1.5 text-sm rounded-cl-md border cursor-pointer transition-all ${
+                  className={`rounded-cl-md border ${
                     externalRows === r
-                      ? "bg-cl-accent text-white border-cl-border-input-focus shadow-sm"
-                      : dark
-                        ? "border-cl-border text-cl-text-secondary hover:bg-cl-bg-elevated"
-                        : "border-cl-border text-cl-text hover:bg-cl-bg-hover"
+                      ? "bg-cl-accent text-cl-on-accent border-cl-border-input-focus"
+                      : "border-cl-border text-cl-text hover:bg-cl-bg-hover"
                   }`}
                 >
                   {r}
-                </button>
+                </Button>
               ))}
             </div>
             <Pagination
@@ -533,7 +516,7 @@ const PaginationDemo = () => {
       {/* ─── i18n / Custom Labels ─────────────────────────────────────── */}
       <Section
         title="i18n / Custom Labels"
-        description="Customize all visible text with showLabel, rowsPerPageLabel, and dropdownAriaLabel for internationalization."
+        description="Customize all visible text with rowsPerPagePrefix, rowsPerPageSuffix, and dropdownAriaLabel for internationalization."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
@@ -547,8 +530,8 @@ const PaginationDemo = () => {
               setI18nPage(1);
             }}
             showRowsPerPage
-            showLabel="Afficher"
-            rowsPerPageLabel="lignes"
+            rowsPerPagePrefix="Afficher"
+            rowsPerPageSuffix="lignes"
             dropdownAriaLabel="Lignes par page"
             paginationAriaLabel="Navigation des pages"
             prevAriaLabel="Page pr\u00e9c\u00e9dente"
@@ -572,7 +555,7 @@ const PaginationDemo = () => {
       {/* ─── Custom Icons ─────────────────────────────────────────────── */}
       <Section
         title="Custom Icons"
-        description="Pass icon components via prevIcon, nextIcon, and dropdownIcon. Supports both component functions and ReactNode elements."
+        description="Pass icons as elements via prevIcon, nextIcon, and dropdownIcon. Each is rendered as given."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
@@ -591,17 +574,14 @@ const PaginationDemo = () => {
                   setCustomIconsPage(1);
                 }}
                 showRowsPerPage
-                prevIcon={ArrowLeftIcon}
-                nextIcon={ArrowRightIcon}
-                dropdownIcon={CaretDownIcon}
+                prevIcon={<ArrowLeftIcon className="w-5 h-5 text-cl-accent" />}
+                nextIcon={<ArrowRightIcon className="w-5 h-5 text-cl-accent" />}
+                dropdownIcon={<CaretDownIcon className="w-4 h-4" />}
                 classes={{
                   ...c.pagination,
                   root: "flex flex-wrap items-center justify-between gap-4",
-                  navButton: `p-2 rounded-cl-md border transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer border-cl-border-input-focus bg-cl-accent/10 hover:bg-cl-accent/10 text-cl-accent dark:border dark:border-cl-border-input-focus dark:bg-cl-accent/30 dark:hover:bg-cl-accent/50 dark:text-cl-accent`,
-                  activePageButton:
-                    "px-3 py-1 rounded-cl-md border border-cl-border-input-focus bg-cl-accent text-white",
-                  prevIcon: `w-5 h-5 text-cl-accent`,
-                  nextIcon: `w-5 h-5 text-cl-accent`,
+                  navTrigger: `p-2 rounded-cl-md border transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer border-cl-border-input-focus bg-cl-accent-bg hover:bg-cl-accent-bg-hover text-cl-accent-hover`,
+                  navIcon: "w-5 h-5 text-cl-accent",
                 }}
               />
             </div>
@@ -619,19 +599,17 @@ const PaginationDemo = () => {
                     onValueChange={setDoubleArrowPage}
                     prevIcon={
                       <DoubleArrowLeftIcon
-                        className={`w-5 h-5 text-cl-success dark:text-cl-success`}
+                        className={`w-5 h-5 text-cl-success`}
                       />
                     }
                     nextIcon={
                       <DoubleArrowRightIcon
-                        className={`w-5 h-5 text-cl-success dark:text-cl-success`}
+                        className={`w-5 h-5 text-cl-success`}
                       />
                     }
                     classes={{
                       ...c.pagination,
-                      navButton: `p-2 rounded-full border transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer border-cl-success bg-cl-success/15 hover:bg-cl-success/15 dark:border dark:border-cl-success dark:bg-cl-success/30 dark:hover:bg-cl-success/50`,
-                      activePageButton:
-                        "px-3 py-1 rounded-cl-md border border-cl-success bg-cl-success text-white",
+                      navTrigger: `p-2 rounded-full border transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer border-cl-success bg-cl-success-bg hover:bg-cl-success/15`,
                     }}
                   />
                 </div>
@@ -644,7 +622,7 @@ const PaginationDemo = () => {
       {/* ─── Custom Row Options ───────────────────────────────────────── */}
       <Section
         title="Custom Row Options & Label"
-        description="Provide custom values via rowOptions and change the label with rowsPerPageLabel."
+        description="Provide custom values via rowOptions and change the label with rowsPerPageSuffix."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
@@ -659,7 +637,7 @@ const PaginationDemo = () => {
               setCustomRowsPage(1);
             }}
             showRowsPerPage
-            rowsPerPageLabel="items"
+            rowsPerPageSuffix="items"
             classes={{
               ...c.pagination,
               root: "flex flex-wrap items-center justify-between gap-4",
@@ -671,13 +649,13 @@ const PaginationDemo = () => {
       {/* ─── Dropdown Position ────────────────────────────────────────── */}
       <Section
         title="Dropdown Position"
-        description="Control whether the rows-per-page dropdown opens upward (default) or downward with the dropdownPosition prop."
+        description="Control whether the rows-per-page dropdown opens upward (default) or downward with the dropdownSide prop."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
           <div className="space-y-8">
             <div className="space-y-3">
-              <DemoLabel isDarkMode={dark}>dropdownPosition="top" (default)</DemoLabel>
+              <DemoLabel isDarkMode={dark}>dropdownSide="top" (default)</DemoLabel>
               <Pagination
                 value={dropdownUpPage}
                 totalPages={Math.ceil(100 / dropdownUpRowsPerPage)}
@@ -688,7 +666,7 @@ const PaginationDemo = () => {
                   setDropdownUpPage(1);
                 }}
                 showRowsPerPage
-                dropdownPosition="top"
+                dropdownSide="top"
                 classes={{
                   ...c.pagination,
                   root: "flex flex-wrap items-center justify-between gap-4",
@@ -699,7 +677,7 @@ const PaginationDemo = () => {
               className="border-t pt-8 border-cl-border"
             >
               <div className="space-y-3">
-                <DemoLabel isDarkMode={dark}>dropdownPosition="bottom"</DemoLabel>
+                <DemoLabel isDarkMode={dark}>dropdownSide="bottom"</DemoLabel>
                 <Pagination
                   value={dropdownDownPage}
                   totalPages={Math.ceil(100 / dropdownDownRowsPerPage)}
@@ -710,7 +688,7 @@ const PaginationDemo = () => {
                     setDropdownDownPage(1);
                   }}
                   showRowsPerPage
-                  dropdownPosition="bottom"
+                  dropdownSide="bottom"
                   classes={{
                     ...c.pagination,
                     root: "flex flex-wrap items-center justify-between gap-4",
@@ -747,21 +725,20 @@ const PaginationDemo = () => {
             showRowsPerPage
             classes={{
               ...c.pagination,
-              root: `flex flex-wrap items-center justify-between gap-4 sm:gap-6 p-4 rounded-cl-lg bg-cl-bg-hover dark:bg-cl-bg-elevated/40`,
-              nav: "flex items-center gap-1",
- navButton: `p-2 rounded-full shadow-sm hover:shadow transition-shadow disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer bg-white border border-cl-border dark:bg-cl-bg-elevated dark:border dark:border-cl-border dark:text-cl-text-secondary`,
- pageButton: `w-10 h-10 rounded-full shadow-sm hover:shadow transition-shadow flex items-center justify-center cursor-pointer bg-white border border-cl-border dark:bg-cl-bg-elevated dark:border dark:border-cl-border dark:text-cl-text`,
-              activePageButton:
-                "w-10 h-10 rounded-full shadow-md flex items-center justify-center bg-cl-accent text-white",
-              pageButtons: "flex items-center gap-1",
- selectorButton: `flex items-center gap-2 px-4 py-2 rounded-full shadow-sm hover:shadow transition-shadow cursor-pointer bg-white border border-cl-border dark:bg-cl-bg-elevated dark:border dark:border-cl-border dark:text-cl-text`,
- selectorDropdown: `rounded-cl-lg shadow-lg py-2 min-w-[80px] bg-white border border-cl-border dark:bg-cl-bg-elevated dark:border dark:border-cl-border`,
-              selectorOption: `px-4 py-2 w-full text-left cursor-pointer transition-colors hover:bg-cl-accent/10 data-[selected]:bg-cl-accent/10 data-[selected]:text-cl-accent data-[highlighted]:bg-cl-accent/10 dark:text-cl-text dark:hover:bg-cl-accent/40 dark:data-[selected]:bg-cl-accent/60 dark:data-[selected]:text-cl-accent dark:data-[highlighted]:bg-cl-accent/40`,
+              root: `flex flex-wrap items-center justify-between gap-4 sm:gap-6 p-4 rounded-cl-lg bg-cl-bg-hover`,
+              row: "flex items-center gap-1",
+ navTrigger: `p-2 rounded-full shadow-sm hover:shadow transition-shadow disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer bg-cl-bg-panel border border-cl-border text-cl-text-secondary`,
+ item: `w-10 h-10 rounded-full shadow-sm hover:shadow transition-shadow flex items-center justify-center cursor-pointer bg-cl-bg-panel border border-cl-border text-cl-text data-[active]:bg-cl-accent-bg data-[active]:text-cl-accent-hover data-[active]:border data-[active]:border-cl-accent data-[active]:hover:text-cl-accent-hover`,
+              list: "flex items-center gap-1",
+              rowsPerPage: {
+                trigger: `flex items-center gap-2 px-4 py-2 rounded-full shadow-sm hover:shadow transition-shadow cursor-pointer bg-cl-bg-panel border border-cl-border text-cl-text`,
+                content: `rounded-cl-lg shadow-lg py-2 min-w-[80px] bg-cl-bg-panel border border-cl-border`,
+                icon: `w-4 h-4 text-cl-text-secondary`,
+                item: `px-4 py-2 w-full text-start cursor-pointer transition-colors hover:bg-cl-accent/10 data-[selected]:bg-cl-accent-bg data-[selected]:text-cl-accent-hover data-[highlighted]:bg-cl-accent/10 text-cl-text`,
+              },
               label: `text-sm font-medium text-cl-text-secondary`,
               ellipsis: `px-2 text-cl-text-tertiary`,
-              prevIcon: `w-5 h-5 text-cl-text-secondary`,
-              nextIcon: `w-5 h-5 text-cl-text-secondary`,
-              dropdownIcon: `w-4 h-4 text-cl-text-secondary`,
+              navIcon: "w-5 h-5 text-cl-text-secondary",
             }}
           />
         </DemoWrapper>
@@ -780,9 +757,8 @@ const PaginationDemo = () => {
             onValueChange={setDataAttrPage}
             classes={{
               ...c.pagination,
-              navButton: `p-2 rounded-cl-md transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer hover:bg-cl-bg-hover text-cl-text-tertiary dark:hover:bg-cl-bg-elevated dark:text-cl-text-tertiary`,
-              pageButton: `px-3 py-1 rounded-cl-md transition-colors cursor-pointer text-cl-text-secondary hover:bg-cl-bg-hover data-[active]:bg-cl-accent data-[active]:text-white data-[active]:hover:bg-cl-accent/90 dark:text-cl-text-tertiary dark:hover:bg-cl-bg-elevated dark:hover:text-cl-text dark:data-[active]:bg-cl-accent dark:data-[active]:text-white dark:data-[active]:hover:bg-cl-accent/90`,
-              activePageButton: `px-3 py-1 rounded-cl-md transition-colors cursor-pointer text-cl-text-secondary hover:bg-cl-bg-hover data-[active]:bg-cl-accent data-[active]:text-white data-[active]:hover:bg-cl-accent/90 dark:text-cl-text-tertiary dark:hover:bg-cl-bg-elevated dark:hover:text-cl-text dark:data-[active]:bg-cl-accent dark:data-[active]:text-white dark:data-[active]:hover:bg-cl-accent/90`,
+              navTrigger: `p-2 rounded-cl-md transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer hover:bg-cl-bg-hover text-cl-text-secondary`,
+              item: `px-3 py-1 rounded-cl-md transition-colors cursor-pointer text-cl-text-secondary hover:bg-cl-bg-hover data-[active]:bg-cl-accent data-[active]:text-cl-on-accent data-[active]:hover:bg-cl-accent/90 hover:text-cl-text`,
             }}
           />
         </DemoWrapper>
@@ -803,13 +779,11 @@ const PaginationDemo = () => {
               classes={{
                 ...c.pagination,
                 root: "flex items-center",
-                navButton: `p-1.5 rounded-cl-md transition-colors disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer hover:bg-cl-bg-hover text-cl-text-tertiary dark:hover:bg-cl-bg-elevated dark:text-cl-text-tertiary`,
-                pageButton: `min-w-[36px] h-9 rounded-cl-md flex items-center justify-center text-sm font-medium transition-colors cursor-pointer text-cl-text-secondary hover:bg-cl-bg-hover hover:text-cl-text dark:text-cl-text-tertiary dark:hover:bg-cl-bg-elevated dark:hover:text-cl-text`,
-                activePageButton: `min-w-[36px] h-9 rounded-cl-md flex items-center justify-center text-sm font-medium bg-cl-bg text-white dark:bg-cl-bg-elevated dark:text-white`,
-                ellipsis: `px-1 text-cl-text-disabled`,
-                pageButtons: "flex items-center gap-0.5",
-                prevIcon: "w-4 h-4",
-                nextIcon: "w-4 h-4",
+                navTrigger: `p-1.5 rounded-cl-md transition-colors disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer hover:bg-cl-bg-hover text-cl-text-secondary`,
+                item: `min-w-[36px] h-9 rounded-cl-md flex items-center justify-center text-sm font-medium transition-colors cursor-pointer text-cl-text-secondary hover:bg-cl-bg-hover hover:text-cl-text data-[active]:bg-cl-accent-bg data-[active]:text-cl-accent-hover data-[active]:border data-[active]:border-cl-accent data-[active]:hover:text-cl-accent-hover`,
+                ellipsis: `px-1 text-cl-text-tertiary`,
+                list: "flex items-center gap-0.5",
+                navIcon: "w-4 h-4",
               }}
             />
           </div>
@@ -831,14 +805,11 @@ const PaginationDemo = () => {
               classes={{
                 ...c.pagination,
                 root: "flex items-center gap-0.5",
-                navButton: `p-1 rounded transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer hover:bg-cl-bg-hover text-cl-text-tertiary dark:hover:bg-cl-bg-elevated dark:text-cl-text-tertiary`,
-                pageButton: `px-2 py-0.5 text-sm rounded transition-colors cursor-pointer hover:bg-cl-bg-hover text-cl-text dark:hover:bg-cl-bg-elevated dark:text-cl-text-secondary`,
-                activePageButton:
-                  "px-2 py-0.5 text-sm rounded bg-cl-accent text-white",
-                pageButtons: "flex items-center gap-0.5",
+                navTrigger: `p-1 rounded transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer hover:bg-cl-bg-hover text-cl-text-secondary`,
+                item: `px-2 py-0.5 text-sm rounded transition-colors cursor-pointer hover:bg-cl-bg-hover text-cl-text-chrome data-[active]:bg-cl-accent-bg data-[active]:text-cl-accent-hover data-[active]:border data-[active]:border-cl-accent data-[active]:hover:text-cl-accent-hover`,
+                list: "flex items-center gap-0.5",
                 ellipsis: `px-1 text-sm text-cl-text-tertiary`,
-                prevIcon: "w-3.5 h-3.5",
-                nextIcon: "w-3.5 h-3.5",
+                navIcon: "w-3.5 h-3.5",
               }}
             />
           </div>
@@ -900,7 +871,18 @@ const PaginationDemo = () => {
         <div className="mb-3 flex gap-2">
           <button
             className={c.btn}
-            onClick={() => paginationRef.current?.focus()}
+            onClick={() => {
+              paginationRef.current?.focus();
+              // The ref always landed and always worked; a nav with
+              // tabIndex={-1} taking programmatic focus simply paints nothing,
+              // so the section read as broken. Say what got focused.
+              const el = document.activeElement as HTMLElement | null;
+              setRefNote(
+                el === paginationRef.current
+                  ? `focus is on <${el?.tagName.toLowerCase()} id="${el?.id}">`
+                  : "focus did not move",
+              );
+            }}
           >
             Focus pagination via ref
           </button>
@@ -908,19 +890,30 @@ const PaginationDemo = () => {
             className={c.btn}
             onClick={() => {
               const el = document.getElementById("ref-demo-pagination");
-              if (el) {
-                el.style.outline = "2px solid var(--cl-accent)";
-                el.style.outlineOffset = "2px";
-                el.style.borderRadius = "8px";
-                setTimeout(() => {
-                  el.style.outline = "none";
-                }, 1500);
+              if (!el) {
+                setRefNote("no element with that id");
+                return;
               }
+              // Was `el.style.outline = "2px solid var(--cl-accent)"`, and it
+              // painted nothing: a custom property that does not resolve makes
+              // the whole shorthand invalid at computed-value time, so
+              // outline-style fell back to `none` and the computed width to
+              // 0px. Measured exactly that. A compiled class cannot fail that
+              // way, and the point of the section is that the id reached the
+              // DOM, which this shows just as well.
+              el.classList.add("ring-2", "ring-cl-accent", "ring-offset-2", "rounded-cl-md");
+              setRefNote("found by id, highlighted for 1.5s");
+              setTimeout(() => {
+                el.classList.remove("ring-2", "ring-cl-accent", "ring-offset-2", "rounded-cl-md");
+              }, 1500);
             }}
           >
             Highlight via id
           </button>
         </div>
+        <p className="mb-3 text-sm text-cl-text-secondary" role="status" aria-live="polite">
+          {refNote || "Nothing yet — press a button above."}
+        </p>
         <DemoWrapper isDarkMode={dark} layout="block">
           <Pagination
             ref={paginationRef}
@@ -930,7 +923,7 @@ const PaginationDemo = () => {
             value={refPage}
             totalPages={5}
             onValueChange={setRefPage}
-            className={`p-3 rounded-cl-md transition-all focus:bg-cl-accent/10 dark:focus:bg-cl-bg-elevated/50`}
+            className={`p-3 rounded-cl-md transition-all focus:bg-cl-accent-surface`}
             classes={c.pagination}
           />
         </DemoWrapper>
@@ -989,427 +982,48 @@ const PaginationDemo = () => {
           <Pagination
             value={valuePage}
             totalPages={10}
-            onValueChange={setValuePage}
+            onValueChange={(page) => {
+              setValuePage(page);
+              setValueLog((prev) => [...prev.slice(-4), page]);
+            }}
             classes={c.pagination}
           />
+          {/* A callback section with nothing rendering what the callback got
+              cannot fail visibly: the handler could be dropped entirely and the
+              section would look the same. */}
+          <p className="mt-3 text-sm text-cl-text-secondary" role="status" aria-live="polite" data-demo-action>
+            {valueLog.length
+              ? `onValueChange received: ${valueLog.join(" → ")}`
+              : "onValueChange has not fired yet — pick a page."}
+          </p>
         </DemoWrapper>
       </Section>
 
-      <Section title="Props" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="value"
-              type="number"
-              description="Current active page (1-indexed, controlled)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="defaultValue"
-              type="number"
-              defaultVal="1"
-              description="Initial page for uncontrolled usage"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="totalPages"
-              type="number"
-              description="Total number of pages"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onValueChange"
-              type="(page: number) => void"
-              description="Callback when page changes"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="siblingCount"
-              type="number"
-              defaultVal="1"
-              description="Number of sibling pages around the current page"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="showRowsPerPage"
-              type="boolean"
-              defaultVal="false"
-              description="Show the rows-per-page selector"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="rowsPerPage"
-              type="number"
-              description="Current rows per page value"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onRowsPerPageChange"
-              type="(rows: number) => void"
-              description="Callback when rows per page changes"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="rowOptions"
-              type="number[]"
-              defaultVal="[5, 10, 25, 50, 100]"
-              description="Available options for rows per page"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="rowsPerPageLabel"
-              type="string"
-              defaultVal='"rows"'
-              description="Label shown after the rows selector"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="showLabel"
-              type="string"
-              defaultVal='"Show"'
-              description="Label shown before the rows selector (i18n)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="dropdownAriaLabel"
-              type="string"
-              defaultVal='"Rows per page"'
-              description="ARIA label for the dropdown listbox (i18n)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="dropdownPosition"
-              type={'"top" | "bottom"'}
-              defaultVal='"top"'
-              description="Vertical placement of the rows-per-page dropdown — opens upward (top) or downward (bottom)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="dropdownZIndex"
-              type="number"
-              defaultVal="50"
-              description="z-index of the rows-per-page dropdown portal"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="prevIcon"
-              type="ComponentType | ReactNode"
-              description="Custom icon for the previous button"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="nextIcon"
-              type="ComponentType | ReactNode"
-              description="Custom icon for the next button"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="dropdownIcon"
-              type="ComponentType | ReactNode"
-              description="Custom icon for the dropdown button"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="renderEllipsis"
-              type="(props) => ReactNode"
-              description="Custom render for ellipsis. Receives { position, onValueChange }"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="renderPageInfo"
-              type="(props) => ReactNode"
-              description="Custom render for page info. Receives { value, totalPages, rowsPerPage }"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="sectionOrder"
-              type="SectionName[]"
-              defaultVal='["selector","pageInfo","nav"]'
-              description="Order of rendered sections"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="classes"
-              type="PaginationClasses"
-              description="Slot class overrides (14 slots)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="unstyled"
-              type="boolean"
-              defaultVal="false"
-              description="Strip all default classes"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="portalContainer"
-              type="HTMLElement | null"
-              defaultVal="document.body"
-              description="Container element for the dropdown portal"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="prevAriaLabel"
-              type="string"
-              defaultVal='"Previous page"'
-              description="Accessible label for the previous button (i18n)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="nextAriaLabel"
-              type="string"
-              defaultVal='"Next page"'
-              description="Accessible label for the next button (i18n)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="paginationAriaLabel"
-              type="string"
-              defaultVal='"Pagination"'
-              description="Accessible label for the nav landmark (i18n)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="pageAriaLabel"
-              type="(page: number) => string"
-              description="Function to generate accessible label for page buttons (i18n)"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      <Section title="PaginationClasses Slots" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="root"
-              type="string"
-              description="Outer nav container"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="nav"
-              type="string"
-              description="Navigation area wrapper"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="pageButtons"
-              type="string"
-              description="Page buttons container"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="pageButton"
-              type="string"
-              description="Inactive page buttons"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="activePageButton"
-              type="string"
-              description="Active page button"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="navButton"
-              type="string"
-              description="Prev/next buttons"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="ellipsis"
-              type="string"
-              description="Ellipsis elements"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="selector"
-              type="string"
-              description="Rows-per-page selector container"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="selectorButton"
-              type="string"
-              description="Rows selector trigger button"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="selectorDropdown"
-              type="string"
-              description="Rows dropdown menu (visual styles only, rendered via portal)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="selectorDropdownWrapper"
-              type="string"
-              description="Dropdown wrapper"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="selectorOption"
-              type="string"
-              description="Each dropdown option"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="label"
-              type="string"
-              description='"Show" and rows label text'
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="dropdownIcon"
-              type="string"
-              description="Dropdown chevron icon"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="prevIcon"
-              type="string"
-              description="Previous icon"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="nextIcon"
-              type="string"
-              description="Next icon"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="pageInfo"
-              type="string"
-              description="Page info section wrapper"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      {/* ─── Data Attributes ──────────────────────────────────────────── */}
+      {/* ─── Uncontrolled ────────────────────────────────────────────────── */}
       <Section
-        title="Data Attributes"
-        description="Use for CSS-based state styling."
+        title="Uncontrolled"
+        description="defaultValue sets the first page; after that the pagination keeps its own, with no state in the page."
         isDarkMode={dark}
       >
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="data-disabled"
-              type="nav buttons"
-              description="Present when prev/next is disabled"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-active"
-              type="page buttons"
-              description="Present on the active page button"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-selected"
-              type="row options"
-              description="Present on the selected row option"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-highlighted"
-              type="row options"
-              description="Present on the keyboard-focused option"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name='aria-current="page"'
-              type="page buttons"
-              description="ARIA active page indicator"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-state"
-              type="dropdown portal"
-              description='"open" when the dropdown is visible'
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-direction"
-              type="dropdown portal"
-              description='"up" or "down" based on dropdownPosition'
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="aria-expanded"
-              type="selector button"
-              description="Indicates dropdown open state"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="aria-controls"
-              type="selector button"
-              description="References the listbox when open"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
+        <DemoWrapper isDarkMode={dark} layout="block">
+          <Pagination defaultValue={3} totalPages={12} />
+        </DemoWrapper>
       </Section>
+
+      {/* ─── At phone width ──────────────────────────────────────────────── */}
+      <Section
+        title="At phone width"
+        codeless="the same component at phone width, in a frame; its code is in the sections above"
+      >
+        <PhoneFrame
+          route="/preview/Pagination/phone"
+          lookFor="Page 118 of 240 steps down to the first page, the current one and the last, with previous and next on the same row."
+        />
+      </Section>
+
+      <ComponentDocs name="Pagination" />
 
       {/* ─── Accessibility ────────────────────────────────────────────── */}
-      <Section
-        title="Accessibility"
-        description="Built-in accessibility features."
-        isDarkMode={dark}
-      >
-        <div className={c.card}>
-          <div
-            className={`space-y-2 text-sm text-cl-text-secondary`}
-          >
-            {[
-              'Rendered as <nav aria-label="Pagination"> landmark (overridable via paginationAriaLabel)',
-              'Active page marked with aria-current="page"',
-              "Prev/next buttons properly disabled at boundaries",
-              'Ellipsis elements marked aria-hidden="true"',
-              'Dropdown uses role="listbox" with aria-controls, aria-expanded, and aria-activedescendant',
-              "Instance-scoped IDs via useId() prevent collisions with multiple instances",
-              "All text labels customizable for i18n (showLabel, rowsPerPageLabel, dropdownAriaLabel, aria-label)",
-              "Supports ref forwarding for programmatic focus management",
-              "Extends native HTMLAttributes - accepts id, className, style, data-*, aria-*",
-            ].map((text) => (
-              <p key={text} className="flex items-start gap-2">
-                <span
-                  className={`mt-0.5 shrink-0 text-cl-success`}
-                >
-                  &#10003;
-                </span>
-                <span>{text}</span>
-              </p>
-            ))}
-          </div>
-        </div>
-        <div className={`${c.card} mt-3`}>
-          <p
-            className={`text-xs font-semibold mb-3 text-cl-text-secondary`}
-          >
-            Keyboard Reference
-          </p>
-          <div
-            className={`space-y-2 text-sm text-cl-text-secondary`}
-          >
-            {[
-              ["Tab", "Move focus between pagination controls"],
-              ["Enter / Space", "Select page or open/select dropdown option"],
-              ["Arrow Up / Down", "Navigate dropdown options"],
-              ["Home / End", "Jump to first/last dropdown option"],
-              ["Escape", "Close dropdown and return focus to trigger"],
-            ].map(([key, desc]) => (
-              <div key={key} className="flex items-center gap-3">
-                <kbd className={c.kbd}>{key}</kbd>
-                <span>{desc}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </Section>
 
       <DocControlledPattern
         isDarkMode={dark}
@@ -1436,6 +1050,8 @@ const PaginationDemo = () => {
           "Do not generate thousands of page buttons without ellipsis.",
         ]}
       />
+
+      <CopyPasteBlock name="Pagination" />
     </div>
   );
 };

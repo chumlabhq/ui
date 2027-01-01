@@ -1,19 +1,21 @@
 import { forwardRef, useState, useCallback, useMemo } from "react";
+import { mergeSlot } from "../../utils/mergeSlot.js";
 import type { SyntheticEvent } from "react";
-import type { CountryFlagProps, CountryFlagClasses, CountryFlagTooltipConfig } from "./utils/types";
+import type { CountryFlagProps, CountryFlagClasses, CountryFlagTooltipConfig } from "./utils/types.js";
 import {
   DEFAULT_ASPECT_RATIO,
   DEFAULT_COUNTRYFLAG_CLASSES,
   UNSTYLED_COUNTRYFLAG_CLASSES,
-} from "./utils/constants";
-import { getPixelSize, isTooltipConfig } from "./utils/helpers";
-import { usePackagedFlag } from "./utils/packagedFlags";
-import { useCountryFlagGroupContext } from "./utils/context";
-import { CountryFlagShimmer } from "./components/CountryFlagShimmer";
-import { Tooltip } from "../Tooltip";
-import { cn } from "../../utils/cn";
-import { useReducedMotion } from "../../utils/useReducedMotion";
+} from "./utils/constants.js";
+import { getPixelSize, isTooltipConfig } from "./utils/helpers.js";
+import { usePackagedFlag } from "./utils/packagedFlags.js";
+import { useCountryFlagGroupContext } from "./utils/context.js";
+import { CountryFlagShimmer } from "./components/CountryFlagShimmer.js";
+import { Tooltip } from "../Tooltip/index.js";
+import { cn, composeClasses } from "../../utils/scopedCn.js";
+import { useReducedMotion } from "../../utils/useReducedMotion.js";
 
+import { motionSafeClasses } from "../../utils/classLayers.js";
 /**
  * Component: CountryFlag
  *
@@ -25,7 +27,7 @@ import { useReducedMotion } from "../../utils/useReducedMotion";
  * - Pass `code` as lowercase two-letter ISO 3166-1 alpha-2
  * - Use `size` for presets (xs-2xl) or pixel number
  * - Use `fallback` for custom error UI
- * - Use `<CountryFlagGroup max={N}>` for overflow grouping
+ * - Use `<CountryFlagGroup maxVisible={N}>` for overflow grouping
  *
  * Reference:
  * - COUNTRYFLAG.ai.md (this directory) — full AI knowledge doc
@@ -64,7 +66,8 @@ export const CountryFlag = forwardRef<HTMLSpanElement, CountryFlagProps>(
     }
 
     const groupContext = useCountryFlagGroupContext();
-    const effectiveReduceMotion = useReducedMotion(reduceMotion);
+    const effectiveUnstyled = unstyled || !!groupContext?.unstyled;
+    const effectiveReduceMotion = useReducedMotion(reduceMotion, effectiveUnstyled);
 
     const normalizedCode = code?.toLowerCase() || "";
     const effectiveSize = size ?? groupContext?.size ?? "md";
@@ -80,18 +83,20 @@ export const CountryFlag = forwardRef<HTMLSpanElement, CountryFlagProps>(
     const packagedSrc = usePackagedFlag(usePackaged && normalizedCode ? normalizedCode : null);
     const src = usePackaged ? packagedSrc : `${basePath}/${normalizedCode}.svg`;
 
-    // ─── Merged classes ─────────────────────────────────────────────────
-    const baseClasses = unstyled ? UNSTYLED_COUNTRYFLAG_CLASSES : DEFAULT_COUNTRYFLAG_CLASSES;
+    const prefersReducedMotionForClasses = useReducedMotion(reduceMotion);
+
+    const baseClassesRaw = effectiveUnstyled ? UNSTYLED_COUNTRYFLAG_CLASSES : DEFAULT_COUNTRYFLAG_CLASSES;
+    const baseClasses = motionSafeClasses(baseClassesRaw, prefersReducedMotionForClasses);
     const mergedClasses: Required<CountryFlagClasses> = useMemo(
       () => ({
-        root: classesProp?.root ?? baseClasses.root,
-        image: classesProp?.image ?? baseClasses.image,
-        fallback: classesProp?.fallback ?? baseClasses.fallback,
+        root: mergeSlot(baseClasses.root, classesProp?.root),
+        loading: composeClasses(baseClasses.loading, classesProp?.loading),
+        image: mergeSlot(baseClasses.image, classesProp?.image),
+        fallback: mergeSlot(baseClasses.fallback, classesProp?.fallback),
       }),
       [classesProp, baseClasses],
     );
 
-    // ─── Cached image check ─────────────────────────────────────────────
     const imgRef = useCallback((node: HTMLImageElement | null) => {
       if (node && node.complete && node.naturalWidth > 0) {
         setIsImageLoaded(true);
@@ -127,6 +132,8 @@ export const CountryFlag = forwardRef<HTMLSpanElement, CountryFlagProps>(
           size={size}
           aspectRatio={aspectRatio}
           reduceMotion={reduceMotion}
+          classes={mergedClasses.loading}
+          unstyled={effectiveUnstyled}
           className={cn(groupContext?.itemClassName, className)}
           style={style}
         />
@@ -156,6 +163,10 @@ export const CountryFlag = forwardRef<HTMLSpanElement, CountryFlagProps>(
             // src would fire a spurious error before the flag even resolves.
             src={src ?? undefined}
             alt=""
+            // The wrapper carries role="img" and the accessible name, so the
+            // inner image must not also be announced. `alt=""` alone leaves it
+            // in the tree for some AT; aria-hidden takes it out.
+            aria-hidden="true"
             width={width}
             height={height}
             loading="lazy"

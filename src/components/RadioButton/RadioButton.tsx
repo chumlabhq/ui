@@ -1,13 +1,16 @@
-import { forwardRef, createContext, useContext, useId, useMemo, useCallback } from "react";
+import { forwardRef, createContext, useContext, useId, useMemo, useCallback, useRef } from "react";
+import type { KeyboardEvent } from "react";
 import type {
   RadioButtonProps,
   RadioButtonClasses,
   RadioGroupProps,
   RadioGroupClasses,
   RadioButtonSize,
-} from "./utils/types";
+} from "./utils/types.js";
 import type { FocusEvent } from "react";
-import { useReducedMotion } from "../../utils/useReducedMotion";
+import { useReducedMotion } from "../../utils/useReducedMotion.js";
+import { isRtl } from "../../utils/isBrowser.js";
+import { CircularLoader } from "../Loader/index.js";
 import {
   SIZE_MAP,
   ICON_SIZE_MAP,
@@ -15,24 +18,34 @@ import {
   UNSTYLED_RADIO_CLASSES,
   DEFAULT_RADIO_GROUP_CLASSES,
   UNSTYLED_RADIO_GROUP_CLASSES,
-} from "./utils/constants";
-import { useControllableState } from "../../utils/useControllableState";
-import { cn } from "../../utils/cn";
+} from "./utils/constants.js";
+import { useControllableState } from "../../utils/useControllableState.js";
+import { useFormReset, SuccessStatus, ErrorAlert } from "../../utils/FormValue.js";
+import { mergeRefs } from "../../utils/mergeRefs.js";
+import { cn } from "../../utils/scopedCn.js";
+import { mergeSlot } from "../../utils/mergeSlot.js";
+import { useAccessibleNameWarning } from "../../utils/useAccessibleNameWarning.js";
 
-// ─── Context ──────────────────────────────────────────────────────────────────
+import { motionSafeClasses } from "../../utils/classLayers.js";
 
 interface RadioGroupContextValue {
-  name?: string;
+  name: string;
+  required?: boolean;
   selectedValue: string;
   onSelect: (value: string) => void;
   disabled?: boolean;
+  loading?: boolean;
   error?: boolean;
+  /** `success` without `error`: the one validity state an item paints. */
+  valid?: boolean;
   size?: RadioButtonSize;
   unstyled?: boolean;
   reduceMotion?: boolean;
   onFocus?: (event: FocusEvent<HTMLInputElement>) => void;
   onBlur?: (event: FocusEvent<HTMLInputElement>) => void;
 }
+
+const ARROW_STEP: Record<string, number> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
 
 const RadioGroupContext = createContext<RadioGroupContextValue | null>(null);
 
@@ -43,8 +56,6 @@ function useRadioGroupContext() {
   }
   return ctx;
 }
-
-// ─── RadioGroup ───────────────────────────────────────────────────────────────
 
 /**
  * Component: RadioGroup + RadioButton
@@ -76,9 +87,11 @@ const RadioGroup = forwardRef<HTMLDivElement, RadioGroupProps>(
       orientation = "vertical",
       classes: classesProp,
       unstyled = false,
-      reduceMotion,
+      reduceMotion = "auto",
       children,
       className,
+      "aria-describedby": ariaDescribedBy,
+      onKeyDown: onKeyDownProp,
       ...rest
     },
     ref,
@@ -88,14 +101,29 @@ const RadioGroup = forwardRef<HTMLDivElement, RadioGroupProps>(
     const generatedId = useId();
     const groupId = rest.id || generatedId;
     const labelId = `${groupId}-label`;
+
+    // `radiogroup` takes no name from the radios inside it, so a group without
+    // `label` is announced as "group" and nothing else. The library cannot
+    // supply the name; it can say that one is missing.
+    useAccessibleNameWarning("RadioGroup", {
+      label,
+      // Read off `rest` rather than destructured: both attributes are spread
+      // onto the group element and neither has its own prop.
+      "aria-label": (rest as Record<string, unknown>)["aria-label"],
+      "aria-labelledby": (rest as Record<string, unknown>)["aria-labelledby"],
+    });
     const descriptionId = `${groupId}-description`;
     const errorId = `${groupId}-error`;
+    const successId = `${groupId}-success`;
 
-    const [selectedValue, setSelectedValue] = useControllableState({
+    const [selectedValue, setSelectedValue, resetSelected] = useControllableState({
       value: controlledValue,
       defaultValue,
       onChange: onValueChange,
     });
+    const groupRef = useRef<HTMLDivElement>(null);
+    const mergedGroupRef = useMemo(() => mergeRefs(groupRef, ref), [ref]);
+    useFormReset(groupRef, resetSelected);
 
     const handleSelect = useCallback(
       (value: string) => {
@@ -106,61 +134,82 @@ const RadioGroup = forwardRef<HTMLDivElement, RadioGroupProps>(
       [disabled, setSelectedValue],
     );
 
-    // ─── Merged classes ─────────────────────────────────────────────────
-    const baseClasses = unstyled ? UNSTYLED_RADIO_GROUP_CLASSES : DEFAULT_RADIO_GROUP_CLASSES;
+    const handleKeyDown = useCallback(
+      (event: KeyboardEvent<HTMLDivElement>) => {
+        onKeyDownProp?.(event);
+        const step = ARROW_STEP[event.key];
+        const radio = event.target as HTMLInputElement;
+        if (!step || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || radio.type !== "radio") return;
+        const radios = [...event.currentTarget.querySelectorAll<HTMLInputElement>("input:enabled")].filter((r) => r.name === radio.name);
+        const inline = event.key === "ArrowLeft" || event.key === "ArrowRight";
+        const next = radios[(radios.indexOf(radio) + (inline && isRtl(radio) ? -step : step) + radios.length) % radios.length];
+        event.preventDefault();
+        next.focus();
+        next.click();
+      },
+      [onKeyDownProp],
+    );
+
+    const baseClassesRaw = unstyled ? UNSTYLED_RADIO_GROUP_CLASSES : DEFAULT_RADIO_GROUP_CLASSES;
+    const baseClasses = motionSafeClasses(baseClassesRaw, prefersReducedMotion);
     const mergedClasses: Required<RadioGroupClasses> = useMemo(
       () => ({
-        root: classesProp?.root ?? baseClasses.root,
-        label: classesProp?.label ?? baseClasses.label,
-        description: classesProp?.description ?? baseClasses.description,
-        error: classesProp?.error ?? baseClasses.error,
-        success: classesProp?.success ?? baseClasses.success,
+        root: mergeSlot(baseClasses.root, classesProp?.root),
+        label: mergeSlot(baseClasses.label, classesProp?.label),
+        description: mergeSlot(baseClasses.description, classesProp?.description),
+        message: mergeSlot(baseClasses.message, classesProp?.message),
       }),
       [classesProp, baseClasses],
     );
 
-    // ─── Described by ───────────────────────────────────────────────────
     const describedBy = [
+      ariaDescribedBy,
       description ? descriptionId : null,
       error && errorMessage ? errorId : null,
+      success && !error && successMessage ? successId : null,
     ]
       .filter(Boolean)
       .join(" ");
 
     const ctxValue = useMemo<RadioGroupContextValue>(
       () => ({
-        name,
+        name: name || generatedId,
+        required,
         selectedValue,
         onSelect: handleSelect,
         // A loading group disables its radios so they can't be operated by
         // keyboard mid-flight, not just visually dimmed.
         disabled: disabled || loading,
+        loading,
         error,
+        valid: !error && success,
         size,
         unstyled,
         reduceMotion: prefersReducedMotion,
         onFocus,
         onBlur,
       }),
-      [name, selectedValue, handleSelect, disabled, loading, error, size, unstyled, prefersReducedMotion, onFocus, onBlur],
+      [name, generatedId, required, selectedValue, handleSelect, disabled, loading, error, success, size, unstyled, prefersReducedMotion, onFocus, onBlur],
     );
 
     return (
       <RadioGroupContext.Provider value={ctxValue}>
         <div
-          ref={ref}
+          ref={mergedGroupRef}
           role="radiogroup"
           aria-labelledby={label ? labelId : undefined}
           aria-describedby={describedBy || undefined}
           aria-required={required || undefined}
           aria-invalid={error || undefined}
-          className={cn(mergedClasses.root, className, loading && "opacity-50 pointer-events-none") || undefined}
+          aria-busy={loading || undefined}
+          className={cn(mergedClasses.root, className) || undefined}
           data-disabled={disabled || undefined}
           data-error={error || undefined}
           data-orientation={orientation}
           data-reduce-motion={prefersReducedMotion || undefined}
           data-loading={loading || undefined}
-          data-success={success || undefined}
+          data-valid={(!error && success) || undefined}
+          onKeyDown={handleKeyDown}
           {...rest}
         >
           {label && (
@@ -181,17 +230,12 @@ const RadioGroup = forwardRef<HTMLDivElement, RadioGroupProps>(
             orientation === "horizontal" ? "flex-row flex-wrap gap-4" : "flex-col gap-2",
           ) || undefined}>
             {children}
+            {loading && <CircularLoader size={16} thickness={2} reduceMotion={reduceMotion} unstyled={unstyled} />}
           </div>
 
-          {error && errorMessage && (
-            <div id={errorId} role="alert" className={mergedClasses.error || undefined}>
-              {errorMessage}
-            </div>
-          )}
+          <ErrorAlert id={errorId} className={mergedClasses.message || undefined} message={error && errorMessage} />
 
-          {success && successMessage && !error && (
-            <div className={mergedClasses.success || undefined}>{successMessage}</div>
-          )}
+          <SuccessStatus id={successId} className={mergedClasses.message || undefined} message={success && !error && successMessage} />
         </div>
       </RadioGroupContext.Provider>
     );
@@ -200,9 +244,7 @@ const RadioGroup = forwardRef<HTMLDivElement, RadioGroupProps>(
 
 RadioGroup.displayName = "RadioGroup";
 
-// ─── RadioButton ──────────────────────────────────────────────────────────────
-
-const RadioButton = forwardRef<HTMLLabelElement, RadioButtonProps>(
+const RadioButton = forwardRef<HTMLInputElement, RadioButtonProps>(
   (
     {
       value,
@@ -214,6 +256,10 @@ const RadioButton = forwardRef<HTMLLabelElement, RadioButtonProps>(
       uncheckedIcon,
       classes: classesProp,
       className,
+      id: idProp,
+      "aria-label": ariaLabel,
+      "aria-labelledby": ariaLabelledBy,
+      "aria-describedby": ariaDescribedBy,
       ...rest
     },
     ref,
@@ -226,26 +272,26 @@ const RadioButton = forwardRef<HTMLLabelElement, RadioButtonProps>(
     const unstyled = ctx.unstyled;
 
     const generatedId = useId();
-    const radioId = rest.id || generatedId;
+    const radioId = idProp || generatedId;
 
-    // ─── Merged classes ─────────────────────────────────────────────────
-    const baseClasses = unstyled ? UNSTYLED_RADIO_CLASSES : DEFAULT_RADIO_CLASSES;
+    const baseClassesRaw = unstyled ? UNSTYLED_RADIO_CLASSES : DEFAULT_RADIO_CLASSES;
+    const baseClasses = motionSafeClasses(
+      baseClassesRaw,
+      // The group already resolved prop-vs-query into `ctx.reduceMotion`; the
+      // classes read that rather than the query on its own.
+      ctx.reduceMotion === true,
+    );
     const mergedClasses: Required<RadioButtonClasses> = useMemo(
       () => ({
-        root: classesProp?.root ?? baseClasses.root,
-        label: classesProp?.label ?? baseClasses.label,
-        description: classesProp?.description ?? baseClasses.description,
-        radio: classesProp?.radio ?? baseClasses.radio,
-        checked: classesProp?.checked ?? baseClasses.checked,
-        unchecked: classesProp?.unchecked ?? baseClasses.unchecked,
-        icon: classesProp?.icon ?? baseClasses.icon,
-        error: classesProp?.error ?? baseClasses.error,
-        success: classesProp?.success ?? baseClasses.success,
+        root: mergeSlot(baseClasses.root, classesProp?.root),
+        label: mergeSlot(baseClasses.label, classesProp?.label),
+        description: mergeSlot(baseClasses.description, classesProp?.description),
+        control: mergeSlot(baseClasses.control, classesProp?.control),
+        itemIndicator: mergeSlot(baseClasses.itemIndicator, classesProp?.itemIndicator),
       }),
       [classesProp, baseClasses],
     );
 
-    // ─── Size ───────────────────────────────────────────────────────────
     const { boxSize, iconSize } = useMemo(() => {
       if (size === undefined) {
         return { boxSize: undefined, iconSize: undefined };
@@ -261,28 +307,30 @@ const RadioButton = forwardRef<HTMLLabelElement, RadioButtonProps>(
       return { width: boxSize, height: boxSize };
     }, [boxSize]);
 
-    // ─── State class ────────────────────────────────────────────────────
-    const stateClassName = isChecked ? mergedClasses.checked : mergedClasses.unchecked;
+    const stateClassName = undefined;
 
-    // ─── Handler ────────────────────────────────────────────────────────
     const handleChange = useCallback(() => {
       if (!isDisabled) {
         ctx.onSelect(value);
       }
     }, [isDisabled, ctx, value]);
 
-    // ─── Icon ───────────────────────────────────────────────────────────
     const renderedIcon = useMemo(() => {
       if (isChecked) {
         return (
           checkedIcon || (
             <span
-              className={mergedClasses.icon || undefined}
+              className={mergedClasses.itemIndicator || undefined}
               style={{
                 width: iconSize ?? 10,
                 height: iconSize ?? 10,
                 borderRadius: "50%",
-                backgroundColor: "white",
+                // `--cl-text`, not `white`. The dot is white in both themes and
+                // the control it sits in is transparent, so a selected radio
+                // showed an empty ring on a light background — invisible, and
+                // written as an inline style where no class-based gate could
+                // see it. The token matches the ring the checked control draws.
+                backgroundColor: "var(--cl-text)",
                 display: "block",
               }}
             />
@@ -290,31 +338,39 @@ const RadioButton = forwardRef<HTMLLabelElement, RadioButtonProps>(
         );
       }
       return uncheckedIcon || null;
-    }, [isChecked, checkedIcon, uncheckedIcon, mergedClasses.icon, iconSize]);
+    }, [isChecked, checkedIcon, uncheckedIcon, mergedClasses.itemIndicator, iconSize]);
 
     return (
       <label
-        ref={ref}
         htmlFor={radioId}
-        className={cn(mergedClasses.root, className, !unstyled && isDisabled && "opacity-50") || undefined}
+        className={cn(mergedClasses.root, className) || undefined}
         style={{ cursor: isDisabled ? "not-allowed" : "pointer" }}
         data-checked={isChecked || undefined}
+        data-state={isChecked ? "checked" : "unchecked"}
         data-disabled={isDisabled || undefined}
+        data-loading={ctx.loading || undefined}
         data-value={value}
         {...rest}
       >
         <span
-          className={cn(mergedClasses.radio, stateClassName, !unstyled && ctx.error && "border-cl-error dark:border-cl-error", "has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-cl-accent dark:has-[:focus-visible]:ring-offset-cl-bg") || undefined}
+          className={cn(mergedClasses.control, stateClassName) || undefined}
           style={{ ...sizeStyle, position: "relative" }}
           data-checked={isChecked || undefined}
+          data-state={isChecked ? "checked" : "unchecked"}
           data-disabled={isDisabled || undefined}
           data-error={ctx.error || undefined}
+          data-valid={ctx.valid || undefined}
         >
           <input
+            ref={ref}
             type="radio"
             id={radioId}
+            aria-label={ariaLabel}
+            aria-labelledby={ariaLabelledBy}
+            aria-describedby={ariaDescribedBy}
             name={ctx.name}
             value={value}
+            required={ctx.required || undefined}
             checked={isChecked}
             disabled={isDisabled}
             onChange={handleChange}

@@ -1,23 +1,29 @@
-import { useState, useRef } from "react";
-import { Stepper } from "../../components/Stepper";
+import {
+  useState,
+  useRef } from "react";
+import { Stepper } from "../../components/Stepper/index.js";
 import type {
   Step,
   StepStatus,
   StepTooltipConfig,
-} from "../../components/Stepper";
-import { useTheme } from "./ThemeContext";
+  } from "../../components/Stepper/index.js";
+import { Button } from "../../components/Button/index.js";
+import { useTheme } from "./ThemeContext.js";
 import {
   DocsHero,
   Section,
   DemoWrapper,
-  PropsTable,
-  PropRow,
   DocControlledPattern,
   DocEdgeCases,
   DocDoDont,
-} from "./components";
-
-// ─── Icons ───────────────────────────────────────────────────────────────────
+  ComponentDocs,
+  ComponentAnatomy,
+  CopyPasteBlock,
+  SetupNote,
+} from "./components/index.js";
+import { PhoneFrame } from "./components/PhoneFrame.js";
+import { Input } from "../../components/Input/index.js";
+import { Dropdown } from "../../components/Dropdown/index.js";
 
 const UserIcon = ({ className = "" }: { className?: string }) => (
   <svg viewBox="0 0 20 20" fill="currentColor" className={className}>
@@ -79,8 +85,6 @@ const ThumbsUpIcon = ({ className = "" }: { className?: string }) => (
   </svg>
 );
 
-// ─── Step Data ───────────────────────────────────────────────────────────────
-
 const basicSteps: Step[] = [
   { id: 1, label: "Step 1" },
   { id: 2, label: "Step 2" },
@@ -93,25 +97,25 @@ const checkoutSteps: Step[] = [
     id: "account",
     label: "Account",
     description: "Create your account",
-    icon: UserIcon,
+    icon: <UserIcon className="w-4 h-4 sm:w-5 sm:h-5" />,
   },
   {
     id: "payment",
     label: "Payment",
     description: "Add payment method",
-    icon: CreditCardIcon,
+    icon: <CreditCardIcon className="w-4 h-4 sm:w-5 sm:h-5" />,
   },
   {
     id: "shipping",
     label: "Shipping",
     description: "Set delivery address",
-    icon: TruckIcon,
+    icon: <TruckIcon className="w-4 h-4 sm:w-5 sm:h-5" />,
   },
   {
     id: "confirm",
     label: "Confirm",
     description: "Review your order",
-    icon: CheckCircleIcon,
+    icon: <CheckCircleIcon className="w-4 h-4 sm:w-5 sm:h-5" />,
   },
 ];
 
@@ -159,52 +163,47 @@ const tooltipConfigSteps: Step[] = [
 ];
 
 const perStepIconSteps: Step[] = [
-  { id: 1, label: "Upload", completedIcon: ThumbsUpIcon },
-  { id: 2, label: "Validate", errorIcon: WarningIcon },
+  { id: 1, label: "Upload", completedIcon: <ThumbsUpIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> },
+  { id: 2, label: "Validate", errorIcon: <WarningIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> },
   { id: 3, label: "Publish" },
 ];
 
-// ─── Themed Classes ──────────────────────────────────────────────────────────
-
-const getClasses = (_dark: boolean) => ({
+const getClasses = () => ({
   // Same overrides for light + dark — the underlying tokens (cl-accent,
   // cl-success, cl-error, cl-bg-hover, cl-bg-elevated) are theme-aware,
   // so a single object is correct for both modes. Previously light mode
   // got `{}` here and fell through to raw green-500 / red-500 from the
   // library defaults, which read as disconnected from the brand palette.
+  // ADR 002 R4: the per-status keys are gone. The same brand palette is now
+  // expressed as data-variants on the surviving parts — which is the migration
+  // a consumer has to make, so the demo shows it rather than hiding it.
   stepper: {
-    stepInteractive:
-      "cursor-pointer rounded-cl-md px-2 py-1.5 hover:bg-cl-bg-hover dark:hover:bg-cl-text/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cl-bg",
-    indicatorActive: "bg-cl-accent text-white",
-    indicatorCompleted: "bg-cl-accent text-white",
-    indicatorPending: "bg-black/[0.06] dark:bg-white/10 text-cl-text-secondary",
-    indicatorError: "bg-cl-error text-white",
-    labelActive: "text-cl-accent",
-    labelCompleted: "text-cl-text",
-    labelPending: "text-cl-text-tertiary",
-    labelError: "text-cl-error",
-    descriptionActive: "text-cl-accent",
-    descriptionCompleted: "text-cl-text-secondary",
-    descriptionPending: "text-cl-text-tertiary",
-    descriptionError: "text-cl-error",
-    connectorHorizontal: "w-full h-0.5 bg-black/[0.08] dark:bg-white/15",
-    connectorVertical: "w-0.5 h-6 bg-black/[0.08] dark:bg-white/15",
-    connectorActive: "bg-cl-accent/30",
-    connectorCompleted: "bg-cl-accent",
+    trigger:
+      "cursor-pointer rounded-cl-md px-2 py-1.5 hover:bg-cl-code-text/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cl-bg",
+    itemIndicator:
+      "data-[state=active]:bg-cl-accent data-[state=active]:text-cl-on-accent data-[state=completed]:bg-cl-accent data-[state=completed]:text-cl-on-accent data-[state=inactive]:bg-cl-bg-hover data-[state=inactive]:text-cl-text-secondary data-[invalid]:bg-cl-error data-[invalid]:text-cl-on-accent",
+    itemText:
+      "data-[state=active]:text-cl-accent data-[state=completed]:text-cl-text data-[state=inactive]:text-cl-text-tertiary data-[invalid]:text-cl-error",
+    description:
+      "data-[state=active]:text-cl-accent data-[state=completed]:text-cl-text-secondary data-[state=inactive]:text-cl-text-tertiary data-[invalid]:text-cl-error",
+    separator:
+      "data-[orientation=horizontal]:w-full data-[orientation=horizontal]:h-0.5 data-[orientation=vertical]:w-0.5 data-[orientation=vertical]:h-6 bg-cl-bg-track data-[state=active]:bg-cl-accent/30 data-[state=completed]:bg-cl-accent",
   } as const,
  card: `rounded-cl-lg p-5 bg-cl-bg-elevated`,
  kbd: `px-2 py-1 rounded-cl-md text-[11px] font-mono min-w-[2.5rem] text-center font-medium bg-cl-bg-elevated border border-cl-border text-cl-text-secondary`,
   label: `text-xs font-medium text-cl-text-tertiary`,
  note: `mt-3 p-3 rounded-cl-md text-xs bg-cl-bg-elevated border border-cl-border text-cl-accent`,
-  btn: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-bg-elevated text-cl-text hover:bg-cl-bg-elevated`,
+  btn: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover cursor-pointer`,
   btnPrimary: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-text text-cl-bg hover:opacity-90`,
 });
 
-// ─── Demo ────────────────────────────────────────────────────────────────────
-
 const StepperDemo = () => {
   const { isDarkMode: dark } = useTheme();
-  const c = getClasses(dark);
+  const [wizardStep, setWizardStep] = useState(0);
+  const [wizardName, setWizardName] = useState("");
+  const [wizardPlan, setWizardPlan] = useState<string | null>(null);
+  const [wizardDone, setWizardDone] = useState(false);
+  const c = getClasses();
 
   const [basicStep, setBasicStep] = useState<number>(2);
   const [checkoutStep, setCheckoutStep] = useState<string>("payment");
@@ -215,29 +214,39 @@ const StepperDemo = () => {
   const [tooltipStep, setTooltipStep] = useState<number>(2);
   const [tooltipConfigStep, setTooltipConfigStep] = useState<number>(2);
   const [customIconStep, setCustomIconStep] = useState<number>(2);
+  const [uncontrolledStepChange, setUncontrolledStepChange] = useState("not fired yet");
   const [perStepIconStep, setPerStepIconStep] = useState<number>(2);
   const [loopStep, setLoopStep] = useState<number>(2);
   const [autoStep, setAutoStep] = useState<number>(2);
   const [preventStep, setPreventStep] = useState<number>(1);
+  /* Sections that used to pass `value={2}` with a no-op handler. Their steps
+     render as real buttons — the library only makes completed and active steps
+     interactive — so they invited a click and then did nothing. Each drives
+     its own state now, whatever else the section is demonstrating. */
+  const [connectorStep, setConnectorStep] = useState<number>(2);
+  const [disabledStepsStep, setDisabledStepsStep] = useState<number>(2);
+  const [nonLinearStep, setNonLinearStep] = useState<number>(2);
+  const [fullWidthStep, setFullWidthStep] = useState<number>(2);
+  const [customIdStep, setCustomIdStep] = useState<number>(2);
+  const [refStep, setRefStep] = useState<number>(2);
+  const [ariaLabelStep, setAriaLabelStep] = useState<number>(2);
+  const [renderStepStep, setRenderStepStep] = useState<number>(2);
   const stepperRef = useRef<HTMLDivElement>(null);
 
+  /**
+   * Step 2 errors until you move past it, then completes like any other.
+   *
+   * `if (index === 1) return "error"` came first and had no exit, so the step
+   * was pinned to error for every value the stepper could hold: it could not
+   * reach `completed`, which is the state the icon-override sections exist to
+   * show. Advancing now resolves it, and stepping back re-raises it.
+   */
   const errorGetStatus = (
     _stepId: string | number,
     index: number,
     activeIndex: number,
   ): StepStatus => {
-    if (index === 1) return "error";
-    if (index < activeIndex) return "completed";
-    if (index === activeIndex) return "active";
-    return "pending";
-  };
-
-  const perStepErrorGetStatus = (
-    _stepId: string | number,
-    index: number,
-    activeIndex: number,
-  ): StepStatus => {
-    if (index === 1) return "error";
+    if (index === 1 && index >= activeIndex) return "error";
     if (index < activeIndex) return "completed";
     if (index === activeIndex) return "active";
     return "pending";
@@ -251,7 +260,10 @@ const StepperDemo = () => {
         code={`import { Stepper } from "@chumlab/ui/stepper";`}
       />
 
-      {/* ─── Basic ────────────────────────────────────────────────────── */}
+      <SetupNote />
+
+      <ComponentAnatomy name="Stepper" />
+
       <Section
         title="Basic Usage"
         description="Works out-of-the-box with built-in styles and dark mode. Click a step or use the buttons to navigate. No custom classes needed."
@@ -259,7 +271,7 @@ const StepperDemo = () => {
       >
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full">
-            {/* Basic usage — works out-of-the-box with built-in styles */}
+            {}
             <Stepper
               steps={basicSteps}
               value={basicStep}
@@ -270,7 +282,6 @@ const StepperDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ─── Uncontrolled ─────────────────────────────────────────────── */}
       <Section
         title="Uncontrolled Usage"
         description="Use defaultValue instead of value for uncontrolled mode. The component manages its own active step state internally."
@@ -280,14 +291,19 @@ const StepperDemo = () => {
           <Stepper
             steps={basicSteps}
             defaultValue={2}
-            onValueChange={(id) => console.log("Step changed:", id)}
+            onValueChange={(id) => setUncontrolledStepChange(JSON.stringify(id))}
             isStepClickable={() => true}
             classes={c.stepper}
           />
+          <div
+            className="rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary"
+            data-demo-action
+          >
+            onValueChange: {uncontrolledStepChange}
+          </div>
         </DemoWrapper>
       </Section>
 
-      {/* ─── Icon Variant ─────────────────────────────────────────────── */}
       <Section
         title="Icon Variant with Descriptions"
         description="Use variant='icon' with showDescriptions and labelPosition='bottom' for a rich checkout-style stepper with horizontal connectors."
@@ -306,13 +322,12 @@ const StepperDemo = () => {
             isStepClickable={() => true}
             classes={{
               ...c.stepper,
-              label: "text-sm font-medium leading-tight mt-1 transition-colors",
+              itemText: "text-sm font-medium leading-tight mt-1 transition-colors",
             }}
           />
         </DemoWrapper>
       </Section>
 
-      {/* ─── Vertical ─────────────────────────────────────────────────── */}
       <Section
         title="Vertical Stepper"
         description="Set orientation='vertical' for a top-to-bottom step layout."
@@ -330,7 +345,6 @@ const StepperDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ─── Dot Variant ──────────────────────────────────────────────── */}
       <Section
         title="Dot Variant"
         description="Minimal dot indicators — ideal for carousels or wizards. Labels are hidden, aria-label is auto-generated for each step."
@@ -352,7 +366,6 @@ const StepperDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ─── Hidden Connectors ────────────────────────────────────────── */}
       <Section
         title="Hidden Connectors"
         description="Set showConnectors={false} to remove the connecting lines between steps."
@@ -361,8 +374,9 @@ const StepperDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <Stepper
             steps={basicSteps}
-            value={2}
-            onValueChange={() => {}}
+            value={connectorStep}
+            onValueChange={(id) => setConnectorStep(id as number)}
+            isStepClickable={() => true}
             showConnectors={false}
             classes={{
               ...c.stepper,
@@ -372,7 +386,6 @@ const StepperDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ─── Error State ──────────────────────────────────────────────── */}
       <Section
         title="Error State"
         description="Use getStepStatus to override the default linear status calculation — here step 2 is always 'error'."
@@ -394,7 +407,6 @@ const StepperDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ─── Disabled Steps ───────────────────────────────────────────── */}
       <Section
         title="Disabled Steps"
         description="Individual steps can be disabled via the step object's disabled property. Disabled steps are not interactive even when isStepClickable returns true."
@@ -408,15 +420,14 @@ const StepperDemo = () => {
               { id: 3, label: "Step 3", disabled: true },
               { id: 4, label: "Step 4" },
             ]}
-            value={2}
-            onValueChange={() => {}}
+            value={disabledStepsStep}
+            onValueChange={(id) => setDisabledStepsStep(id as number)}
             isStepClickable={() => true}
             classes={c.stepper}
           />
         </DemoWrapper>
       </Section>
 
-      {/* ─── Globally Disabled ────────────────────────────────────────── */}
       <Section
         title="Globally Disabled"
         description="Set disabled on the root component to disable all steps regardless of their individual disabled state."
@@ -440,7 +451,6 @@ const StepperDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ─── Non-linear Navigation ────────────────────────────────────── */}
       <Section
         title="Non-linear Navigation"
         description="Set isStepClickable={() => true} to allow clicking any step regardless of its status."
@@ -450,8 +460,8 @@ const StepperDemo = () => {
           <div className="w-full space-y-2">
             <Stepper
               steps={basicSteps}
-              value={2}
-              onValueChange={() => {}}
+              value={nonLinearStep}
+              onValueChange={(id) => setNonLinearStep(id as number)}
               isStepClickable={() => true}
               classes={c.stepper}
             />
@@ -464,7 +474,6 @@ const StepperDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ─── Step Change Prevention ───────────────────────────────────── */}
       <Section
         title="Step Change Prevention"
         description="Use beforeStepChange to validate or prevent step transitions. Return false to block the change. Here, steps can only advance one at a time."
@@ -496,9 +505,8 @@ const StepperDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ─── Keyboard Navigation with Loop ────────────────────────────── */}
       <Section
-        title="Keyboard Navigation with Loop"
+        title="Try it: Keyboard Navigation with Loop"
         description="Arrow keys move focus between interactive steps. Home/End jump to first/last. Set loop to wrap around at boundaries."
         isDarkMode={dark}
       >
@@ -525,7 +533,6 @@ const StepperDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ─── Automatic Activation Mode ────────────────────────────────── */}
       <Section
         title="Automatic Activation Mode"
         description="Set activationMode='automatic' so arrow keys activate steps immediately as focus moves, matching TabPanel's automatic mode."
@@ -551,7 +558,6 @@ const StepperDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ─── Custom Completed & Error Icons ───────────────────────────── */}
       <Section
         title="Custom Completed & Error Icons"
         description="Override the default CheckIcon and ErrorIcon globally via completedIcon and errorIcon props."
@@ -566,8 +572,8 @@ const StepperDemo = () => {
             ]}
             value={customIconStep}
             onValueChange={(id) => setCustomIconStep(id as number)}
-            completedIcon={StarIcon}
-            errorIcon={WarningIcon}
+            completedIcon={<StarIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />}
+            errorIcon={<WarningIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />}
             getStepStatus={errorGetStatus}
             isStepClickable={() => true}
             classes={c.stepper}
@@ -575,7 +581,6 @@ const StepperDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ─── Per-Step Icon Overrides ──────────────────────────────────── */}
       <Section
         title="Per-Step Icon Overrides"
         description="Each step can override the global completedIcon and errorIcon via step.completedIcon and step.errorIcon."
@@ -586,14 +591,13 @@ const StepperDemo = () => {
             steps={perStepIconSteps}
             value={perStepIconStep}
             onValueChange={(id) => setPerStepIconStep(id as number)}
-            getStepStatus={perStepErrorGetStatus}
+            getStepStatus={errorGetStatus}
             isStepClickable={() => true}
             classes={c.stepper}
           />
         </DemoWrapper>
       </Section>
 
-      {/* ─── Custom Styling ───────────────────────────────────────────── */}
       <Section
         title="Custom Styling"
         description="Full visual customization via the classes prop. Each slot replaces the default — no class merging conflicts."
@@ -611,25 +615,15 @@ const StepperDemo = () => {
             isStepClickable={() => true}
             classes={{
               ...c.stepper,
-              step: `flex items-center gap-2 px-3 py-2 rounded-cl-lg border-2 border-transparent transition-all hover:border-cl-border-input-focus dark:hover:border-cl-border-input-focus/30`,
-              stepInteractive:
-                "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:ring-offset-2",
-              indicator: `shrink-0 rounded-cl-lg flex items-center justify-center shadow-lg bg-cl-accent text-white shadow-accent dark:bg-cl-accent dark:text-white dark:shadow-accent/20`,
-              indicatorActive: "",
-              indicatorCompleted: "",
-              indicatorPending: "",
-              indicatorIcon: "w-5 h-5",
-              label: `text-sm font-semibold text-cl-accent dark:text-cl-accent`,
-              labelActive: "",
-              labelCompleted: "",
-              labelPending: "",
-              connectorHorizontal: `w-full h-1 rounded-full bg-cl-accent/10 dark:bg-cl-accent/30`,
+              trigger: `flex items-center gap-2 px-3 py-2 rounded-cl-lg border-2 border-transparent transition-all hover:border-cl-border-input-focus`,
+              itemIndicator: `shrink-0 rounded-cl-lg flex items-center justify-center shadow-lg bg-cl-accent text-cl-on-accent shadow-accent`,
+              itemIcon: "w-5 h-5",
+              itemText: `text-sm font-semibold text-cl-accent`,
             }}
           />
         </DemoWrapper>
       </Section>
 
-      {/* ─── Full Width ───────────────────────────────────────────────── */}
       <Section
         title="Full Width"
         description="Set fullWidth to make the stepper expand to fill its container."
@@ -638,15 +632,15 @@ const StepperDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <Stepper
             steps={basicSteps}
-            value={2}
-            onValueChange={() => {}}
+            value={fullWidthStep}
+            onValueChange={(id) => setFullWidthStep(id as number)}
+            isStepClickable={() => true}
             fullWidth
             classes={c.stepper}
           />
         </DemoWrapper>
       </Section>
 
-      {/* ─── Custom ID ────────────────────────────────────────────────── */}
       <Section
         title="Custom ID"
         description="Use the id prop for deterministic IDs useful for SSR and testing. Auto-generated via useId() if not provided."
@@ -657,8 +651,9 @@ const StepperDemo = () => {
             <Stepper
               id="checkout-stepper"
               steps={basicSteps}
-              value={2}
-              onValueChange={() => {}}
+              value={customIdStep}
+              onValueChange={(id) => setCustomIdStep(id as number)}
+              isStepClickable={() => true}
               classes={c.stepper}
             />
             <p
@@ -675,7 +670,6 @@ const StepperDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ─── Ref Forwarding ───────────────────────────────────────────── */}
       <Section
         title="Ref Forwarding"
         description="Use ref to access the root DOM element for programmatic scroll, measurement, or focus management."
@@ -686,23 +680,24 @@ const StepperDemo = () => {
             <Stepper
               ref={stepperRef}
               steps={basicSteps}
-              value={2}
-              onValueChange={() => {}}
+              value={refStep}
+              onValueChange={(id) => setRefStep(id as number)}
+              isStepClickable={() => true}
               classes={c.stepper}
             />
-            <button
+            <Button
+              size="sm"
               onClick={() =>
                 stepperRef.current?.scrollIntoView({ behavior: "smooth" })
               }
-              className={c.btn}
+              className="rounded-cl-md bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover"
             >
               Scroll to Stepper
-            </button>
+            </Button>
           </div>
         </DemoWrapper>
       </Section>
 
-      {/* ─── Custom Aria Label ────────────────────────────────────────── */}
       <Section
         title="Custom Aria Label"
         description="Use aria-label to provide a meaningful accessible name for the navigation landmark."
@@ -712,8 +707,9 @@ const StepperDemo = () => {
           <div className="w-full space-y-2">
             <Stepper
               steps={basicSteps}
-              value={2}
-              onValueChange={() => {}}
+              value={ariaLabelStep}
+              onValueChange={(id) => setAriaLabelStep(id as number)}
+              isStepClickable={() => true}
               aria-label="Checkout Progress"
               classes={c.stepper}
             />
@@ -731,7 +727,6 @@ const StepperDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ─── With Tooltips (Simple) ───────────────────────────────────── */}
       <Section
         title="With Tooltips (Simple)"
         description="Enable showTooltips and add a tooltip string to each step for hover-activated tooltips."
@@ -757,7 +752,6 @@ const StepperDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ─── With Tooltips (Custom Config) ────────────────────────────── */}
       <Section
         title="With Tooltips (Custom Config)"
         description="Each step can have a StepTooltipConfig object for per-step tooltip customization including position, JSX content, max width, and shadow."
@@ -773,12 +767,8 @@ const StepperDemo = () => {
               isStepClickable={() => true}
               classes={{
                 ...c.stepper,
-                indicator: `shrink-0 w-10 h-10 rounded-full flex items-center justify-center text-sm font-semibold border-2 border-transparent transition-colors data-[status=active]:bg-cl-accent data-[status=active]:text-white data-[status=active]:border-cl-border-input-focus data-[status=completed]:bg-cl-accent data-[status=completed]:text-white data-[status=completed]:border-cl-accent data-[status=pending]:bg-black/[0.06] data-[status=pending]:text-cl-text-tertiary data-[status=pending]:border-black/[0.08] dark:data-[status=pending]:bg-white/10 dark:data-[status=pending]:text-cl-text-tertiary dark:data-[status=pending]:border-white/15`,
-                indicatorActive: "",
-                indicatorCompleted: "",
-                indicatorPending: "",
-                indicatorIcon: "w-5 h-5",
-                connectorHorizontal: "w-full h-0.5 rounded-full bg-black/[0.08] dark:bg-white/15",
+                itemIndicator: `shrink-0 w-10 h-10 rounded-full flex items-center justify-center text-sm font-semibold border-2 border-transparent transition-colors data-[status=active]:bg-cl-accent data-[status=active]:text-cl-on-accent data-[status=active]:border-cl-border-input-focus data-[status=completed]:bg-cl-accent data-[status=completed]:text-cl-on-accent data-[status=completed]:border-cl-accent data-[status=pending]:bg-cl-bg-hover data-[status=pending]:text-cl-text-secondary data-[status=pending]:border-cl-border-strong`,
+                itemIcon: "w-5 h-5",
               }}
             />
             <p
@@ -796,7 +786,6 @@ const StepperDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ─── Render Step ────────────────────────────────────────────────── */}
       <Section
         title="Custom Step Rendering"
         description="Use renderStep for fully custom step rendering. You receive the render props and the default element."
@@ -805,8 +794,8 @@ const StepperDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <Stepper
             steps={basicSteps}
-            value={2}
-            onValueChange={() => {}}
+            value={renderStepStep}
+            onValueChange={(id) => setRenderStepStep(id as number)}
             isStepClickable={() => true}
             classes={c.stepper}
             renderStep={(props, defaultElement) => {
@@ -818,15 +807,15 @@ const StepperDemo = () => {
                     data-status={props.status}
                   >
                     <div
-                      className={`flex items-center gap-2 px-3 py-2 rounded-cl-lg bg-cl-accent/10 border border-cl-border-input-focus dark:bg-cl-accent/20 dark:border dark:border-cl-border-input-focus/30`}
+                      className={`flex items-center gap-2 px-3 py-2 rounded-cl-lg bg-cl-accent-surface border border-cl-border-input-focus`}
                     >
                       <div
-                        className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold bg-cl-accent text-white dark:bg-cl-accent dark:text-white`}
+                        className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold bg-cl-accent text-cl-on-accent`}
                       >
                         {props.index + 1}
                       </div>
                       <span
-                        className={`text-sm font-semibold text-cl-accent dark:text-cl-accent`}
+                        className={`text-sm font-semibold text-cl-accent`}
                       >
                         {typeof props.step.label === "string"
                           ? props.step.label
@@ -842,598 +831,110 @@ const StepperDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ─── Props Tables ─────────────────────────────────────────────── */}
-      <Section title="Stepper Props" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="steps"
-              type="Step[]"
-              defaultVal="[]"
-              description="Array of step objects"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="value"
-              type="string | number"
-              description="Currently active step ID (controlled)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="defaultValue"
-              type="string | number"
-              description="Initial step ID for uncontrolled usage"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onValueChange"
-              type="(stepId: string | number) => void"
-              description="Callback when a step is activated"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="beforeStepChange"
-              type="(nextStepId, currentStepId) => boolean"
-              description="Return false to prevent a step transition"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="orientation"
-              type={'"horizontal" | "vertical"'}
-              defaultVal="horizontal"
-              description="Layout direction"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="variant"
-              type={'"numbered" | "icon" | "dot"'}
-              defaultVal="numbered"
-              description="Visual style of step indicators"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="activationMode"
-              type={'"automatic" | "manual"'}
-              defaultVal="manual"
-              description="Whether arrow keys activate steps immediately or only move focus"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="isStepClickable"
-              type="(stepId, status) => boolean"
-              defaultVal="completed/active"
-              description="Custom logic for step clickability"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="getStepStatus"
-              type="(stepId, index, activeIndex) => StepStatus"
-              defaultVal="auto"
-              description="Custom status logic (pending/active/completed/error)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="showLabels"
-              type="boolean"
-              defaultVal="true"
-              description="Show step labels"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="showDescriptions"
-              type="boolean"
-              defaultVal="false"
-              description="Show step descriptions"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="showConnectors"
-              type="boolean"
-              defaultVal="true"
-              description="Show connectors between steps"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="labelPosition"
-              type={'"bottom" | "right"'}
-              defaultVal="right"
-              description="Position of labels relative to indicator"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="completedIcon"
-              type="ComponentType | ReactNode"
-              defaultVal="CheckIcon"
-              description="Global icon for completed steps"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="errorIcon"
-              type="ComponentType | ReactNode"
-              defaultVal="ErrorIcon"
-              description="Global icon for error steps"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="fullWidth"
-              type="boolean"
-              defaultVal="false"
-              description="Whether container takes full width"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="aria-label"
-              type="string"
-              defaultVal='"Progress"'
-              description="Accessible label for the navigation landmark"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="showTooltips"
-              type="boolean"
-              defaultVal="false"
-              description="Enable tooltips on steps with tooltip content"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="tooltipDefaults"
-              type="StepperTooltipDefaults"
-              defaultVal="{}"
-              description="Default tooltip configuration for all steps"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="classes"
-              type="StepperClasses"
-              defaultVal="{}"
-              description="Object of class overrides for internal slots (root, list, step, indicator, etc.)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="unstyled"
-              type="boolean"
-              defaultVal="false"
-              description="Strip all default classes"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="className"
-              type="string"
-              description="Shorthand for classes.root — merged with classes.root when both are provided"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="id"
-              type="string"
-              defaultVal="auto (useId)"
-              description="Deterministic ID for SSR and testing"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="ref"
-              type="Ref<HTMLDivElement>"
-              description="Ref forwarded to the root element"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="style"
-              type="CSSProperties"
-              description="Inline styles on the root element"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="disabled"
-              type="boolean"
-              defaultVal="false"
-              description="Disable all steps globally"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="loop"
-              type="boolean"
-              defaultVal="false"
-              description="Loop keyboard navigation at boundaries"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="renderStep"
-              type="(props, defaultElement) => ReactNode"
-              description="Custom step rendering via render prop"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      <Section title="Step Object Properties" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="id"
-              type="string | number"
-              defaultVal="required"
-              description="Unique identifier for the step"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="label"
-              type="ReactNode"
-              description="Step label text"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="description"
-              type="ReactNode"
-              description="Step description text"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="icon"
-              type="ComponentType | ReactNode"
-              description="Custom icon (icon variant)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="completedIcon"
-              type="ComponentType | ReactNode"
-              description="Per-step override for completed icon"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="errorIcon"
-              type="ComponentType | ReactNode"
-              description="Per-step override for error icon"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="disabled"
-              type="boolean"
-              description="Whether the step is disabled"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="tooltip"
-              type="ReactNode | StepTooltipConfig"
-              description="Tooltip content or configuration object"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      <Section title="StepperClasses Slots" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="root"
-              type="string"
-              description="Root navigation container"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="list"
-              type="string"
-              description="The <ol> list wrapping all steps"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="stepContainer"
-              type="string"
-              description="Each <li> wrapper (step + connector)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="step"
-              type="string"
-              description="Clickable step area (indicator + labels)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="indicator"
-              type="string"
-              description="Number/icon circle indicator"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="indicatorIcon"
-              type="string"
-              description="Icon/SVG inside the indicator"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="labelWrapper"
-              type="string"
-              description="Container for label + description"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="label"
-              type="string"
-              description="Step label text"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="description"
-              type="string"
-              description="Step description text"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="connector"
-              type="string"
-              description="Line between steps (use data-status for per-status)"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      <Section title="StepTooltipConfig Properties" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="content"
-              type="ReactNode"
-              defaultVal="required"
-              description="Tooltip content (text or JSX)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="side"
-              type={'"top" | "right" | "bottom" | "left"'}
-              description="Override tooltip position for this step"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="align"
-              type={'"start" | "center" | "end"'}
-              description="Override tooltip alignment"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="sideOffset"
-              type="number"
-              description="Distance from trigger (px)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="alignOffset"
-              type="number"
-              description="Offset from aligned edge (px)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="maxWidth"
-              type="string | number"
-              description="Maximum tooltip width"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="delayDuration"
-              type="number"
-              description="Delay before showing (ms)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="showArrow"
-              type="boolean"
-              description="Show tooltip arrow"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="arrowColor"
-              type="string"
-              description="Custom arrow color"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="shadow"
-              type="TooltipShadow"
-              description="Tooltip shadow preset"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="contentClassName"
-              type="string"
-              description="Custom class for tooltip content"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="contentStyle"
-              type="CSSProperties"
-              description="Inline styles for tooltip content"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="arrowClassName"
-              type="string"
-              description="Custom class for tooltip arrow"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="arrowStyle"
-              type="CSSProperties"
-              description="Inline styles for tooltip arrow"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      <Section title="StepperTooltipDefaults Properties" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="side"
-              type={'"top" | "right" | "bottom" | "left"'}
-              defaultVal="top"
-              description="Default tooltip position for all steps"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="align"
-              type={'"start" | "center" | "end"'}
-              defaultVal="center"
-              description="Default tooltip alignment"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="sideOffset"
-              type="number"
-              defaultVal="6"
-              description="Default distance from trigger (px)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="delayDuration"
-              type="number"
-              defaultVal="200"
-              description="Default delay before showing (ms)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="maxWidth"
-              type="string | number"
-              defaultVal="300"
-              description="Default maximum tooltip width"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="showArrow"
-              type="boolean"
-              defaultVal="true"
-              description="Default show/hide arrow"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="shadow"
-              type="TooltipShadow"
-              defaultVal="lg"
-              description="Default shadow preset"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      {/* ─── Data Attributes ──────────────────────────────────────────── */}
+      {/* ─── Long labels ─────────────────────────────────────────────────── */}
       <Section
-        title="Data Attributes"
-        description="Use for CSS-based state styling."
+        title="Long labels"
+        description="Each label stays on one line, and the steps scroll sideways inside their row (the list's overflow-x-auto); the page itself does not."
         isDarkMode={dark}
       >
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="data-orientation"
-              type="root, ol, li"
-              description={'"horizontal" | "vertical"'}
-              isDarkMode={dark}
+        <DemoWrapper isDarkMode={dark} layout="block">
+          <div className="w-full max-w-lg">
+            <Stepper
+              steps={[
+                { id: "details", label: "Your contact details", description: "Name, email and phone number" },
+                { id: "address", label: "Delivery address and time slot", description: "Where and when it should arrive" },
+                { id: "payment", label: "Payment and billing address", description: "Card, invoice or bank transfer" },
+                { id: "review", label: "Review everything and place the order", description: "Nothing is charged until this step" },
+              ]}
+              value={1}
+              showDescriptions
             />
-            <PropRow
-              name="data-variant"
-              type="root"
-              description={'"numbered" | "icon" | "dot"'}
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-status"
-              type="li, step, indicator, label, description, connector"
-              description={'"pending" | "active" | "completed" | "error"'}
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-disabled"
-              type="step"
-              description="Present when step is disabled"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-clickable"
-              type="step"
-              description="Present when step is interactive"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-next-status"
-              type="connector"
-              description="Status of the next step"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
+          </div>
+        </DemoWrapper>
       </Section>
+
+      {/* ─── A wizard with fields ───────────────────────────────────────── */}
+      <Section
+        title="A wizard with fields"
+        description="A Stepper driving three steps that hold real fields. Next stays disabled until the step is valid, and Back returns with what was entered, because the values live above the steps."
+        isDarkMode={dark}
+      >
+        <DemoWrapper isDarkMode={dark} layout="block">
+          <div data-demo-recipe="wizard" className="w-full space-y-6">
+            <Stepper
+              steps={[
+                { id: "details", label: "Your details" },
+                { id: "plan", label: "Plan" },
+                { id: "review", label: "Review" },
+              ]}
+              value={["details", "plan", "review"][wizardStep]}
+            />
+            <div className="w-full sm:max-w-sm space-y-4">
+              {wizardStep === 0 && (
+                <Input label="Full name" value={wizardName} onValueChange={setWizardName} description="At least two characters." />
+              )}
+              {wizardStep === 1 && (
+                <Dropdown
+                  label="Plan"
+                  options={[
+                    { value: "starter", label: "Starter" },
+                    { value: "team", label: "Team" },
+                    { value: "business", label: "Business" },
+                  ]}
+                  value={wizardPlan}
+                  onValueChange={(plan) => setWizardPlan(plan)}
+                />
+              )}
+              {wizardStep === 2 && (
+                <p data-demo-wizard-review="" className="text-sm text-cl-text">
+                  {wizardDone ? `Done: ${wizardName} on the ${wizardPlan} plan.` : `${wizardName}, ${wizardPlan} plan. Finish to confirm.`}
+                </p>
+              )}
+              <div className="flex gap-2">
+                <Button
+                  className="border border-cl-border bg-cl-bg-elevated text-cl-text"
+                  disabled={wizardStep === 0}
+                  onClick={() => {
+                    setWizardDone(false);
+                    setWizardStep((step) => step - 1);
+                  }}
+                >
+                  Back
+                </Button>
+                {wizardStep < 2 ? (
+                  <Button
+                    className="bg-cl-text text-cl-bg hover:opacity-90"
+                    disabled={wizardStep === 0 ? wizardName.trim().length < 2 : wizardPlan === null}
+                    onClick={() => setWizardStep((step) => step + 1)}
+                  >
+                    Next
+                  </Button>
+                ) : (
+                  <Button className="bg-cl-text text-cl-bg hover:opacity-90" onClick={() => setWizardDone(true)}>
+                    Finish
+                  </Button>
+                )}
+              </div>
+            </div>
+          </div>
+        </DemoWrapper>
+      </Section>
+
+      {/* ─── Reference — generated from the schema and the .ai.md ──────── */}
+      {/* ─── At phone width ──────────────────────────────────────────────── */}
+      <Section
+        title="At phone width"
+        codeless="the same component at phone width, in a frame; its code is in the sections above"
+      >
+        <PhoneFrame
+          route="/preview/Stepper/phone"
+          lookFor="The four steps scroll sideways inside their row; the page itself does not."
+        />
+      </Section>
+
+      <ComponentDocs name="Stepper" />
 
       {/* ─── Accessibility ────────────────────────────────────────────── */}
-      <Section
-        title="Accessibility"
-        description="Built-in accessibility features."
-        isDarkMode={dark}
-      >
-        <div className={c.card}>
-          <div
-            className={`space-y-2 text-sm text-cl-text-secondary`}
-          >
-            {[
-              'Semantic <ol>/<li> list structure — screen readers announce "item 2 of 4"',
-              'role="navigation" with configurable aria-label landmark',
-              'Native <button type="button"> for interactive steps with roving tabIndex',
-              'aria-current="step" on the active step',
-              "aria-disabled on disabled steps",
-              'Auto-generated aria-label when labels are hidden (dot variant) — "Step 2 of 4"',
-              'Indicator content is aria-hidden="true" — the step label provides the accessible name',
-              'All SVG icons include aria-hidden="true"',
-              'Connectors are aria-hidden="true" to avoid screen reader noise',
-              "Default focus-visible ring on interactive steps for keyboard navigation",
-              "RTL-aware arrow key navigation — respects direction: rtl on the element",
-              "motion-reduce:transition-none applied to all animated elements",
-              "Supports ref forwarding for programmatic focus management",
-            ].map((text) => (
-              <p key={text} className="flex items-start gap-2">
-                <span
-                  className={`mt-0.5 shrink-0 text-cl-success`}
-                >
-                  &#10003;
-                </span>
-                <span>{text}</span>
-              </p>
-            ))}
-          </div>
-        </div>
-        <div className={`${c.card} mt-3`}>
-          <p
-            className={`text-xs font-semibold mb-3 text-cl-text-secondary`}
-          >
-            Keyboard Reference
-          </p>
-          <div
-            className={`space-y-2 text-sm text-cl-text-secondary`}
-          >
-            {[
-              [
-                "Tab",
-                "Move focus into the stepper (lands on active or first interactive step)",
-              ],
-              ["\u2192 / \u2193", "Move focus to the next interactive step"],
-              [
-                "\u2190 / \u2191",
-                "Move focus to the previous interactive step",
-              ],
-              ["Home", "Move focus to the first interactive step"],
-              ["End", "Move focus to the last interactive step"],
-              [
-                "Enter / Space",
-                "Activate the focused step (fires onValueChange)",
-              ],
-            ].map(([key, desc]) => (
-              <div key={key} className="flex items-center gap-3">
-                <kbd className={c.kbd}>{key}</kbd>
-                <span>{desc}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </Section>
 
       <DocControlledPattern
         isDarkMode={dark}
@@ -1460,6 +961,8 @@ const StepperDemo = () => {
           "Do not hide errors that block progression without messaging.",
         ]}
       />
+
+      <CopyPasteBlock name="Stepper" />
     </div>
   );
 };

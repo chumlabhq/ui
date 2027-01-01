@@ -1,15 +1,19 @@
 import { useState, useCallback, useEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { LAYERS } from "../../../utils/layers.js";
 import type {
   ToastConfig,
   ToastContextValue,
+  ToastOptions,
   ToastProviderProps,
-} from "../utils/types";
-import Toast from "../Toast";
-import { ToastContext } from "../utils/context";
-import { positionClasses, stackDirectionClasses, PROGRESS_KEYFRAMES } from "../utils/constants";
-import { cn } from "../../../utils/cn";
-import { isBrowser } from "../../../utils/isBrowser";
+} from "../utils/types.js";
+import Toast from "../Toast.js";
+import { ToastContext } from "../utils/context.js";
+import { positionClasses, stackDirectionClasses, PROGRESS_KEYFRAMES } from "../utils/constants.js";
+import { cn } from "../../../utils/scopedCn.js";
+import { useHydrated } from "../../../utils/useHydrated.js";
+import { isBrowser } from "../../../utils/isBrowser.js";
+import { useReducedMotion } from "../../../utils/useReducedMotion.js";
 
 interface ToastState extends ToastConfig {
   visible: boolean;
@@ -17,14 +21,14 @@ interface ToastState extends ToastConfig {
 
 export const ToastProvider = ({
   children,
-  position = "bottom-right",
+  position = "bottom-end",
   maxToasts = 5,
   containerClassName,
   defaultDuration = 5000,
   animationDuration = 500,
   gap = 12,
-  zIndex = 9999,
-  dismissOnEscape = false,
+  zIndex = LAYERS.toast,
+  closeOnEscape = true,
   containerAriaLabel = "Notifications",
   classes: providerClasses,
   unstyled: providerUnstyled = false,
@@ -34,11 +38,15 @@ export const ToastProvider = ({
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const timeoutIdsRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
 
-  const portalTarget = isBrowser ? document.body : null;
+  // Deferred by one render rather than decided by `isBrowser`: a server
+  // renders no container, so a first client render that portals one is a
+  // subtree the server never sent. See `useHydrated`.
+  const portalTarget = useHydrated() ? document.body : null;
+  const reduceStackMotion = useReducedMotion("auto", providerUnstyled);
 
   const restoreFocus = useCallback(() => {
     if (previousFocusRef.current && previousFocusRef.current.isConnected) {
-      previousFocusRef.current.focus();
+      previousFocusRef.current.focus({ preventScroll: true });
       previousFocusRef.current = null;
     }
   }, []);
@@ -62,8 +70,8 @@ export const ToastProvider = ({
   }, [animationDuration, restoreFocus]);
 
   const addToast = useCallback(
-    (config: Omit<ToastConfig, "id"> | string): string => {
-      const id = `toast-${++idCounterRef.current}-${Date.now()}`;
+    (config: ToastOptions | string): string => {
+      const id = (typeof config !== "string" && config.id) || `toast-${++idCounterRef.current}-${Date.now()}`;
 
       if (isBrowser) {
         const active = document.activeElement as HTMLElement;
@@ -78,7 +86,7 @@ export const ToastProvider = ({
           ? {
               id,
               message: config,
-              type: "info",
+              variant: "info",
               duration: defaultDuration,
               visible: true,
             }
@@ -90,15 +98,13 @@ export const ToastProvider = ({
             };
 
       setToasts((prev) => {
+        if (prev.some((t) => t.id === id)) return prev.map((t) => (t.id === id ? toastConfig : t));
         const newToasts = [...prev, toastConfig];
         if (newToasts.length > maxToasts) {
-          // Mark overflow toasts as invisible (triggers exit animation)
-          // but keep them in the array until the animation completes
           const overflowCount = newToasts.length - maxToasts;
           const result = newToasts.map((t, i) =>
             i < overflowCount && t.visible ? { ...t, visible: false } : t,
           );
-          // Remove them from DOM after exit animation finishes
           const overflowIds = newToasts.slice(0, overflowCount).map((t) => t.id);
           const tid = setTimeout(() => {
             timeoutIdsRef.current.delete(tid);
@@ -117,28 +123,28 @@ export const ToastProvider = ({
 
   const success = useCallback(
     (message: ReactNode, options?: Partial<ToastConfig>): string => {
-      return addToast({ ...options, message, type: "success" });
+      return addToast({ ...options, message, variant: "success" });
     },
     [addToast],
   );
 
   const warning = useCallback(
     (message: ReactNode, options?: Partial<ToastConfig>): string => {
-      return addToast({ ...options, message, type: "warning" });
+      return addToast({ ...options, message, variant: "warning" });
     },
     [addToast],
   );
 
   const error = useCallback(
     (message: ReactNode, options?: Partial<ToastConfig>): string => {
-      return addToast({ ...options, message, type: "error" });
+      return addToast({ ...options, message, variant: "error" });
     },
     [addToast],
   );
 
   const info = useCallback(
     (message: ReactNode, options?: Partial<ToastConfig>): string => {
-      return addToast({ ...options, message, type: "info" });
+      return addToast({ ...options, message, variant: "info" });
     },
     [addToast],
   );
@@ -161,19 +167,6 @@ export const ToastProvider = ({
   }, [animationDuration, restoreFocus]);
 
   useEffect(() => {
-    if (!dismissOnEscape || toasts.length === 0) return;
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        dismissAll();
-      }
-    };
-
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [dismissOnEscape, toasts.length, dismissAll]);
-
-  useEffect(() => {
     const ids = timeoutIdsRef.current;
     return () => {
       ids.forEach(clearTimeout);
@@ -192,6 +185,12 @@ export const ToastProvider = ({
   };
 
   const stackDirection = position.startsWith("top") ? "top" : "bottom";
+
+  // One Escape, one toast: the newest still on screen. A toast already leaving
+  // is skipped, so a second press reaches the one under it.
+  const escapeTargetId = closeOnEscape
+    ? toasts.filter((t) => t.visible).at(-1)?.id
+    : undefined;
 
   return (
     <ToastContext.Provider value={contextValue}>
@@ -216,6 +215,7 @@ export const ToastProvider = ({
               )}
               style={{ gap: 0 }}
               role="region"
+              aria-live="polite"
               aria-label={containerAriaLabel}
             >
               {toasts.map((toast) => {
@@ -230,13 +230,19 @@ export const ToastProvider = ({
                     transform: toast.visible ? "scale(1)" : "scale(0.96)",
                     marginBottom: stackDirection === "bottom" ? (toast.visible ? gap : 0) : 0,
                     marginTop: stackDirection === "top" ? (toast.visible ? gap : 0) : 0,
-                    transition: `grid-template-rows ${animationDuration}ms cubic-bezier(0.25, 0.46, 0.45, 0.94), opacity ${Math.round(animationDuration * 0.5)}ms cubic-bezier(0.25, 0.46, 0.45, 0.94), transform ${Math.round(animationDuration * 0.5)}ms cubic-bezier(0.25, 0.46, 0.45, 0.94), margin ${animationDuration}ms cubic-bezier(0.25, 0.46, 0.45, 0.94)`,
+                    // The stack's open and close: off under prefers-reduced-motion
+                    // and under `unstyled`, as each toast's own progress bar is.
+                    transition: reduceStackMotion ? undefined : `grid-template-rows ${animationDuration}ms cubic-bezier(0.25, 0.46, 0.45, 0.94), opacity ${Math.round(animationDuration * 0.5)}ms cubic-bezier(0.25, 0.46, 0.45, 0.94), transform ${Math.round(animationDuration * 0.5)}ms cubic-bezier(0.25, 0.46, 0.45, 0.94), margin ${animationDuration}ms cubic-bezier(0.25, 0.46, 0.45, 0.94)`,
                   }}
                 >
                   <div className="overflow-hidden">
                     <Toast
                       {...toastConfig}
-                      onRemove={removeToast}
+                      onDismiss={(id) => {
+                        toastConfig.onDismiss?.(id);
+                        removeToast(id);
+                      }}
+                      closeOnEscape={toast.id === escapeTargetId}
                       providerClasses={providerClasses}
                       providerUnstyled={providerUnstyled}
                     />

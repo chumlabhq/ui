@@ -7,18 +7,23 @@ import React, {
   useRef,
   useState,
 } from "react";
-import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent } from "react";
-import type { SliderProps, SliderClasses, SliderValue } from "./utils/types";
+import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, Ref } from "react";
+import type { SliderProps, SliderClasses, SliderValue } from "./utils/types.js";
 import {
   DEFAULT_SLIDER_CLASSES,
   UNSTYLED_SLIDER_CLASSES,
-} from "./utils/constants";
-import { isBrowser } from "../../utils/isBrowser";
-import { useControllableState } from "../../utils/useControllableState";
-import { useIsomorphicLayoutEffect } from "../../utils/useIsomorphicLayoutEffect";
-import { cn } from "../../utils/cn";
+} from "./utils/constants.js";
+import { isBrowser, isRtl, INLINE_SIGN, inlineSigned } from "../../utils/isBrowser.js";
+import { useControllableState } from "../../utils/useControllableState.js";
+import { FormValue, SuccessStatus, ErrorAlert } from "../../utils/FormValue.js";
+import { setRef } from "../../utils/mergeRefs.js";
+import { useIsomorphicLayoutEffect } from "../../utils/useIsomorphicLayoutEffect.js";
+import { cn } from "../../utils/scopedCn.js";
+import { mergeSlot } from "../../utils/mergeSlot.js";
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
+import { motionSafeClasses } from "../../utils/classLayers.js";
+import { useReducedMotion } from "../../utils/useReducedMotion.js";
+import { SR_ONLY_STYLE } from "../../utils/srOnlyStyle.js";
 
 function clamp(val: number, min: number, max: number) {
   return Math.min(max, Math.max(min, val));
@@ -33,6 +38,7 @@ function snapToStep(val: number, min: number, step: number) {
   );
 }
 
+
 function valueToPercent(val: number, min: number, max: number) {
   return ((val - min) / (max - min)) * 100;
 }
@@ -46,8 +52,6 @@ function isRange(v: SliderValue): v is [number, number] {
   return Array.isArray(v);
 }
 
-// ─── Thumb ────────────────────────────────────────────────────────────────────
-
 interface ThumbProps {
   value: number;
   index: number;
@@ -58,16 +62,19 @@ interface ThumbProps {
   orientation: "horizontal" | "vertical";
   inverted: boolean;
   isDragging: boolean;
-  transitionDuration: number;
+  animationDuration: number;
   classes: Required<SliderClasses>;
   showTooltip: boolean;
   tooltipAlways: boolean;
   formatTooltip: (v: number) => string;
   renderThumb?: SliderProps["renderThumb"];
-  sliderId: string;
+  id: string;
   ariaLabel?: string;
   ariaLabelledBy?: string;
+  ariaDescribedBy?: string;
   ariaValueText?: string;
+  /** The Slider's own ref, which lands on the first thumb. */
+  thumbRef?: Ref<HTMLDivElement>;
   onPointerDown: (e: React.PointerEvent, index: number) => void;
   onKeyDown: (e: ReactKeyboardEvent, index: number) => void;
 }
@@ -81,16 +88,18 @@ function Thumb({
   orientation,
   inverted,
   isDragging,
-  transitionDuration,
+  animationDuration,
   classes,
   showTooltip,
   tooltipAlways,
   formatTooltip,
   renderThumb,
-  sliderId,
+  id,
   ariaLabel,
   ariaLabelledBy,
+  ariaDescribedBy,
   ariaValueText,
+  thumbRef,
   onPointerDown,
   onKeyDown,
 }: ThumbProps) {
@@ -101,15 +110,15 @@ function Thumb({
   const thumbSize = 20;
 
   const positionTransition =
-    isDragging || transitionDuration <= 0
+    isDragging || animationDuration <= 0
       ? "none"
-      : `left ${transitionDuration}ms cubic-bezier(0.32, 0.72, 0, 1), bottom ${transitionDuration}ms cubic-bezier(0.32, 0.72, 0, 1)`;
+      : `inset-inline-start ${animationDuration}ms cubic-bezier(0.32, 0.72, 0, 1), bottom ${animationDuration}ms cubic-bezier(0.32, 0.72, 0, 1)`;
 
   const thumbStyle: CSSProperties = isHorizontal
     ? {
-        left: `${pos}%`,
+        insetInlineStart: `${pos}%`,
         top: "50%",
-        transform: "translate(-50%, -50%)",
+        transform: `translate(${inlineSigned("-50%")}, -50%)`,
         transition: positionTransition,
       }
     : {
@@ -130,31 +139,31 @@ function Thumb({
         marginBottom: "8px",
       }
     : {
-        right: "100%",
+        insetInlineEnd: "100%",
         top: "50%",
         transform: "translateY(-50%)",
-        marginRight: "8px",
+        marginInlineEnd: "8px",
       };
 
   const thumbClassName = cn(
     classes.thumb,
-    isDragging && classes.thumbActive,
-    disabled && classes.thumbDisabled,
   );
 
   return (
     <div
+      ref={thumbRef}
       role="slider"
-      tabIndex={disabled ? -1 : 0}
+      tabIndex={disabled ? undefined : 0}
       aria-valuenow={value}
       aria-valuemin={min}
       aria-valuemax={max}
       aria-valuetext={ariaValueText ?? formatTooltip(value)}
       aria-orientation={orientation}
       aria-disabled={disabled || undefined}
-      aria-label={ariaLabel ?? (index === 0 ? "Minimum" : "Maximum")}
+      aria-label={ariaLabel}
       aria-labelledby={ariaLabelledBy}
-      id={`${sliderId}-thumb-${index}`}
+      aria-describedby={ariaDescribedBy}
+      id={id}
       className={thumbClassName || undefined}
       style={{
         position: "absolute",
@@ -165,6 +174,7 @@ function Thumb({
       }}
       data-index={index}
       data-dragging={isDragging || undefined}
+      data-state={isDragging ? "active" : undefined}
       data-disabled={disabled || undefined}
       onPointerDown={(e) => onPointerDown(e, index)}
       onKeyDown={(e) => onKeyDown(e, index)}
@@ -178,18 +188,16 @@ function Thumb({
         : null}
       {tooltipVisible && (
         <div
-          className={classes.tooltip || undefined}
+          className={classes.value || undefined}
           style={{ position: "absolute", ...tooltipStyle }}
           role="tooltip"
         >
-          {formatTooltip(value)}
+          <span dir="auto">{formatTooltip(value)}</span>
         </div>
       )}
     </div>
   );
 }
-
-// ─── Slider ───────────────────────────────────────────────────────────────────
 
 /**
  * Component: Slider
@@ -225,7 +233,7 @@ const Slider = forwardRef<HTMLDivElement, SliderProps>(
       renderThumb,
       renderMark,
       markDotSize = 6,
-      transitionDuration = 200,
+      animationDuration: animationDurationProp = 200,
       id,
       name,
       label,
@@ -243,20 +251,29 @@ const Slider = forwardRef<HTMLDivElement, SliderProps>(
       style,
       "aria-label": ariaLabel,
       "aria-labelledby": ariaLabelledBy,
+      "aria-describedby": ariaDescribedByProp,
       "aria-valuetext": ariaValueText,
       ...rest
     },
     ref,
   ) => {
-    // ─── IDs ────────────────────────────────────────────────────────────
     const generatedId = useId();
     const sliderId = id || generatedId;
+    const thumbIdOf = (index: number) => (index === 0 && id ? id : `${sliderId}-thumb-${index}`);
     const labelId = `${sliderId}-label`;
     const descriptionId = `${sliderId}-description`;
     const errorId = `${sliderId}-error`;
+    const successId = `${sliderId}-success`;
 
-    // ─── Controllable state ─────────────────────────────────────────────
-    const [currentValue, setCurrentValue] = useControllableState<SliderValue>({
+    const firstThumbRef = useRef<HTMLDivElement>(null);
+    const mergedThumbRef = useCallback(
+      (node: HTMLDivElement | null) => {
+        firstThumbRef.current = node;
+        setRef(ref, node);
+      },
+      [ref],
+    );
+    const [currentValue, setCurrentValue, resetValue] = useControllableState<SliderValue>({
       value: valueProp,
       defaultValue: defaultValue ?? min,
       onChange: onValueChange,
@@ -267,7 +284,6 @@ const Slider = forwardRef<HTMLDivElement, SliderProps>(
       ? currentValue
       : [currentValue as number, currentValue as number];
 
-    // ─── Drag state ─────────────────────────────────────────────────────
     const [activeThumb, setActiveThumb] = useState<number | null>(null);
     // Only true once an actual pointermove has fired after pointerdown.
     // Lets a plain click on a mark/track animate smoothly to the new
@@ -283,33 +299,29 @@ const Slider = forwardRef<HTMLDivElement, SliderProps>(
       commitRef.current = onValueCommit;
     });
 
-    // ─── Classes ────────────────────────────────────────────────────────
-    const baseClasses = unstyled
+    const prefersReducedMotion = useReducedMotion("auto", unstyled);
+    const animationDuration = prefersReducedMotion ? 0 : animationDurationProp;
+    const baseClassesRaw = unstyled
       ? UNSTYLED_SLIDER_CLASSES
       : DEFAULT_SLIDER_CLASSES;
+    const baseClasses = motionSafeClasses(baseClassesRaw, prefersReducedMotion);
     const mc: Required<SliderClasses> = useMemo(
       () => ({
-        root: classesProp?.root ?? baseClasses.root,
-        label: classesProp?.label ?? baseClasses.label,
-        description: classesProp?.description ?? baseClasses.description,
-        wrapper: classesProp?.wrapper ?? baseClasses.wrapper,
-        track: classesProp?.track ?? baseClasses.track,
-        range: classesProp?.range ?? baseClasses.range,
-        thumb: classesProp?.thumb ?? baseClasses.thumb,
-        thumbActive: classesProp?.thumbActive ?? baseClasses.thumbActive,
-        thumbDisabled: classesProp?.thumbDisabled ?? baseClasses.thumbDisabled,
-        tooltip: classesProp?.tooltip ?? baseClasses.tooltip,
-        mark: classesProp?.mark ?? baseClasses.mark,
-        markDot: classesProp?.markDot ?? baseClasses.markDot,
-        markDotActive: classesProp?.markDotActive ?? baseClasses.markDotActive,
-        markLabel: classesProp?.markLabel ?? baseClasses.markLabel,
-        error: classesProp?.error ?? baseClasses.error,
-        success: classesProp?.success ?? baseClasses.success,
+        root: mergeSlot(baseClasses.root, classesProp?.root),
+        label: mergeSlot(baseClasses.label, classesProp?.label),
+        description: mergeSlot(baseClasses.description, classesProp?.description),
+        control: mergeSlot(baseClasses.control, classesProp?.control),
+        track: mergeSlot(baseClasses.track, classesProp?.track),
+        range: mergeSlot(baseClasses.range, classesProp?.range),
+        thumb: mergeSlot(baseClasses.thumb, classesProp?.thumb),
+        value: mergeSlot(baseClasses.value, classesProp?.value),
+        mark: mergeSlot(baseClasses.mark, classesProp?.mark),
+        markLabel: mergeSlot(baseClasses.markLabel, classesProp?.markLabel),
+        message: mergeSlot(baseClasses.message, classesProp?.message),
       }),
       [classesProp, baseClasses],
     );
 
-    // ─── Value update helpers ───────────────────────────────────────────
     const updateValue = useCallback(
       (thumbIndex: number, newVal: number) => {
         const clamped = clamp(snapToStep(newVal, min, step), min, max);
@@ -318,7 +330,6 @@ const Slider = forwardRef<HTMLDivElement, SliderProps>(
           const next: [number, number] = [...prev];
           next[thumbIndex] = clamped;
 
-          // Enforce minimum distance
           const minDist = minStepsBetweenThumbs * step;
           if (thumbIndex === 0 && next[0] > next[1] - minDist) {
             next[0] = next[1] - minDist;
@@ -329,14 +340,23 @@ const Slider = forwardRef<HTMLDivElement, SliderProps>(
           next[0] = clamp(next[0], min, max);
           next[1] = clamp(next[1], min, max);
           setCurrentValue(next);
-        } else {
-          setCurrentValue(clamped);
+          return next;
         }
+        setCurrentValue(clamped);
+        return [clamped, clamped];
       },
       [isRangeMode, min, max, step, minStepsBetweenThumbs, setCurrentValue],
     );
 
-    // ─── Pointer → value conversion ─────────────────────────────────────
+    const interactionStartRef = useRef<readonly number[]>(values);
+    const commitIfChanged = useCallback(
+      (start: readonly number[], next: readonly number[]) => {
+        if (`${next}` === `${start}`) return;
+        commitRef.current?.(isRangeMode ? (next as [number, number]) : next[0]);
+      },
+      [isRangeMode],
+    );
+
     const getValueFromPointer = useCallback(
       (clientX: number, clientY: number) => {
         const track = trackRef.current;
@@ -344,7 +364,7 @@ const Slider = forwardRef<HTMLDivElement, SliderProps>(
         const rect = track.getBoundingClientRect();
         let pct: number;
         if (orientation === "horizontal") {
-          pct = ((clientX - rect.left) / rect.width) * 100;
+          pct = ((isRtl(track) ? rect.right - clientX : clientX - rect.left) / rect.width) * 100;
         } else {
           pct = ((rect.bottom - clientY) / rect.height) * 100;
         }
@@ -355,7 +375,6 @@ const Slider = forwardRef<HTMLDivElement, SliderProps>(
       [min, max, step, orientation, inverted],
     );
 
-    // ─── Find closest thumb ─────────────────────────────────────────────
     const getClosestThumb = useCallback(
       (val: number) => {
         if (!isRangeMode) return 0;
@@ -369,15 +388,15 @@ const Slider = forwardRef<HTMLDivElement, SliderProps>(
       [isRangeMode],
     );
 
-    // ─── Pointer handlers ───────────────────────────────────────────────
     const handleTrackPointerDown = useCallback(
       (e: React.PointerEvent) => {
         if (disabled || e.button !== 0) return;
         e.preventDefault();
         const val = getValueFromPointer(e.clientX, e.clientY);
         const idx = getClosestThumb(val);
-        setActiveThumb(idx);
+        interactionStartRef.current = valuesRef.current;
         updateValue(idx, val);
+        setActiveThumb(idx);
         (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
       },
       [disabled, getValueFromPointer, getClosestThumb, updateValue],
@@ -388,6 +407,7 @@ const Slider = forwardRef<HTMLDivElement, SliderProps>(
         if (disabled || e.button !== 0) return;
         e.preventDefault();
         e.stopPropagation();
+        interactionStartRef.current = valuesRef.current;
         setActiveThumb(index);
         if (isBrowser) {
           document.body.style.cursor = "grabbing";
@@ -415,11 +435,7 @@ const Slider = forwardRef<HTMLDivElement, SliderProps>(
         setIsDragging(false);
         document.body.style.cursor = "";
         document.body.style.userSelect = "";
-        commitRef.current?.(
-          valuesRef.current.length === 2 && isRangeMode
-            ? valuesRef.current
-            : valuesRef.current[0],
-        );
+        commitIfChanged(interactionStartRef.current, valuesRef.current);
       };
 
       document.addEventListener("pointermove", handleMove);
@@ -428,9 +444,8 @@ const Slider = forwardRef<HTMLDivElement, SliderProps>(
         document.removeEventListener("pointermove", handleMove);
         document.removeEventListener("pointerup", handleUp);
       };
-    }, [activeThumb, getValueFromPointer, updateValue, isRangeMode]);
+    }, [activeThumb, getValueFromPointer, updateValue, commitIfChanged]);
 
-    // ─── Keyboard handler ───────────────────────────────────────────────
     const handleKeyDown = useCallback(
       (e: ReactKeyboardEvent, index: number) => {
         if (disabled) return;
@@ -439,15 +454,18 @@ const Slider = forwardRef<HTMLDivElement, SliderProps>(
         const current = valuesRef.current[index];
 
         switch (e.key) {
-          case "ArrowRight":
           case "ArrowUp":
             e.preventDefault();
             newVal = current + (e.shiftKey ? largeStep : step);
             break;
-          case "ArrowLeft":
           case "ArrowDown":
             e.preventDefault();
             newVal = current - (e.shiftKey ? largeStep : step);
+            break;
+          case "ArrowRight":
+          case "ArrowLeft":
+            e.preventDefault();
+            newVal = current + ((e.key === "ArrowRight") !== isRtl(e.currentTarget as Element) ? 1 : -1) * (e.shiftKey ? largeStep : step);
             break;
           case "Home":
             e.preventDefault();
@@ -468,16 +486,12 @@ const Slider = forwardRef<HTMLDivElement, SliderProps>(
         }
 
         if (newVal !== undefined) {
-          updateValue(index, newVal);
-          commitRef.current?.(
-            isRangeMode ? valuesRef.current : valuesRef.current[0],
-          );
+          commitIfChanged(valuesRef.current, updateValue(index, newVal));
         }
       },
-      [disabled, step, min, max, updateValue, isRangeMode],
+      [disabled, step, min, max, updateValue, commitIfChanged],
     );
 
-    // ─── Layout calculations ────────────────────────────────────────────
     const isHorizontal = orientation === "horizontal";
     const TRACK_SIZE = 6; // px — thickness of the track bar
     const THUMB_SIZE = 20; // px — diameter of the thumb
@@ -488,31 +502,29 @@ const Slider = forwardRef<HTMLDivElement, SliderProps>(
     const rangeStart = isRangeMode ? Math.min(pct0, pct1) : 0;
     const rangeEnd = isRangeMode ? Math.max(pct0, pct1) : pct0;
 
-    // Range needs explicit top/bottom (horizontal) or left/right (vertical)
     const rangeStyle: CSSProperties = isHorizontal
       ? {
           position: "absolute",
           top: 0,
           bottom: 0,
           ...(inverted
-            ? { right: `${rangeStart}%`, left: `${100 - rangeEnd}%` }
-            : { left: `${rangeStart}%`, right: `${100 - rangeEnd}%` }),
+            ? { insetInlineEnd: `${rangeStart}%`, insetInlineStart: `${100 - rangeEnd}%` }
+            : { insetInlineStart: `${rangeStart}%`, insetInlineEnd: `${100 - rangeEnd}%` }),
           transition:
-            isDragging || transitionDuration <= 0
+            isDragging || animationDuration <= 0
               ? "none"
-              : `left ${transitionDuration}ms cubic-bezier(0.32, 0.72, 0, 1), right ${transitionDuration}ms cubic-bezier(0.32, 0.72, 0, 1)`,
+              : `inset-inline-start ${animationDuration}ms cubic-bezier(0.32, 0.72, 0, 1), inset-inline-end ${animationDuration}ms cubic-bezier(0.32, 0.72, 0, 1)`,
         }
       : {
           position: "absolute",
-          left: 0,
-          right: 0,
+          insetInline: 0,
           ...(inverted
             ? { top: `${rangeStart}%`, bottom: `${100 - rangeEnd}%` }
             : { bottom: `${rangeStart}%`, top: `${100 - rangeEnd}%` }),
           transition:
-            isDragging || transitionDuration <= 0
+            isDragging || animationDuration <= 0
               ? "none"
-              : `top ${transitionDuration}ms cubic-bezier(0.32, 0.72, 0, 1), bottom ${transitionDuration}ms cubic-bezier(0.32, 0.72, 0, 1)`,
+              : `top ${animationDuration}ms cubic-bezier(0.32, 0.72, 0, 1), bottom ${animationDuration}ms cubic-bezier(0.32, 0.72, 0, 1)`,
         };
 
     // Reserve space: thumb overhang, mark labels below, always-visible tooltips above
@@ -533,36 +545,41 @@ const Slider = forwardRef<HTMLDivElement, SliderProps>(
           width: `${TRACK_SIZE}px`,
           height: "100%",
           flex: "1 1 0%",
-          marginLeft: `${Math.max(thumbPad, tooltipSpace)}px`,
-          marginRight: `${Math.max(thumbPad, markLabelSpace)}px`,
+          marginInlineStart: `${Math.max(thumbPad, tooltipSpace)}px`,
+          marginInlineEnd: `${Math.max(thumbPad, markLabelSpace)}px`,
         };
 
-    // ─── aria-describedby ───────────────────────────────────────────────
     const ariaDescribedBy =
       [
+        ariaDescribedByProp,
         description ? descriptionId : null,
         error && errorMessage ? errorId : null,
+        success && !error && successMessage ? successId : null,
       ]
         .filter(Boolean)
         .join(" ") || undefined;
+    const labelledBy = ariaLabelledBy ?? (label ? labelId : undefined);
+    const named = !!labelledBy || !!ariaLabel;
+    useEffect(() => {
+      if (process.env.NODE_ENV !== "production" && !named) console.warn("Slider: no accessible name.");
+    }, [named]);
 
-    // ─── Render ─────────────────────────────────────────────────────────
     return (
       <div
-        ref={ref}
         className={cn(mc.root, className) || undefined}
         style={style}
         data-disabled={disabled || undefined}
         data-error={error || undefined}
         data-loading={loading || undefined}
-        data-success={success || undefined}
+        aria-busy={loading || undefined}
+        data-valid={(!error && success) || undefined}
         data-orientation={orientation}
         {...rest}
       >
         {label && (
           <label
             id={labelId}
-            htmlFor={`${sliderId}-thumb-0`}
+            htmlFor={thumbIdOf(0)}
             className={mc.label || undefined}
           >
             {label}
@@ -579,11 +596,12 @@ const Slider = forwardRef<HTMLDivElement, SliderProps>(
         {/* Track wrapper — box-content so padding doesn't shrink track */}
         <div
           ref={trackRef}
-          className={cn(mc.wrapper) || undefined}
-          style={{ position: "relative", overflow: "visible", ...wrapperStyle, ...(loading ? { opacity: 0.5, pointerEvents: "none" } : {}) }}
+          className={cn(mc.control, INLINE_SIGN)}
+          style={{ position: "relative", overflow: "visible", ...wrapperStyle }}
           onPointerDown={handleTrackPointerDown}
-          aria-describedby={ariaDescribedBy}
           data-orientation={orientation}
+          data-disabled={disabled || undefined}
+          data-loading={loading || undefined}
         >
           {/* Track background */}
           <div
@@ -609,7 +627,7 @@ const Slider = forwardRef<HTMLDivElement, SliderProps>(
               : mark.value <= values[0];
 
             const dotPositionStyle: CSSProperties = isHorizontal
-              ? { left: `${markPos}%`, top: "50%", transform: "translate(-50%, -50%)" }
+              ? { insetInlineStart: `${markPos}%`, top: "50%", transform: `translate(${inlineSigned("-50%")}, -50%)` }
               : { bottom: `${markPos}%`, left: "50%", transform: "translate(-50%, 50%)" };
 
             const customMark = renderMark?.({
@@ -631,7 +649,9 @@ const Slider = forwardRef<HTMLDivElement, SliderProps>(
                   </div>
                 ) : (
                   <div
-                    className={cn(mc.markDot, inRange && mc.markDotActive) || undefined}
+                    className={mc.mark || undefined}
+                    data-state={inRange ? "active" : undefined}
+                    data-disabled={disabled || undefined}
                     style={{
                       position: "absolute",
                       width: `${markDotSize}px`,
@@ -649,8 +669,26 @@ const Slider = forwardRef<HTMLDivElement, SliderProps>(
                       position: "absolute",
                       whiteSpace: "nowrap",
                       ...(isHorizontal
-                        ? { left: `${markPos}%`, top: "100%", transform: "translateX(-50%)", marginTop: "8px" }
-                        : { bottom: `${markPos}%`, left: "100%", transform: "translateY(50%)", marginLeft: "8px" }),
+                        ? {
+                            insetInlineStart: `${markPos}%`,
+                            top: "100%",
+                            /**
+                             * The end labels align to their end, not to their
+                             * middle.
+                             *
+                             * Centring every label puts half of the first one
+                             * left of 0% and half of the last one right of
+                             * 100%, so `1` and `0` hung off the left of the
+                             * track and `5` and `100` off the right. Only the
+                             * two ends have anything to hang off, so only the
+                             * two ends change: the first reads from the track's
+                             * start, the last back from its end, and every
+                             * label in between stays centred on its tick.
+                             */
+                            transform: `translateX(${inlineSigned(markPos <= 0 ? "0%" : markPos >= 100 ? "-100%" : "-50%")})`,
+                            marginTop: "8px",
+                          }
+                        : { bottom: `${markPos}%`, insetInlineStart: "100%", transform: "translateY(50%)", marginInlineStart: "8px" }),
                     }}
                   >
                     {mark.label}
@@ -666,6 +704,7 @@ const Slider = forwardRef<HTMLDivElement, SliderProps>(
               <Thumb
                 value={values[0]}
                 index={0}
+                thumbRef={mergedThumbRef}
                 min={min}
                 max={max}
                 step={step}
@@ -673,15 +712,16 @@ const Slider = forwardRef<HTMLDivElement, SliderProps>(
                 orientation={orientation}
                 inverted={inverted}
                 isDragging={isDragging && activeThumb === 0}
-                transitionDuration={transitionDuration}
+                animationDuration={animationDuration}
                 classes={mc}
                 showTooltip={showTooltip}
                 tooltipAlways={tooltipAlways}
                 formatTooltip={formatTooltip}
                 renderThumb={renderThumb}
-                sliderId={sliderId}
-                ariaLabel={ariaLabel}
-                ariaLabelledBy={label ? labelId : ariaLabelledBy}
+                id={thumbIdOf(0)}
+                ariaDescribedBy={ariaDescribedBy}
+                ariaLabel={ariaLabel ?? "Minimum"}
+                ariaLabelledBy={labelledBy && `${labelledBy} ${thumbIdOf(0)}`}
                 ariaValueText={ariaValueText}
                 onPointerDown={handleThumbPointerDown}
                 onKeyDown={handleKeyDown}
@@ -696,15 +736,16 @@ const Slider = forwardRef<HTMLDivElement, SliderProps>(
                 orientation={orientation}
                 inverted={inverted}
                 isDragging={isDragging && activeThumb === 1}
-                transitionDuration={transitionDuration}
+                animationDuration={animationDuration}
                 classes={mc}
                 showTooltip={showTooltip}
                 tooltipAlways={tooltipAlways}
                 formatTooltip={formatTooltip}
                 renderThumb={renderThumb}
-                sliderId={sliderId}
-                ariaLabel={ariaLabel}
-                ariaLabelledBy={label ? labelId : ariaLabelledBy}
+                id={thumbIdOf(1)}
+                ariaDescribedBy={ariaDescribedBy}
+                ariaLabel={ariaLabel ?? "Maximum"}
+                ariaLabelledBy={labelledBy && `${labelledBy} ${thumbIdOf(1)}`}
                 ariaValueText={ariaValueText}
                 onPointerDown={handleThumbPointerDown}
                 onKeyDown={handleKeyDown}
@@ -714,6 +755,7 @@ const Slider = forwardRef<HTMLDivElement, SliderProps>(
             <Thumb
               value={values[0]}
               index={0}
+              thumbRef={mergedThumbRef}
               min={min}
               max={max}
               step={step}
@@ -721,15 +763,16 @@ const Slider = forwardRef<HTMLDivElement, SliderProps>(
               orientation={orientation}
               inverted={inverted}
               isDragging={isDragging && activeThumb === 0}
-              transitionDuration={transitionDuration}
+              animationDuration={animationDuration}
               classes={mc}
               showTooltip={showTooltip}
               tooltipAlways={tooltipAlways}
               formatTooltip={formatTooltip}
               renderThumb={renderThumb}
-              sliderId={sliderId}
+              id={thumbIdOf(0)}
+                ariaDescribedBy={ariaDescribedBy}
               ariaLabel={ariaLabel}
-              ariaLabelledBy={label ? labelId : ariaLabelledBy}
+              ariaLabelledBy={labelledBy}
               ariaValueText={ariaValueText}
               onPointerDown={handleThumbPointerDown}
               onKeyDown={handleKeyDown}
@@ -737,28 +780,24 @@ const Slider = forwardRef<HTMLDivElement, SliderProps>(
           )}
         </div>
 
-        {/* Hidden inputs for form submission */}
-        {name &&
-          (isRangeMode ? (
-            <>
-              <input type="hidden" name={`${name}[0]`} value={values[0]} />
-              <input type="hidden" name={`${name}[1]`} value={values[1]} />
-            </>
-          ) : (
-            <input type="hidden" name={name} value={values[0]} />
-          ))}
-
-        {error && errorMessage && (
-          <div id={errorId} role="alert" className={mc.error || undefined}>
-            {errorMessage}
-          </div>
+        {name && (
+          <FormValue
+            entries={
+              isRangeMode
+                ? [[`${name}[0]`, String(values[0])], [`${name}[1]`, String(values[1])]]
+                : [[name, String(values[0])]]
+            }
+            required={required}
+            disabled={disabled}
+            onReset={resetValue}
+            focusTarget={firstThumbRef}
+          />
         )}
 
-        {success && successMessage && !error && (
-          <div id={`${sliderId}-success`} className={mc.success || undefined}>
-            {successMessage}
-          </div>
-        )}
+        {loading && <span role="status" style={SR_ONLY_STYLE}>Loading</span>}
+        <ErrorAlert id={errorId} className={mc.message || undefined} message={error && errorMessage} />
+
+        <SuccessStatus id={successId} className={mc.message || undefined} message={success && !error && successMessage} />
       </div>
     );
   },

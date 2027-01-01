@@ -1,18 +1,20 @@
-import { forwardRef, useState, useCallback, useMemo, useEffect } from "react";
+import { forwardRef, useState, useCallback, useMemo, useEffect, type SyntheticEvent } from "react";
+import { mergeSlot } from "../../utils/mergeSlot.js";
 import type {
   AvatarProps,
   AvatarTooltipConfig,
   AvatarStatusConfig,
   AvatarClasses,
-} from "./utils/types";
-import { Tooltip } from "../Tooltip";
-import { Slot } from "../../utils/Slot";
+} from "./utils/types.js";
+import { Tooltip } from "../Tooltip/index.js";
+import { Slot } from "../../utils/Slot.js";
 import {
   DEFAULT_SIZE,
   DEFAULT_SHAPE,
   DEFAULT_AVATAR_CLASSES,
   UNSTYLED_AVATAR_CLASSES,
-} from "./utils/constants";
+  AVATAR_ACTION,
+} from "./utils/constants.js";
 import {
   parseBorder,
   getInitials,
@@ -23,16 +25,17 @@ import {
   generateColors,
   getStatusColor,
   getStatusPosition,
-} from "./utils/helpers";
-import { useAvatarGroupContext } from "./utils/context";
-import { AvatarShimmer } from "./components/AvatarShimmer";
-import { cn } from "../../utils/cn";
-import { injectStyles } from "../../utils/injectStyles";
-import { isTooltipConfig } from "../../utils/isTooltipConfig";
+} from "./utils/helpers.js";
+import { useAvatarGroupContext } from "./utils/context.js";
+import { AvatarShimmer } from "./components/AvatarShimmer.js";
+import { cn, composeClasses } from "../../utils/scopedCn.js";
+import { injectStyles } from "../../utils/injectStyles.js";
+import { isTooltipConfig } from "../../utils/isTooltipConfig.js";
 
 const AVATAR_DARK_CSS = `.dark [style*="--avatar-dark-bg"]{background-color:var(--avatar-dark-bg)!important;color:var(--avatar-dark-text)!important;border-color:var(--avatar-dark-border)!important}`;
-import { useReducedMotion } from "../../utils/useReducedMotion";
+import { useReducedMotion } from "../../utils/useReducedMotion.js";
 
+import { motionSafeClasses } from "../../utils/classLayers.js";
 const isStatusConfig = (status: unknown): status is AvatarStatusConfig => {
   return (
     typeof status === "object" &&
@@ -52,7 +55,7 @@ const isStatusConfig = (status: unknown): status is AvatarStatusConfig => {
  * AI Usage Guidelines:
  * - Use `name` for initials and `src` for images — both can coexist (image wins, initials are fallback)
  * - Use `autoColor` for deterministic colors from the name hash
- * - Wrap in `<AvatarGroup max={N}>` for stacked groups with overflow counting
+ * - Wrap in `<AvatarGroup maxVisible={N}>` for stacked groups with overflow counting
  * - Use `<AvatarBadge>` as a sibling inside a relative container for notifications
  *
  * Behavior:
@@ -103,7 +106,7 @@ export const Avatar = forwardRef<HTMLDivElement, AvatarProps>(
     const effectiveShape = shape ?? groupCtx?.shape ?? DEFAULT_SHAPE;
     const effectiveBordered = bordered ?? groupCtx?.bordered;
 
-    const effectiveReduceMotion = useReducedMotion(reduceMotion);
+    const effectiveReduceMotion = useReducedMotion(reduceMotion, unstyled);
 
     const [imageError, setImageError] = useState(false);
     const [imageLoaded, setImageLoaded] = useState(false);
@@ -122,16 +125,22 @@ export const Avatar = forwardRef<HTMLDivElement, AvatarProps>(
     const statusSize = getStatusSize(effectiveSize);
     const borderRadius = getBorderRadius(effectiveShape);
 
-    const baseClasses = unstyled ? UNSTYLED_AVATAR_CLASSES : DEFAULT_AVATAR_CLASSES;
+    // The prop, not the bare query: the class strings carry motion utilities of
+    // their own, and only the prop reaches those.
+    const prefersReducedMotionForClasses = useReducedMotion(reduceMotion);
+
+    const baseClassesRaw = unstyled ? UNSTYLED_AVATAR_CLASSES : DEFAULT_AVATAR_CLASSES;
+
+    const baseClasses = motionSafeClasses(baseClassesRaw, prefersReducedMotionForClasses);
 
     const mergedClasses: Required<AvatarClasses> = useMemo(
       () => ({
-        root: classesProp?.root ?? baseClasses.root,
-        inner: classesProp?.inner ?? baseClasses.inner,
-        image: classesProp?.image ?? baseClasses.image,
-        initials: classesProp?.initials ?? baseClasses.initials,
-        fallback: classesProp?.fallback ?? baseClasses.fallback,
-        status: classesProp?.status ?? baseClasses.status,
+        root: mergeSlot(baseClasses.root, classesProp?.root),
+        loading: composeClasses(baseClasses.loading, classesProp?.loading),
+        control: mergeSlot(baseClasses.control, classesProp?.control),
+        image: mergeSlot(baseClasses.image, classesProp?.image),
+        fallback: mergeSlot(baseClasses.fallback, classesProp?.fallback),
+        status: mergeSlot(baseClasses.status, classesProp?.status),
       }),
       [classesProp, baseClasses],
     );
@@ -141,17 +150,16 @@ export const Avatar = forwardRef<HTMLDivElement, AvatarProps>(
       [autoColor, name, colors],
     );
 
-    const handleImageError = useCallback(() => {
+    const handleImageError = useCallback((event: SyntheticEvent<HTMLImageElement>) => {
       setImageError(true);
-      onError?.();
+      onError?.(event);
     }, [onError]);
 
-    const handleImageLoad = useCallback(() => {
+    const handleImageLoad = useCallback((event: SyntheticEvent<HTMLImageElement>) => {
       setImageLoaded(true);
-      onLoad?.();
+      onLoad?.(event);
     }, [onLoad]);
 
-    // Check if image is already cached on mount
     const imgRef = useCallback((node: HTMLImageElement | null) => {
       if (node && node.complete && node.naturalWidth > 0) {
         setImageLoaded(true);
@@ -161,7 +169,7 @@ export const Avatar = forwardRef<HTMLDivElement, AvatarProps>(
     const statusConfig = useMemo(() => {
       if (!status) return null;
       if (isStatusConfig(status)) return status;
-      return { type: status, position: "bottom-right" as const };
+      return { type: status, position: "bottom-end" as const };
     }, [status]);
 
     const tooltipConfig = useMemo(() => {
@@ -176,6 +184,8 @@ export const Avatar = forwardRef<HTMLDivElement, AvatarProps>(
           size={effectiveSize}
           shape={effectiveShape}
           reduceMotion={reduceMotion}
+          classes={mergedClasses.loading}
+          unstyled={unstyled}
           style={
             groupCtx
               ? { boxShadow: `0 0 0 2px ${groupCtx.ringColor}` }
@@ -186,8 +196,16 @@ export const Avatar = forwardRef<HTMLDivElement, AvatarProps>(
     }
 
     const showImage = src && !imageError;
-    const showFallback = !showImage && fallback && !initials;
-    const showInitials = !showImage && initials;
+    // Initials and fallback stay under the image until it actually paints.
+    // Rendering only the `<img>` while it loaded left a blank tinted disc for
+    // the whole request, where Radix, MUI and shadcn all show the fallback in
+    // that window. The image fades in over the top, so it reads as a crossfade
+    // rather than the flash of initials that Radix's `delayMs` exists to avoid.
+    const imagePending = Boolean(showImage) && !imageLoaded;
+    const showFallback = (!showImage || imagePending) && fallback && !initials;
+    const showInitials = (!showImage || imagePending) && initials;
+
+    const isAction = !!rest.onClick && !asChild;
 
     const containerStyle: React.CSSProperties = {
       width: numericSize,
@@ -215,18 +233,50 @@ export const Avatar = forwardRef<HTMLDivElement, AvatarProps>(
     const avatarElement = (
       <Comp
         ref={ref}
-        className={cn(mergedClasses.root, className) || undefined}
+        className={cn(mergedClasses.root, isAction && AVATAR_ACTION, className) || undefined}
         style={containerStyle}
-        role={!showImage ? "img" : undefined}
-        aria-label={alt || name || rest["aria-label"]}
+        role={isAction ? "button" : !showImage ? "img" : undefined}
+        tabIndex={isAction ? 0 : undefined}
+        aria-label={showImage && !isAction ? undefined : alt || name || rest["aria-label"]}
         data-has-image={showImage || undefined}
         data-shape={effectiveShape}
         {...rest}
+        onKeyDown={
+          isAction
+            ? (event: React.KeyboardEvent<HTMLDivElement>) => {
+                rest.onKeyDown?.(event);
+                if (!event.defaultPrevented && (event.key === "Enter" || event.key === " ")) {
+                  event.preventDefault();
+                  event.currentTarget.click();
+                }
+              }
+            : rest.onKeyDown
+        }
       >
         <div
-          className={mergedClasses.inner || undefined}
+          className={mergedClasses.control || undefined}
           style={{ borderRadius }}
         >
+          {showFallback && (
+            <span
+              className={mergedClasses.fallback || undefined}
+              // Decorative while an image is on its way: the `<img>`'s `alt`
+              // is the accessible name, and a second copy underneath would
+              // read the avatar out twice.
+              aria-hidden={showImage || undefined}
+            >
+              {fallback}
+            </span>
+          )}
+          {showInitials && (
+            <span
+              className={mergedClasses.fallback || undefined}
+              style={textStyle}
+              aria-hidden={showImage || undefined}
+            >
+              {initials}
+            </span>
+          )}
           {showImage && (
             <img
               ref={imgRef}
@@ -252,14 +302,6 @@ export const Avatar = forwardRef<HTMLDivElement, AvatarProps>(
               }
             />
           )}
-          {showFallback && (
-            <span className={mergedClasses.fallback || undefined}>{fallback}</span>
-          )}
-          {showInitials && (
-            <span className={mergedClasses.initials || undefined} style={textStyle}>
-              {initials}
-            </span>
-          )}
         </div>
 
         {statusConfig && (
@@ -273,10 +315,14 @@ export const Avatar = forwardRef<HTMLDivElement, AvatarProps>(
                 statusConfig.color,
               ),
               ...getStatusPosition(
-                statusConfig.position ?? "bottom-right",
+                statusConfig.position ?? "bottom-end",
                 statusSize,
               ),
             }}
+            // `role="img"`, not a bare span: ARIA prohibits `aria-label` on the
+            // implicit `generic` role, so the label was dropped and the status
+            // announced to nobody. axe flags it as `aria-prohibited-attr`.
+            role="img"
             aria-label={`${name || alt || "User"} is ${statusConfig.type}`}
           />
         )}

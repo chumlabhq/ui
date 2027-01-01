@@ -47,7 +47,7 @@ export default function UserList() {
       <Avatar name="Jane Smith" autoColor />
 
       {/* Grouped avatars with overflow */}
-      <AvatarGroup max={3}>
+      <AvatarGroup maxVisible={3}>
         <Avatar name="Alice" autoColor />
         <Avatar name="Bob" autoColor />
         <Avatar name="Charlie" autoColor />
@@ -72,10 +72,10 @@ This renders correctly with no additional props, classes, or setup.
 | `bordered={true}` | Uses auto-generated border color if `autoColor` is on, otherwise defaults to white. Pass a CSS string for explicit color. |
 | `maxInitials` | Only affects initials display. Ignored when `src` loads successfully. |
 | `loading={true}` | Renders shimmer in place of the avatar. Overrides `src`/`name`/`fallback`. |
-| `status` | Can be a string shorthand (`"online"`) or a config object (`{ type: "online", position: "bottom-right" }`). |
-| AvatarGroup `max` | Hides excess children and shows a surplus count. Set `total` separately if you're rendering a subset from an API. |
+| `status` | Can be a string shorthand (`"online"`) or a config object (`{ type: "online", position: "bottom-end" }`). |
+| AvatarGroup `maxVisible` | Hides excess children and shows a surplus count. Set `total` separately if you're rendering a subset from an API. |
 | AvatarGroup `ringColor` | The ring between stacked avatars. Match to your background color for clean overlap (e.g., `ringColor="#111827"` on dark bg). |
-| AvatarGroup `variant` | `"stack"` overlaps, `"grid"` uses CSS grid, `"inline"` uses inline-flex. Only `"stack"` uses `spacing` and `ringColor`. |
+| AvatarGroup `layout` | `"stack"` overlaps, `"grid"` uses CSS grid, `"inline"` uses inline-flex. Only `"stack"` uses `spacing` and `ringColor`. |
 
 ---
 
@@ -96,6 +96,7 @@ If an image fails to load, it falls back to step 2/3 automatically. Note: when b
 
 - `data-has-image` — on Avatar root when image is loaded (boolean)
 - `data-shape="circle|rounded|square"` — on Avatar root
+- `data-chumlab="avatar-dark"` — not on the avatar: on the `<style>` element Avatar adds to `<head>` once, holding its dark-theme rules
 
 **DOM nesting:** Avatar root `<div>` → inner `<div>` → (`<img>` | initials `<span>` | fallback `<span>`) + optional status `<span>`
 
@@ -125,16 +126,163 @@ If an image fails to load, it falls back to step 2/3 automatically. Note: when b
 | `textStyle` | object | — | CSSProperties — Inline styles for the initials text. |
 | `loading` | boolean | `false` | Shows a loading shimmer placeholder. |
 | `reduceMotion` | boolean \| `"auto"` | `"auto"` | Controls motion preferences. 'auto' respects OS setting. |
-| `onLoad` | object | — | () => void — Fires when the avatar image finishes loading. |
-| `onError` | object | — | () => void — Fires when the avatar image fails to load. |
+| `onLoad` | object | — | (event: SyntheticEvent<HTMLImageElement>) => void — Fires when the avatar image finishes loading, with the image's native load event. |
+| `onError` | object | — | (event: SyntheticEvent<HTMLImageElement>) => void — Fires when the avatar image fails to load, with the image's native error event. |
 | `asChild` | boolean | `false` | Merges avatar props onto the child element via Slot. |
 
+## Sub-component Props
+
+Generated from the types by `scripts/build-subcomponent-schemas.mjs`.
+
+### AvatarGroup
+
+| Prop | Type | Description |
+| --- | --- | --- |
+| `children` | `ReactNode` | Avatar elements to group. |
+| `maxVisible` | `number \| undefined` | How many avatars to show before the rest collapse into a surplus count. |
+| `size` | `AvatarSize \| undefined` | Default size for all avatars in the group. |
+| `shape` | `AvatarShape \| undefined` | Default shape for all avatars in the group. |
+| `bordered` | `string \| boolean \| undefined` | Adds border rings to all avatars. |
+| `spacing` | `number \| undefined` | Overlap spacing in pixels (negative for overlap). |
+| `ringColor` | `string \| undefined` | Border ring color for overlapping avatars. |
+| `showTooltip` | `boolean \| undefined` | Shows a tooltip with the avatar's name on hover. |
+| `total` | `number \| undefined` | Total count for surplus calculation (when not all items are rendered). |
+| `layout` | `AvatarGroupLayout \| undefined` | How the avatars are laid out: stacked overlap, grid, or inline. Default: `"stack"`. |
+| `reverseOrder` | `boolean \| undefined` | Reverses the visual stacking order. |
+| `renderSurplus` | `((count: number) => ReactNode) \| undefined` | Custom render function for the surplus count indicator. |
+| `onAvatarClick` | `((info: { index: number; name?: string \| undefined; }, event: MouseEvent<Element, MouseEvent>) => void) \| undefined` | Click handler for individual avatars within the group. |
+| `dir` | `Direction \| undefined` | Text direction. Omitted, the group inherits it from the page; set, it overrides that and sets `dir` on the group. |
+| `classes` | `AvatarGroupClasses \| undefined` | CSS class overrides for group sub-elements. |
+| `asChild` | `boolean \| undefined` | Merges group props onto the child element via Slot. |
+
+### AvatarGroupCount
+
+| Prop | Type | Description |
+| --- | --- | --- |
+| `count` | `number` | Number of additional (hidden) avatars. |
+| `size` | `AvatarSize \| undefined` | Size matching the group's avatar size. |
+| `shape` | `AvatarShape \| undefined` | Shape matching the group's avatar shape. |
+| `max` | `number \| undefined` | Maximum count before showing `max+`. Inside an `AvatarGroup` this defaults to 99 and renders as `+99`, because three digits do not fit an avatar-sized circle; standalone there is no ceiling unless you set one. |
+| `showPlus` | `boolean \| undefined` | Whether to show a `+` prefix. Default: `true`. |
+| `format` | `((count: number) => string) \| undefined` | Custom format function for the count display. |
+| `variant` | `CountVariant \| undefined` | Visual style variant. |
+| `tooltip` | `ReactNode \| AvatarTooltipConfig` | Tooltip shown on hover. |
+| `bordered` | `string \| boolean \| undefined` | Adds a border ring. |
+| `textClassName` | `string \| undefined` | CSS class for the count text. |
+| `textStyle` | `CSSProperties \| undefined` | Inline styles for the count text. |
+| `aria-live` | `"off" \| "polite" \| "assertive" \| undefined` | ARIA live region behavior for screen readers. |
+| `asChild` | `boolean \| undefined` | Merges count props onto the child element via Slot. |
+| `children` | `ReactNode` | Custom content replacing the default count display. |
+
+### AvatarBadge
+
+| Prop | Type | Description |
+| --- | --- | --- |
+| `count` | `number \| undefined` | Notification count displayed in the badge. |
+| `max` | `number \| undefined` | Maximum count before showing `max+`. |
+| `showZero` | `boolean \| undefined` | Shows the badge even when count is zero. Default: `false`. |
+| `dot` | `boolean \| undefined` | Renders a small dot instead of a count. |
+| `position` | `CornerPosition \| undefined` | Corner position for the badge. Default: `"top-end"`. |
+| `offset` | `BadgeOffset \| undefined` | Pixel offset from the default corner position. |
+| `color` | `string \| undefined` | Background color of the badge. |
+| `size` | `BadgeSize \| undefined` | Badge size preset. Default: `"md"`. |
+| `variant` | `BadgeVariant \| undefined` | Visual style variant. Default: `"solid"`. |
+| `tone` | `BadgeTone \| undefined` | Token family the badge draws from. Default: `"accent"` — a count is a notification, not a fault. Use `"error"` for a badge that reports one. |
+| `overlap` | `BadgeOverlap \| undefined` | Shape of the element the badge overlaps. |
+| `pulse` | `boolean \| undefined` | Adds a pulsing animation to the badge. |
+| `invisible` | `boolean \| undefined` | Hides the badge while preserving its DOM presence. |
+| `aria-live` | `"off" \| "polite" \| "assertive" \| undefined` | ARIA live region behavior for screen readers. |
+| `asChild` | `boolean \| undefined` | Merges badge props onto the child element via Slot. |
+
+### AvatarShimmer
+
+| Prop | Type | Description |
+| --- | --- | --- |
+| `classes` | `AvatarShimmerClasses \| undefined` | Class overrides for this component's slots. |
+| `unstyled` | `boolean \| undefined` | Drops the decorative default classes and keeps the structural ones, along with focus, keyboard and ARIA wiring. |
+| `size` | `AvatarSize \| undefined` | Shimmer size matching the avatar size. |
+| `shape` | `AvatarShape \| undefined` | Shimmer shape matching the avatar shape. |
+| `animate` | `boolean \| undefined` | Enables the shimmer animation. Default: `true`. |
+| `reduceMotion` | `boolean \| "auto" \| undefined` | Controls motion preferences. `"auto"` respects the user's OS setting. |
+
+### AvatarGroupShimmer
+
+| Prop | Type | Description |
+| --- | --- | --- |
+| `count` | `number \| undefined` | Number of shimmer placeholders to render. Default: `3`. |
+| `size` | `AvatarSize \| undefined` | Shimmer size matching the group's avatar size. |
+| `shape` | `AvatarShape \| undefined` | Shimmer shape matching the group's avatar shape. |
+| `spacing` | `number \| undefined` | Overlap spacing in pixels. |
+| `ringColor` | `string \| undefined` | Border ring color. |
+| `animate` | `boolean \| undefined` | Enables the shimmer animation. Default: `true`. |
+| `showCount` | `boolean \| undefined` | Shows a shimmer placeholder for the surplus count. |
+| `reduceMotion` | `boolean \| "auto" \| undefined` | Controls motion preferences. `"auto"` respects the user's OS setting. |
+| `asChild` | `boolean \| undefined` | Merges shimmer props onto the child element via Slot. |
+
+---
+
+## Class overrides
+
+### Slot → element
+
+| Slot | Element |
+|------|---------|
+| `root` | The avatar's outer element, which carries size and shape. |
+| `control` | Inner wrapper around the image, initials or fallback. |
+| `image` | The `<img>` element. |
+| `fallback` | The initials text element. |
+| `status` | The status indicator dot. |
+| `loading` | The skeleton's bag — `AvatarShimmer` is a component, and this is what it paints. |
+
+`AvatarGroup` has its own map: `root` (the overlapping row), `item` (each
+avatar's wrapper, where the stack margin lives) and `surplus` (the `+N` disc).
+`AvatarShimmer` has `root`.
+
+**`surplus` sets the fill and the text, not the ring.** The ring around the
+surplus disc is an inline `box-shadow`, cut against the page ground so the disc
+sits in the stack the way the avatars beside it do. An inline style beats any
+class, so `classes={{ surplus: "ring-2 ring-cl-accent" }}` will not change it —
+use `surplus` for background, colour, weight and radius, and take the ring as
+given. This is a v1 limitation, stated rather than worked around.
+
+### CSS custom properties
+
+Set on the avatar's own element by the auto-colour logic, and read by its
+classes. You do not normally write them — they are listed because a consumer
+overriding `classes.root` with a plain background will find these underneath.
+
+| Variable | Controls | Default |
+|----------|----------|---------|
+| `--avatar-bg` | The generated background in the light theme. | derived from the name's hash |
+| `--avatar-text` | The initials colour in the light theme. | derived with the background |
+| `--avatar-border` | The ring colour in the light theme. | derived with the background |
+| `--avatar-dark-bg` | The generated background in the dark theme. | derived from the name's hash |
+| `--avatar-dark-text` | The initials colour in the dark theme. | derived with the background |
+| `--avatar-dark-border` | The ring colour in the dark theme. | derived with the background |
+| `--cl-bg` | Read, not set: the page ground the group's rings are cut against. | the theme's background token |
+
+---
+
+
 ## Styling Guide
+
+> **A plain utility replaces the library's for that property, in every state.**
+> `classes={{ slot: "text-red-500" }}` drops the library's `hover:text-…` and
+> `data-[state=…]:text-…` on that slot as well — otherwise they would sit beside
+> your class and win in their own state, leaving your override in the DOM and
+> inert. Pass your own variant to keep one: `"text-red-500 hover:text-red-400"`.
+> A variant YOU pass is never dropped.
 
 ### How class merging works
 
 1. **Default** (`unstyled=false`, no `classes`): Uses `DEFAULT_AVATAR_CLASSES` — minimal layout styles.
-2. **Partial override** (`unstyled=false`, partial `classes`): Your value **replaces** the default for that slot. Other slots keep defaults.
+2. **Partial override** (`unstyled=false`, partial `classes`) — your classes compose with that slot's defaults; slots you don't name keep theirs.
+
+**A plain utility of yours wins over every default in its group on that slot, states included.**
+`classes={{ control: "bg-green-500" }}` paints green in every state, where a default
+`data-[state=checked]:` background would otherwise keep winning. To restyle one state only,
+pass that state's own variant (`data-[state=checked]:bg-green-500`). Defaults in other groups stay.
+
 3. **Unstyled** (`unstyled=true`): All slots are empty. You provide everything.
 
 ### Slot → visual mapping
@@ -142,11 +290,11 @@ If an image fails to load, it falls back to step 2/3 automatically. Note: when b
 ```
 ┌─ root (outer container, sets size/shape) ──────────────┐
 │                                                         │
-│  ┌─ inner (absolute inset, overflow hidden) ─────────┐ │
+│  ┌─ control (absolute inset, overflow hidden) ─────────┐ │
 │  │                                                    │ │
 │  │  <img class="image" />                            │ │
 │  │  — OR —                                           │ │
-│  │  <span class="initials">JD</span>                │ │
+│  │  <span class="fallback">JD</span>                │ │
 │  │  — OR —                                           │ │
 │  │  <span class="fallback">{icon}</span>            │ │
 │  │                                                    │ │
@@ -178,7 +326,7 @@ Avatar relies on inline styles for most visual properties (size, shape, auto-gen
   name="Jane"
   classes={{
     root: "ring-2 ring-gray-200 dark:ring-gray-700",
-    initials: "text-gray-700 dark:text-gray-200",
+    fallback: "text-gray-700 dark:text-gray-200",
   }}
 />
 ```
@@ -201,7 +349,7 @@ For grouped avatars, match `ringColor` to your background:
   autoColor
   colors={{
     backgrounds: ["#ede9fe", "#dbeafe", "#d1fae5", "#fef9c3"],
-    text: ["#7c3aed", "#2563eb", "#059669", "#ca8a04"],
+    text: ["#7c3aed", "#1d4ed8", "#047857", "#854d0e"],
   }}
 />
 ```
@@ -210,11 +358,11 @@ For grouped avatars, match `ringColor` to your background:
 
 ```tsx
 <AvatarGroup
-  max={4}
+  maxVisible={4}
   spacing={-6}
   ringColor="#1a1d21"
   showTooltip
-  variant="stack"
+  layout="stack"
 >
   <Avatar
     src="/avatars/alice.jpg"
@@ -241,7 +389,7 @@ For grouped avatars, match `ringColor` to your background:
 <Avatar
   src={user.avatarUrl}
   name={user.displayName}
-  onError={() => console.log("Image failed, showing initials")}
+  onError={() => console.log("Image failed, showing fallback")}
 />
 ```
 
@@ -250,7 +398,7 @@ For grouped avatars, match `ringColor` to your background:
 ```tsx
 <div className="relative inline-block">
   <Avatar name="John" src="/john.jpg" />
-  <AvatarBadge count={5} position="top-right" variant="solid" pulse />
+  <AvatarBadge count={5} position="top-end" variant="solid" pulse />
 </div>
 ```
 
@@ -260,7 +408,7 @@ For grouped avatars, match `ringColor` to your background:
 {isLoading ? (
   <AvatarGroupShimmer count={4} showCount />
 ) : (
-  <AvatarGroup max={4}>
+  <AvatarGroup maxVisible={4}>
     {users.map(u => (
       <Avatar key={u.id} name={u.name} src={u.avatar} autoColor />
     ))}
@@ -272,7 +420,7 @@ For grouped avatars, match `ringColor` to your background:
 
 ```tsx
 <div className="flex items-center gap-2">
-  <AvatarGroup max={3}>
+  <AvatarGroup maxVisible={3}>
     {users.slice(0, 3).map(u => <Avatar key={u.id} name={u.name} autoColor />)}
   </AvatarGroup>
   <AvatarGroupCount count={users.length - 3} variant="ghost" />
@@ -283,7 +431,7 @@ For grouped avatars, match `ringColor` to your background:
 
 ```tsx
 <AvatarGroup
-  max={5}
+  maxVisible={5}
   onAvatarClick={(info, event) => {
     console.log(`Clicked ${info.name} at index ${info.index}`);
     navigate(`/users/${info.name}`);
@@ -295,6 +443,17 @@ For grouped avatars, match `ringColor` to your background:
 
 ---
 
+## Keyboard Interactions
+
+Only an avatar with `onClick` is focusable, as `role="button"`; a plain one is an image and takes no keyboard input.
+
+| Key | Behaviour |
+|-----|-----------|
+| `Tab` | Moves focus to a clickable avatar, and to the overflow count in an `AvatarGroup`. |
+| `Enter`, `Space` | Activates it, firing the same `onClick` a pointer would. |
+
+---
+
 ## Accessibility
 
 - **`role="img"`** with `aria-label` set to `name` or `alt` on the root element
@@ -302,7 +461,11 @@ For grouped avatars, match `ringColor` to your background:
 - **Status indicator:** Has `aria-label` describing the status (e.g., "Status: online")
 - **AvatarBadge:** Supports `aria-live` for screen reader announcements when count changes
 - **AvatarGroupCount:** Supports `aria-live` for dynamic surplus count updates
-- **Reduced motion:** `reduceMotion="auto"` respects OS `prefers-reduced-motion`, disables image fade-in and shimmer pulse
+- **Reduced motion:** `reduceMotion` defaults to `"auto"`, which follows the OS
+  `prefers-reduced-motion` setting. `true` always reduces motion. `false` always
+  animates — **including for a user who has asked their OS for less motion**, so
+  pass it only when you know more than the OS setting does. The value governs the
+  decorative classes as well as the animation timings.
 
 ---
 
@@ -316,7 +479,7 @@ For grouped avatars, match `ringColor` to your background:
 | Surplus count wrong | `total` not set when paginating | Set `total={serverTotal}` on AvatarGroup if only rendering a subset |
 | Image flickers on re-render | `src` prop changing identity | Memoize the URL or use a stable string |
 | Badge hidden but space taken | `invisible={true}` preserves layout | Use conditional rendering (`{show && <AvatarBadge />}`) to fully remove |
-| Custom classes not applying | Passed `classes.root` but avatar still looks default | `classes` replaces per-slot, not additive. Include all needed classes. |
+| Custom classes not applying | Your class composes with the slot's defaults; only a utility in the same group replaces a default | Pass the utility that conflicts (a plain one overrides every state too), or use `unstyled` to start from nothing |
 | Group children not inheriting size | Children override group context | Remove explicit `size` from child Avatars to inherit from group |
 
 ---

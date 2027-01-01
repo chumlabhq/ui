@@ -1,11 +1,12 @@
 import { useState, useCallback, useMemo, useEffect, useRef } from "react";
-import type { UseTimePickerProps, UseTimePickerReturn } from "./utils/types";
+import type { UseTimePickerProps, UseTimePickerReturn } from "./utils/types.js";
+import { useMenuNavigation } from "../../utils/menu/useMenuNavigation.js";
 import {
   generateTimeOptions,
   parseTimeInput,
   formatTimeValue,
   clampMinuteStep,
-} from "./utils";
+} from "./utils.js";
 
 function computeInputValue(
   value: string | null | undefined,
@@ -22,7 +23,7 @@ function computeInputValue(
   return { inputValue: "", lastValid: "" };
 }
 
-export function useTimePicker({
+export function useTimePickerState({
   value,
   format,
   minuteStep,
@@ -30,16 +31,18 @@ export function useTimePicker({
   maxTime,
   disabled,
   onValueChange,
-}: UseTimePickerProps): UseTimePickerReturn {
+}: UseTimePickerProps): UseTimePickerReturn & { discardTyped: () => void } {
   const safeStep = clampMinuteStep(minuteStep);
   const [inputValue, setInputValue] = useState(() => computeInputValue(value, format).inputValue);
+  // Owned here rather than by `useMenuNavigation`: the callbacks below reset
+  // it and are declared before the hook runs.
   const [focusedIndex, setFocusedIndex] = useState(-1);
   const isTypingRef = useRef(false);
   const prevFormatRef = useRef(format);
+  const [discards, setDiscards] = useState(0);
 
   const [lastValidValue, setLastValidValue] = useState(() => computeInputValue(value, format).lastValid);
 
-  // Refs for values needed in commitValue to avoid stale closures
   const lastValidRef = useRef(lastValidValue);
   const inputValueRef = useRef(inputValue);
 
@@ -56,7 +59,6 @@ export function useTimePicker({
     [format, safeStep, minTime, maxTime]
   );
 
-  // Sync input display when value or format changes from outside.
   /* eslint-disable react-hooks/set-state-in-effect -- batched state sync on prop change */
   useEffect(() => {
     const formatChanged = prevFormatRef.current !== format;
@@ -74,7 +76,7 @@ export function useTimePicker({
     if (isTypingRef.current) return;
     setInputValue(computed.inputValue);
     setLastValidValue(computed.lastValid);
-  }, [value, format]);
+  }, [value, format, discards]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
   const displayOptions = useMemo(() => {
@@ -158,49 +160,55 @@ export function useTimePicker({
     commitValue();
   }, [commitValue]);
 
+  /**
+   * The shared keyboard model.
+   *
+   * No `isDisabled`: `generateTimeOptions` filters by `minTime`/`maxTime`, so
+   * the list holds only selectable times and there is nothing to skip. The
+   * disabled items a bounded range produces are ClockFace's dial numbers, which
+   * are a different surface.
+   *
+   * `commitOnSpace` is false because the trigger is a text input. ARIA's
+   * editable combobox does not bind Space — it is a character — and the
+   * 12-hour format this component displays contains one.
+   */
+  const {
+    onKeyDown: onMenuKeyDown,
+  } = useMenuNavigation<(typeof displayOptions)[number]>({
+    items: displayOptions,
+    isOpen: true,
+    activeIndex: focusedIndex,
+    onActiveIndexChange: setFocusedIndex,
+    onSelect: handleOptionSelect,
+    commitOnSpace: false,
+  });
+
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent) => {
       if (disabled) return;
 
-      switch (event.key) {
-        case "Enter":
-          event.preventDefault();
-          if (focusedIndex >= 0 && displayOptions[focusedIndex]) {
-            handleOptionSelect(displayOptions[focusedIndex]);
-          } else {
-            commitValue();
-          }
-          break;
-        case "Tab":
-          commitValue();
-          break;
-        case "Escape":
-          event.preventDefault();
-          break;
-        case "ArrowDown":
-          event.preventDefault();
-          setFocusedIndex((prev) =>
-            prev < displayOptions.length - 1 ? prev + 1 : 0
-          );
-          break;
-        case "ArrowUp":
-          event.preventDefault();
-          setFocusedIndex((prev) =>
-            prev > 0 ? prev - 1 : displayOptions.length - 1
-          );
-          break;
-        case "Home":
-          event.preventDefault();
-          setFocusedIndex(0);
-          break;
-        case "End":
-          event.preventDefault();
-          setFocusedIndex(displayOptions.length - 1);
-          break;
+      // Both of these commit whatever has been typed into the input, which is
+      // this component's own behaviour: its trigger is a text field, so there is
+      // a value to parse even when no option is highlighted.
+      if (event.key === "Tab") {
+        commitValue();
+        return;
       }
+      if (event.key === "Enter" && focusedIndex < 0) {
+        event.preventDefault();
+        commitValue();
+        return;
+      }
+
+      onMenuKeyDown(event);
     },
-    [disabled, focusedIndex, displayOptions, handleOptionSelect, commitValue]
+    [disabled, focusedIndex, commitValue, onMenuKeyDown],
   );
+
+  const discardTyped = useCallback(() => {
+    isTypingRef.current = false;
+    setDiscards((n) => n + 1);
+  }, []);
 
   return {
     inputValue,
@@ -214,5 +222,11 @@ export function useTimePicker({
     handleOptionSelect,
     handleKeyDown,
     handleBlur,
+    discardTyped,
   };
+}
+
+export function useTimePicker(props: UseTimePickerProps): UseTimePickerReturn {
+  const { discardTyped: _discardTyped, ...hook } = useTimePickerState(props);
+  return hook;
 }

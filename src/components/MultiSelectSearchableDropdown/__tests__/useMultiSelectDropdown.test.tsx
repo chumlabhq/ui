@@ -1,11 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { renderHook, act } from "@testing-library/react";
-import { useMultiSelectDropdown } from "../utils/useMultiSelectDropdown";
-import type { MultiSelectOption } from "../utils/types";
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
+import { useMultiSelectDropdown } from "../utils/useMultiSelectDropdown.js";
+import type { MultiSelectOption } from "../utils/types.js";
 
 function makeKey(key: string): React.KeyboardEvent {
   return {
@@ -33,14 +29,7 @@ function renderDefault(
   return renderHook(() => useMultiSelectDropdown({ options: OPTIONS, ...overrides }));
 }
 
-// ---------------------------------------------------------------------------
-// Test suite
-// ---------------------------------------------------------------------------
-
 describe("useMultiSelectDropdown", () => {
-  // -------------------------------------------------------------------------
-  // 1. Initial state
-  // -------------------------------------------------------------------------
   describe("initial state", () => {
     it("defaults: isOpen=false, searchQuery='', focusedIndex=-1, selectedValues=[]", () => {
       const { result } = renderDefault();
@@ -75,9 +64,6 @@ describe("useMultiSelectDropdown", () => {
     });
   });
 
-  // -------------------------------------------------------------------------
-  // 2. handleToggle opens/closes, resets searchQuery on close
-  // -------------------------------------------------------------------------
   describe("handleToggle", () => {
     it("opens when closed", () => {
       const { result } = renderDefault();
@@ -97,15 +83,21 @@ describe("useMultiSelectDropdown", () => {
       act(() => result.current.handleToggle());
       act(() => result.current.setSearchQuery("app"));
       act(() => result.current.setFocusedIndex(1));
-      act(() => result.current.handleToggle()); // close
+      act(() => result.current.handleToggle());
       expect(result.current.searchQuery).toBe("");
       expect(result.current.focusedIndex).toBe(-1);
     });
 
-    it("resets focusedIndex on open", () => {
+    it("opens with no active option", () => {
+      // The reset moved into `useMenuNavigation`, which clears the index when
+      // the surface closes rather than when it opens. Driven the way a user
+      // drives it — open, highlight, close, reopen — the result is the same.
       const { result } = renderDefault();
+      act(() => result.current.handleToggle());
       act(() => result.current.setFocusedIndex(2));
-      act(() => result.current.handleToggle()); // open
+      act(() => result.current.handleToggle());
+      act(() => result.current.handleToggle());
+      expect(result.current.isOpen).toBe(true);
       expect(result.current.focusedIndex).toBe(-1);
     });
 
@@ -119,9 +111,6 @@ describe("useMultiSelectDropdown", () => {
     });
   });
 
-  // -------------------------------------------------------------------------
-  // 3. handleToggle with disabled=true: no-op
-  // -------------------------------------------------------------------------
   describe("handleToggle when disabled", () => {
     it("does not open when disabled=true", () => {
       const { result } = renderDefault({ disabled: true });
@@ -130,14 +119,11 @@ describe("useMultiSelectDropdown", () => {
     });
   });
 
-  // -------------------------------------------------------------------------
-  // 4. Sync mode: setSearchQuery filters displayOptions
-  // -------------------------------------------------------------------------
   describe("sync filtering", () => {
     it("filters displayOptions by searchQuery (case-insensitive)", () => {
       const { result } = renderDefault({ showSearch: true });
       act(() => result.current.setSearchQuery("ban"));
-      expect(result.current.displayOptions).toEqual([OPTIONS[1]]); // Banana
+      expect(result.current.displayOptions).toEqual([OPTIONS[1]]);
     });
 
     it("returns all options when searchQuery is empty", () => {
@@ -161,13 +147,10 @@ describe("useMultiSelectDropdown", () => {
     it("partial match on label is case-insensitive", () => {
       const { result } = renderDefault({ showSearch: true });
       act(() => result.current.setSearchQuery("CHER"));
-      expect(result.current.displayOptions).toEqual([OPTIONS[2]]); // Cherry
+      expect(result.current.displayOptions).toEqual([OPTIONS[2]]);
     });
   });
 
-  // -------------------------------------------------------------------------
-  // 5. showSearch=false: displayOptions not filtered by searchQuery
-  // -------------------------------------------------------------------------
   describe("showSearch=false", () => {
     it("displayOptions is not filtered by searchQuery when showSearch=false", () => {
       const { result } = renderDefault({ showSearch: false });
@@ -176,9 +159,6 @@ describe("useMultiSelectDropdown", () => {
     });
   });
 
-  // -------------------------------------------------------------------------
-  // 6. handleOptionToggle: selects, deselects, calls onValueChange
-  // -------------------------------------------------------------------------
   describe("handleOptionToggle", () => {
     it("selects an option and calls onValueChange", () => {
       const onValueChange = vi.fn();
@@ -204,9 +184,6 @@ describe("useMultiSelectDropdown", () => {
     });
   });
 
-  // -------------------------------------------------------------------------
-  // 7. handleOptionToggle: skips disabled options
-  // -------------------------------------------------------------------------
   describe("handleOptionToggle with disabled option", () => {
     it("does not toggle a disabled option", () => {
       const onValueChange = vi.fn();
@@ -219,9 +196,6 @@ describe("useMultiSelectDropdown", () => {
     });
   });
 
-  // -------------------------------------------------------------------------
-  // 8. handleRemoveOption: removes value, calls onValueChange
-  // -------------------------------------------------------------------------
   describe("handleRemoveOption", () => {
     it("removes a selected value and calls onValueChange", () => {
       const onValueChange = vi.fn();
@@ -244,9 +218,6 @@ describe("useMultiSelectDropdown", () => {
     });
   });
 
-  // -------------------------------------------------------------------------
-  // 9. handleClose: sets shouldRestoreFocusRef.current=true
-  // -------------------------------------------------------------------------
   describe("handleClose", () => {
     it("sets shouldRestoreFocusRef.current to true", () => {
       const { result } = renderDefault({ defaultOpen: true });
@@ -270,9 +241,6 @@ describe("useMultiSelectDropdown", () => {
     });
   });
 
-  // -------------------------------------------------------------------------
-  // 10. Controlled values (value prop) + controlled open
-  // -------------------------------------------------------------------------
   describe("controlled mode", () => {
     it("respects controlled value prop", () => {
       const { result } = renderHook(() =>
@@ -308,9 +276,6 @@ describe("useMultiSelectDropdown", () => {
     });
   });
 
-  // -------------------------------------------------------------------------
-  // 11. Keyboard ArrowDown: opens when closed, moves focus, wraps, skips disabled
-  // -------------------------------------------------------------------------
   describe("keyboard: ArrowDown", () => {
     it("opens dropdown and focuses first enabled option when closed", () => {
       const { result } = renderDefault();
@@ -363,9 +328,6 @@ describe("useMultiSelectDropdown", () => {
     });
   });
 
-  // -------------------------------------------------------------------------
-  // 12. Keyboard ArrowUp: moves up, wraps
-  // -------------------------------------------------------------------------
   describe("keyboard: ArrowUp", () => {
     it("moves focus to previous option", () => {
       const { result } = renderDefault({ defaultOpen: true });
@@ -391,11 +353,14 @@ describe("useMultiSelectDropdown", () => {
       expect(result.current.focusedIndex).toBe(0);
     });
 
-    it("does not open/move focus when dropdown is closed", () => {
+    it("opens on the last enabled option when closed", () => {
+      // Changed with the menu primitive, deliberately. ARIA's combobox pattern
+      // opens on ArrowUp and lands on the last option; the branch here was
+      // guarded on `isOpen` with no else, so the key did nothing.
       const { result } = renderDefault();
       act(() => result.current.handleKeyDown(makeKey("ArrowUp")));
-      expect(result.current.isOpen).toBe(false);
-      expect(result.current.focusedIndex).toBe(-1);
+      expect(result.current.isOpen).toBe(true);
+      expect(result.current.focusedIndex).toBe(2);
     });
 
     it("calls preventDefault", () => {
@@ -406,9 +371,6 @@ describe("useMultiSelectDropdown", () => {
     });
   });
 
-  // -------------------------------------------------------------------------
-  // 13. Keyboard Home/End
-  // -------------------------------------------------------------------------
   describe("keyboard: Home", () => {
     it("focuses first enabled option", () => {
       const { result } = renderHook(() =>
@@ -457,9 +419,6 @@ describe("useMultiSelectDropdown", () => {
     });
   });
 
-  // -------------------------------------------------------------------------
-  // 14. Keyboard Enter: opens when closed; selects when open+focused
-  // -------------------------------------------------------------------------
   describe("keyboard: Enter", () => {
     it("opens dropdown when closed", () => {
       const { result } = renderDefault();
@@ -498,30 +457,33 @@ describe("useMultiSelectDropdown", () => {
     });
   });
 
-  // -------------------------------------------------------------------------
-  // 15. Keyboard Space: when showSearch+isOpen, does NOT prevent default/select
-  // -------------------------------------------------------------------------
   describe("keyboard: Space when showSearch=true and open", () => {
-    it("does NOT call preventDefault", () => {
-      const event = makeKey(" ");
-      const { result } = renderDefault({ showSearch: true, defaultOpen: true });
-      act(() => result.current.setFocusedIndex(0));
-      act(() => result.current.handleKeyDown(event));
-      expect(event.preventDefault).not.toHaveBeenCalled();
-    });
-
-    it("does NOT toggle selection", () => {
+    // Changed with the menu primitive, deliberately. Space used to be dropped
+    // whenever a search box existed, wherever focus was — so on the trigger the
+    // browser activated the button instead and closed the menu without
+    // selecting anything. The search box owns Space only while it has focus,
+    // which is how SearchableDropdown has always split the two.
+    it("toggles the focused option when the key arrives at the trigger", () => {
       const onValueChange = vi.fn();
+      const event = makeKey(" ");
       const { result } = renderDefault({ showSearch: true, defaultOpen: true, onValueChange });
       act(() => result.current.setFocusedIndex(0));
-      act(() => result.current.handleKeyDown(makeKey(" ")));
+      act(() => result.current.handleKeyDown(event));
+      expect(event.preventDefault).toHaveBeenCalled();
+      expect(onValueChange).toHaveBeenCalled();
+    });
+
+    it("leaves the key alone when the search input has it", () => {
+      const onValueChange = vi.fn();
+      const input = document.createElement("input");
+      const event = { ...makeKey(" "), target: input } as unknown as React.KeyboardEvent;
+      const { result } = renderDefault({ showSearch: true, defaultOpen: true, onValueChange });
+      act(() => result.current.setFocusedIndex(0));
+      act(() => result.current.handleKeyDown(event));
       expect(onValueChange).not.toHaveBeenCalled();
     });
   });
 
-  // -------------------------------------------------------------------------
-  // 16. Keyboard Space: when !showSearch, selects focused
-  // -------------------------------------------------------------------------
   describe("keyboard: Space when showSearch=false", () => {
     it("opens dropdown when closed", () => {
       const { result } = renderDefault({ showSearch: false });
@@ -546,9 +508,6 @@ describe("useMultiSelectDropdown", () => {
     });
   });
 
-  // -------------------------------------------------------------------------
-  // 17. Keyboard Escape: closes
-  // -------------------------------------------------------------------------
   describe("keyboard: Escape", () => {
     it("closes the dropdown when open", () => {
       const { result } = renderDefault({ defaultOpen: true });
@@ -578,24 +537,21 @@ describe("useMultiSelectDropdown", () => {
     });
   });
 
-  // -------------------------------------------------------------------------
-  // 18. Async mode: isAsync detection and synchronous state
-  // -------------------------------------------------------------------------
   describe("async mode: isAsync detection", () => {
     it("in async mode, empty query shows allInitialOptions", () => {
-      const onSearch = vi.fn().mockResolvedValue([]);
+      const searchOptions = vi.fn().mockResolvedValue([]);
       const initialOpts: MultiSelectOption[] = [{ value: "i1", label: "I1" }];
       const { result } = renderHook(() =>
-        useMultiSelectDropdown({ options: [], onSearch, initialOptions: initialOpts })
+        useMultiSelectDropdown({ options: [], searchOptions, initialOptions: initialOpts })
       );
       expect(result.current.displayOptions).toEqual(initialOpts);
     });
 
     it("in async mode, non-empty searchQuery sets isSearching=true before debounce fires", () => {
-      const onSearch = vi.fn().mockResolvedValue([]);
+      const searchOptions = vi.fn().mockResolvedValue([]);
       const { result } = renderHook(() =>
         // large debounce ensures timeout doesn't fire during synchronous assertions
-        useMultiSelectDropdown({ options: [], onSearch, searchDebounceMs: 60_000 })
+        useMultiSelectDropdown({ options: [], searchOptions, searchDebounce: 60_000 })
       );
       act(() => result.current.setSearchQuery("foo"));
       expect(result.current.isSearching).toBe(true);
@@ -603,9 +559,9 @@ describe("useMultiSelectDropdown", () => {
     });
 
     it("in async mode, clearing searchQuery resets isSearching to false immediately", () => {
-      const onSearch = vi.fn().mockResolvedValue([]);
+      const searchOptions = vi.fn().mockResolvedValue([]);
       const { result } = renderHook(() =>
-        useMultiSelectDropdown({ options: [], onSearch, searchDebounceMs: 60_000 })
+        useMultiSelectDropdown({ options: [], searchOptions, searchDebounce: 60_000 })
       );
       act(() => result.current.setSearchQuery("foo"));
       expect(result.current.isSearching).toBe(true);
@@ -614,9 +570,6 @@ describe("useMultiSelectDropdown", () => {
     });
   });
 
-  // -------------------------------------------------------------------------
-  // 22. selectedOptions computed from allOptions
-  // -------------------------------------------------------------------------
   describe("selectedOptions computation", () => {
     it("returns selectedOptions matching selectedValues from options", () => {
       const { result } = renderDefault({ defaultValue: ["apple", "cherry"] });
@@ -646,18 +599,15 @@ describe("useMultiSelectDropdown", () => {
     });
   });
 
-  // -------------------------------------------------------------------------
-  // 23. initialOptions prop (synchronous aspects)
-  // -------------------------------------------------------------------------
   describe("initialOptions prop (sync)", () => {
     it("makes initialOptions available in displayOptions (async, empty query)", () => {
       const initialOpts: MultiSelectOption[] = [
         { value: "init1", label: "Initial 1" },
         { value: "init2", label: "Initial 2" },
       ];
-      const onSearch = vi.fn().mockResolvedValue([]);
+      const searchOptions = vi.fn().mockResolvedValue([]);
       const { result } = renderHook(() =>
-        useMultiSelectDropdown({ options: [], onSearch, initialOptions: initialOpts })
+        useMultiSelectDropdown({ options: [], searchOptions, initialOptions: initialOpts })
       );
       expect(result.current.displayOptions).toEqual(initialOpts);
     });
@@ -666,11 +616,11 @@ describe("useMultiSelectDropdown", () => {
       const initialOpts: MultiSelectOption[] = [
         { value: "init1", label: "Initial 1" },
       ];
-      const onSearch = vi.fn().mockResolvedValue([]);
+      const searchOptions = vi.fn().mockResolvedValue([]);
       const { result } = renderHook(() =>
         useMultiSelectDropdown({
           options: [],
-          onSearch,
+          searchOptions,
           initialOptions: initialOpts,
           defaultValue: ["init1"],
         })
@@ -684,14 +634,11 @@ describe("useMultiSelectDropdown", () => {
       const { result } = renderHook(() =>
         useMultiSelectDropdown({ options: OPTIONS, initialOptions: initialOpts })
       );
-      // no onSearch → isAsync=false → displayOptions = filteredSyncOptions = options
+      // no searchOptions → isAsync=false → displayOptions = filteredSyncOptions = options
       expect(result.current.displayOptions).toEqual(OPTIONS);
     });
   });
 
-  // -------------------------------------------------------------------------
-  // Extra: disabled prop makes handleKeyDown a no-op
-  // -------------------------------------------------------------------------
   describe("handleKeyDown when disabled", () => {
     it("Enter does nothing when disabled=true", () => {
       const onValueChange = vi.fn();
@@ -725,7 +672,6 @@ describe("useMultiSelectDropdown", () => {
       const { result } = renderDefault({ disabled: true, defaultOpen: true });
       act(() => result.current.setFocusedIndex(2));
       act(() => result.current.handleKeyDown(makeKey("Home")));
-      // focusedIndex unchanged (disabled)
       expect(result.current.focusedIndex).toBe(2);
     });
   });

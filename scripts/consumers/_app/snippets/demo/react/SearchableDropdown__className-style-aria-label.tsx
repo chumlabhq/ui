@@ -1,0 +1,83 @@
+import { useState } from "react";
+import { SearchableDropdown, SearchableDropdownOption } from "@chumlab/ui/searchable-dropdown";
+
+const fruitOptions: SearchableDropdownOption[] = [
+  { value: "apple", label: "Apple" },
+  { value: "banana", label: "Banana" },
+  { value: "cherry", label: "Cherry" },
+  { value: "date", label: "Date" },
+  { value: "elderberry", label: "Elderberry" },
+  { value: "fig", label: "Fig" },
+  { value: "grape", label: "Grape" },
+  { value: "honeydew", label: "Honeydew" },
+  { value: "kiwi", label: "Kiwi" },
+  { value: "lemon", label: "Lemon" },
+];
+
+export default function SearchableDropdownExample() {
+  const [classNameStyleValue, setClassNameStyleValue] = useState<string | null>(
+    null,
+  );
+  return (
+    <div className="w-full space-y-6">
+      <div>
+        <div className="w-full sm:max-w-64">
+          <SearchableDropdown
+            aria-label="Fruit"
+            options={fruitOptions}
+            placeholder="Search fruits..."
+            className="opacity-90"
+            classes={
+              {
+                trigger: "flex items-center justify-between gap-2 w-full px-3 py-2 text-start rounded-cl-md transition-colors border border-cl-border-input bg-cl-bg-panel text-cl-text hover:border-cl-border-input-hover focus:outline-none focus:ring-2 focus:ring-cl-accent focus:border-transparent",
+                content: "rounded-cl-md shadow-lg overflow-hidden bg-cl-bg-panel border border-cl-border",
+                searchInput: "flex items-center gap-2 px-3 py-2 border-b border-cl-border bg-cl-bg-recessed",
+                searchIcon: "w-4 h-4 shrink-0 text-cl-text-tertiary",
+                label: "block text-sm font-medium mb-1 text-cl-text-secondary"
+              }
+            }
+          />
+        </div>
+      </div>
+      <div>
+        <div className="w-full sm:max-w-64">
+          <SearchableDropdown
+            aria-label="Fruit"
+            options={fruitOptions}
+            value={classNameStyleValue}
+            onValueChange={(v) => setClassNameStyleValue(v)}
+            placeholder="Search fruits..."
+            style={{ maxWidth: "300px", margin: "0 auto" }}
+            classes={
+              {
+                trigger: "flex items-center justify-between gap-2 w-full px-3 py-2 text-start rounded-cl-md transition-colors border border-cl-border-input bg-cl-bg-panel text-cl-text hover:border-cl-border-input-hover focus:outline-none focus:ring-2 focus:ring-cl-accent focus:border-transparent",
+                content: "rounded-cl-md shadow-lg overflow-hidden bg-cl-bg-panel border border-cl-border",
+                searchInput: "flex items-center gap-2 px-3 py-2 border-b border-cl-border bg-cl-bg-recessed",
+                searchIcon: "w-4 h-4 shrink-0 text-cl-text-tertiary",
+                label: "block text-sm font-medium mb-1 text-cl-text-secondary"
+              }
+            }
+          />
+        </div>
+      </div>
+      <div>
+        <div className="w-full sm:max-w-64">
+          <SearchableDropdown
+            options={fruitOptions}
+            placeholder="Search fruits..."
+            aria-label="Fruit search"
+            classes={
+              {
+                trigger: "flex items-center justify-between gap-2 w-full px-3 py-2 text-start rounded-cl-md transition-colors border border-cl-border-input bg-cl-bg-panel text-cl-text hover:border-cl-border-input-hover focus:outline-none focus:ring-2 focus:ring-cl-accent focus:border-transparent",
+                content: "rounded-cl-md shadow-lg overflow-hidden bg-cl-bg-panel border border-cl-border",
+                searchInput: "flex items-center gap-2 px-3 py-2 border-b border-cl-border bg-cl-bg-recessed",
+                searchIcon: "w-4 h-4 shrink-0 text-cl-text-tertiary",
+                label: "block text-sm font-medium mb-1 text-cl-text-secondary"
+              }
+            }
+          />
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./_test";
 
 function getSectionByHeading(
   page: import("@playwright/test").Page,
@@ -46,7 +46,6 @@ async function clickOption(
   }
 }
 
-// Dispatch a mousedown on document to trigger click-outside close logic
 async function closeDropdownViaClickOutside(
   page: import("@playwright/test").Page,
 ) {
@@ -57,7 +56,7 @@ async function closeDropdownViaClickOutside(
 
 test.describe("MultiSelectDropdown Component - Cross-Browser Tests", () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto("/demo/multi-select-dropdown");
+    await page.goto("/multi-select-dropdown");
     await page.waitForLoadState("domcontentloaded");
     const trigger = page.getByRole("combobox").first();
     await trigger.waitFor({ state: "visible" });
@@ -210,7 +209,6 @@ test.describe("MultiSelectDropdown Component - Cross-Browser Tests", () => {
       await page.keyboard.press("Space");
 
       await expect(trigger).toContainText("Banana");
-      // Dropdown stays open for multi-select
       await expect(page.getByRole("listbox").first()).toBeVisible();
     });
 
@@ -295,12 +293,17 @@ test.describe("MultiSelectDropdown Component - Cross-Browser Tests", () => {
   });
 
   test.describe("Accessibility", () => {
-    test("should have correct ARIA attributes on trigger", async ({ page }) => {
+    test("should have correct ARIA attributes on trigger", async ({ page, isMobile }) => {
       const trigger = page.getByRole("combobox").first();
 
       await expect(trigger).toHaveAttribute("aria-haspopup", "listbox");
       await expect(trigger).toHaveAttribute("aria-expanded", "false");
-      await expect(trigger).toHaveAttribute("aria-controls");
+      // Closed, there is no listbox for aria-controls to name (L14).
+      await expect(trigger).not.toHaveAttribute("aria-controls");
+      await ensureVisibleAndClick(trigger, isMobile);
+      const controls = await trigger.getAttribute("aria-controls");
+      expect(controls).toBeTruthy();
+      await expect(page.locator(`[id="${controls}"]`)).toHaveAttribute("role", "listbox");
     });
 
     test("should update aria-expanded when opened", async ({
@@ -401,24 +404,12 @@ test.describe("MultiSelectDropdown Component - Cross-Browser Tests", () => {
       await page.keyboard.press("Escape");
       await expect(trigger).toHaveAttribute("aria-expanded", "false");
 
-      const dialogPromise = page.waitForEvent("dialog");
-      // page.evaluate() must NOT be awaited when the form's onSubmit calls alert():
-      // alert() suspends the page's JS thread, which would prevent the evaluate from
-      // ever resolving. Fire-and-forget lets Playwright handle the dialog event separately.
-      page.evaluate(() => {
-        const sections = Array.from(document.querySelectorAll("section"));
-        const sec = sections.find((s) => {
-          const h2 = s.querySelector("h2");
-          return h2?.textContent?.trim() === "Native Form Participation";
-        });
-        const form = sec?.querySelector("form");
-        if (form) (form as HTMLFormElement).requestSubmit();
-      });
-      const dialog = await dialogPromise;
+      await section.locator("form").evaluate((form) => (form as HTMLFormElement).requestSubmit());
 
-      expect(dialog.message()).toContain("fruits");
-      expect(dialog.message()).toContain("apple");
-      await dialog.dismiss();
+      // The demo renders the submitted FormData entries rather than alerting them.
+      const readout = section.locator("[data-demo-action]");
+      await expect(readout).toContainText('"fruits"');
+      await expect(readout).toContainText('"apple"');
     });
   });
 });

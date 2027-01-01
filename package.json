@@ -1,6 +1,6 @@
 {
   "name": "@chumlab/ui",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "type": "module",
   "description": "A production-grade React 19 component library built with TypeScript and Tailwind CSS v4.",
   "keywords": [
@@ -21,7 +21,7 @@
   "llms": "./llms-full.txt",
   "repository": {
     "type": "git",
-    "url": "https://github.com/chumlabhq/ui"
+    "url": "git+https://github.com/chumlabhq/ui.git"
   },
   "bugs": {
     "url": "https://github.com/chumlabhq/ui/issues"
@@ -32,164 +32,326 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "require": "./dist/index.cjs"
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
     },
+    "./styles.css": "./dist/styles.css",
+    "./tokens.css": "./dist/tokens.css",
     "./accordion": {
-      "types": "./dist/components/Accordion/index.d.ts",
-      "import": "./dist/components/Accordion/index.js",
-      "require": "./dist/components/Accordion/index.cjs"
+      "import": {
+        "types": "./dist/components/Accordion/index.d.ts",
+        "default": "./dist/components/Accordion/index.js"
+      },
+      "require": {
+        "types": "./dist/components/Accordion/index.d.cts",
+        "default": "./dist/components/Accordion/index.cjs"
+      }
     },
     "./avatar": {
-      "types": "./dist/components/Avatar/index.d.ts",
-      "import": "./dist/components/Avatar/index.js",
-      "require": "./dist/components/Avatar/index.cjs"
+      "import": {
+        "types": "./dist/components/Avatar/index.d.ts",
+        "default": "./dist/components/Avatar/index.js"
+      },
+      "require": {
+        "types": "./dist/components/Avatar/index.d.cts",
+        "default": "./dist/components/Avatar/index.cjs"
+      }
     },
     "./breadcrumb": {
-      "types": "./dist/components/Breadcrumb/index.d.ts",
-      "import": "./dist/components/Breadcrumb/index.js",
-      "require": "./dist/components/Breadcrumb/index.cjs"
+      "import": {
+        "types": "./dist/components/Breadcrumb/index.d.ts",
+        "default": "./dist/components/Breadcrumb/index.js"
+      },
+      "require": {
+        "types": "./dist/components/Breadcrumb/index.d.cts",
+        "default": "./dist/components/Breadcrumb/index.cjs"
+      }
     },
     "./button": {
-      "types": "./dist/components/Button/index.d.ts",
-      "import": "./dist/components/Button/index.js",
-      "require": "./dist/components/Button/index.cjs"
+      "import": {
+        "types": "./dist/components/Button/index.d.ts",
+        "default": "./dist/components/Button/index.js"
+      },
+      "require": {
+        "types": "./dist/components/Button/index.d.cts",
+        "default": "./dist/components/Button/index.cjs"
+      }
     },
     "./cascading-dropdown": {
-      "types": "./dist/components/CascadingDropdown/index.d.ts",
-      "import": "./dist/components/CascadingDropdown/index.js",
-      "require": "./dist/components/CascadingDropdown/index.cjs"
+      "import": {
+        "types": "./dist/components/CascadingDropdown/index.d.ts",
+        "default": "./dist/components/CascadingDropdown/index.js"
+      },
+      "require": {
+        "types": "./dist/components/CascadingDropdown/index.d.cts",
+        "default": "./dist/components/CascadingDropdown/index.cjs"
+      }
     },
     "./checkbox": {
-      "types": "./dist/components/Checkbox/index.d.ts",
-      "import": "./dist/components/Checkbox/index.js",
-      "require": "./dist/components/Checkbox/index.cjs"
+      "import": {
+        "types": "./dist/components/Checkbox/index.d.ts",
+        "default": "./dist/components/Checkbox/index.js"
+      },
+      "require": {
+        "types": "./dist/components/Checkbox/index.d.cts",
+        "default": "./dist/components/Checkbox/index.cjs"
+      }
     },
     "./country-flag": {
-      "types": "./dist/components/CountryFlag/index.d.ts",
-      "import": "./dist/components/CountryFlag/index.js",
-      "require": "./dist/components/CountryFlag/index.cjs"
+      "import": {
+        "types": "./dist/components/CountryFlag/index.d.ts",
+        "default": "./dist/components/CountryFlag/index.js"
+      },
+      "require": {
+        "types": "./dist/components/CountryFlag/index.d.cts",
+        "default": "./dist/components/CountryFlag/index.cjs"
+      }
     },
     "./date-picker": {
-      "types": "./dist/components/DatePicker/index.d.ts",
-      "import": "./dist/components/DatePicker/index.js",
-      "require": "./dist/components/DatePicker/index.cjs"
+      "import": {
+        "types": "./dist/components/DatePicker/index.d.ts",
+        "default": "./dist/components/DatePicker/index.js"
+      },
+      "require": {
+        "types": "./dist/components/DatePicker/index.d.cts",
+        "default": "./dist/components/DatePicker/index.cjs"
+      }
     },
     "./drawer": {
-      "types": "./dist/components/Drawer/index.d.ts",
-      "import": "./dist/components/Drawer/index.js",
-      "require": "./dist/components/Drawer/index.cjs"
+      "import": {
+        "types": "./dist/components/Drawer/index.d.ts",
+        "default": "./dist/components/Drawer/index.js"
+      },
+      "require": {
+        "types": "./dist/components/Drawer/index.d.cts",
+        "default": "./dist/components/Drawer/index.cjs"
+      }
     },
     "./dropdown": {
-      "types": "./dist/components/Dropdown/index.d.ts",
-      "import": "./dist/components/Dropdown/index.js",
-      "require": "./dist/components/Dropdown/index.cjs"
+      "import": {
+        "types": "./dist/components/Dropdown/index.d.ts",
+        "default": "./dist/components/Dropdown/index.js"
+      },
+      "require": {
+        "types": "./dist/components/Dropdown/index.d.cts",
+        "default": "./dist/components/Dropdown/index.cjs"
+      }
     },
     "./input": {
-      "types": "./dist/components/Input/index.d.ts",
-      "import": "./dist/components/Input/index.js",
-      "require": "./dist/components/Input/index.cjs"
+      "import": {
+        "types": "./dist/components/Input/index.d.ts",
+        "default": "./dist/components/Input/index.js"
+      },
+      "require": {
+        "types": "./dist/components/Input/index.d.cts",
+        "default": "./dist/components/Input/index.cjs"
+      }
     },
     "./international-phone-input": {
-      "types": "./dist/components/InternationalPhoneInput/index.d.ts",
-      "import": "./dist/components/InternationalPhoneInput/index.js",
-      "require": "./dist/components/InternationalPhoneInput/index.cjs"
+      "import": {
+        "types": "./dist/components/InternationalPhoneInput/index.d.ts",
+        "default": "./dist/components/InternationalPhoneInput/index.js"
+      },
+      "require": {
+        "types": "./dist/components/InternationalPhoneInput/index.d.cts",
+        "default": "./dist/components/InternationalPhoneInput/index.cjs"
+      }
     },
     "./phone-validators": {
-      "types": "./dist/components/InternationalPhoneInput/validators/index.d.ts",
-      "import": "./dist/components/InternationalPhoneInput/validators/index.js",
-      "require": "./dist/components/InternationalPhoneInput/validators/index.cjs"
+      "import": {
+        "types": "./dist/components/InternationalPhoneInput/validators/index.d.ts",
+        "default": "./dist/components/InternationalPhoneInput/validators/index.js"
+      },
+      "require": {
+        "types": "./dist/components/InternationalPhoneInput/validators/index.d.cts",
+        "default": "./dist/components/InternationalPhoneInput/validators/index.cjs"
+      }
     },
     "./loader": {
-      "types": "./dist/components/Loader/index.d.ts",
-      "import": "./dist/components/Loader/index.js",
-      "require": "./dist/components/Loader/index.cjs"
+      "import": {
+        "types": "./dist/components/Loader/index.d.ts",
+        "default": "./dist/components/Loader/index.js"
+      },
+      "require": {
+        "types": "./dist/components/Loader/index.d.cts",
+        "default": "./dist/components/Loader/index.cjs"
+      }
     },
     "./modal": {
-      "types": "./dist/components/Modal/index.d.ts",
-      "import": "./dist/components/Modal/index.js",
-      "require": "./dist/components/Modal/index.cjs"
+      "import": {
+        "types": "./dist/components/Modal/index.d.ts",
+        "default": "./dist/components/Modal/index.js"
+      },
+      "require": {
+        "types": "./dist/components/Modal/index.d.cts",
+        "default": "./dist/components/Modal/index.cjs"
+      }
     },
     "./multi-select-dropdown": {
-      "types": "./dist/components/MultiSelectDropdown/index.d.ts",
-      "import": "./dist/components/MultiSelectDropdown/index.js",
-      "require": "./dist/components/MultiSelectDropdown/index.cjs"
+      "import": {
+        "types": "./dist/components/MultiSelectDropdown/index.d.ts",
+        "default": "./dist/components/MultiSelectDropdown/index.js"
+      },
+      "require": {
+        "types": "./dist/components/MultiSelectDropdown/index.d.cts",
+        "default": "./dist/components/MultiSelectDropdown/index.cjs"
+      }
     },
     "./multi-select-searchable-dropdown": {
-      "types": "./dist/components/MultiSelectSearchableDropdown/index.d.ts",
-      "import": "./dist/components/MultiSelectSearchableDropdown/index.js",
-      "require": "./dist/components/MultiSelectSearchableDropdown/index.cjs"
+      "import": {
+        "types": "./dist/components/MultiSelectSearchableDropdown/index.d.ts",
+        "default": "./dist/components/MultiSelectSearchableDropdown/index.js"
+      },
+      "require": {
+        "types": "./dist/components/MultiSelectSearchableDropdown/index.d.cts",
+        "default": "./dist/components/MultiSelectSearchableDropdown/index.cjs"
+      }
     },
     "./otp-input": {
-      "types": "./dist/components/OtpInput/index.d.ts",
-      "import": "./dist/components/OtpInput/index.js",
-      "require": "./dist/components/OtpInput/index.cjs"
+      "import": {
+        "types": "./dist/components/OtpInput/index.d.ts",
+        "default": "./dist/components/OtpInput/index.js"
+      },
+      "require": {
+        "types": "./dist/components/OtpInput/index.d.cts",
+        "default": "./dist/components/OtpInput/index.cjs"
+      }
     },
     "./pagination": {
-      "types": "./dist/components/Pagination/index.d.ts",
-      "import": "./dist/components/Pagination/index.js",
-      "require": "./dist/components/Pagination/index.cjs"
+      "import": {
+        "types": "./dist/components/Pagination/index.d.ts",
+        "default": "./dist/components/Pagination/index.js"
+      },
+      "require": {
+        "types": "./dist/components/Pagination/index.d.cts",
+        "default": "./dist/components/Pagination/index.cjs"
+      }
     },
     "./radio-button": {
-      "types": "./dist/components/RadioButton/index.d.ts",
-      "import": "./dist/components/RadioButton/index.js",
-      "require": "./dist/components/RadioButton/index.cjs"
+      "import": {
+        "types": "./dist/components/RadioButton/index.d.ts",
+        "default": "./dist/components/RadioButton/index.js"
+      },
+      "require": {
+        "types": "./dist/components/RadioButton/index.d.cts",
+        "default": "./dist/components/RadioButton/index.cjs"
+      }
     },
     "./resizable-panel": {
-      "types": "./dist/components/ResizablePanel/index.d.ts",
-      "import": "./dist/components/ResizablePanel/index.js",
-      "require": "./dist/components/ResizablePanel/index.cjs"
+      "import": {
+        "types": "./dist/components/ResizablePanel/index.d.ts",
+        "default": "./dist/components/ResizablePanel/index.js"
+      },
+      "require": {
+        "types": "./dist/components/ResizablePanel/index.d.cts",
+        "default": "./dist/components/ResizablePanel/index.cjs"
+      }
     },
     "./searchable-dropdown": {
-      "types": "./dist/components/SearchableDropdown/index.d.ts",
-      "import": "./dist/components/SearchableDropdown/index.js",
-      "require": "./dist/components/SearchableDropdown/index.cjs"
+      "import": {
+        "types": "./dist/components/SearchableDropdown/index.d.ts",
+        "default": "./dist/components/SearchableDropdown/index.js"
+      },
+      "require": {
+        "types": "./dist/components/SearchableDropdown/index.d.cts",
+        "default": "./dist/components/SearchableDropdown/index.cjs"
+      }
     },
     "./slider": {
-      "types": "./dist/components/Slider/index.d.ts",
-      "import": "./dist/components/Slider/index.js",
-      "require": "./dist/components/Slider/index.cjs"
+      "import": {
+        "types": "./dist/components/Slider/index.d.ts",
+        "default": "./dist/components/Slider/index.js"
+      },
+      "require": {
+        "types": "./dist/components/Slider/index.d.cts",
+        "default": "./dist/components/Slider/index.cjs"
+      }
     },
     "./stepper": {
-      "types": "./dist/components/Stepper/index.d.ts",
-      "import": "./dist/components/Stepper/index.js",
-      "require": "./dist/components/Stepper/index.cjs"
+      "import": {
+        "types": "./dist/components/Stepper/index.d.ts",
+        "default": "./dist/components/Stepper/index.js"
+      },
+      "require": {
+        "types": "./dist/components/Stepper/index.d.cts",
+        "default": "./dist/components/Stepper/index.cjs"
+      }
     },
     "./switch": {
-      "types": "./dist/components/Switch/index.d.ts",
-      "import": "./dist/components/Switch/index.js",
-      "require": "./dist/components/Switch/index.cjs"
+      "import": {
+        "types": "./dist/components/Switch/index.d.ts",
+        "default": "./dist/components/Switch/index.js"
+      },
+      "require": {
+        "types": "./dist/components/Switch/index.d.cts",
+        "default": "./dist/components/Switch/index.cjs"
+      }
     },
     "./table": {
-      "types": "./dist/components/Table/index.d.ts",
-      "import": "./dist/components/Table/index.js",
-      "require": "./dist/components/Table/index.cjs"
+      "import": {
+        "types": "./dist/components/Table/index.d.ts",
+        "default": "./dist/components/Table/index.js"
+      },
+      "require": {
+        "types": "./dist/components/Table/index.d.cts",
+        "default": "./dist/components/Table/index.cjs"
+      }
     },
     "./tab-panel": {
-      "types": "./dist/components/TabPanel/index.d.ts",
-      "import": "./dist/components/TabPanel/index.js",
-      "require": "./dist/components/TabPanel/index.cjs"
+      "import": {
+        "types": "./dist/components/TabPanel/index.d.ts",
+        "default": "./dist/components/TabPanel/index.js"
+      },
+      "require": {
+        "types": "./dist/components/TabPanel/index.d.cts",
+        "default": "./dist/components/TabPanel/index.cjs"
+      }
     },
     "./textarea": {
-      "types": "./dist/components/TextArea/index.d.ts",
-      "import": "./dist/components/TextArea/index.js",
-      "require": "./dist/components/TextArea/index.cjs"
+      "import": {
+        "types": "./dist/components/TextArea/index.d.ts",
+        "default": "./dist/components/TextArea/index.js"
+      },
+      "require": {
+        "types": "./dist/components/TextArea/index.d.cts",
+        "default": "./dist/components/TextArea/index.cjs"
+      }
     },
     "./time-picker": {
-      "types": "./dist/components/TimePicker/index.d.ts",
-      "import": "./dist/components/TimePicker/index.js",
-      "require": "./dist/components/TimePicker/index.cjs"
+      "import": {
+        "types": "./dist/components/TimePicker/index.d.ts",
+        "default": "./dist/components/TimePicker/index.js"
+      },
+      "require": {
+        "types": "./dist/components/TimePicker/index.d.cts",
+        "default": "./dist/components/TimePicker/index.cjs"
+      }
     },
     "./toast": {
-      "types": "./dist/components/Toast/index.d.ts",
-      "import": "./dist/components/Toast/index.js",
-      "require": "./dist/components/Toast/index.cjs"
+      "import": {
+        "types": "./dist/components/Toast/index.d.ts",
+        "default": "./dist/components/Toast/index.js"
+      },
+      "require": {
+        "types": "./dist/components/Toast/index.d.cts",
+        "default": "./dist/components/Toast/index.cjs"
+      }
     },
     "./tooltip": {
-      "types": "./dist/components/Tooltip/index.d.ts",
-      "import": "./dist/components/Tooltip/index.js",
-      "require": "./dist/components/Tooltip/index.cjs"
+      "import": {
+        "types": "./dist/components/Tooltip/index.d.ts",
+        "default": "./dist/components/Tooltip/index.js"
+      },
+      "require": {
+        "types": "./dist/components/Tooltip/index.d.cts",
+        "default": "./dist/components/Tooltip/index.cjs"
+      }
     }
   },
   "typesVersions": {
@@ -293,24 +455,44 @@
     "dist",
     "llms.txt",
     "llms-full.txt",
+    "ACCESSIBILITY.md",
+    "CHANGELOG.md",
+    "VERSIONING.md",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "NOTICE"
   ],
   "sideEffects": [
     "*.css"
   ],
   "scripts": {
     "dev": "vite",
-    "prebuild": "npm run build:lib && npm run build:preview",
+    "prebuild": "npm run build:lib",
     "build": "tsc -b && vite build",
-    "lint": "eslint .",
+    "postbuild": "node scripts/assert-fixture-bundle.mjs --site",
+    "lint": "eslint . --max-warnings 0",
+    "typecheck": "node scripts/assert-typecheck.mjs",
+    "verify:dist-records": "node scripts/assert-dist-records.mjs",
+    "verify:bundle-size": "node scripts/assert-bundle-size.mjs",
+    "verify:e2e-waits": "node scripts/assert-e2e-waits.mjs",
+    "verify:e2e-waits:self-check": "node scripts/assert-e2e-waits.mjs --self-check",
+    "verify:e2e-absence": "node scripts/assert-e2e-absence.mjs",
+    "verify:e2e-absence:self-check": "node scripts/assert-e2e-absence.mjs --self-check",
+    "verify:css-names": "node scripts/assert-css-names.mjs",
+    "verify:css-names:self-check": "node scripts/assert-css-names.mjs --self-check",
+    "verify:packaging": "node scripts/assert-packaging.mjs",
+    "verify:packaging:self-check": "node scripts/assert-packaging.mjs --self-check",
+    "verify:dev-warnings": "node scripts/assert-dev-warnings.mjs",
+    "verify:dev-warnings:self-check": "node scripts/assert-dev-warnings.mjs --self-check",
     "preview": "vite preview",
     "test": "vitest",
-    "test:run": "vitest run",
+    "test:run": "node scripts/run-vitest.mjs",
+    "test:contracts": "vitest run --project=contracts",
+    "test:unit": "vitest run --project=unit",
     "test:ui": "vitest --ui",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest --watch",
-    "test:e2e": "PLAYWRIGHT_BROWSERS_PATH=0 playwright test",
+    "test:e2e": "PLAYWRIGHT_BROWSERS_PATH=0 playwright test --project=chromium",
     "test:e2e:ui": "PLAYWRIGHT_BROWSERS_PATH=0 playwright test --ui",
     "test:e2e:headed": "PLAYWRIGHT_BROWSERS_PATH=0 playwright test --headed",
     "test:e2e:debug": "PLAYWRIGHT_BROWSERS_PATH=0 playwright test --debug",
@@ -318,14 +500,43 @@
     "test:e2e:firefox": "PLAYWRIGHT_BROWSERS_PATH=0 playwright test --project=firefox",
     "test:e2e:webkit": "PLAYWRIGHT_BROWSERS_PATH=0 playwright test --project=webkit",
     "test:e2e:mobile": "PLAYWRIGHT_BROWSERS_PATH=0 playwright test --project='Mobile Chrome' --project='Mobile Safari'",
-    "test:all": "npm run test:run && npm run test:e2e",
+    "test:all": "npm run typecheck && node scripts/run-tests-parallel.mjs",
+    "gates": "node scripts/run-all-gates.mjs",
+    "gates:fast": "node scripts/run-all-gates.mjs --fast",
+    "gates:record": "node scripts/run-all-gates.mjs --record",
     "clean": "rm -rf dist",
-    "build:lib": "npm run clean && vite build --mode lib && tsc --project tsconfig.lib.json",
-    "postbuild:lib": "node scripts/assert-phone-bundle.mjs && node scripts/assert-flag-bundle.mjs",
+    "build:lib": "npm run clean && npm run build:tokens && vite build --mode lib && tsc --project tsconfig.lib.json && node scripts/build-cjs-declarations.mjs && npm run build:styles",
+    "postbuild:lib": "node scripts/assert-phone-bundle.mjs && node scripts/assert-flag-bundle.mjs && node scripts/assert-styles-bundle.mjs && node scripts/assert-fixture-bundle.mjs && node scripts/assert-packaging.mjs && node scripts/assert-dev-warnings.mjs && node scripts/assert-dist-records.mjs --invalidate",
     "build:preview": "node scripts/build-preview-vendor.mjs",
     "build:llms": "node ai/build-llms-full.mjs",
+    "verify:playground-removed": "node scripts/assert-playground-removed.mjs",
+    "verify:playground-removed:self-check": "node scripts/assert-playground-removed.mjs --self-check",
     "build:flags": "node scripts/generate-flags.mjs",
-    "prepublishOnly": "npm run build:lib"
+    "prepublishOnly": "npm run build:lib",
+    "prepack": "npm run build:lib && npm run build:llms",
+    "build:tokens": "node scripts/build-tokens.mjs",
+    "build:styles": "node scripts/build-styles.mjs",
+    "test:e2e:all": "node scripts/run-e2e-matrix.mjs",
+    "test:e2e:visual": "PLAYWRIGHT_BROWSERS_PATH=0 playwright test --project=visual",
+    "test:e2e:visual:update": "PLAYWRIGHT_BROWSERS_PATH=0 playwright test --project=visual --update-snapshots",
+    "test:e2e:a11y": "PLAYWRIGHT_BROWSERS_PATH=0 playwright test --project=a11y-full",
+    "test:e2e:matrix": "node scripts/run-e2e-matrix.mjs --report",
+    "verify:consumers": "node scripts/verify-consumer-matrix.mjs",
+    "verify:consumers:self-check": "node scripts/verify-consumer-matrix.mjs --self-check",
+    "verify:ssr-record": "node scripts/assert-ssr-record.mjs",
+    "verify:ssr-record:self-check": "node scripts/assert-ssr-record.mjs --self-check",
+    "test:e2e:all:self-check": "node scripts/run-e2e-matrix.mjs --self-check",
+    "test:run:self-check": "node scripts/run-vitest.mjs --self-check",
+    "build:demo-snippets": "node scripts/build-demo-snippets.mjs",
+    "verify:demo-snippets": "node scripts/build-demo-snippets.mjs --check",
+    "verify:demo-snippets:self-check": "node scripts/build-demo-snippets.mjs --self-check",
+    "verify:demo-snippets:typecheck": "node scripts/typecheck-demo-snippets.mjs",
+    "verify:doc-examples": "node scripts/typecheck-doc-examples.mjs",
+    "verify:doc-examples:self-check": "node scripts/typecheck-doc-examples.mjs --self-check",
+    "verify:guide-claims": "node scripts/assert-guide-claims.mjs",
+    "verify:guide-claims:self-check": "node scripts/assert-guide-claims.mjs --self-check",
+    "verify:component-docs": "node scripts/build-component-docs.mjs --check",
+    "verify:component-docs:self-check": "node scripts/build-component-docs.mjs --self-check"
   },
   "peerDependencies": {
     "@tanstack/react-table": "^8.21.3",
@@ -342,16 +553,15 @@
     }
   },
   "dependencies": {
-    "@iconify/react": "6.0.2",
     "clsx": "^2.1.1",
     "libphonenumber-js": "^1.13.9",
-    "react-markdown": "^10.1.0",
-    "remark-gfm": "^4.0.1",
     "tailwind-merge": "^3.4.0"
   },
   "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.5",
     "@babel/standalone": "^8.0.4",
     "@eslint/js": "^9.39.1",
+    "@iconify/react": "6.0.2",
     "@playwright/test": "^1.58.0",
     "@reduxjs/toolkit": "^2.11.2",
     "@tailwindcss/browser": "^4.3.3",
@@ -376,16 +586,25 @@
     "globals": "^16.5.0",
     "happy-dom": "^20.4.0",
     "jsdom": "^27.0.1",
+    "publint": "^0.3.24",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
+    "react-markdown": "^10.1.0",
     "react-redux": "^9.2.0",
     "react-router-dom": "^7.13.0",
     "recharts": "^3.9.2",
+    "remark-gfm": "^4.0.1",
     "svgo": "^3.3.4",
     "tailwindcss": "^4.1.18",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.46.4",
     "vite": "^7.2.4",
     "vitest": "^4.0.18"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }

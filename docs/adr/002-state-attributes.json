@@ -1,0 +1,1060 @@
+{
+  "$comment": "Derived from the 97 deleted-as-state rows of 002-key-migration.json, not written by hand, and re-derived 2026-09-02 against R4 as amended by Amendment E (002-state-attribute-catalogue.json). Every row names a state a consumer can target today and must still be able to target after Task 3.",
+  "recordedOn": "2026-09-02",
+  "r4Gaps": {
+    "$comment": "Both were found by reading source, not by trusting the migration notes. Both are now in R4 via Amendment E, along with seven more the catalogue surfaced.",
+    "data-today": "DatePicker's dayToday. `today` is not `active`: a day can be today AND selected AND disabled at once, and data-state holds one value. DatePicker already emits data-today (DatePicker.tsx:360), so R4's list was incomplete rather than the component wrong.",
+    "data-clickable": "Stepper's stepInteractive. Not the inverse of disabled: a step ahead of the current one is non-clickable without being disabled. Stepper already emits data-clickable (Stepper.tsx:364)."
+  },
+  "cssPseudoReplacements": [
+    {
+      "component": "TabPanel",
+      "part": "item",
+      "key": "tabFocus",
+      "replacement": "a Tailwind hover:/focus-visible: variant on the part; no attribute needed"
+    },
+    {
+      "component": "Table",
+      "part": "headerCell",
+      "key": "headerCellHover",
+      "replacement": "a Tailwind hover:/focus-visible: variant on the part; no attribute needed"
+    },
+    {
+      "component": "Table",
+      "part": "pinTrigger",
+      "key": "pinIconHover",
+      "replacement": "a Tailwind hover:/focus-visible: variant on the part; no attribute needed"
+    },
+    {
+      "component": "Table",
+      "part": "pinTrigger",
+      "key": "pinnedPinIconHover",
+      "replacement": "a Tailwind hover:/focus-visible: variant on the part; no attribute needed"
+    },
+    {
+      "component": "OtpInput",
+      "part": "input",
+      "key": "inputFocused",
+      "replacement": "a Tailwind focus: variant on `input`; no attribute needed",
+      "evidence": "The key never expressed a tracked state. OtpInput.tsx:303 applies mergedClasses.inputFocused to EVERY slot unconditionally, and its default in utils/constants.ts is the empty string. A consumer setting classes.inputFocused today styles all six inputs, not the focused one. OtpInput tracks no focus index, so there is no state for an attribute to carry \u2014 this is a bug in the key, not a gap in R4."
+    }
+  ],
+  "requirements": [
+    {
+      "component": "Breadcrumb",
+      "part": "item",
+      "attribute": "data-disabled",
+      "values": null,
+      "fromKeys": [
+        "dropdownItemDisabled",
+        "itemDisabled"
+      ]
+    },
+    {
+      "component": "Breadcrumb",
+      "part": "item",
+      "attribute": "data-state",
+      "values": [
+        "active"
+      ],
+      "fromKeys": [
+        "itemActive"
+      ]
+    },
+    {
+      "component": "CascadingDropdown",
+      "part": "itemControl",
+      "attribute": "data-state",
+      "values": [
+        "checked"
+      ],
+      "fromKeys": [
+        "checkboxChecked"
+      ]
+    },
+    {
+      "component": "CascadingDropdown",
+      "part": "item",
+      "attribute": "data-disabled",
+      "values": null,
+      "fromKeys": [
+        "menuItemDisabled"
+      ]
+    },
+    {
+      "component": "CascadingDropdown",
+      "part": "item",
+      "attribute": "data-highlighted",
+      "values": null,
+      "fromKeys": [
+        "menuItemFocused",
+        "submenuItemFocused"
+      ]
+    },
+    {
+      "component": "CascadingDropdown",
+      "part": "subItem",
+      "attribute": "data-selected",
+      "values": null,
+      "fromKeys": [
+        "menuItemSelected",
+        "submenuItemSelected"
+      ]
+    },
+    {
+      "component": "Checkbox",
+      "part": "control",
+      "attribute": "data-state",
+      "values": [
+        "checked",
+        "indeterminate",
+        "unchecked"
+      ],
+      "fromKeys": [
+        "checked",
+        "indeterminate",
+        "unchecked"
+      ]
+    },
+    {
+      "component": "DatePicker",
+      "part": "item",
+      "attribute": "data-disabled",
+      "values": null,
+      "fromKeys": [
+        "dayDisabled"
+      ]
+    },
+    {
+      "component": "DatePicker",
+      "part": "item",
+      "attribute": "data-highlighted",
+      "values": null,
+      "fromKeys": [
+        "dayFocused"
+      ]
+    },
+    {
+      "component": "DatePicker",
+      "part": "item",
+      "attribute": "data-marked",
+      "values": null,
+      "fromKeys": [
+        "dayMarked"
+      ]
+    },
+    {
+      "component": "DatePicker",
+      "part": "item",
+      "attribute": "data-outside",
+      "values": null,
+      "fromKeys": [
+        "dayOutside"
+      ]
+    },
+    {
+      "component": "DatePicker",
+      "part": "item",
+      "attribute": "data-range",
+      "values": [
+        "end",
+        "middle",
+        "start"
+      ],
+      "fromKeys": [
+        "dayRangeEnd",
+        "dayRangeMiddle",
+        "dayRangeStart"
+      ]
+    },
+    {
+      "component": "DatePicker",
+      "part": "item",
+      "attribute": "data-selected",
+      "values": null,
+      "fromKeys": [
+        "daySelected"
+      ]
+    },
+    {
+      "component": "DatePicker",
+      "part": "item",
+      "attribute": "data-today",
+      "values": null,
+      "fromKeys": [
+        "dayToday"
+      ]
+    },
+    {
+      "component": "DatePicker",
+      "part": "subItem",
+      "attribute": "data-selected",
+      "values": null,
+      "fromKeys": [
+        "dropdownItemSelected"
+      ]
+    },
+    {
+      "component": "DatePicker",
+      "part": "presetTrigger",
+      "attribute": "data-state",
+      "values": [
+        "active"
+      ],
+      "fromKeys": [
+        "presetActive"
+      ]
+    },
+    {
+      "component": "Dropdown",
+      "part": "item",
+      "attribute": "data-disabled",
+      "values": null,
+      "fromKeys": [
+        "optionDisabled"
+      ]
+    },
+    {
+      "component": "Dropdown",
+      "part": "item",
+      "attribute": "data-highlighted",
+      "values": null,
+      "fromKeys": [
+        "optionFocused"
+      ]
+    },
+    {
+      "component": "Dropdown",
+      "part": "item",
+      "attribute": "data-selected",
+      "values": null,
+      "fromKeys": [
+        "optionSelected"
+      ]
+    },
+    {
+      "component": "InternationalPhoneInput",
+      "part": "countrySelect.item",
+      "attribute": "data-selected",
+      "values": null,
+      "fromKeys": [
+        "countrySelectOptionSelected"
+      ]
+    },
+    {
+      "component": "MultiSelectDropdown",
+      "part": "itemControl",
+      "attribute": "data-state",
+      "values": [
+        "checked"
+      ],
+      "fromKeys": [
+        "checkboxChecked"
+      ]
+    },
+    {
+      "component": "MultiSelectDropdown",
+      "part": "item",
+      "attribute": "data-disabled",
+      "values": null,
+      "fromKeys": [
+        "optionDisabled"
+      ]
+    },
+    {
+      "component": "MultiSelectDropdown",
+      "part": "item",
+      "attribute": "data-highlighted",
+      "values": null,
+      "fromKeys": [
+        "optionFocused"
+      ]
+    },
+    {
+      "component": "MultiSelectDropdown",
+      "part": "item",
+      "attribute": "data-selected",
+      "values": null,
+      "fromKeys": [
+        "optionSelected"
+      ]
+    },
+    {
+      "component": "MultiSelectSearchableDropdown",
+      "part": "itemControl",
+      "attribute": "data-state",
+      "values": [
+        "checked"
+      ],
+      "fromKeys": [
+        "checkboxChecked"
+      ]
+    },
+    {
+      "component": "MultiSelectSearchableDropdown",
+      "part": "item",
+      "attribute": "data-disabled",
+      "values": null,
+      "fromKeys": [
+        "optionDisabled"
+      ]
+    },
+    {
+      "component": "MultiSelectSearchableDropdown",
+      "part": "item",
+      "attribute": "data-highlighted",
+      "values": null,
+      "fromKeys": [
+        "optionFocused"
+      ]
+    },
+    {
+      "component": "MultiSelectSearchableDropdown",
+      "part": "item",
+      "attribute": "data-selected",
+      "values": null,
+      "fromKeys": [
+        "optionSelected"
+      ]
+    },
+    {
+      "component": "Pagination",
+      "part": "item",
+      "attribute": "data-state",
+      "values": [
+        "active"
+      ],
+      "fromKeys": [
+        "activePageButton"
+      ]
+    },
+    {
+      "component": "RadioButton/RadioButton",
+      "part": "control",
+      "attribute": "data-state",
+      "values": [
+        "checked",
+        "unchecked"
+      ],
+      "fromKeys": [
+        "checked",
+        "unchecked"
+      ]
+    },
+    {
+      "component": "SearchableDropdown",
+      "part": "item",
+      "attribute": "data-disabled",
+      "values": null,
+      "fromKeys": [
+        "optionDisabled"
+      ]
+    },
+    {
+      "component": "SearchableDropdown",
+      "part": "item",
+      "attribute": "data-highlighted",
+      "values": null,
+      "fromKeys": [
+        "optionFocused"
+      ]
+    },
+    {
+      "component": "SearchableDropdown",
+      "part": "item",
+      "attribute": "data-selected",
+      "values": null,
+      "fromKeys": [
+        "optionSelected"
+      ]
+    },
+    {
+      "component": "Slider",
+      "part": "mark",
+      "attribute": "data-state",
+      "values": [
+        "active"
+      ],
+      "fromKeys": [
+        "markDotActive"
+      ]
+    },
+    {
+      "component": "Slider",
+      "part": "thumb",
+      "attribute": "data-state",
+      "values": [
+        "active"
+      ],
+      "fromKeys": [
+        "thumbActive"
+      ],
+      "tier": "browserTier",
+      "tierReason": "Gated on isDragging, which is set from a pointer sequence with setPointerCapture. jsdom implements no pointer capture, so the handler cannot reach the state however the event is faked. Same triage that moved 30 tests to the fixture tier: assert it where the capability exists.",
+      "assertedIn": "e2e/slider.spec.ts"
+    },
+    {
+      "component": "Slider",
+      "part": "thumb",
+      "attribute": "data-disabled",
+      "values": null,
+      "fromKeys": [
+        "thumbDisabled"
+      ]
+    },
+    {
+      "component": "Stepper",
+      "part": "separator",
+      "attribute": "data-state",
+      "values": [
+        "active",
+        "completed",
+        "inactive"
+      ],
+      "fromKeys": [
+        "connectorActive",
+        "connectorCompleted",
+        "connectorPending"
+      ]
+    },
+    {
+      "component": "Stepper",
+      "part": "separator",
+      "attribute": "data-invalid",
+      "values": null,
+      "fromKeys": [
+        "connectorError"
+      ]
+    },
+    {
+      "component": "Stepper",
+      "part": "separator",
+      "attribute": "data-orientation",
+      "values": [
+        "horizontal",
+        "vertical"
+      ],
+      "fromKeys": [
+        "connectorHorizontal",
+        "connectorVertical"
+      ]
+    },
+    {
+      "component": "Stepper",
+      "part": "description",
+      "attribute": "data-state",
+      "values": [
+        "active",
+        "completed",
+        "inactive"
+      ],
+      "fromKeys": [
+        "descriptionActive",
+        "descriptionCompleted",
+        "descriptionPending"
+      ]
+    },
+    {
+      "component": "Stepper",
+      "part": "description",
+      "attribute": "data-invalid",
+      "values": null,
+      "fromKeys": [
+        "descriptionError"
+      ]
+    },
+    {
+      "component": "Stepper",
+      "part": "itemIndicator",
+      "attribute": "data-state",
+      "values": [
+        "active",
+        "completed",
+        "inactive"
+      ],
+      "fromKeys": [
+        "indicatorActive",
+        "indicatorCompleted",
+        "indicatorPending"
+      ]
+    },
+    {
+      "component": "Stepper",
+      "part": "itemIndicator",
+      "attribute": "data-invalid",
+      "values": null,
+      "fromKeys": [
+        "indicatorError"
+      ]
+    },
+    {
+      "component": "Stepper",
+      "part": "itemText",
+      "attribute": "data-state",
+      "values": [
+        "active",
+        "completed",
+        "inactive"
+      ],
+      "fromKeys": [
+        "labelActive",
+        "labelCompleted",
+        "labelPending"
+      ]
+    },
+    {
+      "component": "Stepper",
+      "part": "itemText",
+      "attribute": "data-invalid",
+      "values": null,
+      "fromKeys": [
+        "labelError"
+      ]
+    },
+    {
+      "component": "Stepper",
+      "part": "row",
+      "attribute": "data-align",
+      "values": [
+        "bottom"
+      ],
+      "fromKeys": [
+        "labelWrapperBottom"
+      ]
+    },
+    {
+      "component": "Stepper",
+      "part": "item",
+      "attribute": "data-orientation",
+      "values": [
+        "horizontal",
+        "vertical"
+      ],
+      "fromKeys": [
+        "stepContainerHorizontal",
+        "stepContainerVertical"
+      ]
+    },
+    {
+      "component": "Stepper",
+      "part": "item",
+      "attribute": "data-disabled",
+      "values": null,
+      "fromKeys": [
+        "stepDisabled"
+      ]
+    },
+    {
+      "component": "Stepper",
+      "part": "item",
+      "attribute": "data-clickable",
+      "values": [
+        "true"
+      ],
+      "fromKeys": [
+        "stepInteractive"
+      ]
+    },
+    {
+      "component": "Switch",
+      "part": "thumb",
+      "attribute": "data-state",
+      "values": [
+        "checked",
+        "unchecked"
+      ],
+      "fromKeys": [
+        "checkedThumb",
+        "uncheckedThumb"
+      ]
+    },
+    {
+      "component": "Switch",
+      "part": "control",
+      "attribute": "data-state",
+      "values": [
+        "checked",
+        "unchecked"
+      ],
+      "fromKeys": [
+        "checkedTracker",
+        "uncheckedTracker"
+      ]
+    },
+    {
+      "component": "Switch",
+      "part": "label",
+      "attribute": "data-disabled",
+      "values": null,
+      "fromKeys": [
+        "disabledLabel"
+      ]
+    },
+    {
+      "component": "Switch",
+      "part": "control",
+      "attribute": "data-disabled",
+      "values": null,
+      "fromKeys": [
+        "disabledTracker"
+      ]
+    },
+    {
+      "component": "TabPanel",
+      "part": "count",
+      "attribute": "data-state",
+      "values": [
+        "active",
+        "inactive"
+      ],
+      "fromKeys": [
+        "countActive",
+        "countInactive"
+      ]
+    },
+    {
+      "component": "TabPanel",
+      "part": "itemIcon",
+      "attribute": "data-state",
+      "values": [
+        "active",
+        "inactive"
+      ],
+      "fromKeys": [
+        "iconActive",
+        "iconInactive"
+      ]
+    },
+    {
+      "component": "TabPanel",
+      "part": "itemText",
+      "attribute": "data-state",
+      "values": [
+        "active",
+        "inactive"
+      ],
+      "fromKeys": [
+        "labelActive",
+        "labelInactive"
+      ]
+    },
+    {
+      "component": "TabPanel",
+      "part": "item",
+      "attribute": "data-state",
+      "values": [
+        "active",
+        "inactive"
+      ],
+      "fromKeys": [
+        "tabActive",
+        "tabInactive"
+      ]
+    },
+    {
+      "component": "TabPanel",
+      "part": "item",
+      "attribute": "data-disabled",
+      "values": null,
+      "fromKeys": [
+        "tabDisabled"
+      ]
+    },
+    {
+      "component": "Table",
+      "part": "item",
+      "attribute": "data-state",
+      "values": [
+        "open"
+      ],
+      "fromKeys": [
+        "expandedRow"
+      ]
+    },
+    {
+      "component": "Table",
+      "part": "pinTrigger",
+      "attribute": "data-state",
+      "values": [
+        "active"
+      ],
+      "fromKeys": [
+        "pinnedPinButton",
+        "pinnedPinIcon"
+      ],
+      "tier": "browserTier",
+      "tierReason": "The pin control ships at opacity-0 and appears on group-hover/header. jsdom resolves no hover and no computed opacity, so a jsdom assertion would pass against an element the user can never see.",
+      "assertedIn": "e2e/table.spec.ts"
+    },
+    {
+      "component": "Table",
+      "part": "item",
+      "attribute": "data-selected",
+      "values": null,
+      "fromKeys": [
+        "selectedRow"
+      ]
+    },
+    {
+      "component": "TimePicker",
+      "part": "clockHours",
+      "attribute": "data-state",
+      "values": [
+        "active"
+      ],
+      "fromKeys": [
+        "clockDisplayActive"
+      ]
+    },
+    {
+      "component": "TimePicker",
+      "part": "clockNumber",
+      "attribute": "data-disabled",
+      "values": null,
+      "fromKeys": [
+        "clockNumberDisabled"
+      ]
+    },
+    {
+      "component": "TimePicker",
+      "part": "clockNumber",
+      "attribute": "data-selected",
+      "values": null,
+      "fromKeys": [
+        "clockNumberSelected"
+      ]
+    },
+    {
+      "component": "TimePicker",
+      "part": "periodTrigger",
+      "attribute": "data-state",
+      "values": [
+        "active"
+      ],
+      "fromKeys": [
+        "clockPeriodActive"
+      ]
+    },
+    {
+      "component": "TimePicker",
+      "part": "item",
+      "attribute": "data-highlighted",
+      "values": null,
+      "fromKeys": [
+        "optionFocused"
+      ]
+    },
+    {
+      "component": "TimePicker",
+      "part": "item",
+      "attribute": "data-selected",
+      "values": null,
+      "fromKeys": [
+        "optionSelected"
+      ]
+    },
+    {
+      "component": "CascadingDropdown",
+      "part": "message",
+      "attribute": "data-invalid",
+      "values": null,
+      "fromKeys": [
+        "error"
+      ],
+      "note": "Amendment B: `error` and `success` collapse into one `message` part, so validity must be readable on the message element. Emitted there in this slice; the key merge itself is the next one."
+    },
+    {
+      "component": "CascadingDropdown",
+      "part": "message",
+      "attribute": "data-valid",
+      "values": null,
+      "fromKeys": [
+        "success"
+      ],
+      "note": "Amendment B: `error` and `success` collapse into one `message` part, so validity must be readable on the message element. Emitted there in this slice; the key merge itself is the next one."
+    },
+    {
+      "component": "Checkbox",
+      "part": "message",
+      "attribute": "data-invalid",
+      "values": null,
+      "fromKeys": [
+        "error"
+      ],
+      "note": "Amendment B: `error` and `success` collapse into one `message` part, so validity must be readable on the message element. Emitted there in this slice; the key merge itself is the next one."
+    },
+    {
+      "component": "Checkbox",
+      "part": "message",
+      "attribute": "data-valid",
+      "values": null,
+      "fromKeys": [
+        "success"
+      ],
+      "note": "Amendment B: `error` and `success` collapse into one `message` part, so validity must be readable on the message element. Emitted there in this slice; the key merge itself is the next one."
+    },
+    {
+      "component": "DatePicker",
+      "part": "message",
+      "attribute": "data-invalid",
+      "values": null,
+      "fromKeys": [
+        "error"
+      ],
+      "note": "Amendment B: `error` and `success` collapse into one `message` part, so validity must be readable on the message element. Emitted there in this slice; the key merge itself is the next one."
+    },
+    {
+      "component": "DatePicker",
+      "part": "message",
+      "attribute": "data-valid",
+      "values": null,
+      "fromKeys": [
+        "success"
+      ],
+      "note": "Amendment B: `error` and `success` collapse into one `message` part, so validity must be readable on the message element. Emitted there in this slice; the key merge itself is the next one."
+    },
+    {
+      "component": "Dropdown",
+      "part": "message",
+      "attribute": "data-invalid",
+      "values": null,
+      "fromKeys": [
+        "error"
+      ],
+      "note": "Amendment B: `error` and `success` collapse into one `message` part, so validity must be readable on the message element. Emitted there in this slice; the key merge itself is the next one."
+    },
+    {
+      "component": "Dropdown",
+      "part": "message",
+      "attribute": "data-valid",
+      "values": null,
+      "fromKeys": [
+        "success"
+      ],
+      "note": "Amendment B: `error` and `success` collapse into one `message` part, so validity must be readable on the message element. Emitted there in this slice; the key merge itself is the next one."
+    },
+    {
+      "component": "Input",
+      "part": "message",
+      "attribute": "data-invalid",
+      "values": null,
+      "fromKeys": [
+        "error"
+      ],
+      "note": "Amendment B: `error` and `success` collapse into one `message` part, so validity must be readable on the message element. Emitted there in this slice; the key merge itself is the next one."
+    },
+    {
+      "component": "Input",
+      "part": "message",
+      "attribute": "data-valid",
+      "values": null,
+      "fromKeys": [
+        "success"
+      ],
+      "note": "Amendment B: `error` and `success` collapse into one `message` part, so validity must be readable on the message element. Emitted there in this slice; the key merge itself is the next one."
+    },
+    {
+      "component": "InternationalPhoneInput",
+      "part": "message",
+      "attribute": "data-invalid",
+      "values": null,
+      "fromKeys": [
+        "error"
+      ],
+      "note": "Amendment B: `error` and `success` collapse into one `message` part, so validity must be readable on the message element. Emitted there in this slice; the key merge itself is the next one."
+    },
+    {
+      "component": "InternationalPhoneInput",
+      "part": "message",
+      "attribute": "data-valid",
+      "values": null,
+      "fromKeys": [
+        "success"
+      ],
+      "note": "Amendment B: `error` and `success` collapse into one `message` part, so validity must be readable on the message element. Emitted there in this slice; the key merge itself is the next one."
+    },
+    {
+      "component": "MultiSelectDropdown",
+      "part": "message",
+      "attribute": "data-invalid",
+      "values": null,
+      "fromKeys": [
+        "error"
+      ],
+      "note": "Amendment B: `error` and `success` collapse into one `message` part, so validity must be readable on the message element. Emitted there in this slice; the key merge itself is the next one."
+    },
+    {
+      "component": "MultiSelectDropdown",
+      "part": "message",
+      "attribute": "data-valid",
+      "values": null,
+      "fromKeys": [
+        "success"
+      ],
+      "note": "Amendment B: `error` and `success` collapse into one `message` part, so validity must be readable on the message element. Emitted there in this slice; the key merge itself is the next one."
+    },
+    {
+      "component": "MultiSelectSearchableDropdown",
+      "part": "message",
+      "attribute": "data-invalid",
+      "values": null,
+      "fromKeys": [
+        "error"
+      ],
+      "note": "Amendment B: `error` and `success` collapse into one `message` part, so validity must be readable on the message element. Emitted there in this slice; the key merge itself is the next one."
+    },
+    {
+      "component": "MultiSelectSearchableDropdown",
+      "part": "message",
+      "attribute": "data-valid",
+      "values": null,
+      "fromKeys": [
+        "success"
+      ],
+      "note": "Amendment B: `error` and `success` collapse into one `message` part, so validity must be readable on the message element. Emitted there in this slice; the key merge itself is the next one."
+    },
+    {
+      "component": "OtpInput",
+      "part": "message",
+      "attribute": "data-invalid",
+      "values": null,
+      "fromKeys": [
+        "error"
+      ],
+      "note": "Amendment B: `error` and `success` collapse into one `message` part, so validity must be readable on the message element. Emitted there in this slice; the key merge itself is the next one."
+    },
+    {
+      "component": "OtpInput",
+      "part": "message",
+      "attribute": "data-valid",
+      "values": null,
+      "fromKeys": [
+        "success"
+      ],
+      "note": "Amendment B: `error` and `success` collapse into one `message` part, so validity must be readable on the message element. Emitted there in this slice; the key merge itself is the next one."
+    },
+    {
+      "component": "RadioButton",
+      "part": "message",
+      "attribute": "data-invalid",
+      "values": null,
+      "fromKeys": [
+        "error"
+      ],
+      "note": "Amendment B: `error` and `success` collapse into one `message` part, so validity must be readable on the message element. Emitted there in this slice; the key merge itself is the next one."
+    },
+    {
+      "component": "RadioButton",
+      "part": "message",
+      "attribute": "data-valid",
+      "values": null,
+      "fromKeys": [
+        "success"
+      ],
+      "note": "Amendment B: `error` and `success` collapse into one `message` part, so validity must be readable on the message element. Emitted there in this slice; the key merge itself is the next one."
+    },
+    {
+      "component": "SearchableDropdown",
+      "part": "message",
+      "attribute": "data-invalid",
+      "values": null,
+      "fromKeys": [
+        "error"
+      ],
+      "note": "Amendment B: `error` and `success` collapse into one `message` part, so validity must be readable on the message element. Emitted there in this slice; the key merge itself is the next one."
+    },
+    {
+      "component": "SearchableDropdown",
+      "part": "message",
+      "attribute": "data-valid",
+      "values": null,
+      "fromKeys": [
+        "success"
+      ],
+      "note": "Amendment B: `error` and `success` collapse into one `message` part, so validity must be readable on the message element. Emitted there in this slice; the key merge itself is the next one."
+    },
+    {
+      "component": "Slider",
+      "part": "message",
+      "attribute": "data-invalid",
+      "values": null,
+      "fromKeys": [
+        "error"
+      ],
+      "note": "Amendment B: `error` and `success` collapse into one `message` part, so validity must be readable on the message element. Emitted there in this slice; the key merge itself is the next one."
+    },
+    {
+      "component": "Slider",
+      "part": "message",
+      "attribute": "data-valid",
+      "values": null,
+      "fromKeys": [
+        "success"
+      ],
+      "note": "Amendment B: `error` and `success` collapse into one `message` part, so validity must be readable on the message element. Emitted there in this slice; the key merge itself is the next one."
+    },
+    {
+      "component": "Switch",
+      "part": "message",
+      "attribute": "data-invalid",
+      "values": null,
+      "fromKeys": [
+        "error"
+      ],
+      "note": "Amendment B: `error` and `success` collapse into one `message` part, so validity must be readable on the message element. Emitted there in this slice; the key merge itself is the next one."
+    },
+    {
+      "component": "Switch",
+      "part": "message",
+      "attribute": "data-valid",
+      "values": null,
+      "fromKeys": [
+        "success"
+      ],
+      "note": "Amendment B: `error` and `success` collapse into one `message` part, so validity must be readable on the message element. Emitted there in this slice; the key merge itself is the next one."
+    },
+    {
+      "component": "TextArea",
+      "part": "message",
+      "attribute": "data-invalid",
+      "values": null,
+      "fromKeys": [
+        "error"
+      ],
+      "note": "Amendment B: `error` and `success` collapse into one `message` part, so validity must be readable on the message element. Emitted there in this slice; the key merge itself is the next one."
+    },
+    {
+      "component": "TextArea",
+      "part": "message",
+      "attribute": "data-valid",
+      "values": null,
+      "fromKeys": [
+        "success"
+      ],
+      "note": "Amendment B: `error` and `success` collapse into one `message` part, so validity must be readable on the message element. Emitted there in this slice; the key merge itself is the next one."
+    },
+    {
+      "component": "TimePicker",
+      "part": "message",
+      "attribute": "data-invalid",
+      "values": null,
+      "fromKeys": [
+        "error"
+      ],
+      "note": "Amendment B: `error` and `success` collapse into one `message` part, so validity must be readable on the message element. Emitted there in this slice; the key merge itself is the next one."
+    },
+    {
+      "component": "TimePicker",
+      "part": "message",
+      "attribute": "data-valid",
+      "values": null,
+      "fromKeys": [
+        "success"
+      ],
+      "note": "Amendment B: `error` and `success` collapse into one `message` part, so validity must be readable on the message element. Emitted there in this slice; the key merge itself is the next one."
+    }
+  ],
+  "amendedBy": "Amendment E \u2014 8 attributes converged, 9 added to R4, 5 kept with a reason",
+  "$comment_tiers": "A requirement with no `tier` is asserted in the jsdom contract. `browserTier` means the state needs a capability jsdom lacks (pointer capture, hover, computed style) and is asserted in e2e instead \u2014 every one is checked by a guard in the contract, so the classification cannot become a waiver wearing a new name. `blocked` names the phase that unblocks it, and the contract FAILS if a blocked requirement starts passing, because a blocker that silently resolves is how a requirement gets forgotten.",
+  "$messageComment": "All 15 components guard the success message with !error (FieldWrapper derives `showSuccess = !error && success`; InternationalPhoneInput derives `displaySuccess = success && !displayError`), so exactly one of the two states is live per render. That is what makes a single `message` part sufficient \u2014 a component rendering both at once would need two parts after all, and the contract asserts the exclusivity rather than trusting it."
+}

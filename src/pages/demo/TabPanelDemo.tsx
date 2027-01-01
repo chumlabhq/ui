@@ -1,19 +1,24 @@
-import { useState, useRef } from "react";
-import { TabPanel } from "../../components/TabPanel";
-import type { Tab } from "../../components/TabPanel";
-import { useTheme } from "./ThemeContext";
+import {
+  useState,
+  useRef } from "react";
+import { TabPanel } from "../../components/TabPanel/index.js";
+import type { Tab } from "../../components/TabPanel/index.js";
+import { Button } from "../../components/Button/index.js";
+import { useTheme } from "./ThemeContext.js";
 import {
   DocsHero,
   Section,
   DemoWrapper,
-  PropsTable,
-  PropRow,
   DocControlledPattern,
   DocEdgeCases,
   DocDoDont,
-} from "./components";
-
-// ─── Icons ───────────────────────────────────────────────────────────────────
+  ComponentDocs,
+  ComponentAnatomy,
+  CopyPasteBlock,
+  SetupNote,
+} from "./components/index.js";
+import { PhoneFrame } from "./components/PhoneFrame.js";
+import { Input } from "../../components/Input/index.js";
 
 const HomeIcon = (props: React.SVGProps<SVGSVGElement>) => (
   <svg
@@ -112,8 +117,6 @@ const TrashIcon = (props: React.SVGProps<SVGSVGElement>) => (
   </svg>
 );
 
-// ─── Tab Data ────────────────────────────────────────────────────────────────
-
 const basicTabs: Tab[] = [
   { id: "home", label: "Home" },
   { id: "profile", label: "Profile" },
@@ -206,82 +209,75 @@ const rtlTabs: Tab[] = [
   },
 ];
 
-// ─── Themed Classes ──────────────────────────────────────────────────────────
-
-const getClasses = (dark: boolean) => ({
+// `text-cl-text-secondary`, never tertiary: tertiary is ~3.4:1 on the page
+// ground and fails WCAG AA for text. The library moved TabPanel's own
+// `tabInactive` off it (TabPanel/utils/constants.ts:14); this map used to hand
+// it straight back on every instance the page renders, which is what made the
+// old whole-page axe audit report 77 contrast nodes (E2E-TRIAGE.md Appendix D).
+const getClasses = () => ({
+  /**
+   * TabPanel's slots are `root`, `list`, `item`, `itemText`, `itemIcon`,
+   * `count`, `indicator` and `content`, and it expresses state as variants on
+   * a slot — `data-[state=active]:…` on `item` — rather than as separate
+   * active/inactive slots.
+   *
+   * This page used to write `tabList`, `tab`, `tabActive`, `tabInactive`,
+   * `tabFocus`, `tabDisabled`, `iconActive`, `iconInactive`, `countActive`,
+   * `countInactive` and `panel`. None of them exist: every styled section on
+   * the page was rendering the library's defaults, which is why the count
+   * badges appeared as bare numbers. The snippet builder had been counting
+   * them for a while — 11 dead keys over 22 and 14 sections.
+   */
   tabs: {
     underline: {
       root: "w-full",
-      tabList: `flex items-center gap-6 border-b border-cl-border`,
-      tab: "relative px-1 py-3 text-sm font-medium transition-colors duration-200 cursor-pointer bg-transparent border-none",
-      tabActive: dark ? "text-cl-accent" : "text-cl-accent",
-      tabInactive: dark
-        ? "text-cl-text-tertiary hover:text-cl-text"
-        : "text-cl-text-tertiary hover:text-cl-text",
-      tabFocus: `outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg`,
-      indicator: `absolute bottom-0 left-0 right-0 h-0.5 bg-cl-accent dark:bg-cl-accent/90`,
-      panel: "p-4",
+      list: `flex items-center gap-6 border-b border-cl-border`,
+      item: `relative px-1 py-3 text-sm font-medium transition-colors duration-200 cursor-pointer bg-transparent border-none outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg data-[state=active]:text-cl-accent data-[state=inactive]:text-cl-text-secondary data-[state=inactive]:hover:text-cl-text`,
+      indicator: `absolute bottom-0 start-0 end-0 h-0.5 bg-cl-accent`,
+      content: "p-4",
     },
     pill: {
       root: "w-full",
       // Track uses a subtle wash (instead of bg-cl-bg-elevated) so the
-      // active pill — which now uses bg-cl-bg-elevated in dark — has a
-      // distinct surface to stand out against.
-      tabList: `inline-flex items-center gap-1 p-1 rounded-cl-md bg-black/[0.04] dark:bg-white/[0.06]`,
-      tab: "px-4 py-2 text-sm font-medium transition-all duration-200 cursor-pointer bg-transparent border-none rounded-cl-md",
-      tabActive: dark
-        ? "bg-cl-bg-elevated text-white shadow-sm"
-        : "bg-white text-cl-text shadow-sm",
-      tabInactive: dark
-        ? "text-cl-text-tertiary hover:text-cl-text"
-        : "text-cl-text-secondary hover:text-cl-text",
-      tabFocus: `outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg`,
-      panel: "p-4 mt-2",
+      // active pill — which now uses bg-cl-bg-elevated in the dark theme —
+      // has a distinct surface to stand out against.
+      list: `inline-flex items-center gap-1 p-1 rounded-cl-md bg-cl-bg-hover`,
+      item: `px-4 py-2 text-sm font-medium transition-all duration-200 cursor-pointer bg-transparent border-none rounded-cl-md outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg data-[state=active]:bg-cl-bg-panel data-[state=active]:text-cl-text data-[state=active]:shadow-sm data-[state=inactive]:text-cl-text-secondary data-[state=inactive]:hover:text-cl-text`,
+      content: "p-4 mt-2",
     },
     icon: {
       root: "w-full",
-      tabList: `flex items-center gap-1 border-b border-cl-border`,
-      tab: "relative flex items-center gap-2 px-4 py-3 text-sm font-medium transition-colors duration-200 cursor-pointer bg-transparent border-none",
-      tabActive: dark ? "text-cl-accent" : "text-cl-accent",
-      tabInactive: dark
-        ? "text-cl-text-tertiary hover:text-cl-text"
-        : "text-cl-text-tertiary hover:text-cl-text",
-      tabDisabled: dark
-        ? "opacity-40 cursor-not-allowed hover:text-cl-text-tertiary"
-        : "opacity-40 cursor-not-allowed hover:text-cl-text-tertiary",
-      tabFocus: `outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg`,
-      iconActive: dark ? "text-cl-accent" : "text-cl-accent",
-      iconInactive: dark ? "text-cl-text-tertiary" : "text-cl-text-tertiary",
-      count: "px-2 py-0.5 text-xs font-semibold rounded-full",
-      countActive: dark
-        ? "bg-cl-accent/20 text-cl-accent"
-        : "bg-cl-accent/10 text-cl-accent",
-      countInactive: dark
-        ? "bg-cl-bg-elevated text-cl-text-tertiary"
-        : "bg-cl-bg-hover text-cl-text-tertiary",
-      indicator: `absolute bottom-0 left-0 right-0 h-0.5 bg-cl-accent dark:bg-cl-accent/90`,
-      panel: "p-4",
+      list: `flex items-center gap-1 border-b border-cl-border`,
+      item: `relative flex items-center gap-2 px-4 py-3 text-sm font-medium transition-colors duration-200 cursor-pointer bg-transparent border-none outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg data-[state=active]:text-cl-accent data-[state=inactive]:text-cl-text-secondary data-[state=inactive]:hover:text-cl-text data-[disabled]:opacity-40 data-[disabled]:cursor-not-allowed`,
+      itemIcon: `data-[state=active]:text-cl-accent data-[state=inactive]:text-cl-text-secondary`,
+      /* The inactive fill is a wash, not a surface token: in the dark theme
+         `--cl-bg-elevated` and `--cl-bg-hover` are both #0a0d12, the same
+         colour as the card these tabs sit on, so either one rendered the
+         badge as a bare number. Same idiom as the pill track above. */
+      count: `px-2 py-0.5 text-xs font-semibold rounded-full data-[state=active]:bg-cl-accent-surface data-[state=active]:text-cl-text data-[state=inactive]:bg-cl-bg-hover data-[state=inactive]:text-cl-text-secondary`,
+      indicator: `absolute bottom-0 start-0 end-0 h-0.5 bg-cl-accent`,
+      content: "p-4",
     },
   },
   content: `text-sm leading-relaxed text-cl-text-secondary`,
   contentStrong: `font-medium text-cl-text`,
   contentTitle: `text-base font-semibold mb-1 text-cl-text`,
-  contentCard: `rounded-cl-md p-4 bg-cl-bg-hover border border-cl-border dark:bg-cl-text/[0.02] dark:border dark:border-cl-text/[0.04]`,
+  contentCard: `rounded-cl-md p-4 bg-cl-bg-hover border border-cl-border`,
   stat: `text-2xl font-bold text-cl-text`,
-  statLabel: `text-xs text-cl-text-tertiary`,
+  statLabel: `text-xs text-cl-text-secondary`,
  card: `rounded-cl-lg p-5 bg-cl-bg-elevated`,
  kbd: `px-2 py-1 rounded-cl-md text-[11px] font-mono min-w-[2.5rem] text-center font-medium bg-cl-bg-elevated border border-cl-border text-cl-text-secondary`,
-  label: `text-xs font-medium text-cl-text-tertiary`,
+  label: `text-xs font-medium text-cl-text-secondary`,
  note: `mt-3 p-3 rounded-cl-md text-xs bg-cl-bg-elevated border border-cl-border text-cl-accent`,
-  btn: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-bg-elevated text-cl-text hover:bg-cl-bg-elevated`,
-  btnPrimary: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-text text-cl-bg hover:opacity-90`,
+  btn: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover cursor-pointer`,
+  btnPrimary: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-text text-cl-bg hover:opacity-90 cursor-pointer`,
 });
-
-// ─── Demo ────────────────────────────────────────────────────────────────────
 
 const TabPanelDemo = () => {
   const { isDarkMode: dark } = useTheme();
-  const c = getClasses(dark);
+  const [profileName, setProfileName] = useState("");
+  const [profileEmail, setProfileEmail] = useState("");
+  const c = getClasses();
 
   // Each demo section has its own independent state
   const [underlinedTab, setUnderlinedTab] = useState("home");
@@ -339,6 +335,10 @@ const TabPanelDemo = () => {
         description="A tabbed interface component with full keyboard navigation, RTL support, accessibility, roving tabindex, and extensive styling customization. Supports icons as ReactNode, count badges, tooltips, vertical orientation, manual activation, dynamic tabs with automatic fallback, and both controlled and uncontrolled modes."
         code={`import { TabPanel } from "@chumlab/ui/tab-panel";`}
       />
+
+      <SetupNote />
+
+      <ComponentAnatomy name="TabPanel" />
 
       {/* ─── Basic Usage ────────────────────────────────────────────────── */}
       <Section
@@ -446,16 +446,9 @@ const TabPanelDemo = () => {
             onValueChange={setBoxedTab}
             classes={{
               root: "w-full",
-              tabList: `flex items-center border-b border-cl-border`,
-              tab: "relative px-4 py-3 text-sm font-medium transition-colors duration-200 cursor-pointer bg-transparent border border-transparent border-b-0 -mb-px",
-              tabActive: dark
-                ? "bg-cl-bg-elevated text-cl-accent border-cl-border border-b-gray-800 rounded-t-lg"
-                : "bg-white text-cl-accent border-cl-border border-b-white rounded-t-lg",
-              tabInactive: dark
-                ? "text-cl-text-tertiary hover:text-cl-text hover:bg-cl-bg-elevated"
-                : "text-cl-text-tertiary hover:text-cl-text hover:bg-cl-bg-hover",
-              tabFocus: c.tabs.underline.tabFocus,
- panel: `p-4 border-t-0 rounded-b-lg border border-cl-border bg-white dark:border dark:border-cl-border dark:bg-cl-bg-elevated`,
+              list: `flex items-center border-b border-cl-border`,
+              item: "relative px-4 py-3 text-sm font-medium transition-colors duration-200 cursor-pointer bg-transparent border border-transparent border-b-0 -mb-px",
+ content: `p-4 border-t-0 rounded-b-lg border border-cl-border bg-cl-bg-panel`,
             }}
           >
             <div className={c.content}>
@@ -470,10 +463,10 @@ const TabPanelDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ─── 4. With Icons (Left) ────────────────────────────────────────── */}
+      {/* ─── 4. With Icons (Start) ───────────────────────────────────────── */}
       <Section
-        title="With Icons (Left)"
-        description="Tabs with leading icon components using iconPosition='left' (default)."
+        title="With Icons (Start)"
+        description="Tabs with leading icon components using iconPosition='start' (default)."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
@@ -481,7 +474,7 @@ const TabPanelDemo = () => {
             tabs={tabsWithIcons}
             value={iconLeftTab}
             onValueChange={setIconLeftTab}
-            iconPosition="left"
+            iconPosition="start"
             classes={c.tabs.icon}
           >
             {iconLeftTab === "home" && (
@@ -519,10 +512,10 @@ const TabPanelDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ─── 5. With Icons (Right) ───────────────────────────────────────── */}
+      {/* ─── 5. With Icons (End) ─────────────────────────────────────────── */}
       <Section
-        title="With Icons (Right)"
-        description="Tabs with trailing icon components using iconPosition='right'."
+        title="With Icons (End)"
+        description="Tabs with trailing icon components using iconPosition='end'."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
@@ -530,12 +523,10 @@ const TabPanelDemo = () => {
             tabs={tabsWithIcons}
             value={iconRightTab}
             onValueChange={setIconRightTab}
-            iconPosition="right"
+            iconPosition="end"
             classes={{
               ...c.tabs.pill,
-              tab: "flex items-center gap-2 px-4 py-2 text-sm font-medium transition-all duration-200 cursor-pointer bg-transparent border-none rounded-cl-md",
-              iconActive: c.tabs.icon.iconActive,
-              iconInactive: c.tabs.icon.iconInactive,
+              item: "flex items-center gap-2 px-4 py-2 text-sm font-medium transition-all duration-200 cursor-pointer bg-transparent border-none rounded-cl-md data-[state=active]:bg-cl-bg-panel data-[state=active]:text-cl-text data-[state=active]:shadow-sm data-[state=inactive]:text-cl-text-secondary data-[state=inactive]:hover:text-cl-text",
             }}
           >
             <div className={c.content}>
@@ -634,7 +625,7 @@ const TabPanelDemo = () => {
             value={tooltipTab}
             onValueChange={setTooltipTab}
             showTooltips={true}
-            tooltipPosition="bottom"
+            tooltipSide="bottom"
             tooltipOffset={4}
             classes={c.tabs.icon}
           >
@@ -658,7 +649,7 @@ const TabPanelDemo = () => {
             value={tooltipTopTab}
             onValueChange={setTooltipTopTab}
             showTooltips={true}
-            tooltipPosition="top"
+            tooltipSide="top"
             tooltipOffset={4}
             classes={c.tabs.icon}
           >
@@ -729,19 +720,10 @@ const TabPanelDemo = () => {
             value={gradientTab}
             onValueChange={setGradientTab}
             classes={{
-              root: `w-full rounded-cl-lg p-3 bg-linear-to-r from-cl-accent/10 to-cl-accent/10 dark:bg-linear-to-r dark:from-cl-accent/20 dark:to-cl-accent/20`,
-              tabList: `inline-flex items-center gap-2 p-1.5 backdrop-blur rounded-cl-lg bg-cl-text/60 dark:bg-cl-bg-elevated/60`,
-              tab: "flex items-center gap-2 px-4 py-2.5 text-sm font-medium transition-all duration-200 cursor-pointer bg-transparent border-none rounded-cl-md",
-              tabFocus: `outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-cl-accent dark:focus-visible:ring-offset-cl-bg`,
-              tabActive: dark
-                ? "bg-cl-bg-elevated text-cl-accent shadow-md"
-                : "bg-white text-cl-accent shadow-md",
-              tabInactive: dark
-                ? "text-cl-text-tertiary hover:text-cl-accent hover:bg-cl-bg-elevated/50"
-                : "text-cl-text-tertiary hover:text-cl-accent hover:bg-cl-text/50",
-              iconActive: dark ? "text-cl-accent" : "text-cl-accent",
-              iconInactive: dark ? "text-cl-text-tertiary" : "text-cl-text-tertiary",
-              panel: `p-4 mt-3 rounded-cl-lg shadow-sm bg-cl-bg-elevated`,
+              root: `w-full rounded-cl-lg p-3 bg-linear-to-r from-cl-accent-surface to-cl-accent-surface`,
+              list: `inline-flex items-center gap-2 p-1.5 backdrop-blur rounded-cl-lg bg-cl-bg-elevated/60`,
+              item: "flex items-center gap-2 px-4 py-2.5 text-sm font-medium transition-all duration-200 cursor-pointer bg-transparent border-none rounded-cl-md data-[state=active]:bg-cl-bg-panel data-[state=active]:text-cl-text data-[state=active]:shadow-sm data-[state=inactive]:text-cl-text-secondary data-[state=inactive]:hover:text-cl-text",
+              content: `p-4 mt-3 rounded-cl-lg shadow-sm bg-cl-bg-elevated`,
             }}
           >
             <div className={c.content}>
@@ -770,10 +752,7 @@ const TabPanelDemo = () => {
                 onValueChange={setCustomFocusTab}
                 classes={{
                   ...c.tabs.icon,
-                  tabActive: dark ? "text-cl-success" : "text-cl-success",
-                  tabFocus: `outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-success focus-visible:ring-offset-2 focus-visible:ring-dashed dark:focus-visible:ring-offset-cl-bg-elevated`,
-                  iconActive: dark ? "text-cl-success" : "text-cl-success",
-                  indicator: `absolute bottom-0 left-0 right-0 h-0.5 bg-cl-success dark:bg-cl-success/30`,
+                  indicator: `absolute bottom-0 start-0 end-0 h-0.5 bg-cl-success`,
                 }}
               >
                 <div className={c.content}>Custom green dashed focus ring</div>
@@ -785,7 +764,7 @@ const TabPanelDemo = () => {
 
       {/* ─── 15. Keyboard Navigation ─────────────────────────────────────── */}
       <Section
-        title="Keyboard Navigation"
+        title="Try it: Keyboard Navigation"
         description="Full WAI-ARIA keyboard support with RTL-aware arrow key direction. Click a tab and use arrow keys to navigate."
         isDarkMode={dark}
       >
@@ -829,7 +808,7 @@ const TabPanelDemo = () => {
       {/* ─── 16. RTL Support ─────────────────────────────────────────────── */}
       <Section
         title="RTL Support"
-        description="Arrow key direction automatically reverses in right-to-left contexts. The component detects RTL via computed CSS direction."
+        description="Arrow key direction automatically reverses in right-to-left contexts. The component reads the direction from the nearest dir attribute, or the computed direction when there is none."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
@@ -871,7 +850,7 @@ const TabPanelDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full space-y-4">
             <div className="flex items-center gap-2">
-              <button
+              <Button
                 type="button"
                 onClick={addDynamicTab}
                 className={c.btnPrimary}
@@ -880,7 +859,7 @@ const TabPanelDemo = () => {
                   <PlusIcon className="w-4 h-4" />
                   Add Tab
                 </span>
-              </button>
+              </Button>
               <span
                 className={`text-sm text-cl-text-secondary`}
               >
@@ -900,20 +879,20 @@ const TabPanelDemo = () => {
                       Active:{" "}
                       <strong className={c.contentStrong}>{tab.label}</strong>
                     </span>
-                    <button
-                      type="button"
+                    <Button
+                      size="md"
                       onClick={() => removeDynamicTab(tab.id)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-cl-md transition-colors bg-cl-error/15 hover:bg-cl-error/25 text-cl-error border border-cl-error/30 cursor-pointer"
+                      startIcon={<TrashIcon className="w-4 h-4" />}
+                      className="rounded-cl-md bg-cl-error/15 hover:bg-cl-error/25 text-cl-text border border-cl-error/30"
                     >
-                      <TrashIcon className="w-4 h-4" />
                       Remove this tab
-                    </button>
+                    </Button>
                   </div>
                 )}
               </TabPanel>
             ) : (
               <div
-                className={`p-8 text-center rounded-cl-md border-2 border-dashed border-cl-border text-cl-text-tertiary dark:border dark:border-cl-border dark:text-cl-text-tertiary`}
+                className={`p-8 text-center rounded-cl-md border-2 border-dashed border-cl-border text-cl-text-secondary`}
               >
                 No tabs. Click &quot;Add Tab&quot; to create one.
               </div>
@@ -959,18 +938,9 @@ const TabPanelDemo = () => {
             orientation="vertical"
             classes={{
               root: "flex gap-0 w-full",
-              tabList: `flex flex-col gap-1 pr-0 min-w-[160px] border-r border-cl-border`,
-              tab: "relative flex items-center gap-2 px-4 py-3 text-sm font-medium transition-colors duration-200 cursor-pointer bg-transparent border-none text-left w-full",
-              tabActive: dark
-                ? "text-cl-accent bg-cl-accent/30"
-                : "text-cl-accent bg-cl-accent/10",
-              tabInactive: dark
-                ? "text-cl-text-tertiary hover:text-cl-text hover:bg-cl-bg-elevated"
-                : "text-cl-text-tertiary hover:text-cl-text hover:bg-cl-bg-hover",
-              tabFocus: c.tabs.underline.tabFocus,
-              iconActive: c.tabs.icon.iconActive,
-              iconInactive: c.tabs.icon.iconInactive,
-              panel: "flex-1 p-4",
+              list: `flex flex-col gap-1 pe-0 min-w-[160px] border-e border-cl-border`,
+              item: "relative flex items-center gap-2 px-4 py-3 text-sm font-medium transition-colors duration-200 cursor-pointer bg-transparent border-none text-start w-full",
+              content: "flex-1 p-4",
             }}
           >
             <div className={c.content}>
@@ -1038,9 +1008,7 @@ const TabPanelDemo = () => {
             onValueChange={setRenderFnTab}
             classes={{
               ...c.tabs.pill,
-              tab: "flex items-center gap-2 px-4 py-2 text-sm font-medium transition-all duration-200 cursor-pointer bg-transparent border-none rounded-cl-md",
-              iconActive: dark ? "text-cl-text" : "text-cl-text",
-              iconInactive: c.tabs.icon.iconInactive,
+              item: "flex items-center gap-2 px-4 py-2 text-sm font-medium transition-all duration-200 cursor-pointer bg-transparent border-none rounded-cl-md data-[state=active]:bg-cl-bg-panel data-[state=active]:text-cl-text data-[state=active]:shadow-sm data-[state=inactive]:text-cl-text-secondary data-[state=inactive]:hover:text-cl-text",
             }}
           >
             {(tab) => (
@@ -1071,16 +1039,14 @@ const TabPanelDemo = () => {
             onValueChange={setRenderTabTab}
             classes={{
               ...c.tabs.pill,
-              tab: "relative flex items-center gap-2 px-4 py-2 text-sm font-medium transition-all duration-200 cursor-pointer bg-transparent border-none rounded-cl-md",
-              iconActive: dark ? "text-cl-text" : "text-cl-text",
-              iconInactive: c.tabs.icon.iconInactive,
+              item: "relative flex items-center gap-2 px-4 py-2 text-sm font-medium transition-all duration-200 cursor-pointer bg-transparent border-none rounded-cl-md data-[state=active]:bg-cl-bg-panel data-[state=active]:text-cl-text data-[state=active]:shadow-sm data-[state=inactive]:text-cl-text-secondary data-[state=inactive]:hover:text-cl-text",
             }}
             renderTab={(props, defaultElement) => (
               <div key={props.tab.id} className="relative">
                 {defaultElement}
                 {props.tab.count != null && props.tab.count > 0 && (
                   <span
-                    className={`absolute -top-1 -right-1 w-4 h-4 rounded-full text-cl-bg text-[10px] flex items-center justify-center bg-cl-error dark:bg-cl-error/30`}
+                    className={`absolute -top-1 -end-1 w-4 h-4 rounded-full text-cl-bg text-[10px] flex items-center justify-center bg-cl-error`}
                   >
                     {props.tab.count}
                   </span>
@@ -1152,13 +1118,13 @@ const TabPanelDemo = () => {
         <div className={c.note}>
           <strong>Note:</strong> The ID is auto-generated via{" "}
           <code
-            className={`px-1 py-0.5 border rounded text-xs font-mono bg-white border-cl-border-input text-cl-text dark:bg-cl-bg-elevated/80 dark:border dark:border-cl-border dark:text-cl-text-secondary`}
+            className={`px-1 py-0.5 border rounded text-xs font-mono bg-cl-bg-panel border-cl-border-input text-cl-text-chrome`}
           >
             useId()
           </code>{" "}
           if not provided. Use the{" "}
           <code
-            className={`px-1 py-0.5 border rounded text-xs font-mono bg-white border-cl-border-input text-cl-text dark:bg-cl-bg-elevated/80 dark:border dark:border-cl-border dark:text-cl-text-secondary`}
+            className={`px-1 py-0.5 border rounded text-xs font-mono bg-cl-bg-panel border-cl-border-input text-cl-text-chrome`}
           >
             id
           </code>{" "}
@@ -1197,15 +1163,15 @@ const TabPanelDemo = () => {
 
       {/* ─── 27. Force Mount (All Panels) ────────────────────────────────── */}
       <Section
-        title="Force Mount (All Panels)"
-        description="With forceMount, every tab panel is rendered into the DOM regardless of whether it is active. Useful when panels contain forms or other stateful content that must persist across tab switches."
+        title="Keep Mounted (All Panels)"
+        description="With keepMounted, every tab panel is rendered into the DOM regardless of whether it is active. Useful when panels contain forms or other stateful content that must persist across tab switches."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
           <TabPanel
             tabs={basicTabs}
             defaultValue="home"
-            forceMount
+            keepMounted
             classes={c.tabs.underline}
           >
             {(tab: Tab) => (
@@ -1221,15 +1187,15 @@ const TabPanelDemo = () => {
 
       {/* ─── 28. Keep Mounted (Lazy Persist) ─────────────────────────────── */}
       <Section
-        title="Keep Mounted (Lazy Persist)"
-        description="With keepMounted, a tab panel stays in the DOM once it has been activated at least once. Panels that have never been visited are not rendered, saving initial mount cost while preserving state after the first visit."
+        title="Keep Mounted Once Visited"
+        description="With keepMounted set to &quot;visited&quot;, a tab panel stays in the DOM once it has been activated at least once. Panels that have never been visited are not rendered, saving initial mount cost while preserving state after the first visit."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
           <TabPanel
             tabs={basicTabs}
             defaultValue="home"
-            keepMounted
+            keepMounted="visited"
             classes={c.tabs.pill}
           >
             {(tab: Tab) => (
@@ -1243,7 +1209,6 @@ const TabPanelDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ─── 29. Data Attributes ─────────────────────────────────────────── */}
       <Section
         title="Data Attributes Demo"
         description="The TabPanel component applies data attributes for CSS-based styling. Use data-[state=active], data-[disabled], etc."
@@ -1265,433 +1230,74 @@ const TabPanelDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ─── Props Table ─────────────────────────────────────────────────── */}
-      <Section title="TabPanel Props" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="tabs"
-              type="Tab[]"
-              defaultVal="required"
-              description="Array of tab configuration objects"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="id"
-              type="string"
-              defaultVal="auto-generated"
-              description="Deterministic ID for SSR/testing"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="value"
-              type="string"
-              description="Controlled active tab ID"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="defaultValue"
-              type="string"
-              defaultVal="tabs[0].id"
-              description="Initial active tab for uncontrolled mode"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onValueChange"
-              type="(tabId: string) => void"
-              description="Callback when active tab changes"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="children"
-              type="ReactNode | (tab: Tab) => ReactNode"
-              description="Panel content or render function receiving active tab"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="orientation"
-              type={'"horizontal" | "vertical"'}
-              defaultVal='"horizontal"'
-              description="Tab orientation -- affects keyboard navigation axis"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="activationMode"
-              type={'"automatic" | "manual"'}
-              defaultVal='"automatic"'
-              description="Automatic: arrows activate. Manual: Enter/Space activates"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="loop"
-              type="boolean"
-              defaultVal="true"
-              description="Whether keyboard navigation wraps around at ends"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="iconPosition"
-              type={'"left" | "right"'}
-              defaultVal='"left"'
-              description="Position of icon relative to label"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="showZeroCount"
-              type="boolean"
-              defaultVal="false"
-              description="Show count badge even when value is 0"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="alwaysShowLabels"
-              type="boolean"
-              defaultVal="true"
-              description="Show labels on all tabs or only the active one"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="showTooltips"
-              type="boolean"
-              defaultVal="true"
-              description="Enable tooltips on tabs with tooltip content"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="tooltipPosition"
-              type={'"top" | "bottom" | "left" | "right"'}
-              defaultVal='"bottom"'
-              description="Position of tooltip relative to tab"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="tooltipOffset"
-              type="number"
-              defaultVal="4"
-              description="Distance between tooltip and tab (px)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="disabled"
-              type="boolean"
-              defaultVal="false"
-              description="Disable all tabs globally"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="unstyled"
-              type="boolean"
-              defaultVal="false"
-              description="Strip all default classes"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="renderTab"
-              type="(props: TabRenderProps, defaultElement: ReactElement) => ReactNode"
-              description="Custom render function for each tab trigger"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="aria-label"
-              type="string"
-              defaultVal='"Tabs"'
-              description="Accessible label for the tablist element"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="classes"
-              type="TabPanelClasses"
-              description="Record of class names for all internal elements"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="className"
-              type="string"
-              description="Root element class name (fallback for classes.root)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="style"
-              type="CSSProperties"
-              description="Root element inline styles"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="forceMount"
-              type="boolean"
-              defaultVal="false"
-              description="Mount all tab panels eagerly, regardless of active state"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="keepMounted"
-              type="boolean"
-              defaultVal="false"
-              description="Keep a tab panel mounted after it has been activated at least once"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
+      {/* ─── Long labels ─────────────────────────────────────────────────── */}
+      <Section
+        title="Long labels"
+        description="Each tab name stays on one line, and the tab row scrolls sideways (overflow-x-auto); the page itself does not."
+        isDarkMode={dark}
+      >
+        <DemoWrapper isDarkMode={dark} layout="block">
+          <div className="w-full max-w-md">
+            <TabPanel
+              tabs={[
+                { id: "overview", label: "Overview" },
+                { id: "history", label: "Order history and returns" },
+                { id: "preferences", label: "Communication preferences" },
+                { id: "security", label: "Security and signed-in devices" },
+              ]}
+            >
+              {(tab) => <p className="pt-4 text-sm text-cl-text-secondary">{tab.label}</p>}
+            </TabPanel>
+          </div>
+        </DemoWrapper>
       </Section>
+
+      {/* ─── Tabs holding forms ───────────────────────────────────────────── */}
+      <Section
+        title="Tabs holding forms"
+        description="A TabPanel whose panels hold fields. A panel unmounts when its tab is left, so the values are kept above the tabs: switch away and back, and what was typed is still there."
+        isDarkMode={dark}
+      >
+        <DemoWrapper isDarkMode={dark} layout="block">
+          <div data-demo-recipe="tabs-forms" className="w-full sm:max-w-md space-y-4">
+            <TabPanel
+              tabs={[
+                { id: "profile", label: "Profile" },
+                { id: "contact", label: "Contact" },
+              ]}
+            >
+              {(tab) =>
+                tab.id === "profile" ? (
+                  <Input label="Display name" value={profileName} onValueChange={setProfileName} />
+                ) : (
+                  <Input label="Email" type="email" value={profileEmail} onValueChange={setProfileEmail} />
+                )
+              }
+            </TabPanel>
+            <p data-demo-tabs-readout="" className="text-sm text-cl-text-secondary">
+              {`Name: ${profileName || "—"} · Email: ${profileEmail || "—"}`}
+            </p>
+          </div>
+        </DemoWrapper>
+      </Section>
+
+      {/* ─── Reference — generated from the schema and the .ai.md ──────── */}
+      {/* ─── At phone width ──────────────────────────────────────────────── */}
+      <Section
+        title="At phone width"
+        codeless="the same component at phone width, in a frame; its code is in the sections above"
+      >
+        <PhoneFrame
+          route="/preview/TabPanel/phone"
+          lookFor="The tab row scrolls sideways inside itself; the page itself does not."
+        />
+      </Section>
+
+      <ComponentDocs name="TabPanel" />
 
       {/* ─── Tab Object Props ────────────────────────────────────────────── */}
-      <Section title="Tab Object Properties" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="id"
-              type="string"
-              defaultVal="required"
-              description="Unique identifier for the tab"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="label"
-              type="string"
-              defaultVal="required"
-              description="Tab label text"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="icon"
-              type="ReactNode"
-              description="Icon element rendered in the tab (any ReactNode)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="count"
-              type="number"
-              description="Count badge value"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="disabled"
-              type="boolean"
-              description="Disable this specific tab"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="tooltip"
-              type="ReactNode"
-              description="Tooltip content (shown on inactive tabs when showTooltips is true)"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      <Section title="TabPanelClasses Slots" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="root"
-              type="string"
-              description="Root container"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="tabList"
-              type="string"
-              description='Tab list container (role="tablist")'
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="tab"
-              type="string"
-              description="Tab button base"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="tabActive"
-              type="string"
-              description="Tab button active state"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="tabInactive"
-              type="string"
-              description="Tab button inactive state"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="tabDisabled"
-              type="string"
-              description="Tab button disabled state"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="tabFocus"
-              type="string"
-              description="Tab button focus ring"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="label"
-              type="string"
-              description="Label text base"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="labelActive"
-              type="string"
-              description="Label active state"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="labelInactive"
-              type="string"
-              description="Label inactive state"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="icon"
-              type="string"
-              description="Icon wrapper base"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="iconActive"
-              type="string"
-              description="Icon active state"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="iconInactive"
-              type="string"
-              description="Icon inactive state"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="count"
-              type="string"
-              description="Count badge base"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="countActive"
-              type="string"
-              description="Count badge active state"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="countInactive"
-              type="string"
-              description="Count badge inactive state"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="indicator"
-              type="string"
-              description="Active tab indicator element"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="panel"
-              type="string"
-              description="Tab panel content area"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      {/* ─── Data Attributes ─────────────────────────────────────────────── */}
-      <Section
-        title="Data Attributes"
-        description="Use for CSS-based state styling."
-        isDarkMode={dark}
-      >
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="data-state"
-              type="tab button, panel"
-              description={'"active" or "inactive"'}
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-disabled"
-              type="root, tab button"
-              description="Present when the tab or entire component is disabled"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-orientation"
-              type="root, tab button, panel"
-              description={'"horizontal" or "vertical"'}
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
 
       {/* ─── Accessibility ───────────────────────────────────────────────── */}
-      <Section
-        title="Accessibility"
-        description="Built-in accessibility features."
-        isDarkMode={dark}
-      >
-        <div className={c.card}>
-          <div
-            className={`space-y-2 text-sm text-cl-text-secondary`}
-          >
-            {[
-              'Implements WAI-ARIA role="tablist", role="tab", and role="tabpanel" semantics',
-              "All panels rendered in the DOM (hidden attribute) so aria-controls always references valid DOM elements",
-              "RTL-aware keyboard navigation: arrow key direction reverses based on computed CSS direction",
-              "Roving tabindex: tabIndex=0 on tabbable tab, tabIndex=-1 on others",
-              "aria-selected reflects active state on each tab",
-              "aria-controls and aria-labelledby link tabs to their panels",
-              "aria-disabled on disabled tabs (preserving roving tabindex; not HTML disabled)",
-              "When labels are hidden (alwaysShowLabels=false), inactive tabs receive aria-label for screen reader accessibility",
-              'Icons wrapped with aria-hidden="true" as they are decorative',
-              "Count badges have aria-label for screen reader announcement",
-              "No focus stealing on mount -- focus managed only during keyboard interaction",
-              "Automatic fallback to first tab when the active tab is removed from the tabs array",
-              "Supports ref forwarding for programmatic focus management",
-            ].map((text) => (
-              <p key={text} className="flex items-start gap-2">
-                <span
-                  className={`mt-0.5 shrink-0 text-cl-success`}
-                >
-                  &#10003;
-                </span>
-                <span>{text}</span>
-              </p>
-            ))}
-          </div>
-        </div>
-        <div className={`${c.card} mt-3`}>
-          <p
-            className={`text-xs font-semibold mb-3 text-cl-text-secondary`}
-          >
-            Keyboard Reference
-          </p>
-          <div
-            className={`space-y-2 text-sm text-cl-text-secondary`}
-          >
-            {[
-              ["Tab", "Move focus into/out of the tablist"],
-              [
-                "\u2192 / \u2193",
-                "Move to next tab (RTL-aware, orientation-aware)",
-              ],
-              [
-                "\u2190 / \u2191",
-                "Move to previous tab (RTL-aware, orientation-aware)",
-              ],
-              ["Home", "Move to first enabled tab"],
-              ["End", "Move to last enabled tab"],
-              ["Enter / Space", "Activate focused tab (manual mode only)"],
-            ].map(([key, desc]) => (
-              <div key={key} className="flex items-center gap-3">
-                <kbd className={c.kbd}>{key}</kbd>
-                <span>{desc}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </Section>
 
       <DocControlledPattern
         isDarkMode={dark}
@@ -1718,6 +1324,8 @@ const TabPanelDemo = () => {
           "Do not hide focus outlines on tab triggers.",
         ]}
       />
+
+      <CopyPasteBlock name="TabPanel" />
     </div>
   );
 };

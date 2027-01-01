@@ -1,8 +1,14 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createRef } from "react";
-import Switch from "../Switch";
+import Switch from "../Switch.js";
+
+import { setReducedMotion } from "../../../test/matchMedia.js";
+
+// The stub answers nothing by default, so every file that renders a
+// motion-aware component states the preference it is testing under.
+beforeEach(() => setReducedMotion(false));
 
 describe("Switch Component", () => {
   describe("Rendering", () => {
@@ -55,34 +61,34 @@ describe("Switch Component", () => {
   });
 
   describe("Toggle Behavior", () => {
-    it("calls onValueChange when clicked", async () => {
+    it("calls onCheckedChange when clicked", async () => {
       const user = userEvent.setup();
-      const onValueChange = vi.fn();
+      const onCheckedChange = vi.fn();
       render(
         <Switch
           checked={false}
-          onValueChange={onValueChange}
+          onCheckedChange={onCheckedChange}
           aria-label="Toggle feature"
         />
       );
 
       await user.click(screen.getByRole("switch"));
-      expect(onValueChange).toHaveBeenCalledTimes(1);
+      expect(onCheckedChange).toHaveBeenCalledTimes(1);
     });
 
-    it("calls onValueChange when label is clicked", async () => {
+    it("calls onCheckedChange when label is clicked", async () => {
       const user = userEvent.setup();
-      const onValueChange = vi.fn();
+      const onCheckedChange = vi.fn();
       render(
         <Switch
           label="Enable notifications"
           checked={false}
-          onValueChange={onValueChange}
+          onCheckedChange={onCheckedChange}
         />
       );
 
       await user.click(screen.getByText("Enable notifications"));
-      expect(onValueChange).toHaveBeenCalledTimes(1);
+      expect(onCheckedChange).toHaveBeenCalledTimes(1);
     });
 
     it("reflects controlled checked state via aria-checked", () => {
@@ -97,20 +103,20 @@ describe("Switch Component", () => {
   });
 
   describe("Disabled State", () => {
-    it("does not call onValueChange when disabled", async () => {
+    it("does not call onCheckedChange when disabled", async () => {
       const user = userEvent.setup();
-      const onValueChange = vi.fn();
+      const onCheckedChange = vi.fn();
       render(
         <Switch
           checked={false}
-          onValueChange={onValueChange}
+          onCheckedChange={onCheckedChange}
           disabled
           aria-label="Toggle"
         />
       );
 
       await user.click(screen.getByRole("switch"));
-      expect(onValueChange).not.toHaveBeenCalled();
+      expect(onCheckedChange).not.toHaveBeenCalled();
     });
 
     it("sets disabled attribute on button when disabled", () => {
@@ -140,11 +146,11 @@ describe("Switch Component", () => {
 
     it("toggles on Space key press", async () => {
       const user = userEvent.setup();
-      const onValueChange = vi.fn();
+      const onCheckedChange = vi.fn();
       render(
         <Switch
           checked={false}
-          onValueChange={onValueChange}
+          onCheckedChange={onCheckedChange}
           aria-label="Toggle"
         />
       );
@@ -152,16 +158,16 @@ describe("Switch Component", () => {
       const switchEl = screen.getByRole("switch");
       switchEl.focus();
       await user.keyboard(" ");
-      expect(onValueChange).toHaveBeenCalledTimes(1);
+      expect(onCheckedChange).toHaveBeenCalledTimes(1);
     });
 
     it("toggles on Enter key press", async () => {
       const user = userEvent.setup();
-      const onValueChange = vi.fn();
+      const onCheckedChange = vi.fn();
       render(
         <Switch
           checked={false}
-          onValueChange={onValueChange}
+          onCheckedChange={onCheckedChange}
           aria-label="Toggle"
         />
       );
@@ -169,16 +175,16 @@ describe("Switch Component", () => {
       const switchEl = screen.getByRole("switch");
       switchEl.focus();
       await user.keyboard("{Enter}");
-      expect(onValueChange).toHaveBeenCalledTimes(1);
+      expect(onCheckedChange).toHaveBeenCalledTimes(1);
     });
 
     it("does not toggle on Space when disabled", async () => {
       const user = userEvent.setup();
-      const onValueChange = vi.fn();
+      const onCheckedChange = vi.fn();
       render(
         <Switch
           checked={false}
-          onValueChange={onValueChange}
+          onCheckedChange={onCheckedChange}
           disabled
           aria-label="Toggle"
         />
@@ -187,7 +193,7 @@ describe("Switch Component", () => {
       const switchEl = screen.getByRole("switch");
       switchEl.focus();
       await user.keyboard(" ");
-      expect(onValueChange).not.toHaveBeenCalled();
+      expect(onCheckedChange).not.toHaveBeenCalled();
     });
   });
 
@@ -195,6 +201,20 @@ describe("Switch Component", () => {
     it("has role='switch'", () => {
       render(<Switch aria-label="Toggle" />);
       expect(screen.getByRole("switch")).toBeInTheDocument();
+    });
+
+    /**
+     * Input, OtpInput and Checkbox all expose this; Switch linked its message
+     * through `aria-describedby` and stopped there, so the message was read
+     * out while the control itself was still announced as valid. Nothing
+     * asserted it either way until this case.
+     */
+    it("sets aria-invalid in the error state and not otherwise", () => {
+      const { rerender } = render(<Switch aria-label="Toggle" />);
+      expect(screen.getByRole("switch")).not.toHaveAttribute("aria-invalid");
+
+      rerender(<Switch aria-label="Toggle" error errorMessage="Required" />);
+      expect(screen.getByRole("switch")).toHaveAttribute("aria-invalid", "true");
     });
 
     it("sets aria-checked based on checked prop", () => {
@@ -278,11 +298,11 @@ describe("Switch Component", () => {
     });
 
     it("allows programmatic click via ref", async () => {
-      const onValueChange = vi.fn();
+      const onCheckedChange = vi.fn();
       const ref = createRef<HTMLButtonElement>();
-      render(<Switch ref={ref} onValueChange={onValueChange} aria-label="Toggle" />);
+      render(<Switch ref={ref} onCheckedChange={onCheckedChange} aria-label="Toggle" />);
       ref.current?.click();
-      expect(onValueChange).toHaveBeenCalledTimes(1);
+      expect(onCheckedChange).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -352,8 +372,8 @@ describe("Switch Component", () => {
   });
 
   describe("Custom Transition Styles", () => {
-    it("applies transitionDuration when provided", () => {
-      render(<Switch transitionDuration={500} aria-label="Toggle" />);
+    it("applies animationDuration when provided", () => {
+      render(<Switch animationDuration={500} aria-label="Toggle" />);
       const switchEl = screen.getByRole("switch");
       expect(switchEl.style.transitionDuration).toBe("500ms");
     });
@@ -416,61 +436,77 @@ describe("Switch Component", () => {
       const thumb = switchEl.querySelector("span");
       expect(thumb?.className).toContain("var(--switch-thumb-bg");
     });
+
+    // The A2 audit measured a checked thumb in RTL painted 18px past the
+    // track's right edge: it starts at the inline start, which is the right,
+    // and the travel moved it further right.
+    it("moves the checked thumb toward the inline end, which is the left in RTL", () => {
+      render(<Switch checked={true} aria-label="Toggle" />);
+      const thumb = screen.getByRole("switch").querySelector("span");
+      expect(thumb?.className).toContain("rtl:data-[state=checked]:-translate-x-[1.125rem]");
+    });
   });
 
   describe("Form Integration", () => {
     it("renders hidden input when name is provided", () => {
-      render(<Switch name="notifications" aria-label="Toggle" />);
+      render(<Switch name="notifications" defaultChecked aria-label="Toggle" />);
 
-      const hidden = document.querySelector('input[type="hidden"]');
+      const hidden = document.querySelector('input[aria-hidden="true"]');
       expect(hidden).toBeInTheDocument();
       expect(hidden).toHaveAttribute("name", "notifications");
     });
 
-    it("sends empty string value when unchecked", () => {
-      render(<Switch name="notifications" checked={false} aria-label="Toggle" />);
+    it("submits no entry when unchecked, like a native checkbox", () => {
+      const { container } = render(
+        <form>
+          <Switch name="notifications" checked={false} aria-label="Toggle" />
+        </form>,
+      );
 
-      const hidden = document.querySelector('input[type="hidden"]');
-      expect(hidden).toHaveAttribute("value", "");
+      expect([...new FormData(container.querySelector("form")!).keys()]).toEqual([]);
     });
 
     it("sends value when checked", () => {
       render(<Switch name="notifications" checked={true} value="yes" aria-label="Toggle" />);
 
-      const hidden = document.querySelector('input[type="hidden"]');
+      const hidden = document.querySelector('input[aria-hidden="true"]');
       expect(hidden).toHaveAttribute("value", "yes");
     });
 
     it("sends default value 'on' when checked without custom value", () => {
       render(<Switch name="notifications" checked={true} aria-label="Toggle" />);
 
-      const hidden = document.querySelector('input[type="hidden"]');
+      const hidden = document.querySelector('input[aria-hidden="true"]');
       expect(hidden).toHaveAttribute("value", "on");
     });
 
     it("does not render hidden input when name is not provided", () => {
       render(<Switch aria-label="Toggle" />);
 
-      const hidden = document.querySelector('input[type="hidden"]');
+      const hidden = document.querySelector('input[aria-hidden="true"]');
       expect(hidden).not.toBeInTheDocument();
     });
 
     it("disables hidden input when switch is disabled", () => {
       render(<Switch name="notifications" disabled aria-label="Toggle" />);
 
-      const hidden = document.querySelector('input[type="hidden"]');
+      const hidden = document.querySelector('input[aria-hidden="true"]');
       expect(hidden).toBeDisabled();
     });
 
-    it("updates hidden input value when toggled", async () => {
+    it("updates the submitted entry when toggled", async () => {
       const user = userEvent.setup();
-      render(<Switch name="notifications" aria-label="Toggle" />);
+      const { container } = render(
+        <form>
+          <Switch name="notifications" aria-label="Toggle" />
+        </form>,
+      );
+      const entries = () => [...new FormData(container.querySelector("form")!)];
 
-      const hidden = document.querySelector('input[type="hidden"]');
-      expect(hidden).toHaveAttribute("value", "");
+      expect(entries()).toEqual([]);
 
       await user.click(screen.getByRole("switch"));
-      expect(hidden).toHaveAttribute("value", "on");
+      expect(entries()).toEqual([["notifications", "on"]]);
     });
   });
 
@@ -488,15 +524,16 @@ describe("Switch Component", () => {
       expect(screen.getByRole("alert")).toHaveTextContent("Required field");
     });
 
-    it("does not render error message when error=false", () => {
+    it("renders no error message when error=false: its alert region is present and empty", () => {
       render(<Switch error={false} errorMessage="Required field" aria-label="Toggle" />);
 
-      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      // The region is there before any error (S6, run H), so the message is announced when it arrives.
+      expect(screen.getByRole("alert")).toBeEmptyDOMElement();
     });
 
     it("applies error class from classes prop to error message", () => {
       render(
-        <Switch error errorMessage="Error" classes={{ error: "custom-error" }} aria-label="Toggle" />
+        <Switch error errorMessage="Error" classes={{ message: "custom-error" }} aria-label="Toggle" />
       );
 
       expect(screen.getByRole("alert")).toHaveClass("custom-error");
@@ -560,7 +597,7 @@ describe("Switch Component", () => {
   });
 
   describe("Edge Cases", () => {
-    it("renders without onValueChange (uncontrolled display)", () => {
+    it("renders without onCheckedChange (uncontrolled display)", () => {
       render(<Switch checked={true} aria-label="Toggle" />);
       expect(screen.getByRole("switch")).toHaveAttribute("aria-checked", "true");
     });
@@ -572,16 +609,16 @@ describe("Switch Component", () => {
 
     it("handles rapid toggle calls", async () => {
       const user = userEvent.setup();
-      const onValueChange = vi.fn();
+      const onCheckedChange = vi.fn();
       render(
-        <Switch onValueChange={onValueChange} aria-label="Toggle" />
+        <Switch onCheckedChange={onCheckedChange} aria-label="Toggle" />
       );
 
       const switchEl = screen.getByRole("switch");
       await user.click(switchEl);
       await user.click(switchEl);
       await user.click(switchEl);
-      expect(onValueChange).toHaveBeenCalledTimes(3);
+      expect(onCheckedChange).toHaveBeenCalledTimes(3);
     });
   });
 });

@@ -1,4 +1,7 @@
-import { useState, useRef } from "react";
+import type { AccordionClasses } from "../../components/Accordion/index.js";
+import {
+  useState,
+  useRef } from "react";
 import {
   Accordion,
   AccordionItem,
@@ -9,21 +12,23 @@ import {
   MinusIcon,
   ChevronDownIcon,
   ChevronUpIcon,
-} from "../../components/Accordion";
-import type { AccordionRef } from "../../components/Accordion";
-import { useTheme } from "./ThemeContext";
+  } from "../../components/Accordion/index.js";
+import type { AccordionRef } from "../../components/Accordion/index.js";
+import { Switch } from "../../components/Switch/index.js";
+import { useTheme } from "./ThemeContext.js";
 import {
   DocsHero,
   Section,
   DemoWrapper,
-  PropsTable,
-  PropRow,
   DocControlledPattern,
   DocEdgeCases,
   DocDoDont,
-} from "./components";
-
-// ─── Icons ───────────────────────────────────────────────────────────────────
+  ComponentDocs,
+  ComponentAnatomy,
+  CopyPasteBlock,
+  SetupNote,
+  CodeBlock,
+} from "./components/index.js";
 
 const Icon = ({
   d,
@@ -76,31 +81,28 @@ const SettingsIcon = ({ className = "" }: { className?: string }) => (
   </svg>
 );
 
-// ─── Themed Classes ──────────────────────────────────────────────────────────
-
-const getClasses = (dark: boolean) => ({
-  // Accordion component classes
+const getClasses = () => ({
   accordion: {
     root: "w-full",
-    item: dark
-      ? "border-b border-cl-border last:border-b-0"
-      : "border-b border-cl-border last:border-b-0",
-    trigger: `flex w-full items-center justify-between px-4 py-4 text-left text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 text-cl-text hover:bg-cl-bg-hover focus-visible:ring-cl-accent dark:text-cl-text dark:hover:bg-cl-bg-elevated dark:focus-visible:ring-cl-accent dark:focus-visible:ring-offset-cl-bg`,
-    triggerInner: "flex-1 text-left",
-    content: `px-4 py-4 text-sm text-cl-text-secondary`,
+    item: "border-b border-cl-border last:border-b-0",
+    trigger: `flex w-full items-center justify-between px-4 py-4 text-start text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 text-cl-text hover:bg-cl-bg-hover focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg`,
+    icon: `h-4 w-4 shrink-0 transition-transform duration-200 text-cl-text-secondary`,
+  } satisfies AccordionClasses,
+
+  /* Class strings this page reuses in its own markup. Not `classes`
+     keys — Accordion has no such slots, and passing them there styled
+     nothing. */
+  accordionExtra: {
+    triggerInner: "flex-1 text-start",
     contentWrapper:
       "overflow-hidden transition-[max-height,opacity,visibility]",
-    icon: `h-4 w-4 shrink-0 transition-transform duration-200 text-cl-text-secondary`,
     iconWrapper: "shrink-0",
     subtitle: `font-normal mt-0.5 text-cl-text-tertiary`,
     heading: "",
   },
-  // Variant overrides
   accordionBordered: {
     root: `w-full border rounded-cl-md overflow-hidden border-cl-border`,
-    item: dark
-      ? "border-b border-cl-border last:border-b-0"
-      : "border-b border-cl-border last:border-b-0",
+    item: "border-b border-cl-border last:border-b-0",
   },
   accordionSeparated: {
     root: "w-full space-y-2",
@@ -109,35 +111,29 @@ const getClasses = (dark: boolean) => ({
   accordionFlush: {
     root: "w-full",
     item: "",
-    trigger: `flex w-full items-center justify-between px-4 py-4 text-left text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 text-cl-text hover:text-cl-accent focus-visible:ring-cl-accent dark:text-cl-text dark:hover:text-cl-accent dark:focus-visible:ring-cl-accent dark:focus-visible:ring-offset-cl-bg`,
+    trigger: `flex w-full items-center justify-between px-4 py-4 text-start text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 text-cl-text hover:text-cl-accent focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg`,
   },
-  // Demo UI classes (matching InputDemo/TextAreaDemo pattern)
-  sectionLabel: `text-[11px] font-semibold uppercase tracking-wider text-cl-text-disabled`,
+  sectionLabel: `text-[11px] font-semibold uppercase tracking-wider text-cl-text-tertiary`,
  card: `rounded-cl-lg p-5 bg-cl-bg-elevated`,
  cardDense: `rounded-cl-lg p-4 bg-cl-bg-elevated`,
   code: `px-1.5 py-0.5 rounded-cl-md text-[11px] font-mono font-medium bg-cl-bg-elevated text-cl-text-secondary`,
  kbd: `px-2 py-1 rounded-cl-md text-[11px] font-mono min-w-[2.5rem] text-center font-medium bg-cl-bg-elevated border border-cl-border text-cl-text-secondary`,
-  badge: `inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-cl-md text-[11px] font-semibold uppercase tracking-wider bg-cl-accent/10 text-cl-accent ring-1 ring-inset ring-cl-accent/10 dark:bg-cl-accent/10 dark:text-cl-accent dark:ring-1 dark:ring-inset dark:ring-cl-accent/20`,
-  btn: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-bg-elevated text-cl-text hover:bg-cl-bg-elevated`,
-  btnPrimary: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-accent text-white hover:bg-cl-accent/90`,
+  badge: `inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-cl-md text-[11px] font-semibold uppercase tracking-wider bg-cl-accent-bg text-cl-accent-hover ring-1 ring-inset ring-cl-accent/10`,
+  btn: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover cursor-pointer`,
+  btnPrimary: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-accent text-cl-on-accent hover:bg-cl-accent/90 cursor-pointer`,
   stateDisplay: `text-sm font-mono text-cl-text-secondary`,
   divider: `border-t border-cl-border`,
 });
 
-// ─── Demo ────────────────────────────────────────────────────────────────────
-
 const AccordionDemo = () => {
   const { isDarkMode: dark } = useTheme();
-  const c = getClasses(dark);
+  const c = getClasses();
 
-  // Controlled state
   const [singleValue, setSingleValue] = useState<string | null>("item-1");
   const [multipleValue, setMultipleValue] = useState<string[]>(["multi-1"]);
 
-  // Imperative ref
   const accordionRef = useRef<AccordionRef>(null);
 
-  // Dynamic items
   const [dynamicItems, setDynamicItems] = useState([
     {
       id: "dyn-1",
@@ -152,9 +148,15 @@ const AccordionDemo = () => {
   ]);
   const [nextId, setNextId] = useState(3);
 
-
-  // Toggle log
   const [toggleLog, setToggleLog] = useState<string[]>([]);
+  const [openStartCount, setOpenStartCount] = useState(0);
+  const [openEndCount, setOpenEndCount] = useState(0);
+  const [closeStartCount, setCloseStartCount] = useState(0);
+  const [closeEndCount, setCloseEndCount] = useState(0);
+  const [itemOneExpanded, setItemOneExpanded] = useState("not fired yet");
+  const [itemTwoExpanded, setItemTwoExpanded] = useState("not fired yet");
+  const [guardUnsaved, setGuardUnsaved] = useState(true);
+  const [guardDecision, setGuardDecision] = useState("not fired yet");
 
   const addItem = () => {
     setDynamicItems((prev) => [
@@ -180,7 +182,93 @@ const AccordionDemo = () => {
         code={`import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@chumlab/ui/accordion";`}
       />
 
+      <SetupNote />
+
+      <ComponentAnatomy name="Accordion" />
+
       {/* ─── Basic (Single Mode) ────────────────────────────────────────── */}
+      <Section
+        title="Variants"
+        description="Four surface treatments. The behaviour is identical; only the frame changes."
+        isDarkMode={dark}
+      >
+        <DemoWrapper isDarkMode={dark} layout="block">
+          <div className="flex flex-col gap-8">
+            {(["default", "bordered", "separated", "flush"] as const).map((variant) => (
+              <div key={variant}>
+                <div className="eyebrow mb-2">{variant}</div>
+                <Accordion selectionMode="single" collapsible variant={variant} defaultValue={`v-${variant}`}>
+                  <AccordionItem value={`v-${variant}`}>
+                    <AccordionTrigger>Shipping</AccordionTrigger>
+                    <AccordionContent>Dispatched within two working days.</AccordionContent>
+                  </AccordionItem>
+                  <AccordionItem value={`v-${variant}-2`}>
+                    <AccordionTrigger>Returns</AccordionTrigger>
+                    <AccordionContent>Thirty days, unworn, receipt not required.</AccordionContent>
+                  </AccordionItem>
+                </Accordion>
+              </div>
+            ))}
+          </div>
+        </DemoWrapper>
+      </Section>
+
+      <Section
+        title="Horizontal orientation"
+        description="Horizontal orientation lays the items along the inline axis and swaps the arrow keys that move between them — Left and Right rather than Up and Down."
+        isDarkMode={dark}
+      >
+        <DemoWrapper isDarkMode={dark} layout="block">
+          <Accordion selectionMode="single" collapsible orientation="horizontal" defaultValue="h-1">
+            <AccordionItem value="h-1">
+              <AccordionTrigger>Overview</AccordionTrigger>
+              <AccordionContent>The first panel, opened along the inline axis.</AccordionContent>
+            </AccordionItem>
+            <AccordionItem value="h-2">
+              <AccordionTrigger>Details</AccordionTrigger>
+              <AccordionContent>Arrow Left and Right move between the triggers here.</AccordionContent>
+            </AccordionItem>
+          </Accordion>
+        </DemoWrapper>
+      </Section>
+
+      <Section
+        title="Focus wrapping"
+        description="`loop` decides what ArrowDown does on the last trigger: wrap to the first, or stop. Tab to a trigger and hold ArrowDown on each to feel the difference."
+        isDarkMode={dark}
+      >
+        <DemoWrapper isDarkMode={dark} layout="block">
+          <div className="grid gap-8 md:grid-cols-2">
+            <div>
+              <div className="eyebrow mb-2">loop</div>
+              <Accordion selectionMode="single" collapsible loop>
+                <AccordionItem value="loop-1">
+                  <AccordionTrigger>First</AccordionTrigger>
+                  <AccordionContent>Wraps round to First from Last.</AccordionContent>
+                </AccordionItem>
+                <AccordionItem value="loop-2">
+                  <AccordionTrigger>Last</AccordionTrigger>
+                  <AccordionContent>ArrowDown here goes back to First.</AccordionContent>
+                </AccordionItem>
+              </Accordion>
+            </div>
+            <div>
+              <div className="eyebrow mb-2">loop={"{false}"} (default)</div>
+              <Accordion selectionMode="single" collapsible loop={false}>
+                <AccordionItem value="noloop-1">
+                  <AccordionTrigger>First</AccordionTrigger>
+                  <AccordionContent>Stops at the ends.</AccordionContent>
+                </AccordionItem>
+                <AccordionItem value="noloop-2">
+                  <AccordionTrigger>Last</AccordionTrigger>
+                  <AccordionContent>ArrowDown here stays put.</AccordionContent>
+                </AccordionItem>
+              </Accordion>
+            </div>
+          </div>
+        </DemoWrapper>
+      </Section>
+
       <Section
         title="Basic Usage"
         description="A simple accordion where only one item can be expanded at a time."
@@ -189,7 +277,7 @@ const AccordionDemo = () => {
         <DemoWrapper isDarkMode={dark} layout="block">
           {/* Basic usage — works out-of-the-box with built-in styles */}
           <Accordion
-            type="single"
+            selectionMode="single"
             defaultValue="basic-1"
             collapsible
           >
@@ -228,7 +316,7 @@ const AccordionDemo = () => {
       >
         <DemoWrapper isDarkMode={dark} layout="block">
           <Accordion
-            type="single"
+            selectionMode="single"
             defaultValue="nc-1"
             collapsible={false}
             classes={c.accordion}
@@ -257,7 +345,7 @@ const AccordionDemo = () => {
       >
         <DemoWrapper isDarkMode={dark} layout="block">
           <Accordion
-            type="multiple"
+            selectionMode="multiple"
             defaultValue={["multi-1", "multi-2"]}
             classes={c.accordion}
           >
@@ -290,7 +378,7 @@ const AccordionDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
-          <Accordion type="multiple" maxExpanded={2} classes={c.accordion}>
+          <Accordion selectionMode="multiple" maxExpanded={2} classes={c.accordion}>
             <AccordionItem value="max-1">
               <AccordionTrigger>First (open me)</AccordionTrigger>
               <AccordionContent>
@@ -320,7 +408,7 @@ const AccordionDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
-          <Accordion type="multiple" defaultExpandAll classes={c.accordion}>
+          <Accordion selectionMode="multiple" defaultExpandAll classes={c.accordion}>
             <AccordionItem value="dea-1">
               <AccordionTrigger>All items start open</AccordionTrigger>
               <AccordionContent>This was expanded on mount.</AccordionContent>
@@ -349,7 +437,7 @@ const AccordionDemo = () => {
               </p>
               <DemoWrapper isDarkMode={dark} layout="block">
                 <Accordion
-                  type="single"
+                  selectionMode="single"
                   collapsible
                   headingLevel={level}
                   classes={c.accordion}
@@ -386,7 +474,7 @@ const AccordionDemo = () => {
             </span>
             <span className={c.stateDisplay}>{singleValue ?? "null"}</span>
           </div>
-          <div className="sm:ml-auto flex gap-2">
+          <div className="sm:ms-auto flex gap-2">
             <button
               className={c.btnPrimary}
               onClick={() => setSingleValue("item-2")}
@@ -400,8 +488,8 @@ const AccordionDemo = () => {
         </div>
         <DemoWrapper isDarkMode={dark} layout="block">
           <Accordion
-            type="single"
-            value={singleValue ?? undefined}
+            selectionMode="single"
+            value={singleValue}
             onValueChange={setSingleValue}
             collapsible
             classes={c.accordion}
@@ -439,7 +527,7 @@ const AccordionDemo = () => {
             </span>
             <span className={c.stateDisplay}>[{multipleValue.join(", ")}]</span>
           </div>
-          <div className="sm:ml-auto flex gap-2">
+          <div className="sm:ms-auto flex gap-2">
             <button
               className={c.btnPrimary}
               onClick={() =>
@@ -455,7 +543,7 @@ const AccordionDemo = () => {
         </div>
         <DemoWrapper isDarkMode={dark} layout="block">
           <Accordion
-            type="multiple"
+            selectionMode="multiple"
             value={multipleValue}
             onValueChange={setMultipleValue}
             classes={c.accordion}
@@ -492,17 +580,17 @@ const AccordionDemo = () => {
               </p>
               <DemoWrapper isDarkMode={dark} layout="block">
                 <Accordion
-                  type="single"
+                  selectionMode="single"
                   collapsible
                   size={size}
                   classes={{
                     root: c.accordion.root,
                     item: c.accordion.item,
-                    triggerInner: c.accordion.triggerInner,
-                    contentWrapper: c.accordion.contentWrapper,
-                    iconWrapper: c.accordion.iconWrapper,
-                    subtitle: c.accordion.subtitle,
-                    heading: c.accordion.heading,
+                    itemText: c.accordionExtra.triggerInner,
+                    content: c.accordionExtra.contentWrapper,
+                    icon: c.accordionExtra.iconWrapper,
+                    description: c.accordionExtra.subtitle,
+                    header: c.accordionExtra.heading,
                   }}
                 >
                   <AccordionItem value={`${size}-1`}>
@@ -522,105 +610,7 @@ const AccordionDemo = () => {
         </div>
       </Section>
 
-      {/* ─── Variants ───────────────────────────────────────────────────── */}
-      <Section
-        title="Variants"
-        description="Four visual variants: default, bordered, separated, and flush."
-        isDarkMode={dark}
-      >
-        <div className="space-y-4">
-          <div>
-            <p
-              className={`text-xs font-medium mb-2 text-cl-text-tertiary`}
-            >
-              default
-            </p>
-            <DemoWrapper isDarkMode={dark} layout="block">
-              <Accordion type="single" collapsible classes={c.accordion}>
-                <AccordionItem value="v-1">
-                  <AccordionTrigger>Default Variant</AccordionTrigger>
-                  <AccordionContent>Standard look.</AccordionContent>
-                </AccordionItem>
-                <AccordionItem value="v-2">
-                  <AccordionTrigger>Second Item</AccordionTrigger>
-                  <AccordionContent>Content.</AccordionContent>
-                </AccordionItem>
-              </Accordion>
-            </DemoWrapper>
-          </div>
-          <div>
-            <p
-              className={`text-xs font-medium mb-2 text-cl-text-tertiary`}
-            >
-              bordered
-            </p>
-            <DemoWrapper isDarkMode={dark} layout="block">
-              <Accordion
-                type="single"
-                collapsible
-                classes={{ ...c.accordion, ...c.accordionBordered }}
-              >
-                <AccordionItem value="vb-1">
-                  <AccordionTrigger>Bordered Variant</AccordionTrigger>
-                  <AccordionContent>Wrapped in a border.</AccordionContent>
-                </AccordionItem>
-                <AccordionItem value="vb-2">
-                  <AccordionTrigger>Second Item</AccordionTrigger>
-                  <AccordionContent>Content.</AccordionContent>
-                </AccordionItem>
-              </Accordion>
-            </DemoWrapper>
-          </div>
-          <div>
-            <p
-              className={`text-xs font-medium mb-2 text-cl-text-tertiary`}
-            >
-              separated
-            </p>
-            <DemoWrapper isDarkMode={dark} layout="block">
-              <Accordion
-                type="single"
-                collapsible
-                classes={{ ...c.accordion, ...c.accordionSeparated }}
-              >
-                <AccordionItem value="vs-1">
-                  <AccordionTrigger>Separated Variant</AccordionTrigger>
-                  <AccordionContent>
-                    Each item is its own card.
-                  </AccordionContent>
-                </AccordionItem>
-                <AccordionItem value="vs-2">
-                  <AccordionTrigger>Second Item</AccordionTrigger>
-                  <AccordionContent>Content.</AccordionContent>
-                </AccordionItem>
-              </Accordion>
-            </DemoWrapper>
-          </div>
-          <div>
-            <p
-              className={`text-xs font-medium mb-2 text-cl-text-tertiary`}
-            >
-              flush
-            </p>
-            <DemoWrapper isDarkMode={dark} layout="block">
-              <Accordion
-                type="single"
-                collapsible
-                classes={{ ...c.accordion, ...c.accordionFlush }}
-              >
-                <AccordionItem value="vf-1">
-                  <AccordionTrigger>Flush Variant</AccordionTrigger>
-                  <AccordionContent>Minimal borders.</AccordionContent>
-                </AccordionItem>
-                <AccordionItem value="vf-2">
-                  <AccordionTrigger>Second Item</AccordionTrigger>
-                  <AccordionContent>Content.</AccordionContent>
-                </AccordionItem>
-              </Accordion>
-            </DemoWrapper>
-          </div>
-        </div>
-      </Section>
+
 
       {/* ─── Disabled ───────────────────────────────────────────────────── */}
       <Section
@@ -637,7 +627,7 @@ const AccordionDemo = () => {
             </p>
             <DemoWrapper isDarkMode={dark} layout="block">
               <Accordion
-                type="single"
+                selectionMode="single"
                 collapsible
                 disabled
                 classes={c.accordion}
@@ -660,7 +650,7 @@ const AccordionDemo = () => {
               Individual item disabled
             </p>
             <DemoWrapper isDarkMode={dark} layout="block">
-              <Accordion type="single" collapsible classes={c.accordion}>
+              <Accordion selectionMode="single" collapsible classes={c.accordion}>
                 <AccordionItem value="di-1">
                   <AccordionTrigger>Enabled Item</AccordionTrigger>
                   <AccordionContent>This works.</AccordionContent>
@@ -693,7 +683,7 @@ const AccordionDemo = () => {
               Plus/Minus icons
             </p>
             <DemoWrapper isDarkMode={dark} layout="block">
-              <Accordion type="single" collapsible classes={c.accordion}>
+              <Accordion selectionMode="single" collapsible classes={c.accordion}>
                 <AccordionItem value="icon-1">
                   <AccordionTrigger
                     expandedIcon={
@@ -737,13 +727,13 @@ const AccordionDemo = () => {
             <p
               className={`text-xs font-medium mb-2 text-cl-text-tertiary`}
             >
-              Icon on left
+              Icon at the start (iconPosition=&quot;start&quot;)
             </p>
             <DemoWrapper isDarkMode={dark} layout="block">
-              <Accordion type="single" collapsible classes={c.accordion}>
+              <Accordion selectionMode="single" collapsible classes={c.accordion}>
                 <AccordionItem value="left-1">
                   <AccordionTrigger
-                    iconPosition="left"
+                    iconPosition="start"
                     expandedIcon={
                       <ChevronUpIcon className="w-4 h-4 text-cl-accent" />
                     }
@@ -751,7 +741,7 @@ const AccordionDemo = () => {
                       <ChevronDownIcon className="w-4 h-4 text-cl-accent" />
                     }
                   >
-                    Icon on the left
+                    Icon at the start
                   </AccordionTrigger>
                   <AccordionContent>
                     The icon is positioned before the title.
@@ -767,7 +757,7 @@ const AccordionDemo = () => {
               No icon (iconPosition=&quot;none&quot;)
             </p>
             <DemoWrapper isDarkMode={dark} layout="block">
-              <Accordion type="single" collapsible classes={c.accordion}>
+              <Accordion selectionMode="single" collapsible classes={c.accordion}>
                 <AccordionItem value="noicon-1">
                   <AccordionTrigger iconPosition="none">
                     No icon shown
@@ -796,7 +786,7 @@ const AccordionDemo = () => {
               iconAnimation=&quot;rotate&quot; (default)
             </p>
             <DemoWrapper isDarkMode={dark} layout="block">
-              <Accordion type="single" collapsible classes={c.accordion}>
+              <Accordion selectionMode="single" collapsible classes={c.accordion}>
                 <AccordionItem value="anim-rotate">
                   <AccordionTrigger iconAnimation="rotate">
                     Toggle to see rotate animation
@@ -815,7 +805,7 @@ const AccordionDemo = () => {
               iconAnimation=&quot;switch&quot;
             </p>
             <DemoWrapper isDarkMode={dark} layout="block">
-              <Accordion type="single" collapsible classes={c.accordion}>
+              <Accordion selectionMode="single" collapsible classes={c.accordion}>
                 <AccordionItem value="anim-switch">
                   <AccordionTrigger
                     iconAnimation="switch"
@@ -846,7 +836,7 @@ const AccordionDemo = () => {
               iconAnimation=&quot;none&quot;
             </p>
             <DemoWrapper isDarkMode={dark} layout="block">
-              <Accordion type="single" collapsible classes={c.accordion}>
+              <Accordion selectionMode="single" collapsible classes={c.accordion}>
                 <AccordionItem value="anim-none">
                   <AccordionTrigger iconAnimation="none">
                     Toggle with no animation
@@ -859,20 +849,19 @@ const AccordionDemo = () => {
         </div>
       </Section>
 
-      {/* ─── Subtitles & Slots ──────────────────────────────────────────── */}
       <Section
         title="Subtitles & Slots"
         description="Add subtitles and custom left/right slot content to triggers."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
-          <Accordion type="single" collapsible classes={c.accordion}>
+          <Accordion selectionMode="single" collapsible classes={c.accordion}>
             <AccordionItem value="slot-1">
               <AccordionTrigger
                 subtitle="Learn about our performance features"
                 leftSlot={
                   <BoltIcon
-                    className={`w-4 h-4 text-cl-warning`}
+                    className={`w-4 h-4 text-cl-text`}
                   />
                 }
               >
@@ -887,12 +876,12 @@ const AccordionDemo = () => {
                 subtitle="Security features and compliance"
                 leftSlot={
                   <ShieldIcon
-                    className={`w-4 h-4 text-cl-success dark:text-cl-success`}
+                    className={`w-4 h-4 text-cl-success`}
                   />
                 }
                 rightSlot={
                   <span
-                    className={`text-[10px] px-1.5 py-0.5 rounded-full bg-cl-success/15 text-cl-success dark:bg-cl-success/10 dark:text-cl-success`}
+                    className={`text-[10px] px-1.5 py-0.5 rounded-full bg-cl-success-bg text-cl-text`}
                   >
                     New
                   </span>
@@ -930,7 +919,7 @@ const AccordionDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
-          <Accordion type="single" collapsible dir="rtl" classes={c.accordion}>
+          <Accordion selectionMode="single" collapsible dir="rtl" classes={c.accordion}>
             <AccordionItem value="rtl-1">
               <AccordionTrigger>العنصر الأول</AccordionTrigger>
               <AccordionContent>
@@ -947,7 +936,7 @@ const AccordionDemo = () => {
 
       {/* ─── Keyboard Navigation ────────────────────────────────────────── */}
       <Section
-        title="Keyboard Navigation"
+        title="Try it: Keyboard Navigation"
         description="Full WAI-ARIA keyboard support. Focus a trigger and try the keys below."
         isDarkMode={dark}
       >
@@ -975,7 +964,7 @@ const AccordionDemo = () => {
           </div>
         </div>
         <DemoWrapper isDarkMode={dark} layout="block">
-          <Accordion type="single" collapsible classes={c.accordion}>
+          <Accordion selectionMode="single" collapsible classes={c.accordion}>
             <AccordionItem value="kb-1">
               <AccordionTrigger>
                 Click here to focus, then use arrow keys
@@ -1041,12 +1030,12 @@ const AccordionDemo = () => {
         </div>
         <DemoWrapper isDarkMode={dark} layout="block">
           <Accordion
-            type="multiple"
+            selectionMode="multiple"
             ref={accordionRef}
             classes={c.accordion}
-            onExpandedChange={(e) => {
+            onValueChange={(values: string[]) => {
               setToggleLog((prev) => [
-                `${e.value} ${e.isExpanded ? "expanded" : "collapsed"} (${e.expandedCount}/${e.totalCount})`,
+                `expanded: ${values.join(", ") || "none"} (${values.length}/3)`,
                 ...prev.slice(0, 4),
               ]);
             }}
@@ -1069,7 +1058,7 @@ const AccordionDemo = () => {
         </DemoWrapper>
         {toggleLog.length > 0 && (
           <div
-            className={`mt-3 p-3 rounded-cl-md text-xs font-mono space-y-1 bg-cl-bg-hover text-cl-text-tertiary dark:bg-cl-bg-elevated dark:text-cl-text-tertiary`}
+            className={`mt-3 p-3 rounded-cl-md text-xs font-mono space-y-1 bg-cl-bg-hover text-cl-text-tertiary`}
           >
             {toggleLog.map((log, i) => (
               <div key={i}>{log}</div>
@@ -1090,7 +1079,7 @@ const AccordionDemo = () => {
           </button>
         </div>
         <DemoWrapper isDarkMode={dark} layout="block">
-          <Accordion type="multiple" classes={c.accordion}>
+          <Accordion selectionMode="multiple" classes={c.accordion}>
             {dynamicItems.map((item) => (
               <AccordionItem key={item.id} value={item.id}>
                 <AccordionTrigger
@@ -1132,7 +1121,7 @@ const AccordionDemo = () => {
       >
         <DemoWrapper isDarkMode={dark} layout="block">
           <Accordion
-            type="multiple"
+            selectionMode="multiple"
             storageKey="accordion-demo-persist"
             classes={c.accordion}
           >
@@ -1162,7 +1151,7 @@ const AccordionDemo = () => {
       {/* ─── Lazy Loading & Unmount ─────────────────────────────────────── */}
       <Section
         title="Lazy Loading & Unmount on Close"
-        description="Use lazyLoad to defer rendering until first open, or unmountOnClose to remove from DOM when closed."
+        description="Use lazyLoad to defer rendering until first open, or keepMounted={false} to remove from DOM when closed."
         isDarkMode={dark}
       >
         <div className="space-y-4">
@@ -1173,7 +1162,7 @@ const AccordionDemo = () => {
               lazyLoad (renders only after first open)
             </p>
             <DemoWrapper isDarkMode={dark} layout="block">
-              <Accordion type="single" collapsible classes={c.accordion}>
+              <Accordion selectionMode="single" collapsible classes={c.accordion}>
                 <AccordionItem value="lazy-1">
                   <AccordionTrigger>Lazy Loaded Content</AccordionTrigger>
                   <AccordionContent lazyLoad>
@@ -1187,13 +1176,13 @@ const AccordionDemo = () => {
             <p
               className={`text-xs font-medium mb-2 text-cl-text-tertiary`}
             >
-              unmountOnClose (removed from DOM when closed)
+              keepMounted={false} (removed from DOM when closed)
             </p>
             <DemoWrapper isDarkMode={dark} layout="block">
-              <Accordion type="single" collapsible classes={c.accordion}>
+              <Accordion selectionMode="single" collapsible classes={c.accordion}>
                 <AccordionItem value="unmount-1">
                   <AccordionTrigger>Unmount on Close</AccordionTrigger>
-                  <AccordionContent unmountOnClose>
+                  <AccordionContent keepMounted={false}>
                     This content is removed from the DOM when closed.
                   </AccordionContent>
                 </AccordionItem>
@@ -1204,6 +1193,78 @@ const AccordionDemo = () => {
       </Section>
 
       {/* ─── Animation ──────────────────────────────────────────────────── */}
+      <Section
+        title="Composition with asChild"
+        description="Render your own element for a part, keeping its behaviour, ARIA and keyboard handling."
+        isDarkMode={dark}
+      >
+        <DemoWrapper isDarkMode={dark} layout="block">
+          <Accordion selectionMode="single" collapsible defaultValue="ac-1">
+            <AccordionItem value="ac-1">
+              <AccordionTrigger asChild>
+                <button className="flex w-full items-center justify-between px-4 py-4 text-start text-sm font-medium cursor-pointer text-cl-text hover:bg-cl-bg-hover">
+                  Your own button, styled your way
+                </button>
+              </AccordionTrigger>
+              <AccordionContent>
+                `asChild` hands the trigger&rsquo;s props to the element you pass, so this is your
+                markup with the accordion&rsquo;s keyboard handling and `aria-expanded` on it.
+              </AccordionContent>
+            </AccordionItem>
+            <AccordionItem value="ac-2">
+              <AccordionTrigger>An ordinary trigger</AccordionTrigger>
+              <AccordionContent>
+                Both behave identically; only the rendered element differs.
+              </AccordionContent>
+            </AccordionItem>
+          </Accordion>
+        </DemoWrapper>
+        <p className="text-[13px] text-fg-tertiary leading-[1.6] max-w-2xl mt-3">
+          The child replaces the part&rsquo;s own element. `AccordionTrigger` still renders its
+          heading around it (`headingLevel`), so pass an interactive element such as a
+          `button`, not a heading. `AccordionItem`, `AccordionTrigger` and `AccordionContent`
+          all take it.
+        </p>
+      </Section>
+
+      <Section
+        title="Your own open and close animation"
+        description="The panel's height is a CSS custom property, so the animation is yours to replace."
+        isDarkMode={dark}
+      >
+        <p className="text-[14px] text-fg-secondary leading-[1.6] max-w-2xl mb-4">
+          <code className="font-mono text-[12px] text-accent">AccordionContent</code>{" "}
+          measures its content once each time it opens and writes the result to{" "}
+          <code className="font-mono text-[12px] text-accent">--cl-accordion-content-height</code>{" "}
+          on the panel. The shipped keyframes animate <code className="font-mono text-[12px] text-accent">height</code>{" "}
+          between <code className="font-mono text-[12px] text-accent">0</code> and that value. Write your own against
+          the same variable and point the panel at them — the measurement keeps working, because it is
+          the component that does it.
+        </p>
+        <CodeBlock
+          code={`/* your stylesheet */
+@keyframes my-accordion-open {
+  from { height: 0; opacity: 0; }
+  to   { height: var(--cl-accordion-content-height); opacity: 1; }
+}
+
+@keyframes my-accordion-close {
+  from { height: var(--cl-accordion-content-height); opacity: 1; }
+  to   { height: 0; opacity: 0; }
+}
+
+/* the panel carries data-state, so you can select on it */
+[data-state="open"]  > .my-panel { animation: my-accordion-open  240ms ease-out forwards; }
+[data-state="closed"] > .my-panel { animation: my-accordion-close 240ms ease-in  forwards; }`}
+        />
+        <p className="text-[13px] text-fg-tertiary leading-[1.6] max-w-2xl mt-3">
+          The animating element is a bare clipper — no padding, margin or border. Keep it that way:
+          padding on the element whose height is animating stops it collapsing cleanly, which reads as
+          a stutter and then a snap. Put your padding on the inner element, which is what{" "}
+          <code className="font-mono text-[12px] text-accent">classes.body</code> styles.
+        </p>
+      </Section>
+
       <Section
         title="Animation Customization"
         description="Adjust animation duration, easing, and reduce motion support."
@@ -1241,7 +1302,7 @@ const AccordionDemo = () => {
               </p>
               <DemoWrapper isDarkMode={dark} layout="block">
                 <Accordion
-                  type="single"
+                  selectionMode="single"
                   collapsible
                   animationDuration={duration}
                   animationEasing={easing}
@@ -1267,7 +1328,7 @@ const AccordionDemo = () => {
       >
         <DemoWrapper isDarkMode={dark} layout="block">
           <Accordion
-            type="single"
+            selectionMode="single"
             collapsible
             expandOnPrint
             classes={c.accordion}
@@ -1292,25 +1353,29 @@ const AccordionDemo = () => {
       {/* ─── Prevent Close ──────────────────────────────────────────────── */}
       <Section
         title="Prevent Close Guard"
-        description="Use preventClose to confirm before collapsing. Supports sync and async (Promise) guards."
+        description="Use preventClose to guard collapsing: return true to keep the item open. Supports sync and async (Promise) guards."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
+          <Switch
+            label="Unsaved changes"
+            checked={guardUnsaved}
+            onCheckedChange={setGuardUnsaved}
+          />
           <Accordion
-            type="single"
+            selectionMode="single"
             collapsible
             defaultValue="pc-1"
             classes={c.accordion}
             preventClose={(value) => {
-              return !window.confirm(
-                `Close "${value}"? You have unsaved changes.`,
-              );
+              setGuardDecision(JSON.stringify({ value, prevented: guardUnsaved }));
+              return guardUnsaved;
             }}
           >
             <AccordionItem value="pc-1">
               <AccordionTrigger>Try closing me</AccordionTrigger>
               <AccordionContent>
-                A confirmation dialog will appear before this closes.
+                While "Unsaved changes" is on, the guard keeps this open.
               </AccordionContent>
             </AccordionItem>
             <AccordionItem value="pc-2">
@@ -1320,6 +1385,9 @@ const AccordionDemo = () => {
               </AccordionContent>
             </AccordionItem>
           </Accordion>
+          <div className="mt-3 rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary" data-demo-action>
+            preventClose: {guardDecision}
+          </div>
         </DemoWrapper>
       </Section>
 
@@ -1330,7 +1398,7 @@ const AccordionDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
-          <Accordion type="multiple" announceExpanded classes={c.accordion}>
+          <Accordion selectionMode="multiple" announceExpanded classes={c.accordion}>
             <AccordionItem value="ann-1">
               <AccordionTrigger>
                 Toggle me (check screen reader)
@@ -1351,15 +1419,15 @@ const AccordionDemo = () => {
 
       {/* ─── Force Mount ──────────────────────────────────────────────── */}
       <Section
-        title="Force Mount Content"
-        description="Use forceMount to always render content in the DOM, even when collapsed (useful for SEO or form fields)."
+        title="Keep Mounted Content"
+        description="Use keepMounted to always render content in the DOM, even when collapsed (useful for SEO or form fields)."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
-          <Accordion type="single" collapsible classes={c.accordion}>
+          <Accordion selectionMode="single" collapsible classes={c.accordion}>
             <AccordionItem value="fm-1">
               <AccordionTrigger>Always in DOM</AccordionTrigger>
-              <AccordionContent forceMount>
+              <AccordionContent keepMounted>
                 This content is always rendered (check DOM inspector). It uses
                 aria-hidden when collapsed.
               </AccordionContent>
@@ -1375,21 +1443,28 @@ const AccordionDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
-          <Accordion type="single" collapsible classes={c.accordion}>
+          <Accordion selectionMode="single" collapsible classes={c.accordion}>
             <AccordionItem value="cb-1">
-              <AccordionTrigger>Toggle and check console</AccordionTrigger>
+              <AccordionTrigger>Toggle to fire the callbacks</AccordionTrigger>
               <AccordionContent
-                onOpenStart={() =>
-                  console.log("[onOpenStart] Animation starting")
-                }
-                onOpenEnd={() => console.log("[onOpenEnd] Animation complete")}
-                onCloseStart={() => {}}
-                onCloseEnd={() => console.log("[onCloseEnd] Closed")}
+                onOpenStart={() => setOpenStartCount((n) => n + 1)}
+                onOpenEnd={() => setOpenEndCount((n) => n + 1)}
+                onCloseStart={() => setCloseStartCount((n) => n + 1)}
+                onCloseEnd={() => setCloseEndCount((n) => n + 1)}
               >
-                Open your browser console to see animation lifecycle events.
+                Each lifecycle callback is counted in the readout below.
               </AccordionContent>
             </AccordionItem>
           </Accordion>
+          <div
+            className="rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary"
+            data-demo-action
+          >
+            <div>onOpenStart: {openStartCount ? `fired ${openStartCount}×` : "not fired yet"}</div>
+            <div>onOpenEnd: {openEndCount ? `fired ${openEndCount}×` : "not fired yet"}</div>
+            <div>onCloseStart: {closeStartCount ? `fired ${closeStartCount}×` : "not fired yet"}</div>
+            <div>onCloseEnd: {closeEndCount ? `fired ${closeEndCount}×` : "not fired yet"}</div>
+          </div>
         </DemoWrapper>
       </Section>
 
@@ -1400,14 +1475,14 @@ const AccordionDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
-          <Accordion type="multiple" classes={c.accordion}>
+          <Accordion selectionMode="multiple" classes={c.accordion}>
             <AccordionItem
               value="tog-1"
               onExpandedChange={(expanded) =>
-                console.log(`Item 1: ${expanded ? "opened" : "closed"}`)
+                setItemOneExpanded(JSON.stringify(expanded))
               }
             >
-              <AccordionTrigger>Item 1 (check console)</AccordionTrigger>
+              <AccordionTrigger>Item 1</AccordionTrigger>
               <AccordionContent>
                 onExpandedChange fires with the new expanded state.
               </AccordionContent>
@@ -1415,15 +1490,22 @@ const AccordionDemo = () => {
             <AccordionItem
               value="tog-2"
               onExpandedChange={(expanded) =>
-                console.log(`Item 2: ${expanded ? "opened" : "closed"}`)
+                setItemTwoExpanded(JSON.stringify(expanded))
               }
             >
-              <AccordionTrigger>Item 2 (check console)</AccordionTrigger>
+              <AccordionTrigger>Item 2</AccordionTrigger>
               <AccordionContent>
                 Each item can have its own expanded change callback.
               </AccordionContent>
             </AccordionItem>
           </Accordion>
+          <div
+            className="rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary"
+            data-demo-action
+          >
+            <div>Item 1 onExpandedChange: {itemOneExpanded}</div>
+            <div>Item 2 onExpandedChange: {itemTwoExpanded}</div>
+          </div>
         </DemoWrapper>
       </Section>
 
@@ -1467,475 +1549,34 @@ const AccordionDemo = () => {
         </div>
       </Section>
 
-      {/* ─── Props Table ────────────────────────────────────────────────── */}
-      <Section title="Accordion Props" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="type"
-              type='"single" | "multiple"'
-              description="Selection mode"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="value"
-              type="string | string[]"
-              description="Controlled expanded value(s)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="defaultValue"
-              type="string | string[]"
-              description="Initial expanded value(s)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onValueChange"
-              type="(v) => void"
-              description="Callback when value changes"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="collapsible"
-              type="boolean"
-              defaultVal="false"
-              description="Allow collapsing all items (single mode)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="disabled"
-              type="boolean"
-              defaultVal="false"
-              description="Disable all items"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="orientation"
-              type='"vertical" | "horizontal"'
-              defaultVal='"vertical"'
-              description="Orientation for keyboard navigation"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="dir"
-              type='"ltr" | "rtl"'
-              defaultVal='"ltr"'
-              description="Text direction"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="loop"
-              type="boolean"
-              defaultVal="true"
-              description="Loop keyboard navigation"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="size"
-              type='"sm" | "md" | "lg"'
-              defaultVal='"md"'
-              description="Size preset"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="variant"
-              type='"default" | "bordered" | "separated" | "flush"'
-              defaultVal='"default"'
-              description="Visual variant"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="headingLevel"
-              type="1-6"
-              defaultVal="3"
-              description="Heading level for triggers"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="classes"
-              type="AccordionClasses"
-              description="Custom class overrides for all slots"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="unstyled"
-              type="boolean"
-              defaultVal="false"
-              description="Strip all default styling"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="animationDuration"
-              type="number"
-              defaultVal="300"
-              description="Animation duration in ms"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="animationEasing"
-              type="string"
-              defaultVal='"ease-in-out"'
-              description="CSS easing function"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="reduceMotion"
-              type='boolean | "auto"'
-              defaultVal='"auto"'
-              description="Disable animations"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="expandOnPrint"
-              type="boolean"
-              defaultVal="false"
-              description="Expand all items when printing"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="maxExpanded"
-              type="number"
-              description="Max expanded items (multiple mode)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="defaultExpandAll"
-              type="boolean"
-              defaultVal="false"
-              description="Expand all on mount (multiple mode)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="storageKey"
-              type="string | StorageConfig"
-              description="Persist state to storage"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="preventClose"
-              type="(v) => boolean | Promise<boolean>"
-              description="Guard before closing an item"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="preventCloseTimeout"
-              type="number"
-              defaultVal="10000"
-              description="Timeout for async preventClose"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onExpandedChange"
-              type="(event) => void"
-              description="Detailed expand/collapse event"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="announceExpanded"
-              type="boolean"
-              defaultVal="false"
-              description="Announce changes to screen readers"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="asChild"
-              type="boolean"
-              defaultVal="false"
-              description="Merge props onto child element"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      <Section title="AccordionItem Props" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="value"
-              type="string"
-              description="Unique identifier for this item"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="disabled"
-              type="boolean"
-              defaultVal="false"
-              description="Disable this item"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onExpandedChange"
-              type="(isExpanded: boolean) => void"
-              description="Callback when this item expands or collapses"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="asChild"
-              type="boolean"
-              defaultVal="false"
-              description="Merge props onto child element"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      <Section title="AccordionTrigger Props" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="iconPosition"
-              type='"left" | "right" | "none"'
-              defaultVal='"right"'
-              description="Position of the indicator icon"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="expandedIcon"
-              type="ReactNode"
-              description="Custom icon when expanded"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="collapsedIcon"
-              type="ReactNode"
-              description="Custom icon when collapsed"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="iconAnimation"
-              type='"rotate" | "switch" | "none"'
-              defaultVal='"rotate"'
-              description="Icon animation style"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="subtitle"
-              type="ReactNode"
-              description="Secondary text below the trigger"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="leftSlot"
-              type="ReactNode"
-              description="Content before the trigger text"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="rightSlot"
-              type="ReactNode"
-              description="Content after the trigger text"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="asChild"
-              type="boolean"
-              defaultVal="false"
-              description="Merge props onto child element"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      <Section title="AccordionContent Props" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="forceMount"
-              type="boolean"
-              defaultVal="false"
-              description="Always render in DOM"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="lazyLoad"
-              type="boolean"
-              defaultVal="false"
-              description="Defer render until first open"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="unmountOnClose"
-              type="boolean"
-              defaultVal="false"
-              description="Remove from DOM when closed"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="animationDuration"
-              type="number"
-              description="Override accordion-level duration"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="animationEasing"
-              type="string"
-              description="Override accordion-level easing"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onOpenStart"
-              type="() => void"
-              description="Called when open animation starts"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onOpenEnd"
-              type="() => void"
-              description="Called when open animation ends"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onCloseStart"
-              type="() => void"
-              description="Called when close animation starts"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onCloseEnd"
-              type="() => void"
-              description="Called when close animation ends"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="asChild"
-              type="boolean"
-              defaultVal="false"
-              description="Merge props onto child element"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      {/* ─── Data Attributes ──────────────────────────────────────────── */}
+      {/* ─── Long labels ─────────────────────────────────────────────────── */}
       <Section
-        title="Data Attributes"
-        description="Use these for CSS-based state styling."
+        title="Long labels"
+        description="Each trigger and its content wrap onto as many lines as they need; the chevron keeps its place at the right edge."
         isDarkMode={dark}
       >
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="data-state"
-              type="Accordion, Item, Trigger, Content"
-              description='"has-expanded"|"all-closed" (root), "open"|"closed" (items)'
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-disabled"
-              type="Item, Trigger"
-              description="Present when disabled"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-pending"
-              type="Item"
-              description="Present during async preventClose"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-orientation"
-              type="Accordion, Item, Trigger, Content"
-              description='"vertical"|"horizontal"'
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-value"
-              type="Item"
-              description="The item's value string"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-type"
-              type="Accordion"
-              description='"single"|"multiple"'
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-size"
-              type="Accordion"
-              description="Size preset value"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-variant"
-              type="Accordion"
-              description="Variant value"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
+        <DemoWrapper isDarkMode={dark} layout="block">
+          <div className="w-full max-w-md">
+            <Accordion selectionMode="single" defaultValue="address">
+              <AccordionItem value="address">
+                <AccordionTrigger>Can I change the delivery address after the order has left the warehouse?</AccordionTrigger>
+                <AccordionContent>
+                  Yes, until the courier collects the parcel from the depot. After that, the courier's own redirection service is the only way to change it, and it may charge for the change.
+                </AccordionContent>
+              </AccordionItem>
+              <AccordionItem value="refund">
+                <AccordionTrigger>How long does a refund take to reach a card issued outside the European Union?</AccordionTrigger>
+                <AccordionContent>Five to ten working days after we receive the return.</AccordionContent>
+              </AccordionItem>
+            </Accordion>
+          </div>
+        </DemoWrapper>
       </Section>
+
+      {/* ─── Reference — generated from the schema and the .ai.md ──────── */}
+      <ComponentDocs name="Accordion" />
 
       {/* ─── Accessibility ────────────────────────────────────────────── */}
-      <Section
-        title="Accessibility"
-        description="WAI-ARIA Accordion pattern compliance."
-        isDarkMode={dark}
-      >
-        <div className={c.card}>
-          <div
-            className={`space-y-2 text-sm text-cl-text-secondary`}
-          >
-            {[
-              "Triggers are native <button> elements inside heading elements (configurable level)",
-              "aria-expanded on triggers reflects open/closed state",
-              "aria-controls links each trigger to its content region",
-              'Content panels have role="region" with aria-labelledby pointing to trigger',
-              "aria-hidden on collapsed content prevents screen reader access",
-              "Disabled items use native disabled attribute (removed from tab order)",
-              "Live region announcer (opt-in) announces expand/collapse to screen readers",
-              "prefers-reduced-motion automatically disables animations",
-              "Full RTL support with reversed keyboard navigation",
-            ].map((text) => (
-              <p key={text} className="flex items-start gap-2">
-                <span
-                  className={`mt-0.5 shrink-0 text-cl-success`}
-                >
-                  &#10003;
-                </span>
-                <span>{text}</span>
-              </p>
-            ))}
-          </div>
-        </div>
-        <div className={`${c.card} mt-3`}>
-          <p
-            className={`text-xs font-semibold mb-3 text-cl-text-secondary`}
-          >
-            Keyboard Reference
-          </p>
-          <div
-            className={`space-y-2 text-sm text-cl-text-secondary`}
-          >
-            {[
-              ["Space / Enter", "Toggle the focused accordion item"],
-              [
-                "Arrow Down / Arrow Up",
-                "Move focus to next/previous trigger (vertical mode)",
-              ],
-              [
-                "Arrow Right / Arrow Left",
-                "Move focus to next/previous trigger (horizontal mode)",
-              ],
-              ["Home", "Move focus to the first trigger"],
-              ["End", "Move focus to the last trigger"],
-              [
-                "Tab",
-                "Move focus into/out of the accordion (standard tab order)",
-              ],
-            ].map(([key, desc]) => (
-              <div key={key} className="flex items-center gap-3">
-                <kbd className={c.kbd}>{key}</kbd>
-                <span>{desc}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </Section>
 
       <DocControlledPattern
         isDarkMode={dark}
@@ -1962,6 +1603,8 @@ const AccordionDemo = () => {
           "Do not use duplicate item `value` strings across items.",
         ]}
       />
+
+      <CopyPasteBlock name="Accordion" />
     </div>
   );
 };

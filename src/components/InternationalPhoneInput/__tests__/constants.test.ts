@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { isStructural } from "../../../utils/classLayers.js";
 import {
   PHONE_FORMATTING_PATTERNS,
   DEFAULT_COUNTRIES,
@@ -7,9 +8,7 @@ import {
   PHONE_LENGTH_RULES,
   DEFAULT_INTERNATIONAL_PHONE_INPUT_CLASSES,
   UNSTYLED_INTERNATIONAL_PHONE_INPUT_CLASSES,
-} from "../constants";
-
-// ─── PHONE_FORMATTING_PATTERNS ────────────────────────────────────────────────
+} from "../constants.js";
 
 describe("PHONE_FORMATTING_PATTERNS", () => {
   // Lines 33-40: GERMANY pattern
@@ -143,8 +142,6 @@ describe("PHONE_FORMATTING_PATTERNS", () => {
   });
 });
 
-// ─── Static exports ───────────────────────────────────────────────────────────
-
 describe("DEFAULT_PREFERRED_COUNTRIES", () => {
   it("exports the correct default preferred countries", () => {
     expect(DEFAULT_PREFERRED_COUNTRIES).toEqual(["us", "gb", "ca", "au"]);
@@ -160,6 +157,32 @@ describe("DEFAULT_COUNTRY", () => {
 describe("DEFAULT_COUNTRIES", () => {
   it("contains at least one entry", () => {
     expect(DEFAULT_COUNTRIES.length).toBeGreaterThan(0);
+  });
+
+  /**
+   * The list is a packed string now — `<ISO2><dial>|<name>` joined by `~` —
+   * unpacked at module load, which is 2.16 KB gzipped smaller than the array of
+   * object literals it replaced. These are the invariants the packing rests on:
+   * a two-character code, a numeric dial code, and the two fields that are
+   * derived rather than stored. A hand-edit to the string that breaks any of
+   * them would otherwise show up as one wrong flag in one dropdown row.
+   */
+  it("unpacks every row into the shape the packing derives", () => {
+    expect(DEFAULT_COUNTRIES).toHaveLength(193);
+    const broken = DEFAULT_COUNTRIES.filter(
+      (country) =>
+        country.value.length !== 2 ||
+        country.flag !== country.value.toLowerCase() ||
+        !/^\+\d+$/.test(country.dialCode) ||
+        country.label !== `${country.name} (${country.dialCode})` ||
+        country.name.length === 0,
+    );
+    expect(broken).toEqual([]);
+  });
+
+  it("has no duplicate country code", () => {
+    const codes = DEFAULT_COUNTRIES.map((country) => country.value);
+    expect(new Set(codes).size).toBe(codes.length);
   });
 
   it("includes United States with correct dial code", () => {
@@ -197,39 +220,71 @@ describe("PHONE_LENGTH_RULES", () => {
   });
 });
 
+/**
+ * ADR 002 R6: `countrySelect` holds SearchableDropdown's own bag, so walking
+ * the top level alone would skip every class inside it — which is precisely
+ * where `unstyled` has to keep working.
+ */
+const flatten = (bag: object, prefix = ""): [string, string][] =>
+  Object.entries(bag).flatMap(([k, v]) =>
+    typeof v === "string"
+      ? [[prefix + k, v] as [string, string]]
+      : v && typeof v === "object"
+        ? flatten(v as object, `${prefix}${k}.`)
+        : [],
+  );
+
 describe("DEFAULT_INTERNATIONAL_PHONE_INPUT_CLASSES", () => {
   it("has all required class keys", () => {
-    const keys = [
-      "root",
-      "label",
-      "description",
-      "wrapper",
-      "input",
-      "error",
-      "success",
-      "countrySelect",
-      "countrySelectTrigger",
-      "countrySelectDropdown",
-      "countrySelectSearchInput",
-      "countrySelectSearchInputElement",
-      "countrySelectOption",
-      "countrySelectOptionSelected",
-      "countrySelectOptionList",
-      "countrySelectChevron",
-      "countrySelectCheckIcon",
-      "countrySelectSearchIcon",
-      "countrySelectNoResults",
-    ] as const;
+    const keys = ["root", "label", "description", "control", "input", "message",
+      "itemRow", "itemIcon", "itemText", "triggerRow", "flag", "value"] as const;
     for (const key of keys) {
       expect(DEFAULT_INTERNATIONAL_PHONE_INPUT_CLASSES).toHaveProperty(key);
     }
   });
+
+  /**
+   * ADR 002 R6: `countrySelect` is SearchableDropdown's own bag, not a string.
+   * This replaces the old flat-key propagation check — it asserts the child's
+   * slots are present in BOTH paths, so `unstyled` cannot quietly stop at the
+   * boundary while `classes` keeps crossing it.
+   */
+  it("hands the country picker a child bag on both the styled and unstyled path", () => {
+    for (const set of [DEFAULT_INTERNATIONAL_PHONE_INPUT_CLASSES, UNSTYLED_INTERNATIONAL_PHONE_INPUT_CLASSES]) {
+      const child = set.countrySelect;
+      expect(typeof child, "countrySelect must carry the child's bag, not a string").toBe("object");
+      for (const slot of ["trigger", "content", "item", "list", "icon", "searchControl", "searchInput", "searchIcon", "itemIndicator", "empty"]) {
+        expect(child, `countrySelect.${slot} missing`).toHaveProperty(slot);
+      }
+    }
+    // and unstyled must actually have stripped the child's decoration
+    const styled = (DEFAULT_INTERNATIONAL_PHONE_INPUT_CLASSES.countrySelect as Record<string, string>).content;
+    const bare = (UNSTYLED_INTERNATIONAL_PHONE_INPUT_CLASSES.countrySelect as Record<string, string>).content;
+    expect(styled).toContain("shadow-lg");
+    expect(bare, "unstyled stopped at the R6 boundary").not.toContain("shadow-lg");
+    expect(bare, "unstyled dropped the child's structural utilities").toContain("overflow-hidden");
+  });
 });
 
 describe("UNSTYLED_INTERNATIONAL_PHONE_INPUT_CLASSES", () => {
-  it("all class values are empty strings", () => {
-    for (const value of Object.values(UNSTYLED_INTERNATIONAL_PHONE_INPUT_CLASSES)) {
-      expect(value).toBe("");
+  // Was: "all class values are empty strings". That invariant WAS the defect
+  // ADR 001 describes — it made `unstyled` strip layout along with decoration,
+  // so an unstyled phone input lost `flex flex-col` and stacked wrong. The set
+  // is now derived from the defaults, and the invariant is the split itself.
+  it("every value carries only structural utilities", () => {
+    for (const [key, value] of flatten(UNSTYLED_INTERNATIONAL_PHONE_INPUT_CLASSES)) {
+      const decorative = value.split(/\s+/).filter((t) => t && !isStructural(t));
+      expect(decorative, `${key} kept decorative utilities`).toEqual([]);
+    }
+  });
+
+  it("keeps every structural utility its default declares", () => {
+    const unstyled = new Map(flatten(UNSTYLED_INTERNATIONAL_PHONE_INPUT_CLASSES));
+    for (const [key, value] of flatten(DEFAULT_INTERNATIONAL_PHONE_INPUT_CLASSES)) {
+      const expected = value.split(/\s+/).filter((t) => t && isStructural(t));
+      const actual = new Set((unstyled.get(key) ?? "").split(/\s+/).filter(Boolean));
+      const dropped = expected.filter((t) => !actual.has(t));
+      expect(dropped, `${key} dropped structural utilities`).toEqual([]);
     }
   });
 });

@@ -1,22 +1,55 @@
 import { forwardRef, useMemo } from "react";
-import type { AvatarBadgeProps } from "../utils/types";
-import { Slot } from "../../../utils/Slot";
-import { getBadgePosition, getBadgeSizeClasses } from "../utils/helpers";
-import { cn } from "../../../utils/cn";
+import type { AvatarBadgeProps, BadgeTone, BadgeVariant } from "../utils/types.js";
+import { Slot } from "../../../utils/Slot.js";
+import { getBadgePosition, getBadgeSizeClasses } from "../utils/helpers.js";
+import { cn } from "../../../utils/scopedCn.js";
+import { INLINE_SIGN } from "../../../utils/isBrowser.js";
 
-const variantStyles = {
-  solid: {
-    dot: "bg-red-500 rounded-full",
-    count: "font-medium bg-red-500 text-white rounded-full px-1.5",
+/**
+ * Token families, not Tailwind's ramps.
+ *
+ * `bg-red-500 text-white` is 3.76:1 — under AA for the count, which is text —
+ * and `text-red-500` on `bg-white` is the same pair inverted. Raw ramp colours
+ * sit outside the token scale, so nothing measuring the scale could see them.
+ * The `error` and `accent` families each carry a surface, an on-colour and a
+ * soft background, so all three variants follow the theme in both tones.
+ *
+ * `accent` is the default: a count is how many things are waiting, which is
+ * information rather than a fault, and a page of red bubbles spends the one
+ * colour that should mean "something is wrong". Red stays one prop away for a
+ * badge that does report one.
+ */
+const toneStyles: Record<BadgeTone, Record<BadgeVariant, { dot: string; count: string }>> = {
+  accent: {
+    solid: {
+      dot: "bg-cl-accent rounded-full",
+      count: "font-medium bg-cl-accent text-cl-on-accent rounded-full px-1.5",
+    },
+    outline: {
+      dot: "border-2 border-cl-accent bg-transparent rounded-full",
+      count:
+        "font-medium border-2 border-cl-accent text-cl-accent bg-cl-bg-panel rounded-full px-1.5",
+    },
+    soft: {
+      dot: "bg-cl-accent-bg rounded-full",
+      // Not `text-cl-accent`: 4.31:1 on this tint, under AA at 11px.
+      count: "font-medium bg-cl-accent-bg text-cl-accent-hover rounded-full px-1.5",
+    },
   },
-  outline: {
-    dot: "border-2 border-red-500 bg-transparent rounded-full",
-    count:
-      "font-medium border-2 border-red-500 text-red-500 bg-white rounded-full px-1.5",
-  },
-  soft: {
-    dot: "bg-red-200 rounded-full",
-    count: "font-medium bg-red-100 text-red-700 rounded-full px-1.5",
+  error: {
+    solid: {
+      dot: "bg-cl-error rounded-full",
+      count: "font-medium bg-cl-error text-cl-on-error rounded-full px-1.5",
+    },
+    outline: {
+      dot: "border-2 border-cl-error bg-transparent rounded-full",
+      count:
+        "font-medium border-2 border-cl-error text-cl-error bg-cl-bg-panel rounded-full px-1.5",
+    },
+    soft: {
+      dot: "bg-cl-error-bg rounded-full",
+      count: "font-medium bg-cl-error-bg text-cl-error rounded-full px-1.5",
+    },
   },
 };
 
@@ -27,11 +60,12 @@ export const AvatarBadge = forwardRef<HTMLSpanElement, AvatarBadgeProps>(
       max = 99,
       showZero = false,
       dot = false,
-      position = "top-right",
+      position = "top-end",
       offset,
       color,
       size = "md",
       variant = "solid",
+      tone = "accent",
       overlap = "circular",
       pulse = false,
       invisible = false,
@@ -58,7 +92,8 @@ export const AvatarBadge = forwardRef<HTMLSpanElement, AvatarBadgeProps>(
       [position, overlap, offset],
     );
 
-    const defaultVariantClass = dot ? variantStyles[variant].dot : variantStyles[variant].count;
+    const toneVariant = toneStyles[tone][variant];
+    const defaultVariantClass = dot ? toneVariant.dot : toneVariant.count;
 
     const colorStyle = useMemo(() => {
       if (!color) return {};
@@ -89,6 +124,7 @@ export const AvatarBadge = forwardRef<HTMLSpanElement, AvatarBadgeProps>(
         role="status"
         className={cn(
           "absolute flex items-center justify-center",
+          INLINE_SIGN,
           defaultVariantClass,
           pulse && "animate-pulse",
           className,
@@ -105,7 +141,7 @@ export const AvatarBadge = forwardRef<HTMLSpanElement, AvatarBadgeProps>(
         aria-live={ariaLive}
         {...rest}
       >
-        {dot ? null : displayCount}
+        {!dot && <span dir="auto">{displayCount}</span>}
         {children}
       </Comp>
     );

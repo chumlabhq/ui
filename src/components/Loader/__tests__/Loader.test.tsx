@@ -1,9 +1,15 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
-import CircularLoader from "../CircularLoader";
-import LinearLoader from "../LinearLoader";
-import DotLoader from "../DotLoader";
-import PulseLoader from "../PulseLoader";
+import CircularLoader from "../CircularLoader.js";
+import LinearLoader from "../LinearLoader.js";
+import DotLoader from "../DotLoader.js";
+import PulseLoader from "../PulseLoader.js";
+
+import { setReducedMotion } from "../../../test/matchMedia.js";
+
+// The stub answers nothing by default, so every file that renders a
+// motion-aware component states the preference it is testing under.
+beforeEach(() => setReducedMotion(false));
 
 describe("CircularLoader", () => {
   it("renders with role='status' and aria-label", () => {
@@ -31,10 +37,10 @@ describe("CircularLoader", () => {
     expect(loader.style.getPropertyValue("--loader-size")).toBe("48px");
   });
 
-  it("applies custom speed via CSS variable", () => {
-    render(<CircularLoader speed={2} />);
+  it("applies a custom animationDuration via CSS variable", () => {
+    render(<CircularLoader animationDuration={2000} />);
     const loader = screen.getByRole("status");
-    expect(loader.style.getPropertyValue("--loader-speed")).toBe("2s");
+    expect(loader.style.getPropertyValue("--loader-duration")).toBe("2000ms");
   });
 
   it("applies custom trackColor via CSS variable", () => {
@@ -145,7 +151,6 @@ describe("DotLoader", () => {
   it("renders 3 dots by default", () => {
     render(<DotLoader />);
     const loader = screen.getByRole("status");
-    // Filter out the <style> element
     const dotElements = Array.from(loader.children).filter(
       (el) => el.tagName !== "STYLE"
     );
@@ -161,8 +166,8 @@ describe("DotLoader", () => {
     expect(dotElements).toHaveLength(5);
   });
 
-  it("applies custom dotSize", () => {
-    render(<DotLoader dotSize={12} />);
+  it("applies custom size", () => {
+    render(<DotLoader size={12} />);
     const loader = screen.getByRole("status");
     const firstDot = Array.from(loader.children).find(
       (el) => el.tagName !== "STYLE"

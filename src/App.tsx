@@ -1,52 +1,71 @@
-import { Routes, Route, Navigate } from "react-router-dom";
-import { useScrollToTop } from "./hooks/useScrollToTop";
-import { useAnalytics } from "./hooks/useAnalytics";
-import { BuyMeCoffeeProvider } from "./components/BuyMeCoffee";
-import Home from "./pages/Home";
-import OauthRedirect from "./pages/oauth/OauthRedirect";
-import Playground from "./pages/playground/Playground";
-import PlaygroundAdmin from "./pages/playground/PlaygroundAdmin";
-import Faq from "./pages/Faq";
-import BlogListing from "./pages/blog/BlogListing";
-import BlogDetail from "./pages/blog/BlogDetail";
-import Demo from "./pages/demo/Demo";
-import AccordionDemo from "./pages/demo/AccordionDemo";
-import AvatarDemo from "./pages/demo/AvatarDemo";
-import BreadcrumbDemo from "./pages/demo/BreadcrumbDemo";
-import ButtonDemo from "./pages/demo/ButtonDemo";
-import CascadingDropdownDemo from "./pages/demo/CascadingDropdownDemo";
-import CheckboxDemo from "./pages/demo/CheckboxDemo";
-import CountryFlagDemo from "./pages/demo/CountryFlagDemo";
-import DatePickerDemo from "./pages/demo/DatePickerDemo";
-import DrawerDemo from "./pages/demo/DrawerDemo";
-import DropdownDemo from "./pages/demo/DropdownDemo";
-import InputDemo from "./pages/demo/InputDemo";
-import InternationalPhoneInputDemo from "./pages/demo/InternationalPhoneInputDemo";
-import LoaderDemo from "./pages/demo/LoaderDemo";
-import ModalDemo from "./pages/demo/ModalDemo";
-import MultiSelectDropdownDemo from "./pages/demo/MultiSelectDropdownDemo";
-import MultiSelectSearchableDropdownDemo from "./pages/demo/MultiSelectSearchableDropdownDemo";
-import OtpInputDemo from "./pages/demo/OtpInputDemo";
-import PaginationDemo from "./pages/demo/PaginationDemo";
-import RadioButtonDemo from "./pages/demo/RadioButtonDemo";
-import ResizablePanelDemo from "./pages/demo/ResizablePanelDemo";
-import SearchableDropdownDemo from "./pages/demo/SearchableDropdownDemo";
-import SliderDemo from "./pages/demo/SliderDemo";
-import StepperDemo from "./pages/demo/StepperDemo";
-import SwitchDemo from "./pages/demo/SwitchDemo";
-import TabPanelDemo from "./pages/demo/TabPanelDemo";
-import TableDemo from "./pages/demo/TableDemo";
-import TextAreaDemo from "./pages/demo/TextAreaDemo";
-import TimePickerDemo from "./pages/demo/TimePickerDemo";
-import ToastDemo from "./pages/demo/ToastDemo";
-import TooltipDemo from "./pages/demo/TooltipDemo";
-import GettingStartedDemo from "./pages/demo/GettingStartedDemo";
-import IntroductionDemo from "./pages/demo/IntroductionDemo";
-import AccessibilityDemo from "./pages/demo/AccessibilityDemo";
-import StylingDemo from "./pages/demo/StylingDemo";
-import ThemingDemo from "./pages/demo/ThemingDemo";
-import AnimationDemo from "./pages/demo/AnimationDemo";
-import AiLlmDemo from "./pages/demo/AiLlmDemo";
+import { lazy, Suspense } from "react";
+import { Routes, Route } from "react-router-dom";
+import { useScrollToTop } from "./hooks/useScrollToTop.js";
+import { useAnalytics } from "./hooks/useAnalytics.js";
+import { BuyMeCoffeeProvider } from "./components/BuyMeCoffee.js";
+
+// Fixture pages exist so e2e can drive components without going through demo
+// prose (E2E-INVENTORY.md). The import sits inside a ternary on
+// import.meta.env.DEV, which is a literal in a production build, so Rollup
+// drops the branch AND its chunk — a top-level lazy(() => import(...)) would
+// have emitted the chunk regardless.
+const FixtureRoutes = import.meta.env.DEV
+  ? lazy(() => import("./pages/fixtures/FixtureRoutes.js"))
+  : null;
+import Home from "./pages/Home.js";
+import Faq from "./pages/Faq.js";
+import NotFound from "./pages/NotFound.js";
+import BlogListing from "./pages/blog/BlogListing.js";
+import BlogDetail from "./pages/blog/BlogDetail.js";
+import Demo from "./pages/demo/Demo.js";
+
+/**
+ * The component pages, one chunk each.
+ *
+ * They were static imports, so every demo — every example class string and
+ * every sample dataset — landed in the entry chunk a visitor downloads before
+ * the homepage paints. `Demo` itself stays eager: it is the shell they render
+ * into, and lazy-loading it would blank the sidebar on the way to a page.
+ */
+const AccordionDemo = lazy(() => import("./pages/demo/AccordionDemo.js"));
+const AvatarDemo = lazy(() => import("./pages/demo/AvatarDemo.js"));
+const BreadcrumbDemo = lazy(() => import("./pages/demo/BreadcrumbDemo.js"));
+const ButtonDemo = lazy(() => import("./pages/demo/ButtonDemo.js"));
+const CascadingDropdownDemo = lazy(() => import("./pages/demo/CascadingDropdownDemo.js"));
+const CheckboxDemo = lazy(() => import("./pages/demo/CheckboxDemo.js"));
+const CountryFlagDemo = lazy(() => import("./pages/demo/CountryFlagDemo.js"));
+const DatePickerDemo = lazy(() => import("./pages/demo/DatePickerDemo.js"));
+const DrawerDemo = lazy(() => import("./pages/demo/DrawerDemo.js"));
+const DropdownDemo = lazy(() => import("./pages/demo/DropdownDemo.js"));
+const InputDemo = lazy(() => import("./pages/demo/InputDemo.js"));
+const InternationalPhoneInputDemo = lazy(() => import("./pages/demo/InternationalPhoneInputDemo.js"));
+const LoaderDemo = lazy(() => import("./pages/demo/LoaderDemo.js"));
+const ModalDemo = lazy(() => import("./pages/demo/ModalDemo.js"));
+const MultiSelectDropdownDemo = lazy(() => import("./pages/demo/MultiSelectDropdownDemo.js"));
+const MultiSelectSearchableDropdownDemo = lazy(() => import("./pages/demo/MultiSelectSearchableDropdownDemo.js"));
+const OtpInputDemo = lazy(() => import("./pages/demo/OtpInputDemo.js"));
+const PaginationDemo = lazy(() => import("./pages/demo/PaginationDemo.js"));
+const RadioButtonDemo = lazy(() => import("./pages/demo/RadioButtonDemo.js"));
+const ResizablePanelDemo = lazy(() => import("./pages/demo/ResizablePanelDemo.js"));
+const SearchableDropdownDemo = lazy(() => import("./pages/demo/SearchableDropdownDemo.js"));
+const SliderDemo = lazy(() => import("./pages/demo/SliderDemo.js"));
+const StepperDemo = lazy(() => import("./pages/demo/StepperDemo.js"));
+const SwitchDemo = lazy(() => import("./pages/demo/SwitchDemo.js"));
+const TabPanelDemo = lazy(() => import("./pages/demo/TabPanelDemo.js"));
+const TableDemo = lazy(() => import("./pages/demo/TableDemo.js"));
+const TextAreaDemo = lazy(() => import("./pages/demo/TextAreaDemo.js"));
+const TimePickerDemo = lazy(() => import("./pages/demo/TimePickerDemo.js"));
+const ToastDemo = lazy(() => import("./pages/demo/ToastDemo.js"));
+const TooltipDemo = lazy(() => import("./pages/demo/TooltipDemo.js"));
+const GettingStartedDemo = lazy(() => import("./pages/demo/GettingStartedDemo.js"));
+const IntroductionDemo = lazy(() => import("./pages/demo/IntroductionDemo.js"));
+const AccessibilityDemo = lazy(() => import("./pages/demo/AccessibilityDemo.js"));
+const StylingDemo = lazy(() => import("./pages/demo/StylingDemo.js"));
+const ThemingDemo = lazy(() => import("./pages/demo/ThemingDemo.js"));
+const AnimationDemo = lazy(() => import("./pages/demo/AnimationDemo.js"));
+const AiLlmDemo = lazy(() => import("./pages/demo/AiLlmDemo.js"));
+/** One demo example per page with no site chrome, for the docs pages' phone-width frames. */
+const PreviewRoute = lazy(() => import("./pages/demo/previews/PreviewRoute.js"));
 
 const App = () => {
   useScrollToTop();
@@ -110,13 +129,30 @@ const App = () => {
         <Route path="toast" element={<ToastDemo />} />
         <Route path="tooltip" element={<TooltipDemo />} />
       </Route>
-      <Route path="playground" element={<Playground />} />
-      <Route path="playground/admin" element={<PlaygroundAdmin />} />
-      {/* Route-based chat: the open chat lives in the URL so a refresh restores
-          it (static /admin still wins by route ranking). */}
-      <Route path="playground/:chatId" element={<Playground />} />
-      <Route path="oauth/google" element={<OauthRedirect />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
+      {/* No /playground and no /oauth/google. The playground was removed from
+          the site on 2026-09-07 and returns as a feature release; its code is
+          still in `src/pages/playground` and is not reachable from any route,
+          so it neither renders nor enters the bundle. `docs/playground-removal.md`
+          is the restore list. Both paths fall through to the catch-all below. */}
+      <Route
+        path="/preview/:component/:example"
+        element={
+          <Suspense fallback={null}>
+            <PreviewRoute />
+          </Suspense>
+        }
+      />
+      {FixtureRoutes && (
+        <Route
+          path="__fixtures/*"
+          element={
+            <Suspense fallback={null}>
+              <FixtureRoutes />
+            </Suspense>
+          }
+        />
+      )}
+      <Route path="*" element={<NotFound />} />
     </Routes>
     </BuyMeCoffeeProvider>
   );

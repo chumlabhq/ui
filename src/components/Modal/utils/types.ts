@@ -1,4 +1,4 @@
-import type { ReactNode, CSSProperties, RefObject } from "react";
+import type { ReactNode, CSSProperties, HTMLAttributes, RefObject } from "react";
 
 /** CSS class overrides for modal sub-elements. */
 export interface ModalClasses {
@@ -7,7 +7,7 @@ export interface ModalClasses {
   /** Backdrop overlay. */
   overlay?: string;
   /** Scroll/centering container. */
-  container?: string;
+  positioner?: string;
   /** Dialog content panel. */
   content?: string;
   /** Header section. */
@@ -19,7 +19,7 @@ export interface ModalClasses {
   /** Header icon wrapper. */
   icon?: string;
   /** Close button. */
-  closeButton?: string;
+  closeTrigger?: string;
   /** Close icon inside the close button. */
   closeIcon?: string;
   /** Body content area. */
@@ -59,8 +59,8 @@ export interface ModalProps {
   showHeader?: boolean;
   /** Whether to render the backdrop overlay. Default: `true`. */
   showOverlay?: boolean;
-  /** Prevents closing when clicking outside the modal content. Default: `false`. */
-  preventOutsideClick?: boolean;
+  /** Closes the modal when the overlay is clicked. `false` keeps it open until an explicit action. Default: `true`. */
+  closeOnOverlayClick?: boolean;
   /** Enables closing via the Escape key. Default: `true`. */
   closeOnEscape?: boolean;
   /** Locks body scroll when the modal is open. Default: `true`. */
@@ -87,13 +87,15 @@ export interface ModalProps {
   centered?: boolean;
   /** Custom overlay background color. */
   overlayColor?: string;
-  /** Overlay background opacity (0–1). */
+  /**
+   * How strongly `overlayColor` tints the page (0–1), applied as the
+   * background's alpha. The overlay element itself stays opaque, so the
+   * default backdrop blur is not diluted by the sharp page behind it.
+   */
   overlayOpacity?: number;
   /** Open/close animation duration in ms. */
   animationDuration?: number;
-  /** Disables open/close animations entirely. */
-  disableAnimation?: boolean;
-  /** Controls motion preferences. `"auto"` respects the user's OS setting. Default: `"auto"`. */
+  /** `true` turns the open/close animation off; `"auto"` follows the user's OS setting. Default: `"auto"`. */
   reduceMotion?: boolean | "auto";
   /** Current nesting depth (for stacked modals). Managed automatically. */
   nestingLevel?: number;
@@ -105,10 +107,14 @@ export interface ModalProps {
   classes?: ModalClasses;
   /** Removes all default styling, rendering a plain dialog. */
   unstyled?: boolean;
-  /** Additional CSS class for the dialog content panel. */
+  /** Additional classes for the root, the outer fixed layer, with `classes.root`. Style the dialog surface with `classes.content`. */
   className?: string;
+  /** Inline styles for the root, the outer fixed layer. */
+  style?: CSSProperties;
   /** Inline styles for the dialog content panel. */
   contentStyle?: CSSProperties;
+  /** The dialog element's id. */
+  id?: string;
   /** Accessible label for the modal dialog. */
   "aria-label"?: string;
   /** ID of the element that labels the modal dialog. */
@@ -118,20 +124,26 @@ export interface ModalProps {
 }
 
 /** Props for the ModalHeader compound component. */
-export interface ModalHeaderProps {
+export interface ModalHeaderProps extends HTMLAttributes<HTMLDivElement> {
+  /** Content rendered inside this element. */
   children: ReactNode;
+  /** Additional classes for the root element. */
   className?: string;
 }
 
 /** Props for the ModalBody compound component. */
-export interface ModalBodyProps {
+export interface ModalBodyProps extends HTMLAttributes<HTMLDivElement> {
+  /** Content rendered inside this element. */
   children: ReactNode;
+  /** Additional classes for the root element. */
   className?: string;
 }
 
 /** Props for the ModalFooter compound component. */
-export interface ModalFooterProps {
+export interface ModalFooterProps extends HTMLAttributes<HTMLDivElement> {
+  /** Content rendered inside this element. */
   children: ReactNode;
+  /** Additional classes for the root element. */
   className?: string;
 }
 

@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo, useCallback, useSyncExternalStore } from "react";
-import type { AccordionContextValue, AccordionDispatchValue, AccordionItemContextValue, AccordionConfigValue } from "./types";
+import type { AccordionContextValue, AccordionDispatchValue, AccordionItemContextValue, AccordionConfigValue } from "./types.js";
 
 export const AccordionContext = createContext<AccordionContextValue | null>(null);
 
@@ -82,6 +82,8 @@ export function useAccordionConfig(): AccordionConfigValue {
 
 export const AccordionItemContext = createContext<AccordionItemContextValue | null>(null);
 
+export const AccordionTriggerIdContext = createContext<((id: string | undefined) => void) | null>(null);
+
 export function useAccordionItemContext(): AccordionItemContextValue {
   const context = useContext(AccordionItemContext);
   if (!context) {
@@ -115,16 +117,16 @@ export function useAccordionItem(value: string) {
 export function useAccordionState() {
   const store = useExpandedStore();
   const expandedValues = useSyncExternalStore(store.subscribe, store.getSnapshot, store.getSnapshot);
-  const { type, itemCount } = useAccordionContext();
+  const { selectionMode, itemCount } = useAccordionContext();
   const { disabled } = useAccordionConfig();
 
   return useMemo(() => ({
     expandedValues: Array.from(expandedValues),
     expandedCount: expandedValues.size,
     itemCount,
-    type,
+    selectionMode,
     disabled,
     isAllExpanded: expandedValues.size === itemCount,
     isAllCollapsed: expandedValues.size === 0,
-  }), [expandedValues, itemCount, type, disabled]);
+  }), [expandedValues, itemCount, selectionMode, disabled]);
 }

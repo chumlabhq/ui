@@ -16,23 +16,28 @@ import type {
   ModalBodyProps,
   ModalFooterProps,
   ModalContextValue,
-} from "./utils/types";
-import { CloseIcon } from "./icons";
-import { ModalContext } from "./ModalContext";
-import { mergeRefs } from "../../utils/mergeRefs";
-import { useControllableState } from "../../utils/useControllableState";
-import { acquireScrollLock, releaseScrollLock } from "../../utils/scrollLock";
-import { isBrowser } from "../../utils/isBrowser";
-import { useReducedMotion } from "../../utils/useReducedMotion";
-import { getFocusableElements } from "../../utils/focusUtils";
+} from "./utils/types.js";
+import { CloseIcon } from "./icons.js";
+import { ModalContext } from "./ModalContext.js";
+import { LAYERS, LAYER_STEP, OverlayLayerContext } from "../../utils/layers.js";
+import { mergeRefs } from "../../utils/mergeRefs.js";
+import { useControllableState } from "../../utils/useControllableState.js";
+import { useAccessibleNameWarning } from "../../utils/useAccessibleNameWarning.js";
+import { acquireScrollLock, releaseScrollLock } from "../../utils/scrollLock.js";
+import { useHydrated } from "../../utils/useHydrated.js";
+import { useReducedMotion } from "../../utils/useReducedMotion.js";
+import { cycleTabWithin } from "../../utils/focusUtils.js";
 import {
   DEFAULT_MODAL_CLASSES,
   UNSTYLED_MODAL_CLASSES,
-} from "./utils/constants";
-import { pushModal, popModal, isTopModal } from "./utils/helpers";
+} from "./utils/constants.js";
+import { pushModal, popModal, isTopModal } from "./utils/helpers.js";
 
-const BASE_Z_INDEX = 9999;
-const Z_INDEX_INCREMENT = 10;
+import { motionSafeClasses } from "../../utils/classLayers.js";
+import { mergeSlot } from "../../utils/mergeSlot.js";
+// ADR: one scale, so a modal and a dropdown inside it cannot disagree.
+const BASE_Z_INDEX = LAYERS.overlay;
+const Z_INDEX_INCREMENT = LAYER_STEP;
 
 /**
  * Component: Modal
@@ -63,7 +68,7 @@ const Modal = forwardRef<HTMLDivElement, ModalProps>(
       closeIcon: closeIconProp,
       showHeader = true,
       showOverlay = true,
-      preventOutsideClick = false,
+      closeOnOverlayClick = true,
       closeOnEscape = true,
       lockScroll = true,
       trapFocus = true,
@@ -79,7 +84,6 @@ const Modal = forwardRef<HTMLDivElement, ModalProps>(
       overlayColor = "black",
       overlayOpacity = 0.32,
       animationDuration = 200,
-      disableAnimation = false,
       reduceMotion = "auto",
       nestingLevel: externalNestingLevel,
       maxNestingLevel = 5,
@@ -87,7 +91,9 @@ const Modal = forwardRef<HTMLDivElement, ModalProps>(
       classes: classesProp,
       unstyled = false,
       className = "",
+      style,
       contentStyle,
+      id,
       "aria-label": ariaLabel,
       "aria-labelledby": ariaLabelledBy,
       "aria-describedby": ariaDescribedBy,
@@ -99,6 +105,11 @@ const Modal = forwardRef<HTMLDivElement, ModalProps>(
       defaultValue: defaultOpen,
       onChange: onOpenChange,
     });
+    useAccessibleNameWarning("Modal", {
+      label: !isOpen || (showHeader || typeof title === "string" ? title : undefined),
+      "aria-label": ariaLabel,
+      "aria-labelledby": ariaLabelledBy,
+    });
 
     const generatedId = useId();
     const modalId = `modal-${generatedId}`;
@@ -108,28 +119,31 @@ const Modal = forwardRef<HTMLDivElement, ModalProps>(
     const mergedContentRef = useMemo(() => mergeRefs(contentRef, ref), [ref]);
     const previousActiveElement = useRef<HTMLElement | null>(null);
     const [mounted, setMounted] = useState(isOpen || keepMounted);
+    // A modal open on first paint would otherwise portal during hydration,
+    // which is a subtree the server never sent. See `useHydrated`.
+    const hydrated = useHydrated();
 
     const prefersReducedMotion = useReducedMotion(reduceMotion);
-    const effectiveDuration = prefersReducedMotion || disableAnimation ? 0 : animationDuration;
+    const effectiveDuration = prefersReducedMotion ? 0 : animationDuration;
     const shouldAnimate = effectiveDuration > 0;
 
-    // Merge classes: individual classNames take precedence over classes object
-    const baseClasses = unstyled
+    const baseClassesRaw = unstyled
       ? UNSTYLED_MODAL_CLASSES
       : DEFAULT_MODAL_CLASSES;
+    const baseClasses = motionSafeClasses(baseClassesRaw, prefersReducedMotion);
 
     const mergedClasses = useMemo<Required<ModalClasses>>(() => ({
-      root: classesProp?.root ?? baseClasses.root,
-      overlay: classesProp?.overlay ?? baseClasses.overlay,
-      container: classesProp?.container ?? baseClasses.container,
-      content: classesProp?.content ?? baseClasses.content,
-      header: classesProp?.header ?? baseClasses.header,
-      title: classesProp?.title ?? baseClasses.title,
-      description: classesProp?.description ?? baseClasses.description,
-      icon: classesProp?.icon ?? baseClasses.icon,
-      closeButton: classesProp?.closeButton ?? baseClasses.closeButton,
-      closeIcon: classesProp?.closeIcon ?? baseClasses.closeIcon,
-      body: classesProp?.body ?? baseClasses.body,
+      root: mergeSlot(baseClasses.root, classesProp?.root),
+      overlay: mergeSlot(baseClasses.overlay, classesProp?.overlay),
+      positioner: mergeSlot(baseClasses.positioner, classesProp?.positioner),
+      content: mergeSlot(baseClasses.content, classesProp?.content),
+      header: mergeSlot(baseClasses.header, classesProp?.header),
+      title: mergeSlot(baseClasses.title, classesProp?.title),
+      description: mergeSlot(baseClasses.description, classesProp?.description),
+      icon: mergeSlot(baseClasses.icon, classesProp?.icon),
+      closeTrigger: mergeSlot(baseClasses.closeTrigger, classesProp?.closeTrigger),
+      closeIcon: mergeSlot(baseClasses.closeIcon, classesProp?.closeIcon),
+      body: mergeSlot(baseClasses.body, classesProp?.body),
     }), [classesProp, baseClasses]);
 
     const parentContext = useContext(ModalContext);
@@ -143,7 +157,6 @@ const Modal = forwardRef<HTMLDivElement, ModalProps>(
       setIsOpen(false);
     }, [setIsOpen]);
 
-    // Mount/unmount management
     const [prevOpen, setPrevOpen] = useState(isOpen);
     if (prevOpen !== isOpen) {
       setPrevOpen(isOpen);
@@ -166,16 +179,19 @@ const Modal = forwardRef<HTMLDivElement, ModalProps>(
       }
     }, [isOpen, modalId]);
 
-    // Keyboard: Escape + Focus trap
     const handleKeyDown = useCallback(
       (event: KeyboardEvent) => {
         if (!isOpen) return;
 
-        if (event.key === "Escape" && closeOnEscape) {
+        if (event.key === "Escape") {
           // Every open modal listens on document, so stopPropagation can't stop a
           // sibling listener on that same node - only the stack tells us who is on
           // top, and only stopImmediatePropagation keeps the rest from firing.
           if (!isTopModal(modalId)) return;
+          // Marked even when it declines to close: an open dialog is the top
+          // layer, and nothing behind it - a toast - may act on the key.
+          event.preventDefault();
+          if (!closeOnEscape) return;
           event.stopImmediatePropagation();
           handleClose();
           return;
@@ -184,23 +200,7 @@ const Modal = forwardRef<HTMLDivElement, ModalProps>(
         if (event.key === "Tab" && trapFocus) {
           const content = contentRef.current;
           if (!content) return;
-
-          const focusable = getFocusableElements(content);
-          if (focusable.length === 0) {
-            event.preventDefault();
-            return;
-          }
-
-          const first = focusable[0];
-          const last = focusable[focusable.length - 1];
-
-          if (event.shiftKey && document.activeElement === first) {
-            event.preventDefault();
-            last.focus();
-          } else if (!event.shiftKey && document.activeElement === last) {
-            event.preventDefault();
-            first.focus();
-          }
+          cycleTabWithin(content, event);
         }
       },
       [isOpen, closeOnEscape, trapFocus, handleClose, modalId],
@@ -213,7 +213,6 @@ const Modal = forwardRef<HTMLDivElement, ModalProps>(
       }
     }, [isOpen, handleKeyDown]);
 
-    // Scroll lock
     useEffect(() => {
       if (lockScroll && isOpen) {
         acquireScrollLock();
@@ -221,7 +220,6 @@ const Modal = forwardRef<HTMLDivElement, ModalProps>(
       }
     }, [isOpen, lockScroll]);
 
-    // Focus management
     useEffect(() => {
       if (isOpen) {
         const active = document.activeElement;
@@ -237,7 +235,7 @@ const Modal = forwardRef<HTMLDivElement, ModalProps>(
         return () => {
           clearTimeout(timer);
           if (restoreFocus && previousActiveElement.current?.focus) {
-            previousActiveElement.current.focus();
+            previousActiveElement.current.focus({ preventScroll: true });
           }
         };
       }
@@ -245,7 +243,7 @@ const Modal = forwardRef<HTMLDivElement, ModalProps>(
 
     const handleOverlayClick = useCallback(
       (event: React.MouseEvent<HTMLDivElement>) => {
-        if (preventOutsideClick) {
+        if (!closeOnOverlayClick) {
           event.preventDefault();
           event.stopPropagation();
           return;
@@ -254,7 +252,7 @@ const Modal = forwardRef<HTMLDivElement, ModalProps>(
           handleClose();
         }
       },
-      [preventOutsideClick, handleClose],
+      [closeOnOverlayClick, handleClose],
     );
 
     const handleContentClick = useCallback((event: React.MouseEvent) => {
@@ -292,7 +290,7 @@ const Modal = forwardRef<HTMLDivElement, ModalProps>(
     );
 
     if (!isNestingAllowed && nestingLevel >= maxNestingLevel) {
-      if (import.meta.env.DEV) {
+      if (process.env.NODE_ENV !== "production") {
         console.warn(
           `Modal: Maximum nesting level (${maxNestingLevel}) reached. Modal will not render.`,
         );
@@ -308,18 +306,20 @@ const Modal = forwardRef<HTMLDivElement, ModalProps>(
     const hasDescription = description !== undefined && description !== null;
 
     const modalContent = (
+      <OverlayLayerContext.Provider value={zIndex}>
       <ModalContext.Provider value={contextValue}>
         <div
           id={modalId}
-          className={unstyled ? mergedClasses.root : [
-            "fixed inset-0",
+          className={unstyled ? [mergedClasses.root, className].filter(Boolean).join(" ") : [
             shouldAnimate && "transition-opacity",
             isOpen ? "opacity-100" : "opacity-0",
             mergedClasses.root,
+            className,
           ]
             .filter(Boolean)
             .join(" ")}
           style={{
+            ...style,
             zIndex,
             transitionDuration: `${effectiveDuration}ms`,
             pointerEvents: isOpen ? undefined : "none",
@@ -333,15 +333,17 @@ const Modal = forwardRef<HTMLDivElement, ModalProps>(
           {showOverlay && (
             <div
               className={unstyled ? mergedClasses.overlay : [
-                "fixed inset-0",
                 shouldAnimate && "transition-opacity",
                 mergedClasses.overlay,
               ]
                 .filter(Boolean)
                 .join(" ")}
               style={{
-                backgroundColor: overlayColor,
-                opacity: isOpen ? overlayOpacity : 0,
+                // Tint on the background's alpha, not element opacity — see
+                // Drawer's overlay. Edge energy behind the default overlay:
+                // 1.414 before, 0.082 after (2.999 closed).
+                backgroundColor: `color-mix(in srgb, ${overlayColor} ${overlayOpacity * 100}%, transparent)`,
+                opacity: isOpen ? 1 : 0,
                 transitionDuration: `${effectiveDuration}ms`,
               }}
               onClick={handleOverlayClick}
@@ -351,25 +353,31 @@ const Modal = forwardRef<HTMLDivElement, ModalProps>(
           )}
 
           <div
-            className={unstyled ? mergedClasses.container : [
-              "fixed inset-0 overflow-y-auto",
-              centered && "flex items-center justify-center",
-              mergedClasses.container,
-            ]
-              .filter(Boolean)
-              .join(" ")}
+            className={mergedClasses.positioner || undefined}
             onClick={handleOverlayClick}
             data-modal-container
+            data-centered={centered || undefined}
           >
             <div
               ref={mergedContentRef}
+              id={id}
               role="dialog"
               aria-modal="true"
-              aria-label={ariaLabel}
-              aria-labelledby={hasTitle ? titleId : ariaLabelledBy}
-              aria-describedby={hasDescription ? descriptionId : ariaDescribedBy}
+              // The header is what renders the title and the description, so a
+              // dialog with `showHeader={false}` pointed both references at
+              // elements that do not exist — a name that resolves to nothing,
+              // which the platform cannot compute and a checker cannot see. The
+              // string is still known here, so it becomes the label instead.
+              aria-label={
+                ariaLabel ??
+                (!showHeader && typeof title === "string" ? title : undefined)
+              }
+              aria-labelledby={ariaLabelledBy ?? (showHeader && hasTitle ? titleId : undefined)}
+              aria-describedby={
+                [ariaDescribedBy, showHeader && hasDescription && descriptionId].filter(Boolean).join(" ") || undefined
+              }
               tabIndex={-1}
-              className={unstyled ? [mergedClasses.content, className].filter(Boolean).join(" ") : [
+              className={unstyled ? mergedClasses.content || undefined : [
                 // Full-screen anchors the panel to the viewport directly
                 // (position: fixed inset-0 with !important) so it bypasses
                 // the container's flex/centered layout. Otherwise the
@@ -377,18 +385,15 @@ const Modal = forwardRef<HTMLDivElement, ModalProps>(
                 // Tailwind's cascade order and the panel ends up sized to
                 // its own content — covering only the area its content
                 // happens to occupy instead of the whole viewport.
-                fullScreen ? "!fixed !inset-0 outline-none max-w-none m-0 rounded-none" : "relative outline-none",
-                "bg-white dark:bg-cl-bg-elevated",
-                shouldAnimate && "transition-all transform",
-                shouldAnimate && (isOpen ? "opacity-100 scale-100" : "opacity-0 scale-95"),
                 mergedClasses.content,
-                className,
               ]
                 .filter(Boolean)
                 .join(" ")}
               style={contentStyles}
               onClick={handleContentClick}
               data-modal-content
+              data-fullscreen={fullScreen || undefined}
+              data-open={isOpen || undefined}
             >
               {showHeader && (hasTitle || hasDescription || showCloseButton) && (
                 <div className={mergedClasses.header || undefined} data-modal-header>
@@ -413,7 +418,7 @@ const Modal = forwardRef<HTMLDivElement, ModalProps>(
                     <button
                       type="button"
                       onClick={handleClose}
-                      className={mergedClasses.closeButton || undefined}
+                      className={mergedClasses.closeTrigger || undefined}
                       aria-label="Close modal"
                     >
                       {closeIconProp || <CloseIcon className={mergedClasses.closeIcon || undefined} />}
@@ -428,9 +433,10 @@ const Modal = forwardRef<HTMLDivElement, ModalProps>(
           </div>
         </div>
       </ModalContext.Provider>
+      </OverlayLayerContext.Provider>
     );
 
-    if (!isBrowser) return null;
+    if (!hydrated) return null;
     return createPortal(modalContent, document.body);
   },
 );
@@ -438,9 +444,9 @@ const Modal = forwardRef<HTMLDivElement, ModalProps>(
 Modal.displayName = "Modal";
 
 export const ModalHeader = forwardRef<HTMLDivElement, ModalHeaderProps>(
-  ({ children, className = "" }, ref) => {
+  ({ children, className = "", ...rest }, ref) => {
     return (
-      <div ref={ref} className={className} data-modal-header>
+      <div {...rest} ref={ref} className={className} data-modal-header>
         {children}
       </div>
     );
@@ -450,9 +456,9 @@ export const ModalHeader = forwardRef<HTMLDivElement, ModalHeaderProps>(
 ModalHeader.displayName = "ModalHeader";
 
 export const ModalBody = forwardRef<HTMLDivElement, ModalBodyProps>(
-  ({ children, className = "" }, ref) => {
+  ({ children, className = "", ...rest }, ref) => {
     return (
-      <div ref={ref} className={className} data-modal-body>
+      <div {...rest} ref={ref} className={className} data-modal-body>
         {children}
       </div>
     );
@@ -462,9 +468,9 @@ export const ModalBody = forwardRef<HTMLDivElement, ModalBodyProps>(
 ModalBody.displayName = "ModalBody";
 
 export const ModalFooter = forwardRef<HTMLDivElement, ModalFooterProps>(
-  ({ children, className = "" }, ref) => {
+  ({ children, className = "", ...rest }, ref) => {
     return (
-      <div ref={ref} className={className} data-modal-footer>
+      <div {...rest} ref={ref} className={className} data-modal-footer>
         {children}
       </div>
     );

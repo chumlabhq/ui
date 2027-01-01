@@ -35,7 +35,8 @@
           "value",
           "label"
         ]
-      }
+      },
+      "default": []
     },
     "value": {
       "type": [
@@ -50,7 +51,8 @@
     },
     "onValueChange": {
       "type": "object",
-      "description": "(value: string | null, option: DropdownOption | null) => void - Fires when the selected value changes."
+      "description": "(value: string | null, option: DropdownOption | null) => void - Fires when the selected value changes.",
+      "x-tsType": "((value: string | null, option: DropdownOption | null) => void) | undefined"
     },
     "open": {
       "type": "boolean",
@@ -62,11 +64,13 @@
     },
     "onOpenChange": {
       "type": "object",
-      "description": "(open: boolean) => void - Fires when the open state changes."
+      "description": "(open: boolean) => void - Fires when the open state changes.",
+      "x-tsType": "((open: boolean) => void) | undefined"
     },
     "id": {
       "type": "string",
-      "description": "HTML id attribute for the trigger element."
+      "description": "HTML id attribute for the trigger element.",
+      "x-defaultSource": "`${dropdownId}-trigger`"
     },
     "name": {
       "type": "string",
@@ -75,7 +79,8 @@
     "placeholder": {
       "type": "object",
       "description": "React.ReactNode - Content displayed when no option is selected.",
-      "default": "Select an option"
+      "default": "Select an option",
+      "x-tsType": "ReactNode"
     },
     "disabled": {
       "type": "boolean",
@@ -89,15 +94,18 @@
     },
     "errorMessage": {
       "type": "object",
-      "description": "React.ReactNode - Error message displayed below the dropdown."
+      "description": "React.ReactNode - Error message displayed below the dropdown.",
+      "x-tsType": "ReactNode"
     },
     "label": {
       "type": "object",
-      "description": "React.ReactNode - Label rendered above the dropdown."
+      "description": "React.ReactNode - Label rendered above the dropdown.",
+      "x-tsType": "ReactNode"
     },
     "description": {
       "type": "object",
-      "description": "React.ReactNode - Description text rendered below the label."
+      "description": "React.ReactNode - Description text rendered below the label.",
+      "x-tsType": "ReactNode"
     },
     "success": {
       "type": "boolean",
@@ -106,7 +114,8 @@
     },
     "successMessage": {
       "type": "object",
-      "description": "React.ReactNode - Success message displayed below the dropdown."
+      "description": "React.ReactNode - Success message displayed below the dropdown.",
+      "x-tsType": "ReactNode"
     },
     "required": {
       "type": "boolean",
@@ -118,10 +127,11 @@
       "description": "Shows a clear button to deselect the current value.",
       "default": false
     },
-    "noResultsContent": {
+    "emptyContent": {
       "type": "object",
       "description": "React.ReactNode - Content shown when no options are available.",
-      "default": "No options available"
+      "default": "No options available",
+      "x-tsType": "ReactNode"
     },
     "showChevron": {
       "type": "boolean",
@@ -135,7 +145,8 @@
     },
     "selectedIcon": {
       "type": "object",
-      "description": "React.ReactNode - Custom icon for the selected option indicator."
+      "description": "React.ReactNode - Custom icon for the selected option indicator.",
+      "x-tsType": "ReactNode"
     },
     "fullWidth": {
       "type": "boolean",
@@ -146,18 +157,20 @@
       "type": "boolean",
       "description": "Shows a loading/shimmer state."
     },
-    "onLoadOptions": {
+    "loadOptions": {
       "type": "object",
-      "description": "() => Promise<DropdownOption[]> - Async function to load options."
+      "description": "() => Promise<DropdownOption[]> - Async function to load options. Requires `loadOnOpen`; alone it never fires.",
+      "x-tsType": "() => Promise<DropdownOption[]>"
     },
     "loadOnOpen": {
       "type": "boolean",
-      "description": "When true, calls onLoadOptions each time the dropdown opens.",
+      "description": "When true, calls loadOptions each time the dropdown opens. Requires `loadOptions`; alone it has nothing to load.",
       "default": false
     },
     "onLoadError": {
       "type": "object",
-      "description": "(error: unknown) => void - Called when async option loading fails."
+      "description": "(error: unknown) => void - Called when async option loading fails.",
+      "x-tsType": "((error: unknown) => void) | undefined"
     },
     "shimmerCount": {
       "type": "number",
@@ -176,64 +189,53 @@
         "root": {
           "type": "string"
         },
-        "wrapper": {
+        "control": {
           "type": "string"
         },
         "trigger": {
           "type": "string"
         },
-        "triggerText": {
+        "value": {
           "type": "string"
         },
         "content": {
           "type": "string"
         },
-        "optionList": {
+        "list": {
           "type": "string"
         },
-        "option": {
+        "item": {
           "type": "string"
         },
-        "optionSelected": {
+        "icon": {
           "type": "string"
         },
-        "optionFocused": {
+        "itemIndicator": {
           "type": "string"
         },
-        "optionDisabled": {
+        "clearTrigger": {
           "type": "string"
         },
-        "chevron": {
-          "type": "string"
-        },
-        "checkIcon": {
-          "type": "string"
-        },
-        "clearIcon": {
-          "type": "string"
-        },
-        "noResults": {
+        "empty": {
           "type": "string"
         },
         "label": {
           "type": "string"
         },
-        "error": {
+        "message": {
           "type": "string"
         },
         "description": {
           "type": "string"
         },
-        "success": {
+        "loading": {
           "type": "string"
         },
-        "shimmer": {
-          "type": "string"
-        },
-        "shimmerItem": {
+        "loadingItem": {
           "type": "string"
         }
-      }
+      },
+      "x-tsType": "DropdownClasses | undefined"
     },
     "className": {
       "type": "string",
@@ -241,7 +243,8 @@
     },
     "style": {
       "type": "object",
-      "description": "Inline styles for the root element."
+      "description": "Inline styles for the root element.",
+      "x-tsType": "CSSProperties | undefined"
     },
     "keepMounted": {
       "type": "boolean",
@@ -250,14 +253,15 @@
     },
     "portalContainer": {
       "type": "object",
-      "description": "HTMLElement | null - Portal target for the dropdown popup."
+      "description": "HTMLElement | null - Portal target for the dropdown popup.",
+      "x-tsType": "HTMLElement | null | undefined"
     },
     "lockScroll": {
       "type": "boolean",
       "description": "Locks body scroll while the dropdown is open.",
       "default": false
     },
-    "dropdownPosition": {
+    "dropdownSide": {
       "type": "string",
       "enum": [
         "top",
@@ -266,7 +270,7 @@
       "description": "Vertical placement of the dropdown relative to the trigger.",
       "default": "bottom"
     },
-    "forceDropdownPosition": {
+    "forceDropdownSide": {
       "type": "boolean",
       "description": "Locks the dropdown to the specified position without auto-flipping.",
       "default": false
@@ -276,7 +280,7 @@
       "description": "Z-index of the dropdown popup.",
       "default": 50
     },
-    "dropdownGap": {
+    "dropdownOffset": {
       "type": "number",
       "description": "Gap in pixels between trigger and dropdown popup.",
       "default": 4
@@ -290,38 +294,49 @@
       "type": "string",
       "description": "Accessible label for the dropdown."
     },
+    "aria-labelledby": {
+      "type": "string",
+      "description": "Names the field by another element, and wins over `label` and `aria-label`. Lands on the trigger."
+    },
+    "aria-describedby": {
+      "type": "string",
+      "description": "Lands on the trigger, joined with the component's own error message."
+    },
     "onBlur": {
       "type": "object",
-      "description": "() => void - Fires when the dropdown loses focus."
+      "description": "(event: FocusEvent<HTMLElement>) => void - Fires when the trigger loses focus, with the native focus event.",
+      "x-tsType": "((event: FocusEvent<HTMLElement, Element>) => void) | undefined"
     },
     "onFocus": {
       "type": "object",
-      "description": "() => void - Fires when the dropdown receives focus."
+      "description": "(event: FocusEvent<HTMLElement>) => void - Fires when the trigger takes focus, with the native focus event.",
+      "x-tsType": "((event: FocusEvent<HTMLElement, Element>) => void) | undefined"
     },
     "onKeyDown": {
       "type": "object",
-      "description": "(event: React.KeyboardEvent) => void - Fires on keydown events."
+      "description": "(event: React.KeyboardEvent) => void - Fires on keydown events.",
+      "x-tsType": "((event: KeyboardEvent<Element>) => void) | undefined"
     },
     "renderTrigger": {
       "type": "object",
-      "description": "(props: DropdownTriggerRenderProps) => ReactNode - Custom render function for the trigger element."
+      "description": "(triggerProps: DropdownTriggerRenderProps, state: DropdownTriggerState) => ReactNode - Custom render function for the trigger element. Spread triggerProps onto a <button>; draw from state (isOpen, selectedOption, placeholder).",
+      "x-tsType": "((triggerProps: DropdownTriggerRenderProps, state: DropdownTriggerState) => ReactNode) | undefined"
     },
-    "ChevronIcon": {
+    "chevronIcon": {
       "type": "object",
-      "description": "React.ComponentType<{ className?: string; style?: CSSProperties }> - Custom chevron icon component."
+      "description": "ReactNode — Replaces the trigger's chevron. Rendered inside a box carrying `classes.icon`, which turns it over while the menu is open.",
+      "x-tsType": "ReactNode"
     },
-    "CheckIcon": {
+    "clearIcon": {
       "type": "object",
-      "description": "React.ComponentType<{ className?: string; style?: CSSProperties }> - Custom check icon component."
+      "description": "ReactNode — Replaces the clear button's glyph. Rendered as given.",
+      "x-tsType": "ReactNode"
     },
-    "ClearIcon": {
-      "type": "object",
-      "description": "React.ComponentType<{ className?: string; style?: CSSProperties }> - Custom clear icon component."
-    },
-    "loadingText": {
+    "loadingContent": {
       "type": "object",
       "description": "React.ReactNode - Text shown during async loading.",
-      "default": "Loading..."
+      "default": "Loading...",
+      "x-tsType": "ReactNode"
     }
   },
   "required": []

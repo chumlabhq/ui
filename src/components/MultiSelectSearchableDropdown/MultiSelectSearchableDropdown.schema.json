@@ -6,7 +6,7 @@
   "properties": {
     "options": {
       "type": "array",
-      "description": "List of selectable options.",
+      "description": "List of selectable options. Mutually exclusive with `searchOptions`: the async branch never reads it.",
       "items": {
         "type": "object",
         "properties": {
@@ -35,7 +35,8 @@
           "value",
           "label"
         ]
-      }
+      },
+      "default": []
     },
     "value": {
       "type": "array",
@@ -53,11 +54,13 @@
     },
     "onValueChange": {
       "type": "object",
-      "description": "(values: string[], options: MultiSelectOption[]) => void - Fires when the selected values change."
+      "description": "(values: string[], options: MultiSelectOption[]) => void - Fires when the selected values change.",
+      "x-tsType": "((values: string[], options: MultiSelectOption[]) => void) | undefined"
     },
     "id": {
       "type": "string",
-      "description": "HTML id attribute for the trigger element."
+      "description": "HTML id attribute for the trigger element.",
+      "x-defaultSource": "`${dropdownId}-trigger`"
     },
     "name": {
       "type": "string",
@@ -66,7 +69,8 @@
     "placeholder": {
       "type": "object",
       "description": "React.ReactNode - Placeholder when nothing is selected.",
-      "default": "Select options..."
+      "default": "Select options...",
+      "x-tsType": "ReactNode"
     },
     "disabled": {
       "type": "boolean",
@@ -80,15 +84,18 @@
     },
     "errorMessage": {
       "type": "object",
-      "description": "React.ReactNode - Error message displayed below the dropdown."
+      "description": "React.ReactNode - Error message displayed below the dropdown.",
+      "x-tsType": "ReactNode"
     },
     "label": {
       "type": "object",
-      "description": "React.ReactNode - Label rendered above the dropdown."
+      "description": "React.ReactNode - Label rendered above the dropdown.",
+      "x-tsType": "ReactNode"
     },
     "description": {
       "type": "object",
-      "description": "React.ReactNode - Description text rendered below the label."
+      "description": "React.ReactNode - Description text rendered below the label.",
+      "x-tsType": "ReactNode"
     },
     "success": {
       "type": "boolean",
@@ -97,7 +104,8 @@
     },
     "successMessage": {
       "type": "object",
-      "description": "React.ReactNode - Success message displayed below the dropdown."
+      "description": "React.ReactNode - Success message displayed below the dropdown.",
+      "x-tsType": "ReactNode"
     },
     "required": {
       "type": "boolean",
@@ -114,15 +122,17 @@
       "description": "Placeholder text for the search input.",
       "default": "Search..."
     },
-    "noResultsContent": {
+    "emptyContent": {
       "type": "object",
       "description": "React.ReactNode - Content shown when no options match the search.",
-      "default": "No options found"
+      "default": "No options found",
+      "x-tsType": "ReactNode"
     },
-    "loadingText": {
+    "loadingContent": {
       "type": "object",
       "description": "React.ReactNode - Text shown during async loading.",
-      "default": "Loading..."
+      "default": "Loading...",
+      "x-tsType": "ReactNode"
     },
     "shimmerCount": {
       "type": "number",
@@ -148,18 +158,19 @@
       "type": "boolean",
       "description": "Shows a loading state."
     },
-    "onSearch": {
+    "searchOptions": {
       "type": "object",
-      "description": "(query: string) => Promise<MultiSelectOption[]> - Async search callback for server-side filtering."
+      "description": "(query: string) => Promise<MultiSelectOption[]> - Async search callback for server-side filtering. Mutually exclusive with `options`.",
+      "x-tsType": "(query: string) => Promise<MultiSelectOption[]>"
     },
-    "searchDebounceMs": {
+    "searchDebounce": {
       "type": "number",
       "description": "Debounce delay in milliseconds for the search callback.",
       "default": 300
     },
     "initialOptions": {
       "type": "array",
-      "description": "Options to display before any search is performed.",
+      "description": "Options to display before any search is performed. Async branch only (`searchOptions`).",
       "items": {
         "type": "object",
         "properties": {
@@ -170,24 +181,27 @@
             "type": "string"
           }
         }
-      }
+      },
+      "default": []
     },
-    "onLoadInitialOptions": {
+    "loadInitialOptions": {
       "type": "object",
-      "description": "() => Promise<MultiSelectOption[]> - Async function to load initial options."
+      "description": "() => Promise<MultiSelectOption[]> - Async function to load initial options. Async branch only, and requires `loadInitialOnOpen`.",
+      "x-tsType": "() => Promise<MultiSelectOption[]>"
     },
     "loadInitialOnOpen": {
       "type": "boolean",
-      "description": "When true, calls onLoadInitialOptions each time the dropdown opens.",
+      "description": "When true, calls loadInitialOptions each time the dropdown opens. Requires `loadInitialOptions`; alone it has nothing to load.",
       "default": false
     },
     "onLoadError": {
       "type": "object",
-      "description": "(error: unknown) => void - Called when async loading or search fails."
+      "description": "(error: unknown) => void - Called when async loading or search fails.",
+      "x-tsType": "((error: unknown) => void) | undefined"
     },
-    "maxDisplayedChips": {
+    "maxVisible": {
       "type": "number",
-      "description": "Maximum number of selected chips displayed before showing a count.",
+      "description": "Maximum number of selected chips displayed before showing a count. The chip strip WRAPS and does not clip: with this cap the strip cannot overflow, so clipping it bought nothing and cost hit area — a 24px remove target inside a 20px clipped row is only 24x20 to a pointer. Decided 2026-09-11; the two components diverged silently before that.",
       "default": 3
     },
     "showSelectedChips": {
@@ -197,7 +211,8 @@
     },
     "checkboxIcon": {
       "type": "object",
-      "description": "React.ReactNode - Custom checkbox icon for options."
+      "description": "React.ReactNode - Custom checkbox icon for options.",
+      "x-tsType": "ReactNode"
     },
     "unstyled": {
       "type": "boolean",
@@ -216,91 +231,71 @@
         "root": {
           "type": "string"
         },
-        "wrapper": {
+        "control": {
           "type": "string"
         },
         "trigger": {
           "type": "string"
         },
-        "triggerText": {
+        "value": {
           "type": "string"
         },
         "content": {
           "type": "string"
         },
-        "optionList": {
+        "list": {
           "type": "string"
         },
-        "option": {
+        "item": {
           "type": "string"
         },
-        "optionSelected": {
+        "icon": {
           "type": "string"
         },
-        "optionFocused": {
+        "itemControl": {
           "type": "string"
         },
-        "optionDisabled": {
-          "type": "string"
-        },
-        "chevron": {
-          "type": "string"
-        },
-        "checkbox": {
-          "type": "string"
-        },
-        "checkboxChecked": {
-          "type": "string"
-        },
-        "checkboxIcon": {
+        "itemIndicator": {
           "type": "string"
         },
         "chip": {
           "type": "string"
         },
-        "chipRemove": {
+        "chipRemoveTrigger": {
           "type": "string"
         },
-        "noResults": {
+        "empty": {
           "type": "string"
         },
-        "clearIcon": {
+        "clearTrigger": {
           "type": "string"
         },
         "loading": {
           "type": "string"
         },
-        "shimmer": {
-          "type": "string"
-        },
-        "shimmerItem": {
-          "type": "string"
-        },
         "label": {
           "type": "string"
         },
-        "error": {
+        "message": {
           "type": "string"
         },
         "description": {
           "type": "string"
         },
-        "success": {
+        "searchControl": {
           "type": "string"
         },
         "searchInput": {
           "type": "string"
         },
-        "searchInputElement": {
-          "type": "string"
-        },
         "searchIcon": {
           "type": "string"
         },
-        "moreCount": {
+        "count": {
           "type": "string"
         }
-      }
+      },
+      "x-tsType": "MultiSelectSearchableDropdownClasses | undefined"
     },
     "className": {
       "type": "string",
@@ -308,7 +303,8 @@
     },
     "style": {
       "type": "object",
-      "description": "Inline styles for the root element."
+      "description": "Inline styles for the root element.",
+      "x-tsType": "CSSProperties | undefined"
     },
     "open": {
       "type": "boolean",
@@ -321,13 +317,15 @@
     },
     "onOpenChange": {
       "type": "object",
-      "description": "(open: boolean) => void - Fires when the open state changes."
+      "description": "(open: boolean) => void - Fires when the open state changes.",
+      "x-tsType": "((open: boolean) => void) | undefined"
     },
     "portalContainer": {
       "type": "object",
-      "description": "HTMLElement | null - Portal target for the dropdown popup."
+      "description": "HTMLElement | null - Portal target for the dropdown popup.",
+      "x-tsType": "HTMLElement | null | undefined"
     },
-    "dropdownPosition": {
+    "dropdownSide": {
       "type": "string",
       "enum": [
         "top",
@@ -336,7 +334,7 @@
       "description": "Vertical placement of the dropdown relative to the trigger.",
       "default": "bottom"
     },
-    "forceDropdownPosition": {
+    "forceDropdownSide": {
       "type": "boolean",
       "description": "Locks the dropdown to the specified position without auto-flipping.",
       "default": false
@@ -346,10 +344,15 @@
       "description": "Z-index of the dropdown popup.",
       "default": 50
     },
-    "dropdownGap": {
+    "dropdownOffset": {
       "type": "number",
       "description": "Gap in pixels between trigger and dropdown popup.",
       "default": 4
+    },
+    "typeaheadTimeout": {
+      "type": "number",
+      "description": "Timeout in milliseconds for keyboard typeahead matching.",
+      "default": 500
     },
     "keepMounted": {
       "type": "boolean",
@@ -360,25 +363,38 @@
       "type": "string",
       "description": "Accessible label for the dropdown."
     },
+    "aria-labelledby": {
+      "type": "string",
+      "description": "Names the field by another element, and wins over `label` and `aria-label`. Lands on the trigger."
+    },
+    "aria-describedby": {
+      "type": "string",
+      "description": "Lands on the trigger, joined with the component's own error message."
+    },
     "onBlur": {
       "type": "object",
-      "description": "() => void - Fires when the dropdown loses focus."
+      "description": "(event: FocusEvent<HTMLElement>) => void - Fires when the trigger loses focus, with the native focus event.",
+      "x-tsType": "((event: FocusEvent<HTMLElement, Element>) => void) | undefined"
     },
     "onFocus": {
       "type": "object",
-      "description": "() => void - Fires when the dropdown receives focus."
+      "description": "(event: FocusEvent<HTMLElement>) => void - Fires when the trigger takes focus, with the native focus event.",
+      "x-tsType": "((event: FocusEvent<HTMLElement, Element>) => void) | undefined"
     },
     "onKeyDown": {
       "type": "object",
-      "description": "(event: React.KeyboardEvent) => void - Fires on keydown events."
+      "description": "(event: React.KeyboardEvent) => void - Fires on keydown events.",
+      "x-tsType": "((event: KeyboardEvent<Element>) => void) | undefined"
     },
-    "ClearIcon": {
+    "clearIcon": {
       "type": "object",
-      "description": "React.ComponentType<{ className?: string }> - Custom clear icon component."
+      "description": "ReactNode — Replaces the clear button's glyph. Rendered as given.",
+      "x-tsType": "ReactNode"
     },
     "renderTrigger": {
       "type": "object",
-      "description": "(props: MultiSelectSearchableDropdownTriggerRenderProps) => ReactNode - Custom render function for the trigger."
+      "description": "(triggerProps: MultiSelectSearchableDropdownTriggerRenderProps, state: MultiSelectSearchableDropdownTriggerState) => ReactNode - Custom render function for the trigger element. Spread triggerProps onto a <button>; draw from state (isOpen, selectedOptions, placeholder).",
+      "x-tsType": "((triggerProps: MultiSelectSearchableDropdownTriggerRenderProps, state: MultiSelectSearchableDropdownTriggerState) => ReactNode) | undefined"
     },
     "searchInputAriaLabel": {
       "type": "string",

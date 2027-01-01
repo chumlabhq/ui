@@ -3,10 +3,10 @@ import {
   cloneElement,
   type ReactNode,
   type HTMLAttributes,
-  type Ref,
 } from "react";
-import { mergeRefs } from "./mergeRefs";
-import { mergeProps, getValidChild } from "./slotHelpers";
+import { getElementRef } from "./getElementRef.js";
+import { mergeRefs } from "./mergeRefs.js";
+import { mergeProps, getValidChild } from "./slotHelpers.js";
 
 type AnyProps = Record<string, unknown>;
 
@@ -22,7 +22,7 @@ const Slot = forwardRef<HTMLElement, SlotProps>(
       return null;
     }
 
-    const childRef = (child as unknown as { ref?: Ref<HTMLElement> }).ref;
+    const childRef = getElementRef<HTMLElement>(child);
 
     return cloneElement(child, {
       ...mergeProps(slotProps, child.props as AnyProps),

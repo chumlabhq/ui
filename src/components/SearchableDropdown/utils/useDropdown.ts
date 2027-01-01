@@ -1,7 +1,8 @@
 import { useState, useCallback, useMemo, useRef, useEffect } from "react";
-import type { SearchableDropdownOption } from "./types";
-import { useControllableState } from "../../../utils/useControllableState";
-import { useIsomorphicLayoutEffect } from "../../../utils/useIsomorphicLayoutEffect";
+import { useMenuNavigation } from "../../../utils/menu/useMenuNavigation.js";
+import type { SearchableDropdownOption } from "./types.js";
+import { useControllableState } from "../../../utils/useControllableState.js";
+import { useIsomorphicLayoutEffect } from "../../../utils/useIsomorphicLayoutEffect.js";
 
 interface UseDropdownProps {
   options?: SearchableDropdownOption[];
@@ -14,10 +15,10 @@ interface UseDropdownProps {
   disabled?: boolean;
   clearable?: boolean;
   showSearch?: boolean;
-  onSearch?: (query: string) => Promise<SearchableDropdownOption[]>;
-  searchDebounceMs?: number;
+  searchOptions?: (query: string) => Promise<SearchableDropdownOption[]>;
+  searchDebounce?: number;
   initialOptions?: SearchableDropdownOption[];
-  onLoadInitialOptions?: () => Promise<SearchableDropdownOption[]>;
+  loadInitialOptions?: () => Promise<SearchableDropdownOption[]>;
   loadInitialOnOpen?: boolean;
   onLoadError?: (error: unknown) => void;
   typeaheadTimeout?: number;
@@ -43,6 +44,7 @@ interface UseDropdownReturn {
   handleClear: (event: React.SyntheticEvent) => void;
   handleOptionSelect: (option: SearchableDropdownOption) => void;
   handleKeyDown: (event: React.KeyboardEvent) => void;
+  resetValue: () => void;
 }
 
 export function useDropdown({
@@ -56,17 +58,21 @@ export function useDropdown({
   disabled = false,
   clearable = false,
   showSearch = true,
-  onSearch,
-  searchDebounceMs = 300,
+  searchOptions,
+  searchDebounce = 300,
   initialOptions = [],
-  onLoadInitialOptions,
+  loadInitialOptions,
   loadInitialOnOpen = false,
   onLoadError,
   typeaheadTimeout = 1000,
 }: UseDropdownProps): UseDropdownReturn {
   const displayOptionsRef = useRef<SearchableDropdownOption[]>([]);
 
-  const [currentValue, setCurrentValue] = useControllableState<string | null>({
+  // Owned here rather than by `useMenuNavigation`: the callbacks below reset
+  // it and are declared before the hook runs.
+  const [focusedIndex, setFocusedIndex] = useState(-1);
+
+  const [currentValue, setCurrentValue, resetValue] = useControllableState<string | null>({
     value: valueProp,
     defaultValue: defaultValue ?? null,
     onChange: (newValue) => {
@@ -82,53 +88,18 @@ export function useDropdown({
   });
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [focusedIndex, setFocusedIndex] = useState(-1);
   const [isSearching, setIsSearching] = useState(false);
   const [isLoadingInitial, setIsLoadingInitial] = useState(false);
   const [asyncOptions, setAsyncOptions] = useState<SearchableDropdownOption[]>([]);
   const [loadedInitialOptions, setLoadedInitialOptions] = useState<SearchableDropdownOption[]>([]);
   const [hasLoadedInitial, setHasLoadedInitial] = useState(false);
-  const [typeaheadQuery, setTypeaheadQuery] = useState("");
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const typeaheadRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const shouldRestoreFocusRef = useRef(false);
   const searchVersionRef = useRef(0);
   const loadInitialMountedRef = useRef(true);
 
-  function getFirstEnabledIndex(opts: SearchableDropdownOption[]): number {
-    return opts.findIndex((o) => !o.disabled);
-  }
-  function getLastEnabledIndex(opts: SearchableDropdownOption[]): number {
-    for (let i = opts.length - 1; i >= 0; i--) {
-      if (!opts[i].disabled) return i;
-    }
-    return -1;
-  }
-  function getNextEnabledIndex(opts: SearchableDropdownOption[], from: number): number {
-    const start = from < opts.length - 1 ? from + 1 : 0;
-    for (let i = start; i < opts.length; i++) {
-      if (!opts[i].disabled) return i;
-    }
-    for (let i = 0; i < start; i++) {
-      if (!opts[i].disabled) return i;
-    }
-    return from;
-  }
-  function getPrevEnabledIndex(opts: SearchableDropdownOption[], from: number): number {
-    const start = from > 0 ? from - 1 : opts.length - 1;
-    for (let i = start; i >= 0; i--) {
-      if (!opts[i].disabled) return i;
-    }
-    for (let i = opts.length - 1; i > start; i--) {
-      if (!opts[i].disabled) return i;
-    }
-    return from;
-  }
-
-  // isOpen and currentValue are now managed by useControllableState above
-
-  const isAsync = typeof onSearch === "function";
+  const isAsync = typeof searchOptions === "function";
 
   const allInitialOptions = useMemo(
     () => [...initialOptions, ...loadedInitialOptions],
@@ -172,21 +143,19 @@ export function useDropdown({
     };
   }, []);
 
-  // Reset hasLoadedInitial when load config changes (render-time derived state)
-  const [prevLoadConfig, setPrevLoadConfig] = useState({ onLoadInitialOptions, loadInitialOnOpen });
+  const [prevLoadConfig, setPrevLoadConfig] = useState({ loadInitialOptions, loadInitialOnOpen });
   if (
-    prevLoadConfig.onLoadInitialOptions !== onLoadInitialOptions ||
+    prevLoadConfig.loadInitialOptions !== loadInitialOptions ||
     prevLoadConfig.loadInitialOnOpen !== loadInitialOnOpen
   ) {
-    setPrevLoadConfig({ onLoadInitialOptions, loadInitialOnOpen });
+    setPrevLoadConfig({ loadInitialOptions, loadInitialOnOpen });
     if (hasLoadedInitial) {
       setHasLoadedInitial(false);
     }
   }
 
-  const shouldLoadInitial = isOpen && loadInitialOnOpen && !!onLoadInitialOptions && !hasLoadedInitial;
+  const shouldLoadInitial = isOpen && loadInitialOnOpen && !!loadInitialOptions && !hasLoadedInitial;
 
-  // Derive loading state from shouldLoadInitial (pre-fetch = loading)
   const [prevShouldLoad, setPrevShouldLoad] = useState(false);
   if (prevShouldLoad !== shouldLoadInitial) {
     setPrevShouldLoad(shouldLoadInitial);
@@ -196,10 +165,10 @@ export function useDropdown({
   }
 
   useEffect(() => {
-    if (!shouldLoadInitial || !onLoadInitialOptions) return;
+    if (!shouldLoadInitial || !loadInitialOptions) return;
 
     let cancelled = false;
-    onLoadInitialOptions()
+    loadInitialOptions()
       .then((results) => {
         if (cancelled) return;
         setLoadedInitialOptions(results);
@@ -215,12 +184,10 @@ export function useDropdown({
         }
       });
     return () => { cancelled = true; };
-  }, [shouldLoadInitial, onLoadInitialOptions, onLoadError]);
+  }, [shouldLoadInitial, loadInitialOptions, onLoadError]);
 
-  // Derive: should we be in search mode
-  const hasActiveSearch = isAsync && !!onSearch && !!searchQuery.trim();
+  const hasActiveSearch = isAsync && !!searchOptions && !!searchQuery.trim();
 
-  // Reset async state when search clears (render-time derived state)
   const [prevHasActiveSearch, setPrevHasActiveSearch] = useState(false);
   if (prevHasActiveSearch !== hasActiveSearch) {
     setPrevHasActiveSearch(hasActiveSearch);
@@ -233,7 +200,7 @@ export function useDropdown({
   }
 
   useEffect(() => {
-    if (!hasActiveSearch || !onSearch) return;
+    if (!hasActiveSearch || !searchOptions) return;
 
     if (debounceRef.current) {
       clearTimeout(debounceRef.current);
@@ -242,7 +209,7 @@ export function useDropdown({
     const currentVersion = ++searchVersionRef.current;
 
     debounceRef.current = setTimeout(() => {
-      onSearch(searchQuery)
+      searchOptions(searchQuery)
         .then((results) => {
           if (searchVersionRef.current === currentVersion) {
             setAsyncOptions(results);
@@ -259,14 +226,14 @@ export function useDropdown({
             setIsSearching(false);
           }
         });
-    }, searchDebounceMs);
+    }, searchDebounce);
 
     return () => {
       if (debounceRef.current) {
         clearTimeout(debounceRef.current);
       }
     };
-  }, [hasActiveSearch, searchQuery, onSearch, searchDebounceMs, isAsync, onLoadError]);
+  }, [hasActiveSearch, searchQuery, searchOptions, searchDebounce, isAsync, onLoadError]);
 
   const handleOpen = useCallback(() => {
     if (disabled) return;
@@ -278,7 +245,6 @@ export function useDropdown({
     setSearchQuery("");
     setFocusedIndex(-1);
     setAsyncOptions([]);
-    setTypeaheadQuery("");
     shouldRestoreFocusRef.current = true;
   }, [setIsOpen]);
 
@@ -289,7 +255,6 @@ export function useDropdown({
         setSearchQuery("");
         setFocusedIndex(-1);
         setAsyncOptions([]);
-        setTypeaheadQuery("");
         shouldRestoreFocusRef.current = true;
         return false;
       }
@@ -317,176 +282,92 @@ export function useDropdown({
     [setCurrentValue, handleClose],
   );
 
-  const handleTypeahead = useCallback(
-    (char: string) => {
-      if (!isOpen || !displayOptions.length) return;
-
-      if (typeaheadRef.current) {
-        clearTimeout(typeaheadRef.current);
-      }
-
-      const newQuery = typeaheadQuery + char.toLowerCase();
-      setTypeaheadQuery(newQuery);
-
-      const matchIndex = displayOptions.findIndex((option) =>
-        option.label.toLowerCase().startsWith(newQuery)
-      );
-
-      if (matchIndex !== -1) {
-        setFocusedIndex(matchIndex);
-      }
-
-      typeaheadRef.current = setTimeout(() => {
-        setTypeaheadQuery("");
-      }, typeaheadTimeout);
+  /**
+   * The shared keyboard model. Two things stay here because they are this
+   * component's own: Delete/Backspace clears only while the surface is closed,
+   * and a Space typed into the search field is a character rather than a
+   * commit — the trigger is a button, the search box is not.
+   */
+  const {
+    onKeyDown: onMenuKeyDown,
+    firstEnabledIndex,
+  } = useMenuNavigation<SearchableDropdownOption>({
+    items: displayOptions,
+    isOpen,
+    activeIndex: focusedIndex,
+    onActiveIndexChange: setFocusedIndex,
+    isDisabled: (option) => !!option.disabled,
+    onSelect: handleOptionSelect,
+    onOpen: handleOpen,
+    onClose: (reason) => {
+      handleClose();
+      if (reason === "tab") shouldRestoreFocusRef.current = false;
     },
-    [isOpen, displayOptions, typeaheadQuery, typeaheadTimeout],
-  );
+    typeahead: { getLabel: (option) => option.label, timeout: typeaheadTimeout },
+  });
 
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent) => {
       if (disabled) return;
 
-      if (event.key === "Tab") {
-        if (isOpen) {
-          handleClose();
+      const inSearchField =
+        (event.target as HTMLElement | null)?.tagName === "INPUT" && showSearch && isOpen;
+
+      // The search box owns its own text. Space types, and a printable
+      // character goes to the query rather than to type-ahead.
+      if (inSearchField && (event.key === " " || event.key.length === 1)) return;
+
+      // Opening with Enter or Space lands on the first option, so the next
+      // Enter selects it. Dropdown opens with nothing active; this component
+      // has always seeded, and that is not one of the differences this slice
+      // is resolving.
+      if (!isOpen && (event.key === "Enter" || event.key === " ")) {
+        event.preventDefault();
+        handleOpen();
+        if (firstEnabledIndex !== -1) setFocusedIndex(firstEnabledIndex);
+        return;
+      }
+
+      if (
+        !isOpen &&
+        event.key.length === 1 &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey
+      ) {
+        if (showSearch) {
+          event.preventDefault();
+          handleOpen();
+          setSearchQuery(event.key);
         }
         return;
       }
 
-      const searchInputFocused = (event.target as HTMLElement).tagName === "INPUT";
-
-      if (searchInputFocused && showSearch && isOpen) {
-        if (event.key === "Escape") {
-          event.preventDefault();
-          handleClose();
-        } else if (event.key === "ArrowDown") {
-          event.preventDefault();
-          if (displayOptions.length > 0) {
-            setFocusedIndex((prev) => {
-              const start = prev < displayOptions.length - 1 ? prev + 1 : 0;
-              for (let i = start; i < displayOptions.length; i++) {
-                if (!displayOptions[i].disabled) return i;
-              }
-              for (let i = 0; i < start; i++) {
-                if (!displayOptions[i].disabled) return i;
-              }
-              return prev;
-            });
-          }
-        } else if (event.key === "ArrowUp") {
-          event.preventDefault();
-          if (displayOptions.length > 0) {
-            setFocusedIndex((prev) => {
-              const start = prev > 0 ? prev - 1 : displayOptions.length - 1;
-              for (let i = start; i >= 0; i--) {
-                if (!displayOptions[i].disabled) return i;
-              }
-              for (let i = displayOptions.length - 1; i > start; i--) {
-                if (!displayOptions[i].disabled) return i;
-              }
-              return prev;
-            });
-          }
-        } else if (event.key === "Home") {
-          event.preventDefault();
-          const first = displayOptions.findIndex((o) => !o.disabled);
-          if (first !== -1) setFocusedIndex(first);
-        } else if (event.key === "End") {
-          event.preventDefault();
-          for (let i = displayOptions.length - 1; i >= 0; i--) {
-            if (!displayOptions[i].disabled) {
-              setFocusedIndex(i);
-              break;
-            }
-          }
-        } else if (event.key === "Enter" && focusedIndex >= 0 && displayOptions[focusedIndex]) {
-          event.preventDefault();
-          handleOptionSelect(displayOptions[focusedIndex]);
-        }
+      if (
+        (event.key === "Delete" || event.key === "Backspace") &&
+        clearable &&
+        currentValue &&
+        (!isOpen || (inSearchField && !searchQuery))
+      ) {
+        event.preventDefault();
+        handleClear(event);
         return;
       }
 
-      switch (event.key) {
-        case "Enter":
-        case " ":
-          event.preventDefault();
-          if (!isOpen) {
-            handleOpen();
-            if (displayOptions.length > 0) {
-              const first = getFirstEnabledIndex(displayOptions);
-              if (first !== -1) setFocusedIndex(first);
-            }
-          } else if (focusedIndex >= 0 && displayOptions[focusedIndex] && !displayOptions[focusedIndex].disabled) {
-            handleOptionSelect(displayOptions[focusedIndex]);
-          }
-          break;
-        case "Escape":
-          if (isOpen) {
-            event.preventDefault();
-            handleClose();
-          }
-          break;
-        case "ArrowDown":
-          event.preventDefault();
-          if (!isOpen) {
-            handleOpen();
-            if (displayOptions.length > 0) {
-              const first = getFirstEnabledIndex(displayOptions);
-              if (first !== -1) setFocusedIndex(first);
-            }
-          } else {
-            setFocusedIndex((prev) => getNextEnabledIndex(displayOptions, prev));
-          }
-          break;
-        case "ArrowUp":
-          event.preventDefault();
-          if (isOpen) {
-            setFocusedIndex((prev) => getPrevEnabledIndex(displayOptions, prev));
-          }
-          break;
-        case "Home":
-          if (isOpen) {
-            event.preventDefault();
-            const first = getFirstEnabledIndex(displayOptions);
-            if (first !== -1) setFocusedIndex(first);
-          }
-          break;
-        case "End":
-          if (isOpen) {
-            event.preventDefault();
-            const last = getLastEnabledIndex(displayOptions);
-            if (last !== -1) setFocusedIndex(last);
-          }
-          break;
-        case "Delete":
-        case "Backspace":
-          if (clearable && currentValue && !isOpen) {
-            event.preventDefault();
-            handleClear(event);
-          }
-          break;
-        default:
-          if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
-            event.preventDefault();
-            handleTypeahead(event.key);
-          }
-          break;
-      }
+      onMenuKeyDown(event);
     },
     [
       disabled,
       isOpen,
-      focusedIndex,
-      displayOptions,
       showSearch,
+      searchQuery,
       clearable,
       currentValue,
-      handleOpen,
-      handleClose,
-      handleOptionSelect,
       handleClear,
-      handleTypeahead,
+      handleOpen,
+      setFocusedIndex,
+      firstEnabledIndex,
+      onMenuKeyDown,
     ],
   );
 
@@ -508,5 +389,6 @@ export function useDropdown({
     handleClear,
     handleOptionSelect,
     handleKeyDown,
+    resetValue,
   };
 }

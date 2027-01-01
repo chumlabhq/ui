@@ -10,11 +10,13 @@
     },
     "label": {
       "type": "object",
-      "description": "React.ReactNode — Label displayed alongside the switch."
+      "description": "React.ReactNode — Label displayed alongside the switch.",
+      "x-tsType": "ReactNode"
     },
     "description": {
       "type": "object",
-      "description": "React.ReactNode — Description text below the label."
+      "description": "React.ReactNode — Description text below the label.",
+      "x-tsType": "ReactNode"
     },
     "checked": {
       "type": "boolean",
@@ -25,9 +27,10 @@
       "description": "Default uncontrolled checked state.",
       "default": false
     },
-    "onValueChange": {
+    "onCheckedChange": {
       "type": "object",
-      "description": "(checked: boolean) => void — Fires when the checked state changes."
+      "description": "(checked: boolean) => void — Fires with the new `checked` state. The `value` prop is form data and is never reported here.",
+      "x-tsType": "((checked: boolean) => void) | undefined"
     },
     "name": {
       "type": "string",
@@ -59,7 +62,8 @@
     },
     "errorMessage": {
       "type": "object",
-      "description": "React.ReactNode — Error message displayed below the switch."
+      "description": "React.ReactNode — Error message displayed below the switch.",
+      "x-tsType": "ReactNode"
     },
     "success": {
       "type": "boolean",
@@ -68,7 +72,8 @@
     },
     "successMessage": {
       "type": "object",
-      "description": "React.ReactNode — Success message displayed below the switch."
+      "description": "React.ReactNode — Success message displayed below the switch.",
+      "x-tsType": "ReactNode"
     },
     "loading": {
       "type": "boolean",
@@ -77,7 +82,8 @@
     },
     "loader": {
       "type": "object",
-      "description": "React.ReactNode — Custom loader element."
+      "description": "React.ReactNode — Custom loader element.",
+      "x-tsType": "ReactNode"
     },
     "loaderSize": {
       "type": "number",
@@ -86,13 +92,15 @@
     },
     "checkedIcon": {
       "type": "object",
-      "description": "React.ReactNode — Icon displayed inside the thumb when checked."
+      "description": "React.ReactNode — Icon displayed inside the thumb when checked.",
+      "x-tsType": "ReactNode"
     },
     "uncheckedIcon": {
       "type": "object",
-      "description": "React.ReactNode — Icon displayed inside the thumb when unchecked."
+      "description": "React.ReactNode — Icon displayed inside the thumb when unchecked.",
+      "x-tsType": "ReactNode"
     },
-    "transitionDuration": {
+    "animationDuration": {
       "type": "number",
       "description": "Duration of the toggle transition in milliseconds."
     },
@@ -102,11 +110,13 @@
     },
     "renderLabel": {
       "type": "object",
-      "description": "(props: SwitchRenderProps) => ReactNode — Custom label render function."
+      "description": "(props: SwitchRenderProps) => ReactNode — Custom label render function.",
+      "x-tsType": "((props: SwitchRenderProps) => ReactNode) | undefined"
     },
     "renderDescription": {
       "type": "object",
-      "description": "(props: SwitchRenderProps) => ReactNode — Custom description render function."
+      "description": "(props: SwitchRenderProps) => ReactNode — Custom description render function.",
+      "x-tsType": "((props: SwitchRenderProps) => ReactNode) | undefined"
     },
     "classes": {
       "type": "object",
@@ -115,52 +125,32 @@
         "root": {
           "type": "string"
         },
-        "innerRow": {
+        "row": {
           "type": "string"
         },
-        "labelContainer": {
+        "group": {
           "type": "string"
         },
         "label": {
           "type": "string"
         },
-        "disabledLabel": {
-          "type": "string"
-        },
         "description": {
           "type": "string"
         },
-        "tracker": {
-          "type": "string"
-        },
-        "disabledTracker": {
+        "control": {
           "type": "string"
         },
         "thumb": {
           "type": "string"
         },
-        "checkedTracker": {
-          "type": "string"
-        },
-        "uncheckedTracker": {
-          "type": "string"
-        },
-        "checkedThumb": {
-          "type": "string"
-        },
-        "uncheckedThumb": {
-          "type": "string"
-        },
-        "error": {
-          "type": "string"
-        },
-        "success": {
+        "message": {
           "type": "string"
         },
         "loading": {
           "type": "string"
         }
-      }
+      },
+      "x-tsType": "SwitchClasses | undefined"
     },
     "unstyled": {
       "type": "boolean",
@@ -169,7 +159,8 @@
     },
     "style": {
       "type": "object",
-      "description": "Inline styles applied to the root element."
+      "description": "Inline styles applied to the root element.",
+      "x-tsType": "CSSProperties | undefined"
     },
     "reduceMotion": {
       "oneOf": [
@@ -181,7 +172,8 @@
           "const": "auto"
         }
       ],
-      "description": "Controls motion preferences. 'auto' respects the user's OS setting."
+      "description": "Controls motion preferences. 'auto' respects the user's OS setting.",
+      "default": "auto"
     }
   },
   "required": []

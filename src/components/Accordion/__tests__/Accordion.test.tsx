@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import React, { createRef } from "react";
-import { render, screen, act } from "@testing-library/react";
+import { cleanup, render, screen, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   Accordion,
@@ -13,14 +13,20 @@ import {
   PlusIcon,
   MinusIcon,
   getDefaultStorageConfig,
-} from "../index";
-import { useReducedMotion } from "../hooks/useReducedMotion";
+} from "../index.js";
+import { useReducedMotion } from "../hooks/useReducedMotion.js";
+import { setReducedMotion } from "../../../test/matchMedia.js";
+
+// The stub answers nothing by default, so every file that renders a
+// motion-aware component states the preference it is testing under.
+beforeEach(() => setReducedMotion(false));
+
 import type {
   AccordionSingleProps,
   AccordionMultipleProps,
   AccordionRef,
   AccordionShimmerProps,
-} from "../utils/types";
+} from "../utils/types.js";
 
 type RenderAccordionProps =
   | Omit<AccordionSingleProps, "children">
@@ -49,7 +55,7 @@ function renderAccordion(props: RenderAccordionProps) {
 describe("Accordion", () => {
   describe("Rendering", () => {
     it("renders all accordion items", () => {
-      renderAccordion({ type: "single" });
+      renderAccordion({ selectionMode: "single" });
 
       expect(screen.getByText("Item 1")).toBeInTheDocument();
       expect(screen.getByText("Item 2")).toBeInTheDocument();
@@ -58,7 +64,7 @@ describe("Accordion", () => {
 
     it("renders with custom className", () => {
       const { container } = renderAccordion({
-        type: "single",
+        selectionMode: "single",
         className: "custom-class",
       });
 
@@ -66,14 +72,14 @@ describe("Accordion", () => {
     });
 
     it("renders with custom id", () => {
-      renderAccordion({ type: "single", id: "my-accordion" });
+      renderAccordion({ selectionMode: "single", id: "my-accordion" });
 
       expect(document.getElementById("my-accordion")).toBeInTheDocument();
     });
 
     it("renders with aria-label", () => {
       const { container } = renderAccordion({
-        type: "single",
+        selectionMode: "single",
         "aria-label": "FAQ Section",
       });
 
@@ -84,7 +90,7 @@ describe("Accordion", () => {
   describe("Single Selection Mode", () => {
     it("opens an item when clicked", async () => {
       const user = userEvent.setup();
-      renderAccordion({ type: "single" });
+      renderAccordion({ selectionMode: "single" });
 
       const trigger = screen.getByRole("button", { name: "Item 1" });
       await user.click(trigger);
@@ -94,7 +100,7 @@ describe("Accordion", () => {
 
     it("closes previously opened item when another is clicked", async () => {
       const user = userEvent.setup();
-      renderAccordion({ type: "single" });
+      renderAccordion({ selectionMode: "single" });
 
       const trigger1 = screen.getByRole("button", { name: "Item 1" });
       const trigger2 = screen.getByRole("button", { name: "Item 2" });
@@ -109,7 +115,7 @@ describe("Accordion", () => {
 
     it("does not close item when clicked again if collapsible=false", async () => {
       const user = userEvent.setup();
-      renderAccordion({ type: "single", collapsible: false });
+      renderAccordion({ selectionMode: "single", collapsible: false });
 
       const trigger = screen.getByRole("button", { name: "Item 1" });
       await user.click(trigger);
@@ -121,7 +127,7 @@ describe("Accordion", () => {
 
     it("closes item when clicked again if collapsible=true", async () => {
       const user = userEvent.setup();
-      renderAccordion({ type: "single", collapsible: true });
+      renderAccordion({ selectionMode: "single", collapsible: true });
 
       const trigger = screen.getByRole("button", { name: "Item 1" });
       await user.click(trigger);
@@ -136,7 +142,7 @@ describe("Accordion", () => {
       const onValueChange = vi.fn();
 
       render(
-        <Accordion type="single" value="item-1" onValueChange={onValueChange} collapsible>
+        <Accordion selectionMode="single" value="item-1" onValueChange={onValueChange} collapsible>
           <AccordionItem value="item-1">
             <AccordionTrigger>Item 1</AccordionTrigger>
             <AccordionContent>Content 1</AccordionContent>
@@ -151,7 +157,7 @@ describe("Accordion", () => {
     it("calls onValueChange with string value when expanding", async () => {
       const user = userEvent.setup();
       const onValueChange = vi.fn();
-      renderAccordion({ type: "single", value: "", onValueChange });
+      renderAccordion({ selectionMode: "single", value: "", onValueChange });
 
       await user.click(screen.getByRole("button", { name: "Item 1" }));
 
@@ -159,7 +165,7 @@ describe("Accordion", () => {
     });
 
     it("respects defaultValue", () => {
-      renderAccordion({ type: "single", defaultValue: "item-2" });
+      renderAccordion({ selectionMode: "single", defaultValue: "item-2" });
 
       expect(screen.getByRole("button", { name: "Item 2" })).toHaveAttribute(
         "aria-expanded",
@@ -175,7 +181,7 @@ describe("Accordion", () => {
   describe("Multiple Selection Mode", () => {
     it("allows multiple items to be open", async () => {
       const user = userEvent.setup();
-      renderAccordion({ type: "multiple" });
+      renderAccordion({ selectionMode: "multiple" });
 
       const trigger1 = screen.getByRole("button", { name: "Item 1" });
       const trigger2 = screen.getByRole("button", { name: "Item 2" });
@@ -191,7 +197,7 @@ describe("Accordion", () => {
       const user = userEvent.setup();
       const onValueChange = vi.fn();
       const { rerender } = render(
-        <Accordion type="multiple" value={[]} onValueChange={onValueChange}>
+        <Accordion selectionMode="multiple" value={[]} onValueChange={onValueChange}>
           <AccordionItem value="item-1">
             <AccordionTrigger>Item 1</AccordionTrigger>
             <AccordionContent>Content 1</AccordionContent>
@@ -212,7 +218,7 @@ describe("Accordion", () => {
 
       rerender(
         <Accordion
-          type="multiple"
+          selectionMode="multiple"
           value={["item-1"]}
           onValueChange={onValueChange}
         >
@@ -237,7 +243,7 @@ describe("Accordion", () => {
 
     it("allows closing items in multiple mode", async () => {
       const user = userEvent.setup();
-      renderAccordion({ type: "multiple" });
+      renderAccordion({ selectionMode: "multiple" });
 
       const trigger = screen.getByRole("button", { name: "Item 1" });
       await user.click(trigger);
@@ -249,7 +255,7 @@ describe("Accordion", () => {
 
     it("respects defaultValue array", () => {
       renderAccordion({
-        type: "multiple",
+        selectionMode: "multiple",
         defaultValue: ["item-1", "item-3"],
       });
 
@@ -267,9 +273,9 @@ describe("Accordion", () => {
       );
     });
 
-    it("sets data-type=multiple for multiple type", () => {
-      const { container } = renderAccordion({ type: "multiple" });
-      expect(container.firstChild).toHaveAttribute("data-type", "multiple");
+    it("sets data-selection-mode=multiple for multiple type", () => {
+      const { container } = renderAccordion({ selectionMode: "multiple" });
+      expect(container.firstChild).toHaveAttribute("data-selection-mode", "multiple");
     });
   });
 
@@ -279,7 +285,7 @@ describe("Accordion", () => {
       const onValueChange = vi.fn();
 
       const { rerender } = render(
-        <Accordion type="single" value="item-1" onValueChange={onValueChange}>
+        <Accordion selectionMode="single" value="item-1" onValueChange={onValueChange}>
           <AccordionItem value="item-1">
             <AccordionTrigger>Item 1</AccordionTrigger>
             <AccordionContent>Content 1</AccordionContent>
@@ -304,7 +310,7 @@ describe("Accordion", () => {
       );
 
       rerender(
-        <Accordion type="single" value="item-2" onValueChange={onValueChange}>
+        <Accordion selectionMode="single" value="item-2" onValueChange={onValueChange}>
           <AccordionItem value="item-1">
             <AccordionTrigger>Item 1</AccordionTrigger>
             <AccordionContent>Content 1</AccordionContent>
@@ -329,7 +335,7 @@ describe("Accordion", () => {
     it("respects controlled value in multiple mode", () => {
       render(
         <Accordion
-          type="multiple"
+          selectionMode="multiple"
           value={["item-1", "item-3"]}
           onValueChange={() => {}}
         >
@@ -366,7 +372,7 @@ describe("Accordion", () => {
   describe("Keyboard Navigation", () => {
     it("navigates down with ArrowDown", async () => {
       const user = userEvent.setup();
-      renderAccordion({ type: "single" });
+      renderAccordion({ selectionMode: "single" });
 
       const trigger1 = screen.getByRole("button", { name: "Item 1" });
       const trigger2 = screen.getByRole("button", { name: "Item 2" });
@@ -379,7 +385,7 @@ describe("Accordion", () => {
 
     it("navigates up with ArrowUp", async () => {
       const user = userEvent.setup();
-      renderAccordion({ type: "single" });
+      renderAccordion({ selectionMode: "single" });
 
       const trigger1 = screen.getByRole("button", { name: "Item 1" });
       const trigger2 = screen.getByRole("button", { name: "Item 2" });
@@ -392,7 +398,7 @@ describe("Accordion", () => {
 
     it("moves to first item with Home key", async () => {
       const user = userEvent.setup();
-      renderAccordion({ type: "single" });
+      renderAccordion({ selectionMode: "single" });
 
       const trigger1 = screen.getByRole("button", { name: "Item 1" });
       const trigger3 = screen.getByRole("button", { name: "Item 3" });
@@ -405,7 +411,7 @@ describe("Accordion", () => {
 
     it("moves to last item with End key", async () => {
       const user = userEvent.setup();
-      renderAccordion({ type: "single" });
+      renderAccordion({ selectionMode: "single" });
 
       const trigger1 = screen.getByRole("button", { name: "Item 1" });
       const trigger3 = screen.getByRole("button", { name: "Item 3" });
@@ -418,7 +424,7 @@ describe("Accordion", () => {
 
     it("loops from last to first when loop=true", async () => {
       const user = userEvent.setup();
-      renderAccordion({ type: "single", loop: true });
+      renderAccordion({ selectionMode: "single", loop: true });
 
       const trigger1 = screen.getByRole("button", { name: "Item 1" });
       const trigger3 = screen.getByRole("button", { name: "Item 3" });
@@ -431,7 +437,7 @@ describe("Accordion", () => {
 
     it("loops from first to last when loop=true", async () => {
       const user = userEvent.setup();
-      renderAccordion({ type: "single", loop: true });
+      renderAccordion({ selectionMode: "single", loop: true });
 
       const trigger1 = screen.getByRole("button", { name: "Item 1" });
       const trigger3 = screen.getByRole("button", { name: "Item 3" });
@@ -444,7 +450,7 @@ describe("Accordion", () => {
 
     it("does not loop when loop=false", async () => {
       const user = userEvent.setup();
-      renderAccordion({ type: "single", loop: false });
+      renderAccordion({ selectionMode: "single", loop: false });
 
       const trigger3 = screen.getByRole("button", { name: "Item 3" });
 
@@ -456,7 +462,7 @@ describe("Accordion", () => {
 
     it("opens item with Enter key", async () => {
       const user = userEvent.setup();
-      renderAccordion({ type: "single" });
+      renderAccordion({ selectionMode: "single" });
 
       const trigger = screen.getByRole("button", { name: "Item 1" });
       trigger.focus();
@@ -467,7 +473,7 @@ describe("Accordion", () => {
 
     it("opens item with Space key", async () => {
       const user = userEvent.setup();
-      renderAccordion({ type: "single" });
+      renderAccordion({ selectionMode: "single" });
 
       const trigger = screen.getByRole("button", { name: "Item 1" });
       trigger.focus();
@@ -480,7 +486,7 @@ describe("Accordion", () => {
   describe("Horizontal Orientation", () => {
     it("uses ArrowRight/ArrowLeft for horizontal orientation", async () => {
       const user = userEvent.setup();
-      renderAccordion({ type: "single", orientation: "horizontal" });
+      renderAccordion({ selectionMode: "single", orientation: "horizontal" });
 
       const trigger1 = screen.getByRole("button", { name: "Item 1" });
       const trigger2 = screen.getByRole("button", { name: "Item 2" });
@@ -497,7 +503,7 @@ describe("Accordion", () => {
 
     it("sets data-orientation attribute", () => {
       const { container } = renderAccordion({
-        type: "single",
+        selectionMode: "single",
         orientation: "horizontal",
       });
 
@@ -512,7 +518,7 @@ describe("Accordion", () => {
     it("reverses arrow keys in RTL horizontal mode", async () => {
       const user = userEvent.setup();
       renderAccordion({
-        type: "single",
+        selectionMode: "single",
         orientation: "horizontal",
         dir: "rtl",
       });
@@ -527,16 +533,43 @@ describe("Accordion", () => {
     });
 
     it("sets dir attribute", () => {
-      const { container } = renderAccordion({ type: "single", dir: "rtl" });
+      const { container } = renderAccordion({ selectionMode: "single", dir: "rtl" });
 
       expect(container.firstChild).toHaveAttribute("dir", "rtl");
+    });
+
+    it("inherits the page's direction when no dir is given, rendering none of its own", async () => {
+      const user = userEvent.setup();
+      document.documentElement.dir = "rtl";
+      try {
+        const { container } = renderAccordion({ selectionMode: "single", orientation: "horizontal" });
+        expect(container.firstChild).not.toHaveAttribute("dir");
+        screen.getByRole("button", { name: "Item 1" }).focus();
+        await user.keyboard("{ArrowLeft}");
+        expect(screen.getByRole("button", { name: "Item 2" })).toHaveFocus();
+      } finally {
+        document.documentElement.removeAttribute("dir");
+      }
+    });
+
+    it("lets an explicit dir win over the page's", async () => {
+      const user = userEvent.setup();
+      document.documentElement.dir = "rtl";
+      try {
+        renderAccordion({ selectionMode: "single", orientation: "horizontal", dir: "ltr" });
+        screen.getByRole("button", { name: "Item 1" }).focus();
+        await user.keyboard("{ArrowRight}");
+        expect(screen.getByRole("button", { name: "Item 2" })).toHaveFocus();
+      } finally {
+        document.documentElement.removeAttribute("dir");
+      }
     });
   });
 
   describe("Disabled State", () => {
     it("does not open disabled accordion", async () => {
       const user = userEvent.setup();
-      renderAccordion({ type: "single", disabled: true });
+      renderAccordion({ selectionMode: "single", disabled: true });
 
       const trigger = screen.getByRole("button", { name: "Item 1" });
       await user.click(trigger);
@@ -545,7 +578,7 @@ describe("Accordion", () => {
     });
 
     it("disables all triggers when accordion is disabled", () => {
-      renderAccordion({ type: "single", disabled: true });
+      renderAccordion({ selectionMode: "single", disabled: true });
 
       expect(screen.getByRole("button", { name: "Item 1" })).toBeDisabled();
       expect(screen.getByRole("button", { name: "Item 2" })).toBeDisabled();
@@ -555,7 +588,7 @@ describe("Accordion", () => {
     it("disables individual items", async () => {
       const user = userEvent.setup();
       render(
-        <Accordion type="single">
+        <Accordion selectionMode="single">
           <AccordionItem value="item-1" disabled>
             <AccordionTrigger>Item 1</AccordionTrigger>
             <AccordionContent>Content 1</AccordionContent>
@@ -580,7 +613,7 @@ describe("Accordion", () => {
     it("skips disabled items during keyboard navigation", async () => {
       const user = userEvent.setup();
       render(
-        <Accordion type="single">
+        <Accordion selectionMode="single">
           <AccordionItem value="item-1">
             <AccordionTrigger>Item 1</AccordionTrigger>
             <AccordionContent>Content 1</AccordionContent>
@@ -607,18 +640,36 @@ describe("Accordion", () => {
   });
 
   describe("Accessibility", () => {
-    it("associates trigger with content via aria-controls", () => {
-      renderAccordion({ type: "single", id: "test-accordion" });
+    it("associates trigger with content via aria-controls while expanded, and names nothing while collapsed", async () => {
+      const user = userEvent.setup();
+      renderAccordion({ selectionMode: "single", id: "test-accordion" });
 
-      const trigger = screen.getByText("Item 1").closest("button");
-      const controlsId = trigger?.getAttribute("aria-controls");
+      const trigger = screen.getByText("Item 1").closest("button")!;
+      expect(trigger).not.toHaveAttribute("aria-controls");
 
+      await user.click(trigger);
+      const controlsId = trigger.getAttribute("aria-controls");
       expect(controlsId).toBeTruthy();
+      expect(document.getElementById(controlsId!)).not.toBeNull();
+    });
+
+    it("names the panel by a consumer id passed to AccordionTrigger, as it does for one passed to AccordionItem", () => {
+      render(
+        <Accordion selectionMode="single" defaultValue="item-1">
+          <AccordionItem value="item-1">
+            <AccordionTrigger id="my-trigger">Item 1</AccordionTrigger>
+            <AccordionContent>Content 1</AccordionContent>
+          </AccordionItem>
+        </Accordion>,
+      );
+
+      expect(screen.getByText("Item 1").closest("button")).toHaveAttribute("id", "my-trigger");
+      expect(screen.getByRole("region", { hidden: true })).toHaveAttribute("aria-labelledby", "my-trigger");
     });
 
     it("sets aria-labelledby on content region", async () => {
       const user = userEvent.setup();
-      renderAccordion({ type: "single", id: "test-accordion" });
+      renderAccordion({ selectionMode: "single", id: "test-accordion" });
 
       const trigger = screen.getByText("Item 1").closest("button")!;
       await user.click(trigger);
@@ -631,7 +682,7 @@ describe("Accordion", () => {
 
     it("sets role=region on content", async () => {
       const user = userEvent.setup();
-      renderAccordion({ type: "single" });
+      renderAccordion({ selectionMode: "single" });
 
       await user.click(screen.getByText("Item 1"));
 
@@ -639,14 +690,14 @@ describe("Accordion", () => {
     });
 
     it("wraps trigger in heading element", () => {
-      renderAccordion({ type: "single", headingLevel: 2 });
+      renderAccordion({ selectionMode: "single", headingLevel: 2 });
 
       const trigger = screen.getByText("Item 1").closest("button");
       expect(trigger?.closest("h2")).toBeInTheDocument();
     });
 
     it("respects custom headingLevel", () => {
-      renderAccordion({ type: "single", headingLevel: 4 });
+      renderAccordion({ selectionMode: "single", headingLevel: 4 });
 
       const trigger = screen.getByText("Item 1").closest("button");
       expect(trigger?.closest("h4")).toBeInTheDocument();
@@ -654,7 +705,7 @@ describe("Accordion", () => {
 
     it("sets data-state attribute on items", async () => {
       const user = userEvent.setup();
-      renderAccordion({ type: "single" });
+      renderAccordion({ selectionMode: "single" });
 
       const trigger = screen.getByText("Item 1").closest("button")!;
       expect(trigger).toHaveAttribute("data-state", "closed");
@@ -664,7 +715,7 @@ describe("Accordion", () => {
     });
 
     it("sets data-disabled attribute when disabled", () => {
-      renderAccordion({ type: "single", disabled: true });
+      renderAccordion({ selectionMode: "single", disabled: true });
 
       const trigger = screen.getByText("Item 1").closest("button");
       expect(trigger).toHaveAttribute("data-disabled", "true");
@@ -677,7 +728,7 @@ describe("Accordion", () => {
       const onOpenStart = vi.fn();
 
       render(
-        <Accordion type="single">
+        <Accordion selectionMode="single">
           <AccordionItem value="item-1">
             <AccordionTrigger>Item 1</AccordionTrigger>
             <AccordionContent onOpenStart={onOpenStart}>
@@ -697,7 +748,7 @@ describe("Accordion", () => {
       const onCloseStart = vi.fn();
 
       render(
-        <Accordion type="single" collapsible defaultValue="item-1">
+        <Accordion selectionMode="single" collapsible defaultValue="item-1">
           <AccordionItem value="item-1">
             <AccordionTrigger>Item 1</AccordionTrigger>
             <AccordionContent onCloseStart={onCloseStart}>
@@ -711,9 +762,105 @@ describe("Accordion", () => {
       expect(onCloseStart).toHaveBeenCalled();
     });
 
+    it.each([
+      ["collapsed", undefined, false],
+      ["open", "item-1", false],
+      ["collapsed, reduced motion", undefined, true],
+      ["open, reduced motion", "item-1", true],
+    ])("fires no callback on mount (%s)", (_label, defaultValue, reduceMotion) => {
+      const callbacks = { onOpenStart: vi.fn(), onOpenEnd: vi.fn(), onCloseStart: vi.fn(), onCloseEnd: vi.fn() };
+
+      render(
+        <Accordion selectionMode="single" collapsible defaultValue={defaultValue} reduceMotion={reduceMotion}>
+          <AccordionItem value="item-1">
+            <AccordionTrigger>Item 1</AccordionTrigger>
+            <AccordionContent keepMounted {...callbacks}>
+              Content 1
+            </AccordionContent>
+          </AccordionItem>
+        </Accordion>,
+      );
+
+      for (const fn of Object.values(callbacks)) expect(fn).not.toHaveBeenCalled();
+    });
+
+    // Inline arrows are a new identity on every render. A callback that sets
+    // the parent's state re-rendered the parent, which passed a new arrow,
+    // which re-ran the effect, which fired the callback again: the docs page
+    // counted onCloseStart into the thousands and starved React Router's
+    // navigation transition. The cap keeps a regression from hanging the run.
+    it("does not re-fire when a parent re-renders with new inline callbacks", async () => {
+      const user = userEvent.setup();
+      const CAP = 5;
+
+      const Harness = () => {
+        const [counts, setCounts] = React.useState({ openStart: 0, openEnd: 0, closeStart: 0, closeEnd: 0 });
+        const bump = (key: keyof typeof counts) =>
+          setCounts((c) => (c[key] >= CAP ? c : { ...c, [key]: c[key] + 1 }));
+        return (
+          <>
+            <output data-testid="counts">{JSON.stringify(counts)}</output>
+            <Accordion selectionMode="single" collapsible reduceMotion={true}>
+              <AccordionItem value="item-1">
+                <AccordionTrigger>Item 1</AccordionTrigger>
+                <AccordionContent
+                  onOpenStart={() => bump("openStart")}
+                  onOpenEnd={() => bump("openEnd")}
+                  onCloseStart={() => bump("closeStart")}
+                  onCloseEnd={() => bump("closeEnd")}
+                >
+                  Content 1
+                </AccordionContent>
+              </AccordionItem>
+            </Accordion>
+          </>
+        );
+      };
+
+      render(<Harness />);
+      const counts = () => JSON.parse(screen.getByTestId("counts").textContent ?? "{}");
+      expect(counts()).toEqual({ openStart: 0, openEnd: 0, closeStart: 0, closeEnd: 0 });
+
+      await user.click(screen.getByRole("button", { name: "Item 1" }));
+      expect(counts()).toEqual({ openStart: 1, openEnd: 1, closeStart: 0, closeEnd: 0 });
+
+      await user.click(screen.getByRole("button", { name: "Item 1" }));
+      expect(counts()).toEqual({ openStart: 1, openEnd: 1, closeStart: 1, closeEnd: 1 });
+    });
+
+    it("calls the latest callback, not the one from the render that started the animation", async () => {
+      const user = userEvent.setup();
+      const first = vi.fn();
+      const second = vi.fn();
+
+      const { rerender } = render(
+        <Accordion selectionMode="single" collapsible>
+          <AccordionItem value="item-1">
+            <AccordionTrigger>Item 1</AccordionTrigger>
+            <AccordionContent onOpenEnd={first}>Content 1</AccordionContent>
+          </AccordionItem>
+        </Accordion>,
+      );
+
+      await user.click(screen.getByRole("button", { name: "Item 1" }));
+      rerender(
+        <Accordion selectionMode="single" collapsible>
+          <AccordionItem value="item-1">
+            <AccordionTrigger>Item 1</AccordionTrigger>
+            <AccordionContent onOpenEnd={second}>Content 1</AccordionContent>
+          </AccordionItem>
+        </Accordion>,
+      );
+
+      // jsdom runs no keyframes, so the fallback timer ends the animation.
+      await act(() => new Promise((r) => setTimeout(r, 400)));
+      expect(first).not.toHaveBeenCalled();
+      expect(second).toHaveBeenCalledTimes(1);
+    });
+
     it("supports animationDuration prop", () => {
       render(
-        <Accordion type="single" defaultValue="item-1">
+        <Accordion selectionMode="single" defaultValue="item-1">
           <AccordionItem value="item-1">
             <AccordionTrigger>Item 1</AccordionTrigger>
             <AccordionContent animationDuration={500}>
@@ -724,20 +871,20 @@ describe("Accordion", () => {
       );
 
       const content = screen.getByRole("region", { hidden: true });
-      expect(content).toHaveStyle({ transitionDuration: "500ms" });
+      expect(content).toHaveStyle({ animationDuration: "500ms" });
     });
   });
 
   describe("Content Rendering", () => {
     it("does not render content initially when not expanded", () => {
-      renderAccordion({ type: "single" });
+      renderAccordion({ selectionMode: "single" });
 
       expect(screen.queryByText("Content 1")).not.toBeInTheDocument();
     });
 
     it("renders content when expanded", async () => {
       const user = userEvent.setup();
-      renderAccordion({ type: "single" });
+      renderAccordion({ selectionMode: "single" });
 
       await user.click(screen.getByRole("button", { name: "Item 1" }));
 
@@ -746,7 +893,7 @@ describe("Accordion", () => {
 
     it("keeps content mounted after first open (for animation)", async () => {
       const user = userEvent.setup();
-      renderAccordion({ type: "single", collapsible: true });
+      renderAccordion({ selectionMode: "single", collapsible: true });
 
       await user.click(screen.getByRole("button", { name: "Item 1" }));
       expect(screen.getByText("Content 1")).toBeInTheDocument();
@@ -755,12 +902,12 @@ describe("Accordion", () => {
       expect(screen.getByText("Content 1")).toBeInTheDocument();
     });
 
-    it("respects forceMount prop", () => {
+    it("respects keepMounted={true}", () => {
       render(
-        <Accordion type="single">
+        <Accordion selectionMode="single">
           <AccordionItem value="item-1">
             <AccordionTrigger>Item 1</AccordionTrigger>
-            <AccordionContent forceMount>Content 1</AccordionContent>
+            <AccordionContent keepMounted>Content 1</AccordionContent>
           </AccordionItem>
         </Accordion>,
       );
@@ -771,10 +918,10 @@ describe("Accordion", () => {
     it("sets aria-hidden on collapsed content", async () => {
       const user = userEvent.setup();
       render(
-        <Accordion type="single" collapsible>
+        <Accordion selectionMode="single" collapsible>
           <AccordionItem value="item-1">
             <AccordionTrigger>Item 1</AccordionTrigger>
-            <AccordionContent forceMount>Content 1</AccordionContent>
+            <AccordionContent keepMounted>Content 1</AccordionContent>
           </AccordionItem>
         </Accordion>,
       );
@@ -793,7 +940,7 @@ describe("Accordion", () => {
     it("applies custom classNames to root", () => {
       const { container } = render(
         <Accordion
-          type="single"
+          selectionMode="single"
           classes={{
             root: "custom-root",
           }}
@@ -811,7 +958,7 @@ describe("Accordion", () => {
     it("applies custom classNames to item", () => {
       render(
         <Accordion
-          type="single"
+          selectionMode="single"
           classes={{
             item: "custom-item",
           }}
@@ -830,7 +977,7 @@ describe("Accordion", () => {
     it("applies custom classNames to trigger", () => {
       render(
         <Accordion
-          type="single"
+          selectionMode="single"
           classes={{
             trigger: "custom-trigger",
           }}
@@ -850,9 +997,9 @@ describe("Accordion", () => {
       const user = userEvent.setup();
       render(
         <Accordion
-          type="single"
+          selectionMode="single"
           classes={{
-            content: "custom-content",
+            body: "custom-content",
           }}
         >
           <AccordionItem value="item-1">
@@ -872,7 +1019,7 @@ describe("Accordion", () => {
   describe("Icon Customization", () => {
     it("renders default chevron icon", async () => {
       const user = userEvent.setup();
-      renderAccordion({ type: "single" });
+      renderAccordion({ selectionMode: "single" });
 
       const trigger = screen.getByRole("button", { name: "Item 1" });
       await user.click(trigger);
@@ -884,7 +1031,7 @@ describe("Accordion", () => {
     it("renders custom expanded/collapsed icons", async () => {
       const user = userEvent.setup();
       render(
-        <Accordion type="single">
+        <Accordion selectionMode="single">
           <AccordionItem value="item-1">
             <AccordionTrigger
               expandedIcon={<span data-testid="expanded-icon">-</span>}
@@ -908,7 +1055,7 @@ describe("Accordion", () => {
 
     it("hides icon when iconPosition=none", () => {
       render(
-        <Accordion type="single">
+        <Accordion selectionMode="single">
           <AccordionItem value="item-1">
             <AccordionTrigger iconPosition="none">Item 1</AccordionTrigger>
             <AccordionContent>Content 1</AccordionContent>
@@ -923,9 +1070,9 @@ describe("Accordion", () => {
 
     it("positions icon on left when iconPosition=left", () => {
       render(
-        <Accordion type="single">
+        <Accordion selectionMode="single">
           <AccordionItem value="item-1">
-            <AccordionTrigger iconPosition="left">Item 1</AccordionTrigger>
+            <AccordionTrigger iconPosition="start">Item 1</AccordionTrigger>
             <AccordionContent>Content 1</AccordionContent>
           </AccordionItem>
         </Accordion>,
@@ -939,7 +1086,7 @@ describe("Accordion", () => {
   describe("Data Attributes", () => {
     it("sets data-state on accordion root", async () => {
       const user = userEvent.setup();
-      const { container } = renderAccordion({ type: "single" });
+      const { container } = renderAccordion({ selectionMode: "single" });
 
       expect(container.firstChild).toHaveAttribute("data-state", "all-closed");
 
@@ -954,7 +1101,7 @@ describe("Accordion", () => {
 
   describe("Print Styles", () => {
     it("injects print style into document head when expandOnPrint is true", () => {
-      renderAccordion({ type: "single", expandOnPrint: true });
+      renderAccordion({ selectionMode: "single", expandOnPrint: true });
 
       const styleEl = document.head.querySelector("[data-accordion-print-styles]");
       expect(styleEl).toBeInTheDocument();
@@ -963,7 +1110,7 @@ describe("Accordion", () => {
 
     it("removes print style from document head on unmount", () => {
       const { unmount } = render(
-        <Accordion type="single" expandOnPrint>
+        <Accordion selectionMode="single" expandOnPrint>
           <AccordionItem value="item-1">
             <AccordionTrigger>Item 1</AccordionTrigger>
             <AccordionContent>Content 1</AccordionContent>
@@ -979,7 +1126,7 @@ describe("Accordion", () => {
     });
 
     it("does not inject style when expandOnPrint is false", () => {
-      renderAccordion({ type: "single", expandOnPrint: false });
+      renderAccordion({ selectionMode: "single", expandOnPrint: false });
 
       // Clean up any styles from other tests
       const before = document.head.querySelectorAll("[data-accordion-print-styles]").length;
@@ -1013,13 +1160,13 @@ describe("Accordion", () => {
     });
   });
 
-  describe("Imperative API fires onExpandedChange", () => {
-    it("fires onExpandedChange from imperative expand", async () => {
-      const onExpandedChange = vi.fn();
+  describe("Imperative API fires onValueChange", () => {
+    it("fires onValueChange from imperative expand", async () => {
+      const onValueChange = vi.fn();
       const ref = createRef<AccordionRef>();
 
       render(
-        <Accordion type="multiple" ref={ref} onExpandedChange={onExpandedChange}>
+        <Accordion selectionMode="multiple" ref={ref} onValueChange={onValueChange}>
           <AccordionItem value="item-1">
             <AccordionTrigger>Item 1</AccordionTrigger>
             <AccordionContent>Content 1</AccordionContent>
@@ -1035,20 +1182,15 @@ describe("Accordion", () => {
         ref.current?.expand("item-1");
       });
 
-      expect(onExpandedChange).toHaveBeenCalledWith(
-        expect.objectContaining({
-          value: "item-1",
-          isExpanded: true,
-        }),
-      );
+      expect(onValueChange).toHaveBeenCalledWith(["item-1"]);
     });
 
-    it("fires onExpandedChange from imperative collapse", async () => {
-      const onExpandedChange = vi.fn();
+    it("fires onValueChange from imperative collapse", async () => {
+      const onValueChange = vi.fn();
       const ref = createRef<AccordionRef>();
 
       render(
-        <Accordion type="multiple" ref={ref} defaultValue={["item-1"]} onExpandedChange={onExpandedChange}>
+        <Accordion selectionMode="multiple" ref={ref} defaultValue={["item-1"]} onValueChange={onValueChange}>
           <AccordionItem value="item-1">
             <AccordionTrigger>Item 1</AccordionTrigger>
             <AccordionContent>Content 1</AccordionContent>
@@ -1060,12 +1202,7 @@ describe("Accordion", () => {
         ref.current?.collapse("item-1");
       });
 
-      expect(onExpandedChange).toHaveBeenCalledWith(
-        expect.objectContaining({
-          value: "item-1",
-          isExpanded: false,
-        }),
-      );
+      expect(onValueChange).toHaveBeenCalledWith([]);
     });
   });
 
@@ -1074,7 +1211,7 @@ describe("Accordion", () => {
       const ref = createRef<AccordionRef>();
 
       render(
-        <Accordion type="single" collapsible ref={ref}>
+        <Accordion selectionMode="single" collapsible ref={ref}>
           <AccordionItem value="item-1">
             <AccordionTrigger>Item 1</AccordionTrigger>
             <AccordionContent>Content 1</AccordionContent>
@@ -1104,7 +1241,7 @@ describe("Accordion", () => {
       const ref = createRef<AccordionRef>();
 
       render(
-        <Accordion type="multiple" ref={ref} defaultValue={["item-1", "item-3"]}>
+        <Accordion selectionMode="multiple" ref={ref} defaultValue={["item-1", "item-3"]}>
           <AccordionItem value="item-1">
             <AccordionTrigger>Item 1</AccordionTrigger>
             <AccordionContent>Content 1</AccordionContent>
@@ -1129,7 +1266,7 @@ describe("Accordion", () => {
       const ref = createRef<AccordionRef>();
 
       render(
-        <Accordion type="multiple" ref={ref} defaultValue={["item-1"]}>
+        <Accordion selectionMode="multiple" ref={ref} defaultValue={["item-1"]}>
           <AccordionItem value="item-1">
             <AccordionTrigger>Item 1</AccordionTrigger>
             <AccordionContent>Content 1</AccordionContent>
@@ -1149,7 +1286,7 @@ describe("Accordion", () => {
       const ref = createRef<AccordionRef>();
 
       render(
-        <Accordion type="single" ref={ref}>
+        <Accordion selectionMode="single" ref={ref}>
           <AccordionItem value="item-1">
             <AccordionTrigger>Item 1</AccordionTrigger>
             <AccordionContent>Content 1</AccordionContent>
@@ -1179,7 +1316,7 @@ describe("Accordion", () => {
       const ref = createRef<AccordionRef>();
 
       render(
-        <Accordion type="single" ref={ref}>
+        <Accordion selectionMode="single" ref={ref}>
           <AccordionItem value="item-1">
             <AccordionTrigger>Item 1</AccordionTrigger>
             <AccordionContent>Content 1</AccordionContent>
@@ -1202,7 +1339,7 @@ describe("Accordion", () => {
       const ref = createRef<AccordionRef>();
 
       render(
-        <Accordion type="single" ref={ref} id="test-el">
+        <Accordion selectionMode="single" ref={ref} id="test-el">
           <AccordionItem value="item-1">
             <AccordionTrigger>Item 1</AccordionTrigger>
             <AccordionContent>Content 1</AccordionContent>
@@ -1221,7 +1358,7 @@ describe("Accordion", () => {
       const onKeyDown = vi.fn();
 
       render(
-        <Accordion type="single" onKeyDown={onKeyDown}>
+        <Accordion selectionMode="single" onKeyDown={onKeyDown}>
           <AccordionItem value="item-1">
             <AccordionTrigger>Item 1</AccordionTrigger>
             <AccordionContent>Content 1</AccordionContent>
@@ -1246,7 +1383,7 @@ describe("Accordion", () => {
       const onOpenEnd = vi.fn();
 
       render(
-        <Accordion type="single" reduceMotion={true}>
+        <Accordion selectionMode="single" reduceMotion={true}>
           <AccordionItem value="item-1">
             <AccordionTrigger>Item 1</AccordionTrigger>
             <AccordionContent onOpenEnd={onOpenEnd}>
@@ -1266,7 +1403,7 @@ describe("Accordion", () => {
       const onCloseEnd = vi.fn();
 
       render(
-        <Accordion type="single" collapsible defaultValue="item-1" reduceMotion={true}>
+        <Accordion selectionMode="single" collapsible defaultValue="item-1" reduceMotion={true}>
           <AccordionItem value="item-1">
             <AccordionTrigger>Item 1</AccordionTrigger>
             <AccordionContent onCloseEnd={onCloseEnd}>
@@ -1281,9 +1418,9 @@ describe("Accordion", () => {
       expect(onCloseEnd).toHaveBeenCalled();
     });
 
-    it("sets transitionDuration to 0ms with reduceMotion='always'", () => {
+    it("sets animationDuration to 0ms with reduceMotion='always'", () => {
       render(
-        <Accordion type="single" defaultValue="item-1" reduceMotion={true}>
+        <Accordion selectionMode="single" defaultValue="item-1" reduceMotion={true}>
           <AccordionItem value="item-1">
             <AccordionTrigger>Item 1</AccordionTrigger>
             <AccordionContent>Content 1</AccordionContent>
@@ -1292,16 +1429,15 @@ describe("Accordion", () => {
       );
 
       const content = screen.getByRole("region", { hidden: true });
-      expect(content).toHaveStyle({ transitionDuration: "0ms" });
+      expect(content).toHaveStyle({ animationDuration: "0ms" });
     });
   });
 
   describe("Keyboard nav with no initial focus", () => {
     it("ArrowDown with no focused item focuses the first item", async () => {
       const user = userEvent.setup();
-      renderAccordion({ type: "single" });
+      renderAccordion({ selectionMode: "single" });
 
-      // Tab into the accordion to focus the first trigger
       await user.tab();
       const trigger1 = screen.getByRole("button", { name: "Item 1" });
       expect(trigger1).toHaveFocus();
@@ -1309,7 +1445,7 @@ describe("Accordion", () => {
 
     it("does not loop at first item boundary when loop=false and ArrowUp is pressed", async () => {
       const user = userEvent.setup();
-      renderAccordion({ type: "single", loop: false });
+      renderAccordion({ selectionMode: "single", loop: false });
 
       const trigger1 = screen.getByRole("button", { name: "Item 1" });
 
@@ -1325,7 +1461,7 @@ describe("Accordion", () => {
       const ref = createRef<AccordionRef>();
 
       render(
-        <Accordion type="single" collapsible={false} ref={ref} defaultValue="item-1">
+        <Accordion selectionMode="single" collapsible={false} ref={ref} defaultValue="item-1">
           <AccordionItem value="item-1">
             <AccordionTrigger>Item 1</AccordionTrigger>
             <AccordionContent>Content 1</AccordionContent>
@@ -1349,7 +1485,7 @@ describe("Accordion", () => {
       const ref = createRef<AccordionRef>();
 
       render(
-        <Accordion type="multiple" maxExpanded={2} ref={ref}>
+        <Accordion selectionMode="multiple" maxExpanded={2} ref={ref}>
           <AccordionItem value="item-1">
             <AccordionTrigger>Item 1</AccordionTrigger>
             <AccordionContent>Content 1</AccordionContent>
@@ -1390,7 +1526,7 @@ describe("Accordion", () => {
       const user = userEvent.setup();
 
       render(
-        <Accordion type="multiple" storageKey="test-accordion-storage">
+        <Accordion selectionMode="multiple" storageKey="test-accordion-storage">
           <AccordionItem value="item-1">
             <AccordionTrigger>Item 1</AccordionTrigger>
             <AccordionContent>Content 1</AccordionContent>
@@ -1413,7 +1549,7 @@ describe("Accordion", () => {
       localStorage.setItem("test-corrupted", "not-valid-json{{{");
 
       render(
-        <Accordion type="multiple" storageKey="test-corrupted">
+        <Accordion selectionMode="multiple" storageKey="test-corrupted">
           <AccordionItem value="item-1">
             <AccordionTrigger>Item 1</AccordionTrigger>
             <AccordionContent>Content 1</AccordionContent>
@@ -1421,7 +1557,6 @@ describe("Accordion", () => {
         </Accordion>,
       );
 
-      // Should render without throwing
       expect(screen.getByRole("button", { name: "Item 1" })).toBeInTheDocument();
     });
 
@@ -1437,7 +1572,7 @@ describe("Accordion", () => {
 
       render(
         <Accordion
-          type="multiple"
+          selectionMode="multiple"
           storageKey={{
             key: "test-throwing",
             storage: throwingStorage as unknown as Storage,
@@ -1450,7 +1585,6 @@ describe("Accordion", () => {
         </Accordion>,
       );
 
-      // Should render without throwing
       expect(screen.getByRole("button", { name: "Item 1" })).toBeInTheDocument();
     });
   });
@@ -1548,7 +1682,6 @@ describe("AccordionShimmer", () => {
     expect(root).toHaveAttribute("aria-label", "Loading 3 accordion items");
     expect(root).toHaveAttribute("aria-busy", "true");
 
-    // Should render 3 items
     const items = root.children;
     expect(items.length).toBe(3);
   });
@@ -1700,7 +1833,9 @@ describe("AccordionShimmer – extended", () => {
     const root = container.firstChild as HTMLElement;
     expect(root).not.toHaveClass("border");
     expect(root).not.toHaveClass("space-y-2");
-    expect(root).not.toHaveClass("rounded-lg");
+    // Was `rounded-lg`, which the bordered variant has never emitted; its
+    // radius comes from the cl-* scale.
+    expect(root).not.toHaveClass("rounded-cl-md");
   });
 
   it("TITLE_WIDTHS cycle correctly for items beyond index 5 (index % 5)", () => {
@@ -1722,4 +1857,85 @@ describe("AccordionShimmer – extended", () => {
   it("has displayName set to 'AccordionShimmer'", () => {
     expect(AccordionShimmer.displayName).toBe("AccordionShimmer");
   });
+});
+
+/**
+ * `forceMount` and `unmountOnClose` became one `keepMounted`. Each old
+ * combination is listed with the mount states HEAD produced for it (recorded
+ * with the old props before the merge), and the mapped `keepMounted` must
+ * produce exactly those: forceMount wins, then unmountOnClose, then the default.
+ */
+describe("AccordionContent keepMounted keeps every old forceMount/unmountOnClose behaviour", () => {
+  const CASES = [
+    { forceMount: false, unmountOnClose: false, lazyLoad: false, keepMounted: undefined, beforeOpen: false, open: true, afterClose: true },
+    { forceMount: false, unmountOnClose: false, lazyLoad: true, keepMounted: undefined, beforeOpen: false, open: true, afterClose: true },
+    { forceMount: false, unmountOnClose: true, lazyLoad: false, keepMounted: false, beforeOpen: false, open: true, afterClose: false },
+    { forceMount: false, unmountOnClose: true, lazyLoad: true, keepMounted: false, beforeOpen: false, open: true, afterClose: false },
+    { forceMount: true, unmountOnClose: false, lazyLoad: false, keepMounted: true, beforeOpen: true, open: true, afterClose: true },
+    { forceMount: true, unmountOnClose: false, lazyLoad: true, keepMounted: true, beforeOpen: true, open: true, afterClose: true },
+    { forceMount: true, unmountOnClose: true, lazyLoad: false, keepMounted: true, beforeOpen: true, open: true, afterClose: true },
+    { forceMount: true, unmountOnClose: true, lazyLoad: true, keepMounted: true, beforeOpen: true, open: true, afterClose: true },
+  ] as const;
+
+  it.each(CASES)(
+    "forceMount=$forceMount unmountOnClose=$unmountOnClose lazyLoad=$lazyLoad → keepMounted=$keepMounted",
+    async ({ lazyLoad, keepMounted, beforeOpen, open, afterClose }) => {
+      const user = userEvent.setup();
+      render(
+        <Accordion selectionMode="multiple" reduceMotion>
+          <AccordionItem value="a">
+            <AccordionTrigger>A</AccordionTrigger>
+            <AccordionContent lazyLoad={lazyLoad} keepMounted={keepMounted}>
+              <span data-testid="body">Body</span>
+            </AccordionContent>
+          </AccordionItem>
+        </Accordion>,
+      );
+      const mounted = () => Boolean(screen.queryByTestId("body"));
+      expect(mounted()).toBe(beforeOpen);
+      await user.click(screen.getByRole("button", { name: "A" }));
+      expect(mounted()).toBe(open);
+      await user.click(screen.getByRole("button", { name: "A" }));
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 400));
+      });
+      expect(mounted()).toBe(afterClose);
+    },
+  );
+});
+
+describe("Accordion defaultExpandAll", () => {
+  beforeEach(() => setReducedMotion(false));
+
+  // Run I: the triggers register in a passive effect, after the layout effect
+  // that applied defaultExpandAll had already run against no items, and that
+  // effect never ran again, so nothing ever expanded.
+  it("expands every item on mount in multiple mode", () => {
+    render(
+      <Accordion selectionMode="multiple" defaultExpandAll>
+        {["a", "b", "c"].map((v) => (
+          <AccordionItem key={v} value={v}>
+            <AccordionTrigger>{`Item ${v}`}</AccordionTrigger>
+            <AccordionContent>{`Content ${v}`}</AccordionContent>
+          </AccordionItem>
+        ))}
+      </Accordion>,
+    );
+    const triggers = screen.getAllByRole("button");
+    expect(triggers.map((t) => t.getAttribute("aria-expanded"))).toEqual(["true", "true", "true"]);
+    // Control, folded in: without the prop, nothing changes.
+    cleanup();
+    render(
+      <Accordion selectionMode="single" defaultExpandAll>
+        {["a", "b"].map((v) => (
+          <AccordionItem key={v} value={v}>
+            <AccordionTrigger>{`Item ${v}`}</AccordionTrigger>
+            <AccordionContent>{`Content ${v}`}</AccordionContent>
+          </AccordionItem>
+        ))}
+      </Accordion>,
+    );
+    expect(screen.getAllByRole("button").map((t) => t.getAttribute("aria-expanded"))).toEqual(["false", "false"]);
+  });
+
 });

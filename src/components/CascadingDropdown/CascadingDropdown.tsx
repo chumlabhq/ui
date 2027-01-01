@@ -1,16 +1,25 @@
-import { useRef, useEffect, useId, forwardRef, memo, useMemo, useState, useCallback } from "react";
-import { createPortal } from "react-dom";
-import type { ReactNode, ComponentType, KeyboardEvent, MutableRefObject } from "react";
-import type { CascadingOption, CascadingDropdownProps, CascadingDropdownClasses } from "./utils/types";
-import { useCascadingDropdown } from "./utils/useCascadingDropdown";
-import { ChevronDownIcon, ChevronRightIcon, CheckIcon, ClearIcon as ClearIconDefault, SearchIcon as SearchIconDefault } from "./utils/icons";
-import { cn } from "../../utils/cn";
-import { useStablePositionAfterOpen } from "../../utils/useStablePositionAfterOpen";
-import { isBrowser } from "../../utils/isBrowser";
+import { useRef, useEffect, useId, forwardRef, memo, useMemo, useCallback, useState } from "react";
+import { physicalSide } from "./utils/side.js";
+import { useLayer } from "../../utils/layers.js";
+import type { ReactNode, KeyboardEvent, RefObject } from "react";
+import type { CascadingOption, CascadingDropdownProps, CascadingDropdownClasses } from "./utils/types.js";
+import { useCascadingDropdown } from "./utils/useCascadingDropdown.js";
+import { ChevronDownIcon, ChevronRightIcon, CheckIcon, ClearIcon as ClearIconDefault, SearchIcon as SearchIconDefault } from "./utils/icons.js";
+import { cn } from "../../utils/scopedCn.js";
+import { mergeSlot } from "../../utils/mergeSlot.js";
+import { isBrowser, pointerMoved, MIRROR_IN_LTR, MIRROR_IN_RTL, TEXT_DIRECTION_FROM_CONTENT, returnFocusAfterOutsidePress } from "../../utils/isBrowser.js";
+import { motionSafeClasses } from "../../utils/classLayers.js";
+import { useReducedMotion } from "../../utils/useReducedMotion.js";
+import { useInertPropWarning } from "../../utils/useInertPropWarning.js";
+import MenuSurface from "../../utils/menu/MenuSurface.js";
+import { focusAndReveal } from "../../utils/focusAndReveal.js";
+import { setRef } from "../../utils/mergeRefs.js";
+import { focusTriggerOnMouseDown } from "../../utils/menu/focusTriggerOnMouseDown.js";
+import { FormValue, SuccessStatus, ErrorAlert } from "../../utils/FormValue.js";
 import {
   DEFAULT_CASCADINGDROPDOWN_CLASSES,
   UNSTYLED_CASCADINGDROPDOWN_CLASSES,
-} from "./utils/constants";
+} from "./utils/constants.js";
 
 const SubmenuItem = memo(function SubmenuItem({
   option,
@@ -40,33 +49,32 @@ const SubmenuItem = memo(function SubmenuItem({
   onHover: (index: number) => void;
 }) {
   const combinedClassName = cn(
-    classes.submenuItem,
-    isSelected && classes.submenuItemSelected,
-    isFocused && classes.submenuItemFocused,
+    classes.subItem,
   );
 
   const combinedCheckboxClassName = cn(
-    classes.checkbox,
-    isSelected && classes.checkboxChecked,
+    classes.itemControl,
   );
+  const checkboxState = isSelected ? "checked" : "unchecked";
 
   return (
     <div
       id={`${parentValue}-submenu-option-${index}`}
       role="menuitemcheckbox"
-      tabIndex={isFocused ? 0 : -1}
+      tabIndex={option.disabled ? undefined : isFocused ? 0 : -1}
       aria-checked={isSelected}
       aria-disabled={option.disabled}
       className={combinedClassName || undefined}
       data-selected={isSelected || undefined}
-      data-focused={isFocused || undefined}
+      data-highlighted={isFocused || undefined}
       data-disabled={option.disabled || undefined}
       onClick={onSelect}
-      onMouseEnter={() => onHover(index)}
+      onMouseMove={option.disabled ? undefined : () => { if (pointerMoved() && !isFocused) onHover(index); }}
     >
       {selectionMode === "multi" && (
         <span
           className={combinedCheckboxClassName || undefined}
+          data-state={checkboxState}
           data-checked={isSelected || undefined}
         >
           {isSelected &&
@@ -77,62 +85,86 @@ const SubmenuItem = memo(function SubmenuItem({
       {selectionMode === "single" &&
         isSelected &&
         showSelectedIcon &&
-        (selectedIcon || <CheckIcon className={classes.checkIcon || undefined} />)}
+        (selectedIcon || <CheckIcon className={classes.itemIndicator || undefined} />)}
     </div>
   );
 });
 
-const MenuItem = memo(function MenuItem({
-  option,
-  isFocused,
-  isSelected,
-  hasSubmenu,
-  isSubmenuOpen,
-  dropdownId,
-  index,
-  classes,
-  onHover,
-  onClick,
-}: {
+interface MenuItemProps {
   option: CascadingOption;
   isFocused: boolean;
+  isTabStop: boolean;
   isSelected: boolean;
   hasSubmenu: boolean;
   isSubmenuOpen: boolean;
   dropdownId: string;
   index: number;
   classes: Required<CascadingDropdownClasses>;
+  showSelectedIcon: boolean;
+  selectedIcon?: ReactNode;
   onHover: (option: CascadingOption, index: number) => void;
   onClick: (option: CascadingOption) => void;
-}) {
+  /** Set only while the submenu is open, so the reference always resolves. */
+  submenuId?: string;
+  submenuSide: "start" | "end";
+}
+
+/**
+ * The submenu anchors to this element; only the open item receives the ref.
+ *
+ * `forwardRef`, not a `ref` prop: React 18 never passes `ref` to a function
+ * component, so on 18 the anchor stayed null and the submenu opened at 0,0
+ * with an opacity that never reached 1.
+ */
+const MenuItem = memo(forwardRef<HTMLDivElement, MenuItemProps>(function MenuItem({
+  option,
+  isFocused,
+  isTabStop,
+  isSelected,
+  hasSubmenu,
+  isSubmenuOpen,
+  dropdownId,
+  index,
+  classes,
+  showSelectedIcon,
+  selectedIcon,
+  onHover,
+  onClick,
+  submenuId,
+  submenuSide,
+}, ref) {
   const combinedClassName = cn(
-    classes.menuItem,
-    isSelected && classes.menuItemSelected,
-    isFocused && classes.menuItemFocused,
+    classes.item,
   );
+  const pointsToStart = submenuSide === "start";
 
   return (
     <div
+      ref={ref}
       id={`${dropdownId}-option-${index}`}
       role={hasSubmenu ? "menuitem" : "menuitemradio"}
-      tabIndex={isFocused ? 0 : -1}
+      tabIndex={option.disabled ? undefined : isTabStop ? 0 : -1}
       aria-haspopup={hasSubmenu ? "menu" : undefined}
       aria-expanded={hasSubmenu ? isSubmenuOpen : undefined}
+      aria-controls={hasSubmenu && isSubmenuOpen ? submenuId : undefined}
       aria-checked={!hasSubmenu ? isSelected : undefined}
       aria-disabled={option.disabled}
       className={combinedClassName || undefined}
       data-selected={isSelected || undefined}
-      data-focused={isFocused || undefined}
+      data-highlighted={isFocused || undefined}
       data-disabled={option.disabled || undefined}
       data-has-submenu={hasSubmenu || undefined}
-      onMouseEnter={() => onHover(option, index)}
+      onMouseMove={() => { if (pointerMoved() && !isFocused) onHover(option, index); }}
       onClick={() => onClick(option)}
     >
       <span className="flex-1 truncate">{option.content || option.label}</span>
-      {hasSubmenu && <ChevronRightIcon className={classes.submenuChevron || undefined} />}
+      {hasSubmenu && <ChevronRightIcon className={cn(pointsToStart ? MIRROR_IN_LTR : MIRROR_IN_RTL, classes.itemIcon)} />}
+      {isSelected &&
+        showSelectedIcon &&
+        (selectedIcon || <CheckIcon className={classes.itemIndicator || undefined} />)}
     </div>
   );
-});
+}));
 
 const Submenu = memo(function Submenu({
   parent,
@@ -141,8 +173,8 @@ const Submenu = memo(function Submenu({
   focusedIndex,
   loading,
   classes,
-  noResultsContent,
-  loadingText,
+  emptyContent,
+  loadingContent,
   showSelectedIcon,
   selectedIcon,
   checkboxIcon,
@@ -155,11 +187,16 @@ const Submenu = memo(function Submenu({
   onSearchChange,
   searchPlaceholder,
   searchAriaLabel,
-  SearchIconComponent,
+  searchIcon,
   isSearching,
   submenuSearchInputClass,
   submenuSearchInputElementClass,
   submenuSearchIconClass,
+  anchor,
+  side,
+  zIndex,
+  portalContainer,
+  menuId,
 }: {
   parent: CascadingOption;
   options: CascadingOption[];
@@ -167,8 +204,8 @@ const Submenu = memo(function Submenu({
   focusedIndex: number;
   loading: boolean;
   classes: Required<CascadingDropdownClasses>;
-  noResultsContent: ReactNode;
-  loadingText: ReactNode;
+  emptyContent: ReactNode;
+  loadingContent: ReactNode;
   showSelectedIcon: boolean;
   selectedIcon?: ReactNode;
   checkboxIcon?: ReactNode;
@@ -181,64 +218,120 @@ const Submenu = memo(function Submenu({
   onSearchChange?: (query: string) => void;
   searchPlaceholder?: string;
   searchAriaLabel?: string;
-  SearchIconComponent?: ComponentType<{ className?: string }>;
+  searchIcon?: ReactNode;
   isSearching?: boolean;
   submenuSearchInputClass?: string;
   submenuSearchInputElementClass?: string;
   submenuSearchIconClass?: string;
+  /** The menu item the submenu opens from. */
+  anchor: RefObject<HTMLDivElement | null>;
+  side: "left" | "right";
+  zIndex: number;
+  portalContainer?: HTMLElement | null;
+  menuId: string;
 }) {
   const selectionMode = parent.selectionMode || "single";
-  const SearchIcon = SearchIconComponent || SearchIconDefault;
 
   return (
-    <div
-      role="menu"
+    // Portalled and anchored, like every other floating surface: an absolutely
+    // positioned child of the menu item gets no clamp and no flip, and runs off
+    // the frame at 1024 and out of the viewport at 320. Leaving the parent
+    // menu's subtree is also what lets its search field and its status messages
+    // carry their own roles — inside a `menu` they are unallowed children.
+    <MenuSurface
+      trigger={anchor}
+      isOpen
+      side={side}
+      // At 320 px neither side holds a submenu beside a full-width menu, and
+      // the clamp put it back over the row that opened it.
+      belowWhenInlineFails
+      gap={4}
+      zIndex={zIndex}
+      portalContainer={portalContainer}
+      matchTriggerWidth={false}
+      // Announced, like the panels the searchable dropdowns portal: the search
+      // field is portalled content and a role-less div tells a screen-reader
+      // user nothing about what it belongs to (portal-semantics.contract).
+      role="group"
       aria-label={`${parent.label} submenu`}
-      className={classes.submenu || undefined}
+      className={classes.subPositioner || undefined}
+      // The outside-click, scroll-lock and focus checks look for this: the
+      // submenu is portalled, so `menu.contains(target)` cannot find it.
+      data-cascading-submenu=""
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
     >
-      {showSearch && (
-        <div className={submenuSearchInputClass || classes.searchInput || undefined}>
-          <SearchIcon className={submenuSearchIconClass || classes.searchIcon || undefined} />
-          <input
-            type="text"
-            value={searchQuery || ""}
-            onChange={(e) => onSearchChange?.(e.target.value)}
-            onClick={(e) => e.stopPropagation()}
-            placeholder={searchPlaceholder || "Search..."}
-            className={submenuSearchInputElementClass || classes.searchInputElement || undefined}
-            aria-label={searchAriaLabel || "Search submenu"}
-            aria-autocomplete="list"
-          />
+      <div className={classes.subContent || undefined}>
+        {showSearch && (
+          <div className={submenuSearchInputClass || classes.searchControl || undefined}>
+            {searchIcon ?? <SearchIconDefault className={cn(submenuSearchIconClass || classes.searchIcon) || undefined} />}
+            <input
+              type="text"
+              value={searchQuery || ""}
+              onChange={(e) => onSearchChange?.(e.target.value)}
+              onClick={(e) => e.stopPropagation()}
+              placeholder={searchPlaceholder || "Search..."}
+              className={cn(submenuSearchInputElementClass || classes.searchInput, TEXT_DIRECTION_FROM_CONTENT)}
+              aria-label={searchAriaLabel || "Search submenu"}
+              aria-autocomplete="list"
+            />
+          </div>
+        )}
+        {/* The panel is not the menu. A `menu` owns menu items, and the search
+            field and the loading and empty messages are neither. */}
+        {loading || isSearching ? (
+          <div role="status" className={classes.loading || undefined}>{loadingContent}</div>
+        ) : options.length === 0 ? (
+          <div role="status" className={classes.empty || undefined}>{emptyContent}</div>
+        ) : null}
+        <div id={menuId} role="menu" aria-label={`${parent.label} submenu`}>
+          {loading || isSearching
+            ? null
+            : options.map((option, index) => (
+                <SubmenuItem
+                  key={option.value}
+                  option={option}
+                  isSelected={selectedValues.includes(option.value)}
+                  isFocused={index === focusedIndex}
+                  parentValue={parent.value}
+                  index={index}
+                  selectionMode={selectionMode}
+                  classes={classes}
+                  showSelectedIcon={showSelectedIcon}
+                  selectedIcon={selectedIcon}
+                  checkboxIcon={checkboxIcon}
+                  onSelect={() => onItemClick(parent, option)}
+                  onHover={onItemHover}
+                />
+              ))}
         </div>
-      )}
-      {loading || isSearching ? (
-        <div className={classes.loading || undefined}>{loadingText}</div>
-      ) : options.length === 0 ? (
-        <div className={classes.noResults || undefined}>{noResultsContent}</div>
-      ) : (
-        options.map((option, index) => (
-          <SubmenuItem
-            key={option.value}
-            option={option}
-            isSelected={selectedValues.includes(option.value)}
-            isFocused={index === focusedIndex}
-            parentValue={parent.value}
-            index={index}
-            selectionMode={selectionMode}
-            classes={classes}
-            showSelectedIcon={showSelectedIcon}
-            selectedIcon={selectedIcon}
-            checkboxIcon={checkboxIcon}
-            onSelect={() => onItemClick(parent, option)}
-            onHover={onItemHover}
-          />
-        ))
-      )}
-    </div>
+      </div>
+    </MenuSurface>
   );
 });
+
+type RenderTrigger = NonNullable<CascadingDropdownProps["renderTrigger"]>;
+
+/**
+ * `renderTrigger`, called by a component rather than inline.
+ *
+ * A render prop is a component in all but name, and calling it inline handed
+ * the trigger's handlers to a plain function during the parent's render: the
+ * hooks lint reads that as a function that may call them there, and the key
+ * handler writes `pointerRef`. As props of an element they are what they are,
+ * handlers React calls on events. Nothing reaches the DOM from this layer.
+ */
+function CustomTrigger({
+  render,
+  triggerProps,
+  state,
+}: {
+  render: RenderTrigger;
+  triggerProps: Parameters<RenderTrigger>[0];
+  state: Parameters<RenderTrigger>[1];
+}) {
+  return <>{render(triggerProps, state)}</>;
+}
 
 /**
  * Component: CascadingDropdown
@@ -250,9 +343,9 @@ const Submenu = memo(function Submenu({
  *
  * AI Usage Guidelines:
  * - Pass `options` with nested `children` for static data
- * - Use `onLoadChildren` + `hasChildren: true` for async child loading
+ * - Use `loadChildren` + `hasChildren: true` for async child loading
  * - Use `showMenuSearch` / `showSubmenuSearch` for search bars
- * - Use `onMenuSearch` / `onSubmenuSearch` for server-side search
+ * - Use `searchMenu` / `searchSubmenu` for server-side search
  * - Value shape: `{ parentValue: "child" | string[] }`
  *
  * Behavior:
@@ -264,14 +357,14 @@ const Submenu = memo(function Submenu({
  * - CASCADINGDROPDOWN.ai.md (this directory) — full AI knowledge doc
  * - src/pages/demo/CascadingDropdownDemo.tsx — live demo
  */
-const CascadingDropdown = forwardRef<HTMLDivElement, CascadingDropdownProps>(
+const CascadingDropdown = forwardRef<HTMLButtonElement, CascadingDropdownProps>(
   (
     {
       options = [],
       value,
       defaultValue,
       onValueChange,
-      onLoadChildren,
+      loadChildren,
       onLoadError,
       open,
       defaultOpen,
@@ -290,8 +383,8 @@ const CascadingDropdown = forwardRef<HTMLDivElement, CascadingDropdownProps>(
       success = false,
       successMessage,
       required = false,
-      noResultsContent = "No options found",
-      loadingText = "Loading...",
+      emptyContent = "No options found",
+      loadingContent = "Loading...",
       shimmerCount: rawShimmerCount = 5,
       loading: externalLoading = false,
       clearable = false,
@@ -300,77 +393,76 @@ const CascadingDropdown = forwardRef<HTMLDivElement, CascadingDropdownProps>(
       selectedIcon,
       checkboxIcon,
       fullWidth = false,
-      submenuPosition = "right",
-      dropdownPosition = "bottom",
+      submenuSide = "end",
+      dropdownSide = "bottom",
       closeOnSelect = true,
       classes: classesProp,
       unstyled = false,
       lockScroll = false,
       portalContainer,
-      dropdownZIndex = 50,
-      dropdownGap = 4,
+      dropdownZIndex: dropdownZIndexProp,
+      dropdownOffset = 4,
       keepMounted = false,
       className,
       style,
-      ClearIcon: ClearIconProp,
+      clearIcon,
       renderTrigger,
       showMenuSearch = false,
       showSubmenuSearch = false,
       menuSearchPlaceholder = "Search...",
       submenuSearchPlaceholder = "Search...",
-      onMenuSearch,
-      onSubmenuSearch,
-      searchDebounceMs = 300,
-      SearchIcon: SearchIconProp,
+      searchMenu,
+      searchSubmenu,
+      searchDebounce = 300,
+      searchIcon,
       menuSearchAriaLabel = "Search menu",
       submenuSearchAriaLabel = "Search submenu",
       "aria-label": ariaLabel,
+      "aria-labelledby": ariaLabelledBy,
+      "aria-describedby": ariaDescribedBy,
     },
     ref,
   ) => {
+    const dropdownZIndex = useLayer(dropdownZIndexProp);
+
+    // `loadChildrenForOption` runs only for an option whose `hasChildren` is
+    // set, so a loader over options that never set it is silently inert. No
+    // union can express a constraint on the consumer's own data.
+    useInertPropWarning(loadChildren, options);
+
     const shimmerCount = Math.min(Math.max(0, rawShimmerCount), 50);
-    const baseClasses = unstyled ? UNSTYLED_CASCADINGDROPDOWN_CLASSES : DEFAULT_CASCADINGDROPDOWN_CLASSES;
+    const prefersReducedMotion = useReducedMotion();
+    const baseClassesRaw = unstyled ? UNSTYLED_CASCADINGDROPDOWN_CLASSES : DEFAULT_CASCADINGDROPDOWN_CLASSES;
+    const baseClasses = motionSafeClasses(baseClassesRaw, prefersReducedMotion);
 
     const mergedClasses: Required<CascadingDropdownClasses> = useMemo(
       () => ({
-        root: classesProp?.root ?? baseClasses.root,
-        wrapper: classesProp?.wrapper ?? baseClasses.wrapper,
-        trigger: classesProp?.trigger ?? baseClasses.trigger,
-        menu: classesProp?.menu ?? baseClasses.menu,
-        menuItem: classesProp?.menuItem ?? baseClasses.menuItem,
-        menuItemSelected: classesProp?.menuItemSelected ?? baseClasses.menuItemSelected,
-        menuItemFocused: classesProp?.menuItemFocused ?? baseClasses.menuItemFocused,
-        menuItemDisabled: classesProp?.menuItemDisabled ?? baseClasses.menuItemDisabled,
-        submenu: classesProp?.submenu ?? baseClasses.submenu,
-        submenuContainer: classesProp?.submenuContainer ?? baseClasses.submenuContainer,
-        submenuItem: classesProp?.submenuItem ?? baseClasses.submenuItem,
-        submenuItemSelected: classesProp?.submenuItemSelected ?? baseClasses.submenuItemSelected,
-        submenuItemFocused: classesProp?.submenuItemFocused ?? baseClasses.submenuItemFocused,
-        label: classesProp?.label ?? baseClasses.label,
-        error: classesProp?.error ?? baseClasses.error,
-        description: classesProp?.description ?? baseClasses.description,
-        success: classesProp?.success ?? baseClasses.success,
-        chevron: classesProp?.chevron ?? baseClasses.chevron,
-        submenuChevron: classesProp?.submenuChevron ?? baseClasses.submenuChevron,
-        checkIcon: classesProp?.checkIcon ?? baseClasses.checkIcon,
-        checkbox: classesProp?.checkbox ?? baseClasses.checkbox,
-        checkboxChecked: classesProp?.checkboxChecked ?? baseClasses.checkboxChecked,
-        noResults: classesProp?.noResults ?? baseClasses.noResults,
-        clearIcon: classesProp?.clearIcon ?? baseClasses.clearIcon,
-        loading: classesProp?.loading ?? baseClasses.loading,
-        shimmer: classesProp?.shimmer ?? baseClasses.shimmer,
-        shimmerItem: classesProp?.shimmerItem ?? baseClasses.shimmerItem,
-        searchInput: classesProp?.searchInput ?? baseClasses.searchInput,
-        searchInputElement: classesProp?.searchInputElement ?? baseClasses.searchInputElement,
-        searchIcon: classesProp?.searchIcon ?? baseClasses.searchIcon,
-        submenuSearchInput: classesProp?.submenuSearchInput ?? classesProp?.searchInput ?? (baseClasses.submenuSearchInput || baseClasses.searchInput),
-        submenuSearchInputElement: classesProp?.submenuSearchInputElement ?? classesProp?.searchInputElement ?? (baseClasses.submenuSearchInputElement || baseClasses.searchInputElement),
-        submenuSearchIcon: classesProp?.submenuSearchIcon ?? classesProp?.searchIcon ?? (baseClasses.submenuSearchIcon || baseClasses.searchIcon),
-        content: classesProp?.content ?? classesProp?.menu ?? baseClasses.menu,
-        option: classesProp?.option ?? classesProp?.menuItem ?? baseClasses.menuItem,
-        optionSelected: classesProp?.optionSelected ?? classesProp?.menuItemSelected ?? baseClasses.menuItemSelected,
-        optionFocused: classesProp?.optionFocused ?? classesProp?.menuItemFocused ?? baseClasses.menuItemFocused,
-        optionDisabled: classesProp?.optionDisabled ?? classesProp?.menuItemDisabled ?? baseClasses.menuItemDisabled,
+        root: mergeSlot(baseClasses.root, classesProp?.root),
+        control: mergeSlot(baseClasses.control, classesProp?.control),
+        trigger: mergeSlot(baseClasses.trigger, classesProp?.trigger),
+        value: mergeSlot(baseClasses.value, classesProp?.value),
+        content: mergeSlot(baseClasses.content, classesProp?.content),
+        item: mergeSlot(baseClasses.item, classesProp?.item),
+        subContent: mergeSlot(baseClasses.subContent, classesProp?.subContent),
+        subPositioner: mergeSlot(baseClasses.subPositioner, classesProp?.subPositioner),
+        subItem: mergeSlot(baseClasses.subItem, classesProp?.subItem),
+        label: mergeSlot(baseClasses.label, classesProp?.label),
+        message: mergeSlot(baseClasses.message, classesProp?.message),
+        description: mergeSlot(baseClasses.description, classesProp?.description),
+        icon: mergeSlot(baseClasses.icon, classesProp?.icon),
+        itemIcon: mergeSlot(baseClasses.itemIcon, classesProp?.itemIcon),
+        itemIndicator: mergeSlot(baseClasses.itemIndicator, classesProp?.itemIndicator),
+        itemControl: mergeSlot(baseClasses.itemControl, classesProp?.itemControl),
+        empty: mergeSlot(baseClasses.empty, classesProp?.empty),
+        clearTrigger: mergeSlot(baseClasses.clearTrigger, classesProp?.clearTrigger),
+        loading: mergeSlot(baseClasses.loading, classesProp?.loading),
+        loadingItem: mergeSlot(baseClasses.loadingItem, classesProp?.loadingItem),
+        searchControl: mergeSlot(baseClasses.searchControl, classesProp?.searchControl),
+        searchInput: mergeSlot(baseClasses.searchInput, classesProp?.searchInput),
+        searchIcon: mergeSlot(baseClasses.searchIcon, classesProp?.searchIcon),
+        subSearchControl: mergeSlot(baseClasses.subSearchControl || baseClasses.searchControl, classesProp?.subSearchControl ?? classesProp?.searchControl),
+        subSearchInput: mergeSlot(baseClasses.subSearchInput || baseClasses.searchInput, classesProp?.subSearchInput ?? classesProp?.searchInput),
+        subSearchIcon: mergeSlot(baseClasses.subSearchIcon || baseClasses.searchIcon, classesProp?.subSearchIcon ?? classesProp?.searchIcon),
       }),
       [classesProp, baseClasses],
     );
@@ -378,12 +470,24 @@ const CascadingDropdown = forwardRef<HTMLDivElement, CascadingDropdownProps>(
     const generatedId = useId();
     const dropdownId = id || name || generatedId;
     const menuId = `${dropdownId}-menu`;
-    const triggerId = `${dropdownId}-trigger`;
+    const submenuId = `${dropdownId}-submenu`;
+    const triggerId = id ?? `${dropdownId}-trigger`;
     const errorId = `${dropdownId}-error`;
+    const successId = `${dropdownId}-success`;
+    const descriptionId = `${dropdownId}-description`;
 
     const containerRef = useRef<HTMLDivElement>(null);
-    const triggerRef = useRef<HTMLButtonElement>(null);
+    /**
+     * The trigger as state, as Dropdown keeps it: set by the one callback ref
+     * both triggers take, so a render that needs the element — the submenu's
+     * side is read from the direction it sits in — has the committed node and
+     * re-runs when it changes. A ref was read during render for that, which
+     * is a read React does not track.
+     */
+    const [triggerNode, setTriggerNode] = useState<HTMLElement | null>(null);
     const menuRef = useRef<HTMLDivElement>(null);
+    /** The menu item the open submenu anchors to. */
+    const submenuAnchorRef = useRef<HTMLDivElement>(null);
 
     const {
       isOpen,
@@ -412,6 +516,8 @@ const CascadingDropdown = forwardRef<HTMLDivElement, CascadingDropdownProps>(
       isMenuSearching,
       isSubmenuSearching,
       getFilteredSubmenuOptions,
+      clearValue,
+      resetValue,
     } = useCascadingDropdown({
       options,
       value,
@@ -419,7 +525,7 @@ const CascadingDropdown = forwardRef<HTMLDivElement, CascadingDropdownProps>(
       disabled,
       closeOnSelect,
       onValueChange,
-      onLoadChildren,
+      loadChildren,
       onLoadError,
       open,
       defaultOpen,
@@ -428,44 +534,62 @@ const CascadingDropdown = forwardRef<HTMLDivElement, CascadingDropdownProps>(
       "aria-label": ariaLabel,
       showMenuSearch,
       showSubmenuSearch,
-      onMenuSearch,
-      onSubmenuSearch,
-      searchDebounceMs,
+      searchMenu,
+      searchSubmenu,
+      searchDebounce,
+      submenuSide,
     });
 
-    const SearchIconComponent = SearchIconProp || SearchIconDefault;
+    const activeItemId =
+      isOpen && focusedIndex >= 0
+        ? `${dropdownId}-option-${focusedIndex}`
+        : undefined;
 
-    // Restore focus to trigger when dropdown closes
     const prevOpenRef = useRef(false);
+    const tabbingAwayRef = useRef(false);
     useEffect(() => {
-      if (prevOpenRef.current && !isOpen) {
-        triggerRef.current?.focus();
+      if (prevOpenRef.current && !isOpen && !tabbingAwayRef.current) {
+        triggerNode?.focus({ preventScroll: true });
       }
+      tabbingAwayRef.current = false;
       prevOpenRef.current = isOpen;
-    }, [isOpen]);
+    }, [isOpen, triggerNode]);
+
+    /**
+     * The menu and its submenu, which is no longer inside it.
+     *
+     * The submenu is portalled now, so `menuRef.contains` — which every one of
+     * these checks used — reports a click, a scroll or a focus inside it as
+     * being outside the menu entirely.
+     */
+    const inMenuSurface = useCallback((node: Node | null) => {
+      if (!node) return false;
+      if (menuRef.current?.contains(node)) return true;
+      const element = node instanceof Element ? node : node.parentElement;
+      return !!element?.closest("[data-cascading-submenu]");
+    }, []);
 
     useEffect(() => {
       if (!isOpen || !isBrowser) return;
       const handleClickOutside = (event: MouseEvent) => {
         const target = event.target as Node;
         if (containerRef.current?.contains(target)) return;
-        if (menuRef.current?.contains(target)) return;
+        if (inMenuSurface(target)) return;
         handleClose();
+        returnFocusAfterOutsidePress(triggerNode, event);
       };
 
       document.addEventListener("mousedown", handleClickOutside);
       return () => {
         document.removeEventListener("mousedown", handleClickOutside);
       };
-    }, [isOpen, handleClose]);
+    }, [isOpen, handleClose, inMenuSurface, triggerNode]);
 
-    // Scroll lock when dropdown is open
     useEffect(() => {
       if (!lockScroll || !isOpen || !isBrowser) return;
 
       const preventScroll = (e: Event) => {
-        // Allow scroll inside the dropdown menu itself
-        if (menuRef.current?.contains(e.target as Node)) return;
+        if (inMenuSurface(e.target as Node)) return;
         e.preventDefault();
       };
 
@@ -476,104 +600,87 @@ const CascadingDropdown = forwardRef<HTMLDivElement, CascadingDropdownProps>(
         window.removeEventListener("wheel", preventScroll, { capture: true } as EventListenerOptions);
         window.removeEventListener("touchmove", preventScroll, { capture: true } as EventListenerOptions);
       };
-    }, [lockScroll, isOpen]);
+    }, [lockScroll, isOpen, inMenuSurface]);
 
-    const [menuCoords, setMenuCoords] = useState<{ top: number; left: number; width: number } | null>(null);
-    const isPositionStable = useStablePositionAfterOpen(isOpen);
+    // Positioning, the portal and the measuring frame all belong to
+    // `MenuSurface`, the submenu included since it stopped being a child of the
+    // menu item it opens from.
 
-    const updateMenuPosition = useCallback(() => {
-      if (!triggerRef.current) return;
-      const rect = triggerRef.current.getBoundingClientRect();
-      const menuHeight = menuRef.current?.offsetHeight ?? 0;
-      const viewportHeight = window.innerHeight;
-      const SAFE_MARGIN = 8;
+    const menuSearchRef = useRef<HTMLInputElement>(null);
+    const pointerRef = useRef(false);
+    const openSinceMount = useRef(isOpen);
 
-      const spaceBelow = viewportHeight - rect.bottom - dropdownGap;
-      const spaceAbove = rect.top - dropdownGap;
+    /**
+     * Moves the focus the roving tabindex was only pretending to move.
+     *
+     * Menu items carried `tabIndex={isFocused ? 0 : -1}` and `data-highlighted`,
+     * and nothing ever called `.focus()` on them — the same defect the DatePicker
+     * grid had. Focus stayed on the trigger, which is a `<button>` and so cannot
+     * legally carry `aria-activedescendant` either, and the arrow-key highlight
+     * was announced to nobody. axe cannot see it: every attribute is present and
+     * correct in the DOM.
+     *
+     * Two shapes, each the right one for its case. With a filter field the field
+     * keeps the focus and points at the active item, which is what the
+     * searchable dropdowns do. Without one, focus moves onto the menu item
+     * itself, which is the APG menu-button pattern.
+     */
+    useEffect(() => {
+      if (!isOpen) {
+        openSinceMount.current = false;
+        return;
+      }
+      const menu = menuRef.current;
+      if (!menu) return;
 
-      // Honour the requested side, but flip when the preferred side can't
-      // hold the menu and the opposite side has more room — keeps the menu
-      // within the viewport instead of running off the top or bottom edge.
-      let effectivePosition = dropdownPosition;
-      if (
-        dropdownPosition === "bottom" &&
-        spaceBelow < menuHeight &&
-        spaceAbove > spaceBelow
-      ) {
-        effectivePosition = "top";
-      } else if (
-        dropdownPosition === "top" &&
-        spaceAbove < menuHeight &&
-        spaceBelow > spaceAbove
-      ) {
-        effectivePosition = "bottom";
+      const active = document.activeElement;
+      const submenu = document.getElementById(submenuId);
+      const into = !pointerRef.current && submenu?.querySelector<HTMLElement>('[role^="menuitem"][data-highlighted]');
+      if (!into && submenu?.contains(active)) return;
+
+      if (showMenuSearch && !into) {
+        if (!inMenuSurface(active) && !openSinceMount.current) {
+          if (menuSearchRef.current) focusAndReveal(menuSearchRef.current);
+        }
+        return;
       }
 
-      let top =
-        effectivePosition === "top"
-          ? rect.top - menuHeight - dropdownGap
-          : rect.bottom + dropdownGap;
+      // Paging or filtering can unmount the item that had focus, dropping the
+      // browser back to <body>; that is our own re-render, not the user leaving.
+      const ours =
+        active === triggerNode ||
+        active === null ||
+        active === document.body ||
+        inMenuSurface(active);
+      if (!ours) return;
 
-      // Final clamp: never let the menu extend past either viewport edge.
-      const maxTop = Math.max(
-        SAFE_MARGIN,
-        viewportHeight - menuHeight - SAFE_MARGIN,
-      );
-      top = Math.max(SAFE_MARGIN, Math.min(top, maxTop));
-
-      // Horizontal clamp — same idea for the left edge so a trigger near
-      // the right viewport edge doesn't push the menu off-screen.
-      const viewportWidth = window.innerWidth;
-      const menuWidth = menuRef.current?.offsetWidth ?? rect.width;
-      let left = rect.left;
-      left = Math.max(
-        SAFE_MARGIN,
-        Math.min(left, viewportWidth - menuWidth - SAFE_MARGIN),
-      );
-
-      setMenuCoords({
-        top,
-        left,
-        width: rect.width,
-      });
-    }, [dropdownPosition, dropdownGap]);
-
-    useEffect(() => {
-      if (!isOpen || !isBrowser) return;
-      updateMenuPosition();
-      window.addEventListener("scroll", updateMenuPosition, true);
-      window.addEventListener("resize", updateMenuPosition);
-      return () => {
-        window.removeEventListener("scroll", updateMenuPosition, true);
-        window.removeEventListener("resize", updateMenuPosition);
-      };
-    }, [isOpen, updateMenuPosition]);
-
-    const portalTarget = isBrowser ? (portalContainer ?? document.body) : null;
+      const item = into || menu.querySelector<HTMLElement>('[role^="menuitem"][data-highlighted]');
+      if (item && item !== active) focusAndReveal(item);
+    }, [isOpen, focusedIndex, showMenuSearch, inMenuSurface, submenuId, submenuFocusedIndex, loadingChildren, triggerNode]);
 
     const combinedKeyDown = useCallback(
       (event: KeyboardEvent) => {
         onKeyDownProp?.(event);
+        pointerRef.current = false;
         if (!event.defaultPrevented) {
+          if (event.key === "Tab" && isOpen) {
+            tabbingAwayRef.current = true;
+            triggerNode?.focus();
+          }
           handleKeyDown(event);
         }
       },
-      [handleKeyDown, onKeyDownProp],
+      [handleKeyDown, onKeyDownProp, isOpen, triggerNode],
     );
 
-    const handleClear = useCallback(() => {
-      if (onValueChange) {
-        onValueChange({}, []);
-      }
-    }, [onValueChange]);
+    const handleClear = clearValue;
 
-    const ClearIconComponent = ClearIconProp ?? ClearIconDefault;
-
-    const renderTriggerRefCallback = useCallback(
+    const triggerRefCallback = useCallback(
       (node: HTMLElement | null) => {
-        (triggerRef as MutableRefObject<HTMLButtonElement | null>).current = node as HTMLButtonElement | null;
+        setTriggerNode(node);
+        setRef(ref, node as HTMLButtonElement | null);
       },
-      [],
+      [ref],
     );
 
     const fullWidthClass = fullWidth ? "w-full" : "";
@@ -586,15 +693,70 @@ const CascadingDropdown = forwardRef<HTMLDivElement, CascadingDropdownProps>(
       return Array.isArray(selection) ? selection : [selection];
     };
 
+    /** Lazily loaded children win over the static ones, as they always have. */
+    const childrenOf = (option: CascadingOption): CascadingOption[] => {
+      const loaded = loadedChildren[option.value] || [];
+      return loaded.length > 0 ? loaded : option.children || [];
+    };
+
+    // One submenu is open at a time — `activeSubmenu` is a single value — so it
+    // is rendered once rather than per item.
+    const openSubmenuParent =
+      filteredOptions.find((option) => option.value === activeSubmenu) ?? null;
+
+    const selectedIndex = filteredOptions.findIndex(
+      (option) =>
+        !option.disabled &&
+        (option.value === internalValue.root || getSelectedValuesForParent(option.value).length > 0),
+    );
+    const tabStopIndex =
+      submenuFocusedIndex >= 0
+        ? -1
+        : focusedIndex >= 0
+        ? focusedIndex
+        : selectedIndex >= 0
+          ? selectedIndex
+          : filteredOptions.findIndex((option) => !option.disabled);
+
+    // One object for both triggers. The custom one was handed its own copy of
+    // this list in three components, and the copies drifted: `type="button"`
+    // and CascadingDropdown's `aria-controls` reached the default trigger only.
+    //
+    // No `aria-required`: this trigger is a menu button, not a combobox, and
+    // `group`/`button` do not support the attribute — axe reports
+    // `aria-allowed-attr`, critical. The asterisk in the label is what carries
+    // the requirement here; the siblings that DO declare `role="combobox"` keep
+    // the attribute.
+    const triggerProps = {
+      type: "button" as const,
+      id: triggerId,
+      "aria-expanded": isOpen,
+      "aria-haspopup": "true" as const,
+      "aria-controls": isOpen ? menuId : undefined,
+      "aria-invalid": (error || undefined) as boolean | undefined,
+      "aria-describedby": [ariaDescribedBy, description && descriptionId, error && errorMessage ? errorId : undefined, success && !error && successMessage ? successId : undefined].filter(Boolean).join(" ") || undefined,
+      "aria-label": ariaLabel,
+      "aria-labelledby": ariaLabelledBy,
+      disabled,
+      onClick: handleToggle,
+      onMouseDown: focusTriggerOnMouseDown,
+      onKeyDown: combinedKeyDown,
+      onFocus,
+      onBlur,
+      "data-disabled": (disabled || undefined) as true | undefined,
+      "data-error": (error || undefined) as true | undefined,
+      "data-valid": ((!error && success) || undefined) as true | undefined,
+      "data-open": (isOpen || undefined) as true | undefined,
+    };
+
     return (
       <div
-        ref={ref}
-        className={cn(mergedClasses.wrapper, fullWidthClass, className) || undefined}
+        className={cn(mergedClasses.root, fullWidthClass, className) || undefined}
         style={style}
         data-disabled={disabled || undefined}
         data-error={error || undefined}
         data-open={isOpen || undefined}
-        data-success={success || undefined}
+        data-valid={(!error && success) || undefined}
         data-full-width={fullWidth || undefined}
       >
         {label && (
@@ -605,64 +767,31 @@ const CascadingDropdown = forwardRef<HTMLDivElement, CascadingDropdownProps>(
         )}
 
         {description && (
-          <div className={mergedClasses.description || undefined}>{description}</div>
+          <div id={descriptionId} className={mergedClasses.description || undefined}>{description}</div>
         )}
 
         <div
           ref={containerRef}
-          className={cn("relative", mergedClasses.root) || undefined}
+          className={cn(mergedClasses.control) || undefined}
         >
           {renderTrigger ? (
-            // eslint-disable-next-line react-hooks/refs -- ref callback is intentionally passed to render prop for consumer to attach
-            renderTrigger({
-              ref: renderTriggerRefCallback,
-              id: triggerId,
-              "aria-expanded": isOpen,
-              "aria-haspopup": "true",
-              "aria-invalid": (error || undefined) as boolean | undefined,
-              "aria-describedby": error && errorMessage ? errorId : undefined,
-              "aria-required": (required || undefined) as boolean | undefined,
-              "aria-label": ariaLabel,
-              disabled,
-              onClick: handleToggle,
-              onKeyDown: combinedKeyDown,
-              onFocus: onFocus,
-              onBlur: onBlur,
-              "data-disabled": (disabled || undefined) as true | undefined,
-              "data-error": (error || undefined) as true | undefined,
-              "data-open": (isOpen || undefined) as true | undefined,
-              isOpen,
-              displayValue,
-              placeholder: placeholder as string,
-            })
+            <CustomTrigger
+              render={renderTrigger}
+              triggerProps={{ ...triggerProps, ref: triggerRefCallback }}
+              state={{ isOpen, displayValue, placeholder }}
+            />
           ) : (
             <button
-              ref={triggerRef}
-              type="button"
-              id={triggerId}
-              aria-expanded={isOpen}
-              aria-haspopup="true"
-              aria-controls={isOpen ? menuId : undefined}
-              aria-invalid={error || undefined}
-              aria-describedby={error && errorMessage ? errorId : undefined}
-              aria-required={required || undefined}
-              aria-label={ariaLabel}
-              disabled={disabled}
-              onClick={handleToggle}
-              onKeyDown={combinedKeyDown}
-              onBlur={onBlur}
-              onFocus={onFocus}
+              ref={triggerRefCallback}
+              {...triggerProps}
               className={mergedClasses.trigger || undefined}
-              data-disabled={disabled || undefined}
-              data-error={error || undefined}
-              data-open={isOpen || undefined}
             >
-              <span className="flex-1 text-left truncate">
+              <span className={mergedClasses.value || undefined}>
                 {displayValue || placeholder}
               </span>
               {showChevron && (
                 <ChevronDownIcon
-                  className={cn(mergedClasses.chevron, isOpen && "rotate-180") || undefined}
+                  className={cn(mergedClasses.icon, isOpen && "rotate-180") || undefined}
                 />
               )}
             </button>
@@ -671,166 +800,177 @@ const CascadingDropdown = forwardRef<HTMLDivElement, CascadingDropdownProps>(
           {clearable && hasValue && (
             <button
               type="button"
-              tabIndex={-1}
               aria-label="Clear selection"
-              className={mergedClasses.clearIcon || undefined}
+              className={mergedClasses.clearTrigger || undefined}
               onClick={(e) => {
                 e.stopPropagation();
                 handleClear();
-                triggerRef.current?.focus({ preventScroll: true });
+                triggerNode?.focus({ preventScroll: true });
               }}
             >
-              <ClearIconComponent className="w-4 h-4" />
+              {clearIcon ?? <ClearIconDefault className="w-4 h-4" />}
             </button>
           )}
 
-          {(isOpen || keepMounted) && portalTarget && createPortal(
-            <div
+          {(isOpen || keepMounted) && (
+            <MenuSurface
               ref={menuRef}
-              id={menuId}
-              role="menu"
-              aria-label={typeof label === "string" ? label : ariaLabel || "Options"}
-              aria-live={showMenuSearch ? "polite" : undefined}
-              aria-busy={isMenuSearching || undefined}
-              className={mergedClasses.menu || undefined}
-              style={{
-                position: "fixed" as const,
-                zIndex: dropdownZIndex,
-                margin: 0,
-                ...(!isOpen ? { display: "none" } : menuCoords && isPositionStable
-                  ? { top: menuCoords.top, left: menuCoords.left, width: menuCoords.width }
-                  : { visibility: "hidden" as const, top: 0, left: 0 }),
+              trigger={triggerNode}
+              isOpen={isOpen}
+              side={dropdownSide}
+              gap={dropdownOffset}
+              zIndex={dropdownZIndex}
+              portalContainer={portalContainer}
+              keepMounted={keepMounted}
+              fitAvailableHeight
+              onKeyDown={combinedKeyDown}
+              onPointerMove={() => {
+                pointerRef.current = true;
               }}
+              // Announced even though it is no longer the menu: the search
+              // field is portalled content and needs a container that says what
+              // it belongs to (portal-semantics.contract).
+              role="group"
+              aria-label={typeof label === "string" ? label : ariaLabel || "Options"}
+              className={mergedClasses.content || undefined}
             >
               {showMenuSearch && (
-                <div className={mergedClasses.searchInput || undefined}>
-                  <SearchIconComponent className={mergedClasses.searchIcon || undefined} />
+                <div className={mergedClasses.searchControl || undefined}>
+                  {searchIcon ?? <SearchIconDefault className={cn(mergedClasses.searchIcon) || undefined} />}
                   <input
                     type="text"
                     value={menuSearchQuery}
                     onChange={(e) => onMenuSearchChange(e.target.value)}
                     onClick={(e) => e.stopPropagation()}
                     placeholder={menuSearchPlaceholder}
-                    className={mergedClasses.searchInputElement || undefined}
+                    className={cn(mergedClasses.searchInput, TEXT_DIRECTION_FROM_CONTENT)}
                     aria-label={menuSearchAriaLabel}
                     aria-autocomplete="list"
+                    aria-controls={menuId}
+                    aria-activedescendant={activeItemId}
+                    ref={menuSearchRef}
                   />
                 </div>
               )}
+              {/* The panel is not the menu: the search field and the loading and
+                  empty messages are siblings of it, because a `menu` owns menu
+                  items and nothing else. */}
               {externalLoading || isMenuSearching ? (
                 <>
-                  <div className={mergedClasses.loading || undefined}>{loadingText}</div>
-                  <div className={mergedClasses.shimmer || undefined}>
+                  <div role="status" className={mergedClasses.loading || undefined}>{loadingContent}</div>
+                  <div className={mergedClasses.loading || undefined}>
                     {Array.from({ length: shimmerCount }).map((_, i) => (
-                      <div key={i} className={mergedClasses.shimmerItem || undefined} />
+                      <div key={i} className={mergedClasses.loadingItem || undefined} />
                     ))}
                   </div>
                 </>
               ) : filteredOptions.length === 0 ? (
-                <div className={mergedClasses.noResults || undefined}>{noResultsContent}</div>
-              ) : (
-                filteredOptions.map((option, index) => {
-                  const staticChildren = option.children || [];
-                  const dynamicChildren = loadedChildren[option.value] || [];
-                  const children =
-                    dynamicChildren.length > 0
-                      ? dynamicChildren
-                      : staticChildren;
-                  const hasSubmenu = children.length > 0 || option.hasChildren;
-                  const submenuOpen = isSubmenuOpen(option.value);
-                  const isChildrenLoading =
-                    loadingChildren[option.value] || false;
-                  const submenuChildren = showSubmenuSearch
-                    ? getFilteredSubmenuOptions(option)
-                    : children;
+                <div role="status" className={mergedClasses.empty || undefined}>{emptyContent}</div>
+              ) : null}
 
-                  return (
-                    <div key={option.value} className="relative">
-                      <MenuItem
-                        option={option}
-                        isFocused={index === focusedIndex}
-                        isSelected={
-                          !hasSubmenu && internalValue.root === option.value
-                        }
-                        hasSubmenu={!!hasSubmenu}
-                        isSubmenuOpen={submenuOpen}
-                        dropdownId={dropdownId}
-                        index={index}
-                        classes={mergedClasses}
-                        onHover={handleMenuItemHover}
-                        onClick={handleMenuItemClick}
-                      />
+              <div
+                id={menuId}
+                role="menu"
+                aria-label={typeof label === "string" ? label : ariaLabel || "Options"}
+                aria-live={showMenuSearch ? "polite" : undefined}
+                aria-busy={isMenuSearching || undefined}
+              >
+                {externalLoading || isMenuSearching || filteredOptions.length === 0
+                  ? null
+                  : filteredOptions.map((option, index) => {
+                      const children = childrenOf(option);
+                      const hasSubmenu = children.length > 0 || option.hasChildren;
+                      const submenuOpen = isSubmenuOpen(option.value);
 
-                      {hasSubmenu && submenuOpen && (
-                        <div
-                          className={cn(
-                            submenuPosition === "right"
-                              ? "absolute left-full top-0 pl-1"
-                              : "absolute right-full top-0 pr-1",
-                            mergedClasses.submenuContainer,
-                          ) || undefined}
-                        >
-                          <Submenu
-                            parent={option}
-                            options={submenuChildren}
-                            selectedValues={getSelectedValuesForParent(
-                              option.value,
-                            )}
-                            focusedIndex={
-                              activeSubmenu === option.value
-                                ? submenuFocusedIndex
-                                : -1
-                            }
-                            loading={isChildrenLoading}
-                            classes={mergedClasses}
-                            noResultsContent={noResultsContent}
-                            loadingText={loadingText}
-                            showSelectedIcon={showSelectedIcon}
-                            selectedIcon={selectedIcon}
-                            checkboxIcon={checkboxIcon}
-                            onItemClick={handleSubmenuItemClick}
-                            onItemHover={handleSubmenuItemHover}
-                            onMouseEnter={handleSubmenuMouseEnter}
-                            onMouseLeave={handleSubmenuMouseLeave}
-                            showSearch={showSubmenuSearch}
-                            searchQuery={submenuSearchQuery}
-                            onSearchChange={onSubmenuSearchChange}
-                            searchPlaceholder={submenuSearchPlaceholder}
-                            searchAriaLabel={submenuSearchAriaLabel}
-                            SearchIconComponent={SearchIconComponent}
-                            isSearching={isSubmenuSearching}
-                            submenuSearchInputClass={mergedClasses.submenuSearchInput}
-                            submenuSearchInputElementClass={mergedClasses.submenuSearchInputElement}
-                            submenuSearchIconClass={mergedClasses.submenuSearchIcon}
-                          />
-                        </div>
-                      )}
-                    </div>
-                  );
-                })
+                      return (
+                        <MenuItem
+                          key={option.value}
+                          // Only the open one: the submenu is rendered once,
+                          // below, and anchors to whichever item opened it.
+                          ref={submenuOpen ? submenuAnchorRef : undefined}
+                          option={option}
+                          isFocused={index === focusedIndex}
+                          isTabStop={index === tabStopIndex}
+                          isSelected={
+                            !hasSubmenu && internalValue.root === option.value
+                          }
+                          hasSubmenu={!!hasSubmenu}
+                          isSubmenuOpen={submenuOpen}
+                          dropdownId={dropdownId}
+                          index={index}
+                          classes={mergedClasses}
+                          showSelectedIcon={showSelectedIcon}
+                          selectedIcon={selectedIcon}
+                          submenuId={submenuId}
+                          submenuSide={submenuSide}
+                          onHover={handleMenuItemHover}
+                          onClick={handleMenuItemClick}
+                        />
+                      );
+                    })}
+              </div>
+
+              {/* Outside the menu element and inside the panel's React tree:
+                  the portal puts its DOM on the body, and keeping the element
+                  here is what still lets a key pressed inside the submenu
+                  bubble to the menu's own handler. */}
+              {openSubmenuParent && (
+                <Submenu
+                  key={openSubmenuParent.value}
+                  menuId={submenuId}
+                  anchor={submenuAnchorRef}
+                  side={physicalSide(submenuSide, triggerNode)}
+                  zIndex={dropdownZIndex}
+                  portalContainer={portalContainer}
+                  parent={openSubmenuParent}
+                  options={
+                    showSubmenuSearch
+                      ? getFilteredSubmenuOptions(openSubmenuParent)
+                      : childrenOf(openSubmenuParent)
+                  }
+                  selectedValues={getSelectedValuesForParent(openSubmenuParent.value)}
+                  focusedIndex={submenuFocusedIndex}
+                  loading={loadingChildren[openSubmenuParent.value] || false}
+                  classes={mergedClasses}
+                  emptyContent={emptyContent}
+                  loadingContent={loadingContent}
+                  showSelectedIcon={showSelectedIcon}
+                  selectedIcon={selectedIcon}
+                  checkboxIcon={checkboxIcon}
+                  onItemClick={handleSubmenuItemClick}
+                  onItemHover={handleSubmenuItemHover}
+                  onMouseEnter={handleSubmenuMouseEnter}
+                  onMouseLeave={handleSubmenuMouseLeave}
+                  showSearch={showSubmenuSearch}
+                  searchQuery={submenuSearchQuery}
+                  onSearchChange={onSubmenuSearchChange}
+                  searchPlaceholder={submenuSearchPlaceholder}
+                  searchAriaLabel={submenuSearchAriaLabel}
+                  searchIcon={searchIcon}
+                  isSearching={isSubmenuSearching}
+                  submenuSearchInputClass={mergedClasses.subSearchControl}
+                  submenuSearchInputElementClass={mergedClasses.subSearchInput}
+                  submenuSearchIconClass={mergedClasses.subSearchIcon}
+                />
               )}
-            </div>,
-          portalTarget)}
+            </MenuSurface>
+          )}
         </div>
 
         {name && (
-          <input
-            type="hidden"
-            name={name}
-            value={JSON.stringify(internalValue)}
-            aria-hidden="true"
+          <FormValue
+            entries={[[name, JSON.stringify(internalValue)]]}
+            required={required}
+            disabled={disabled}
+            missing={Object.values(internalValue).every((v) => (Array.isArray(v) ? v.length === 0 : !v))}
+            onReset={resetValue}
+            focusTarget={triggerNode}
           />
         )}
 
-        {error && errorMessage && (
-          <div id={errorId} role="alert" className={mergedClasses.error || undefined}>
-            {errorMessage}
-          </div>
-        )}
+        <ErrorAlert id={errorId} className={mergedClasses.message || undefined} message={error && errorMessage} />
 
-        {success && successMessage && !error && (
-          <div className={mergedClasses.success || undefined}>{successMessage}</div>
-        )}
+        <SuccessStatus id={successId} className={mergedClasses.message || undefined} message={success && !error && successMessage} />
       </div>
     );
   },

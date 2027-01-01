@@ -1,8 +1,15 @@
-import { describe, it, expect, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { StrictMode } from "react";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Breadcrumb } from "../index";
-import type { BreadcrumbItem } from "../utils/types";
+import { Breadcrumb } from "../index.js";
+import type { BreadcrumbItem } from "../utils/types.js";
+
+import { setReducedMotion } from "../../../test/matchMedia.js";
+
+// The stub answers nothing by default, so every file that renders a
+// motion-aware component states the preference it is testing under.
+beforeEach(() => setReducedMotion(false));
 
 const items: BreadcrumbItem[] = [
   { id: "home", label: "Home" },
@@ -73,12 +80,18 @@ describe("Breadcrumb", () => {
   });
 
   describe("Separator", () => {
+    it("marks its default chevron separators to mirror in a right-to-left page", () => {
+      const { container } = render(<Breadcrumb items={items} />);
+      const chevrons = container.querySelectorAll('li[role="presentation"] svg');
+      expect(chevrons.length).toBe(2);
+      for (const svg of chevrons) expect(svg).toHaveClass("rtl:-scale-x-100");
+    });
+
     it("renders separators between items", () => {
       const { container } = render(<Breadcrumb items={items} />);
 
       // Separators have role="presentation" and aria-hidden="true"
       const separators = container.querySelectorAll('li[role="presentation"]');
-      // 2 separators for 3 items
       expect(separators.length).toBe(2);
     });
 
@@ -111,15 +124,15 @@ describe("Breadcrumb", () => {
       { id: "5", label: "Details" },
     ];
 
-    it("truncates items when exceeding maxVisibleItems", () => {
-      render(<Breadcrumb items={manyItems} maxVisibleItems={3} />);
+    it("truncates items when exceeding maxVisible", () => {
+      render(<Breadcrumb items={manyItems} maxVisible={3} />);
 
       const nav = screen.getByRole("navigation");
       expect(nav).toHaveAttribute("data-truncated", "true");
     });
 
     it("shows ellipsis button when truncated", () => {
-      render(<Breadcrumb items={manyItems} maxVisibleItems={3} />);
+      render(<Breadcrumb items={manyItems} maxVisible={3} />);
 
       const ellipsisButton = screen.getByRole("button", { name: /collapsed breadcrumb/i });
       expect(ellipsisButton).toBeInTheDocument();
@@ -127,14 +140,14 @@ describe("Breadcrumb", () => {
     });
 
     it("always shows first and last items when truncated", () => {
-      render(<Breadcrumb items={manyItems} maxVisibleItems={3} />);
+      render(<Breadcrumb items={manyItems} maxVisible={3} />);
 
       expect(screen.getByText("Home")).toBeInTheDocument();
       expect(screen.getByText("Details")).toBeInTheDocument();
     });
 
-    it("does not truncate when items fit within maxVisibleItems", () => {
-      render(<Breadcrumb items={items} maxVisibleItems={5} />);
+    it("does not truncate when items fit within maxVisible", () => {
+      render(<Breadcrumb items={items} maxVisible={5} />);
 
       const nav = screen.getByRole("navigation");
       expect(nav).not.toHaveAttribute("data-truncated");
@@ -142,7 +155,7 @@ describe("Breadcrumb", () => {
 
     it("opens dropdown when ellipsis is clicked", async () => {
       const user = userEvent.setup();
-      render(<Breadcrumb items={manyItems} maxVisibleItems={3} />);
+      render(<Breadcrumb items={manyItems} maxVisible={3} />);
 
       const ellipsisButton = screen.getByRole("button", { name: /collapsed breadcrumb/i });
       await user.click(ellipsisButton);
@@ -298,9 +311,9 @@ describe("Breadcrumb", () => {
       expect(iconIndex).toBeLessThan(labelIndex);
     });
 
-    it("renders icon on the right when iconPosition is right", () => {
+    it("renders icon at the end when iconPosition is end", () => {
       const itemsWithIcon: BreadcrumbItem[] = [
-        { id: "home", label: "Home", icon: <span data-testid="icon">I</span>, iconPosition: "right" },
+        { id: "home", label: "Home", icon: <span data-testid="icon">I</span>, iconPosition: "end" },
         { id: "current", label: "Current" },
       ];
 
@@ -338,15 +351,13 @@ describe("Breadcrumb", () => {
       { id: "6", label: "Current" },
     ];
 
-    it("shows first item and last N-1 items based on maxVisibleItems", () => {
-      render(<Breadcrumb items={manyItems} maxVisibleItems={3} />);
+    it("shows first item and last N-1 items based on maxVisible", () => {
+      render(<Breadcrumb items={manyItems} maxVisible={3} />);
 
-      // First item always visible
       expect(screen.getByText("Root")).toBeInTheDocument();
-      // Last 2 items visible (maxVisibleItems=3 means first + last 2)
+      // Last 2 items visible (maxVisible=3 means first + last 2)
       expect(screen.getByText("Level4")).toBeInTheDocument();
       expect(screen.getByText("Current")).toBeInTheDocument();
-      // Middle items should NOT be visible
       expect(screen.queryByText("Level1")).not.toBeInTheDocument();
       expect(screen.queryByText("Level2")).not.toBeInTheDocument();
       expect(screen.queryByText("Level3")).not.toBeInTheDocument();
@@ -354,7 +365,7 @@ describe("Breadcrumb", () => {
 
     it("shows collapsed items in dropdown when ellipsis is clicked", async () => {
       const user = userEvent.setup();
-      render(<Breadcrumb items={manyItems} maxVisibleItems={3} />);
+      render(<Breadcrumb items={manyItems} maxVisible={3} />);
 
       const ellipsisButton = screen.getByRole("button", { name: /collapsed breadcrumb/i });
       await user.click(ellipsisButton);
@@ -370,7 +381,7 @@ describe("Breadcrumb", () => {
     it("closes dropdown when clicking an item in it", async () => {
       const user = userEvent.setup();
       const onItemClick = vi.fn();
-      render(<Breadcrumb items={manyItems} maxVisibleItems={3} onItemClick={onItemClick} />);
+      render(<Breadcrumb items={manyItems} maxVisible={3} onItemClick={onItemClick} />);
 
       const ellipsisButton = screen.getByRole("button", { name: /collapsed breadcrumb/i });
       await user.click(ellipsisButton);
@@ -381,14 +392,13 @@ describe("Breadcrumb", () => {
       await user.click(level1Item!);
 
       expect(onItemClick).toHaveBeenCalledWith(expect.objectContaining({ id: "2", label: "Level1" }));
-      // Dropdown should close
       expect(document.querySelector("[role='menu']")).not.toBeInTheDocument();
     });
 
-    it("enforces minimum maxVisibleItems of 2", () => {
-      render(<Breadcrumb items={manyItems} maxVisibleItems={1} />);
+    it("enforces minimum maxVisible of 2", () => {
+      render(<Breadcrumb items={manyItems} maxVisible={1} />);
 
-      // Even with maxVisibleItems=1, it should show at least 2 (first + last)
+      // Even with maxVisible=1, it should show at least 2 (first + last)
       expect(screen.getByText("Root")).toBeInTheDocument();
       expect(screen.getByText("Current")).toBeInTheDocument();
       // Ellipsis should be present since there are collapsed items
@@ -401,7 +411,7 @@ describe("Breadcrumb", () => {
       render(
         <Breadcrumb
           items={manyItems}
-          maxVisibleItems={3}
+          maxVisible={3}
           onDropdownOpenChange={onDropdownOpenChange}
         />,
       );
@@ -413,11 +423,31 @@ describe("Breadcrumb", () => {
 
       await user.click(ellipsisButton);
       expect(onDropdownOpenChange).toHaveBeenCalledWith(false);
+      expect(onDropdownOpenChange).toHaveBeenCalledTimes(2);
+    });
+
+    it("does not call onDropdownOpenChange on mount", () => {
+      // It did, under StrictMode: the callback lived in an effect guarded by a
+      // `mountedRef`, and the double invoke sets the ref on the first pass and
+      // walks past the guard on the second. The demo page printed "Dropdown
+      // closed" on arrival, with nothing opened. StrictMode here, because
+      // without it this passes against the very shape it exists to catch.
+      const onDropdownOpenChange = vi.fn();
+      render(
+        <StrictMode>
+          <Breadcrumb
+            items={manyItems}
+            maxVisible={3}
+            onDropdownOpenChange={onDropdownOpenChange}
+          />
+        </StrictMode>,
+      );
+      expect(onDropdownOpenChange).not.toHaveBeenCalled();
     });
 
     it("sets data-dropdown-open on nav when dropdown is open", async () => {
       const user = userEvent.setup();
-      render(<Breadcrumb items={manyItems} maxVisibleItems={3} />);
+      render(<Breadcrumb items={manyItems} maxVisible={3} />);
 
       const nav = screen.getByRole("navigation");
       expect(nav).not.toHaveAttribute("data-dropdown-open");
@@ -435,7 +465,7 @@ describe("Breadcrumb", () => {
         <span data-testid="custom-sep-icon" style={style}>&gt;</span>
       );
 
-      render(<Breadcrumb items={items} separatorIcon={CustomSeparator} />);
+      render(<Breadcrumb items={items} separator={<CustomSeparator />} />);
 
       const seps = screen.getAllByTestId("custom-sep-icon");
       expect(seps.length).toBe(2);
@@ -477,7 +507,7 @@ describe("Breadcrumb", () => {
         { id: "5", label: "Current" },
       ];
 
-      render(<Breadcrumb items={manyItemsWithDisabled} maxVisibleItems={3} />);
+      render(<Breadcrumb items={manyItemsWithDisabled} maxVisible={3} />);
 
       const ellipsisButton = screen.getByRole("button", { name: /collapsed breadcrumb/i });
       await user.click(ellipsisButton);
@@ -501,7 +531,6 @@ describe("Breadcrumb", () => {
         <Breadcrumb items={itemsWithTooltip} showTooltips={false} />,
       );
 
-      // Tooltip wrapper should not be present
       expect(container.querySelector("[data-tooltip]")).not.toBeInTheDocument();
     });
   });
@@ -553,7 +582,7 @@ describe("Breadcrumb", () => {
 
     it("closes dropdown on Escape and returns focus to ellipsis", async () => {
       const user = userEvent.setup();
-      render(<Breadcrumb items={manyItems} maxVisibleItems={3} />);
+      render(<Breadcrumb items={manyItems} maxVisible={3} />);
 
       const ellipsisButton = screen.getByRole("button", { name: /collapsed breadcrumb/i });
       await user.click(ellipsisButton);
@@ -568,7 +597,7 @@ describe("Breadcrumb", () => {
 
     it("opens dropdown on ArrowDown when focused on ellipsis", async () => {
       const user = userEvent.setup();
-      render(<Breadcrumb items={manyItems} maxVisibleItems={3} />);
+      render(<Breadcrumb items={manyItems} maxVisible={3} />);
 
       const ellipsisButton = screen.getByRole("button", { name: /collapsed breadcrumb/i });
       ellipsisButton.focus();
@@ -580,7 +609,7 @@ describe("Breadcrumb", () => {
 
     it("ellipsis button has aria-expanded and aria-haspopup", async () => {
       const user = userEvent.setup();
-      render(<Breadcrumb items={manyItems} maxVisibleItems={3} />);
+      render(<Breadcrumb items={manyItems} maxVisible={3} />);
 
       const ellipsisButton = screen.getByRole("button", { name: /collapsed breadcrumb/i });
       expect(ellipsisButton).toHaveAttribute("aria-haspopup", "menu");
@@ -604,7 +633,7 @@ describe("Breadcrumb", () => {
         { id: "5", label: "Current" },
       ];
 
-      render(<Breadcrumb items={manyItems} maxVisibleItems={3} ellipsisIcon={CustomEllipsis} />);
+      render(<Breadcrumb items={manyItems} maxVisible={3} ellipsisIcon={<CustomEllipsis />} />);
 
       expect(screen.getByTestId("custom-ellipsis")).toBeInTheDocument();
     });
@@ -620,7 +649,7 @@ describe("Breadcrumb", () => {
       render(
         <Breadcrumb
           items={manyItems}
-          maxVisibleItems={3}
+          maxVisible={3}
           ellipsisAriaLabel="Show more items"
         />,
       );
@@ -644,13 +673,15 @@ describe("Breadcrumb", () => {
   });
 
   describe("Unstyled Mode", () => {
-    it("applies empty classes when unstyled", () => {
+    // ADR 001: the list default is "flex flex-wrap items-center gap-1" — the
+    // first three are what make the crumbs a row, gap-1 is spacing.
+    it("keeps the list's layout and drops its spacing when unstyled", () => {
       render(<Breadcrumb items={items} unstyled />);
 
       const nav = screen.getByRole("navigation");
       const list = within(nav).getByRole("list");
-      // Unstyled classes are all empty strings
-      expect(list.className).toBeFalsy();
+      expect(list).toHaveClass("flex", "flex-wrap", "items-center");
+      expect(list).not.toHaveClass("gap-1");
     });
   });
 
@@ -661,7 +692,6 @@ describe("Breadcrumb", () => {
       // When iconSize is a string, separator icons get className instead of style
       const nav = screen.getByRole("navigation");
       expect(nav).toBeInTheDocument();
-      // SVG separators should be rendered with className from iconSize string
       const svgs = document.querySelectorAll('li[role="presentation"] svg');
       expect(svgs.length).toBe(2);
       svgs.forEach((svg) => {
@@ -724,7 +754,7 @@ describe("Breadcrumb", () => {
       render(
         <Breadcrumb
           items={manyItems}
-          maxVisibleItems={3}
+          maxVisible={3}
           onItemClick={onItemClick}
         />,
       );
@@ -734,7 +764,6 @@ describe("Breadcrumb", () => {
       });
       await user.click(ellipsisButton);
 
-      // Menu should be open; navigate with ArrowDown then press Enter
       await user.keyboard("{ArrowDown}");
       await user.keyboard("{Enter}");
 
@@ -749,7 +778,7 @@ describe("Breadcrumb", () => {
       render(
         <Breadcrumb
           items={manyItems}
-          maxVisibleItems={3}
+          maxVisible={3}
           onItemClick={onItemClick}
         />,
       );
@@ -764,5 +793,37 @@ describe("Breadcrumb", () => {
 
       expect(onItemClick).toHaveBeenCalled();
     });
+  });
+});
+
+describe("Breadcrumb keepMounted", () => {
+  const deep: BreadcrumbItem[] = Array.from({ length: 6 }, (_, i) => ({ id: `c${i}`, label: `Crumb ${i}`, href: `/c${i}` }));
+
+  // Run I: the menu mounted only while open, so keepMounted did nothing.
+  it("keeps the collapsed-items menu mounted, hidden and closed, before it is ever opened", () => {
+    render(<Breadcrumb items={deep} maxVisible={3} keepMounted />);
+    const menu = document.querySelector('[role="menu"]') as HTMLElement | null;
+    expect(menu).not.toBeNull();
+    expect(menu!.getAttribute("data-state")).toBe("closed");
+    expect(menu!.style.display).toBe("none");
+    expect(document.activeElement).toBe(document.body);
+    // Control, folded in: without the prop, nothing changes.
+    cleanup();
+    render(<Breadcrumb items={deep} maxVisible={3} />);
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+  });
+
+
+  it("opens the kept menu and focuses its first item, then hides it again on close", async () => {
+    const user = userEvent.setup();
+    render(<Breadcrumb items={deep} maxVisible={3} keepMounted />);
+    const ellipsis = screen.getByRole("button", { expanded: false });
+    await user.click(ellipsis);
+    const menu = document.querySelector('[role="menu"]') as HTMLElement;
+    expect(menu.getAttribute("data-state")).toBe("open");
+    expect(menu.contains(document.activeElement)).toBe(true);
+    await user.keyboard("{Escape}");
+    expect(menu.getAttribute("data-state")).toBe("closed");
+    expect(menu.isConnected).toBe(true);
   });
 });

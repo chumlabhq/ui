@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Icon, addIcon } from "@iconify/react";
 import { useSearchParams } from "react-router-dom";
-import { useEnterPlayground } from "./lib/enterPlayground";
-import Reveal from "../../components/Reveal/Reveal";
-import { Button } from "../../components/ui";
-import GateCluster from "./components/GateCluster";
-import type { GateLamps, LampState } from "./lib/gates";
+import { useEnterPlayground } from "./lib/enterPlayground.js";
+import Reveal from "../../components/Reveal/Reveal.js";
+import { Button } from "../../components/ui/index.js";
+import GateCluster from "./components/GateCluster.js";
+import type { GateLamps, LampState } from "./lib/gates.js";
 import logoSmall from "../../assets/images/logo-small.png";
+import { PLAYGROUND_ENABLED } from "./flags.js";
 
 // Register the few icons this section renders so they paint instantly and never
 // hit api.iconify.design on the public landing page. Data lifted verbatim from
@@ -42,8 +43,6 @@ addIcon("logos:google-icon", {
  * streaming. All timers are cleaned up on pause / unmount and a mount-guard
  * prevents stale callbacks from updating state after teardown.
  */
-
-// ─── Token model (lightweight syntax highlighter) ─────────────────────────
 
 type TokenKind = "kw" | "str" | "fn" | "punc" | "comment";
 interface Token {
@@ -117,8 +116,6 @@ function renderCode(code: Token[][], upTo: number): React.ReactNode[] {
   }
   return els;
 }
-
-// ─── Preview components (polished mockups of generated output) ────────────
 
 function OTPInputPreview() {
   const boxes: Array<{ value: string; focus: boolean }> = [
@@ -513,8 +510,6 @@ function LoginScreenshotSkeleton() {
   );
 }
 
-// ─── Cycles ───────────────────────────────────────────────────────────────
-
 interface PlanTask {
   label: string;
   tag: string;
@@ -837,8 +832,6 @@ const CYCLES: Cycle[] = [
   },
 ];
 
-// ─── Phase machine ────────────────────────────────────────────────────────
-
 type Phase =
   | "inputTyping"
   | "sendBeat"
@@ -1066,11 +1059,6 @@ function usePlaygroundLoop({
   return { cycleIdx, phase, promptChars, codeChars };
 }
 
-// ─── Agent breakdown (mirrors the real playground's AgentBreakdown) ─────────
-// The demo animates the same 4-agent relay the product shows: Router plans,
-// Developer writes, Verifier runs the deterministic gates, QA reviews — then a
-// deliver seal. Agent state is derived from the loop `phase`; no extra timers.
-
 type MockAgentStatus = "queued" | "running" | "done";
 interface MockAgent {
   id: string;
@@ -1243,8 +1231,6 @@ function MockAgentBreakdown({ phase, cycle }: { phase: Phase; cycle: Cycle }) {
     </div>
   );
 }
-
-// ─── Mock playground shell (mirrors the real /playground 3-pane app) ────────
 
 const SIDEBAR_CHATS = [
   "A 6-digit OTP input",
@@ -1594,8 +1580,6 @@ function MockPlaygroundShell({
   );
 }
 
-// ─── Section ──────────────────────────────────────────────────────────────
-
 export default function AIPlaygroundSection() {
   const [params, setParams] = useSearchParams();
   const enterPlayground = useEnterPlayground();
@@ -1604,6 +1588,7 @@ export default function AIPlaygroundSection() {
   // entry guard now — authenticated users land in /playground, everyone else
   // starts auth. No onboarding modal.
   useEffect(() => {
+    if (!PLAYGROUND_ENABLED) return;
     if (params.get("openPlayground") !== "1") return;
     const p = new URLSearchParams(params);
     p.delete("openPlayground");
@@ -1857,30 +1842,30 @@ export default function AIPlaygroundSection() {
               handled. From idea to production ready code in a single paste.
             </p>
 
-            <Button
-              variant="primary"
-              size="md"
-              onClick={enterPlayground}
-              className="group mt-7 sm:mt-8"
-              endIcon={
-                <span
-                  aria-hidden
-                  className="transition-transform group-hover:translate-x-0.5"
-                >
-                  →
-                </span>
-              }
-            >
-              Try the AI Playground
-            </Button>
+            {PLAYGROUND_ENABLED && (
+              <Button
+                variant="primary"
+                size="md"
+                onClick={enterPlayground}
+                className="group mt-7 sm:mt-8"
+                endIcon={
+                  <span
+                    aria-hidden
+                    className="transition-transform group-hover:translate-x-0.5"
+                  >
+                    →
+                  </span>
+                }
+              >
+                Try the AI Playground
+              </Button>
+            )}
           </div>
         </div>
       </section>
     </>
   );
 }
-
-// ─── Shared message wrappers ──────────────────────────────────────────────
 
 // The real MessageList has no avatars next to bubbles — AI left, user right.
 function AIMessage({ children }: { children: React.ReactNode }) {

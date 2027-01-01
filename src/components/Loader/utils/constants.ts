@@ -1,60 +1,41 @@
+import { structuralOnly } from "../../../utils/classLayers.js";
 import type {
   CircularLoaderClasses,
   LinearLoaderClasses,
   DotLoaderClasses,
   PulseLoaderClasses,
-} from "./types";
-
-// ─── CircularLoader ─────────────────────────────────────────────────────────
+} from "./types.js";
 
 export const DEFAULT_CIRCULAR_LOADER_CLASSES: Required<CircularLoaderClasses> = {
-  root: "inline-flex shrink-0 text-cl-accent",
-  svg: "h-full w-full animate-spin",
+  root: "inline-flex shrink-0 text-cl-accent h-(--loader-size) w-(--loader-size)",
+  control: "h-full w-full animate-spin [animation-duration:var(--loader-duration)]",
   track: "opacity-20",
-  indicator: "",
+  range: "",
 };
 
-export const UNSTYLED_CIRCULAR_LOADER_CLASSES: Required<CircularLoaderClasses> = {
-  root: "",
-  svg: "",
-  track: "",
-  indicator: "",
-};
-
-// ─── LinearLoader ───────────────────────────────────────────────────────────
+export const UNSTYLED_CIRCULAR_LOADER_CLASSES: Required<CircularLoaderClasses> =
+  structuralOnly(DEFAULT_CIRCULAR_LOADER_CLASSES);
 
 export const DEFAULT_LINEAR_LOADER_CLASSES: Required<LinearLoaderClasses> = {
   root: "inline-block text-cl-accent",
-  bar: "",
+  range: "",
 };
 
-export const UNSTYLED_LINEAR_LOADER_CLASSES: Required<LinearLoaderClasses> = {
-  root: "",
-  bar: "",
-};
-
-// ─── DotLoader ──────────────────────────────────────────────────────────────
+export const UNSTYLED_LINEAR_LOADER_CLASSES: Required<LinearLoaderClasses> =
+  structuralOnly(DEFAULT_LINEAR_LOADER_CLASSES);
 
 export const DEFAULT_DOT_LOADER_CLASSES: Required<DotLoaderClasses> = {
   root: "text-cl-accent",
-  dot: "",
+  range: "",
 };
 
-export const UNSTYLED_DOT_LOADER_CLASSES: Required<DotLoaderClasses> = {
-  root: "",
-  dot: "",
-};
-
-// ─── PulseLoader ────────────────────────────────────────────────────────────
+export const UNSTYLED_DOT_LOADER_CLASSES: Required<DotLoaderClasses> =
+  structuralOnly(DEFAULT_DOT_LOADER_CLASSES);
 
 export const DEFAULT_PULSE_LOADER_CLASSES: Required<PulseLoaderClasses> = {
   root: "text-cl-accent",
-  core: "",
-  ring: "",
+  range: "",
 };
 
-export const UNSTYLED_PULSE_LOADER_CLASSES: Required<PulseLoaderClasses> = {
-  root: "",
-  core: "",
-  ring: "",
-};
+export const UNSTYLED_PULSE_LOADER_CLASSES: Required<PulseLoaderClasses> =
+  structuralOnly(DEFAULT_PULSE_LOADER_CLASSES);

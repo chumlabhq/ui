@@ -1,7 +1,7 @@
 import { useState, useCallback, useMemo, useRef, useEffect } from "react";
-import { isBrowser } from "../../utils/isBrowser";
-import type { TimeValue, ClockSelectionMode, ClockFaceProps } from "./utils/types";
-import { clampMinuteStep, getDefaultTimeValue, pad, timeValueToMinutes, isMinutesInRange } from "./utils";
+import { isBrowser } from "../../utils/isBrowser.js";
+import type { TimeValue, ClockSelectionMode, ClockFaceProps } from "./utils/types.js";
+import { clampMinuteStep, getDefaultTimeValue, pad, timeValueToMinutes, isMinutesInRange } from "./utils.js";
 
 /**
  * Radius of the outer number ring, expressed as a percentage offset
@@ -73,7 +73,7 @@ export function ClockFace({
   minTime,
   maxTime,
   cancelText = "Cancel",
-  okText = "OK",
+  confirmText = "OK",
 }: ClockFaceProps) {
   const safeStep = clampMinuteStep(minuteStep);
   const [selectionMode, setSelectionMode] =
@@ -88,30 +88,30 @@ export function ClockFace({
     [value, format],
   );
 
-  // ── Min/max helpers ──────────────────────────────────────────────────
+  // An hour is disabled if NO minute within it is in range. On a 12-hour clock
+  // the face's hour means nothing without the period shown beside it: this
+  // tested `hour * 60`, read every hour as AM, and disabled 1-5 PM under a
+  // 09:00-17:00 bound. Both checks convert through `timeValueToMinutes`, the one
+  // place a TimeValue becomes minutes from midnight.
   const isHourDisabled = useCallback(
     (hour: number): boolean => {
       if (!minTime && !maxTime) return false;
-      // An hour is disabled if NO minute within it is in range
       for (let m = 0; m < 60; m += safeStep) {
-        if (isMinutesInRange(hour * 60 + m, format, minTime, maxTime)) {
+        const total = timeValueToMinutes({ hours: hour, minutes: m, period: displayValue.period }, format);
+        if (isMinutesInRange(total, format, minTime, maxTime)) {
           return false;
         }
       }
       return true;
     },
-    [minTime, maxTime, format, safeStep],
+    [minTime, maxTime, format, safeStep, displayValue.period],
   );
 
   const isMinuteDisabled = useCallback(
     (minute: number): boolean => {
       if (!minTime && !maxTime) return false;
-      let hours24 = displayValue.hours;
-      if (format === "12h" && displayValue.period) {
-        if (displayValue.period === "PM" && displayValue.hours !== 12) hours24 = displayValue.hours + 12;
-        else if (displayValue.period === "AM" && displayValue.hours === 12) hours24 = 0;
-      }
-      return !isMinutesInRange(hours24 * 60 + minute, format, minTime, maxTime);
+      const total = timeValueToMinutes({ ...displayValue, minutes: minute }, format);
+      return !isMinutesInRange(total, format, minTime, maxTime);
     },
     [minTime, maxTime, format, displayValue],
   );
@@ -125,7 +125,6 @@ export function ClockFace({
     );
   }, [displayValue, format, minTime, maxTime]);
 
-  // ── Numbers to render ────────────────────────────────────────────────
   const outerNumbers = useMemo(() => {
     if (selectionMode === "minutes") {
       // Always show 12 cardinal markers (0, 5, 10, …, 55) regardless of
@@ -172,7 +171,6 @@ export function ClockFace({
     return { handAngle: angle, isInnerRing: false };
   }, [selectionMode, displayValue, format]);
 
-  // ── Pointer interaction ──────────────────────────────────────────────
   const handleClockInteraction = useCallback(
     (clientX: number, clientY: number) => {
       if (disabled || !clockRef.current) return;
@@ -255,7 +253,7 @@ export function ClockFace({
       try {
         e.currentTarget.releasePointerCapture(e.pointerId);
       } catch {
-        /* already released */
+        // Already released, which pointercancel and pointerup can race to do.
       }
       endDrag();
     },
@@ -268,7 +266,7 @@ export function ClockFace({
       try {
         e.currentTarget.releasePointerCapture(e.pointerId);
       } catch {
-        /* already released */
+        // Already released, which pointercancel and pointerup can race to do.
       }
       endDrag();
     },
@@ -290,7 +288,6 @@ export function ClockFace({
     };
   }, [isDragging, endDrag]);
 
-  // ── Period toggle ────────────────────────────────────────────────────
   const togglePeriod = useCallback(
     (period: "AM" | "PM") => {
       if (disabled) return;
@@ -299,7 +296,6 @@ export function ClockFace({
     [disabled, displayValue, onValueChange],
   );
 
-  // ── Keyboard navigation ──────────────────────────────────────────────
   const adjustFromKeyboard = useCallback(
     (delta: number) => {
       if (disabled) return;
@@ -376,7 +372,6 @@ export function ClockFace({
     [disabled, adjustFromKeyboard, selectionMode, format, displayValue, onValueChange, safeStep],
   );
 
-  // ── Focus trap ───────────────────────────────────────────────────────
   const handleContainerKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
       if (e.key !== "Tab" || !containerRef.current) return;
@@ -402,7 +397,6 @@ export function ClockFace({
     [],
   );
 
-  // ── Number rendering ─────────────────────────────────────────────────
   const renderNumber = useCallback(
     (num: number, index: number, isInner: boolean) => {
       const total = 12;
@@ -431,9 +425,7 @@ export function ClockFace({
           key={`${isInner ? "inner" : "outer"}-${num}`}
           className={[
             cls.clockNumber,
-            isSelected && cls.clockNumberSelected,
-            isInner && cls.clockNumberInner,
-            isDisabled && cls.clockNumberDisabled,
+            isInner && cls.clockNumber,
           ]
             .filter(Boolean)
             .join(" ")}
@@ -447,6 +439,7 @@ export function ClockFace({
           data-selected={isSelected || undefined}
           data-inner={isInner || undefined}
           data-disabled={isDisabled || undefined}
+          aria-disabled={isDisabled || undefined}
         >
           {displayNum}
         </div>
@@ -456,9 +449,6 @@ export function ClockFace({
       selectionMode,
       displayValue,
       cls.clockNumber,
-      cls.clockNumberSelected,
-      cls.clockNumberInner,
-      cls.clockNumberDisabled,
       reduceMotion,
       isHourDisabled,
       isMinuteDisabled,
@@ -476,13 +466,27 @@ export function ClockFace({
 
   const sliderMax =
     selectionMode === "hours" ? (format === "24h" ? 23 : 12) : 59;
+  // The slider's units are the face's own: the hour shown (0-23, or 1-12 on a
+  // 12-hour clock) in hours mode, the minute (0-59) in minutes mode. Bounded by
+  // minTime/maxTime, its range is the values the face renders enabled, so a
+  // screen reader hears the range the picker will accept.
+  const sliderRange = useMemo(() => {
+    const whole = { min: 0, max: sliderMax };
+    if (!minTime && !maxTime) return whole;
+    const values =
+      selectionMode === "hours"
+        ? Array.from({ length: format === "24h" ? 24 : 12 }, (_, i) => (format === "24h" ? i : i + 1))
+        : Array.from({ length: Math.ceil(60 / safeStep) }, (_, i) => i * safeStep);
+    const enabled = values.filter((v) => !(selectionMode === "hours" ? isHourDisabled(v) : isMinuteDisabled(v)));
+    return enabled.length ? { min: Math.min(...enabled), max: Math.max(...enabled) } : whole;
+  }, [selectionMode, format, safeStep, minTime, maxTime, sliderMax, isHourDisabled, isMinuteDisabled]);
   const sliderNow =
     selectionMode === "hours" ? displayValue.hours : displayValue.minutes;
 
   return (
     <div
       ref={containerRef}
-      className={cls.clockContainer}
+      className={cls.clockContent}
       style={{
         ...style,
         ...(reduceMotion ? { transition: "none", animation: "none" } : {}),
@@ -491,15 +495,15 @@ export function ClockFace({
       onMouseDown={(e) => e.preventDefault()}
       onKeyDown={handleContainerKeyDown}
     >
-      <div className={cls.clockDisplay}>
+      <div className={cls.clockDisplay} dir="auto">
         <button
           type="button"
           className={[
-            cls.clockDisplayHours,
-            selectionMode === "hours" && cls.clockDisplayActive,
+            cls.clockHours,
           ]
             .filter(Boolean)
             .join(" ")}
+          data-state={selectionMode === "hours" ? "active" : undefined}
           onClick={() => setSelectionMode("hours")}
           aria-pressed={selectionMode === "hours"}
           data-active={selectionMode === "hours" || undefined}
@@ -507,15 +511,15 @@ export function ClockFace({
         >
           {pad(displayValue.hours)}
         </button>
-        <span className={cls.clockDisplaySeparator}>:</span>
+        <span className={cls.clockSeparator}>:</span>
         <button
           type="button"
           className={[
-            cls.clockDisplayMinutes,
-            selectionMode === "minutes" && cls.clockDisplayActive,
+            cls.clockMinutes,
           ]
             .filter(Boolean)
             .join(" ")}
+          data-state={selectionMode === "minutes" ? "active" : undefined}
           onClick={() => setSelectionMode("minutes")}
           aria-pressed={selectionMode === "minutes"}
           data-active={selectionMode === "minutes" || undefined}
@@ -525,15 +529,15 @@ export function ClockFace({
         </button>
 
         {format === "12h" && (
-          <div className={cls.clockPeriodToggle}>
+          <div className={cls.row}>
             <button
               type="button"
               className={[
-                cls.clockPeriodButton,
-                displayValue.period === "AM" && cls.clockPeriodActive,
+                cls.periodTrigger,
               ]
                 .filter(Boolean)
                 .join(" ")}
+          data-state={displayValue.period === "AM" ? "active" : undefined}
               onClick={() => togglePeriod("AM")}
               aria-pressed={displayValue.period === "AM"}
               data-active={displayValue.period === "AM" || undefined}
@@ -544,11 +548,11 @@ export function ClockFace({
             <button
               type="button"
               className={[
-                cls.clockPeriodButton,
-                displayValue.period === "PM" && cls.clockPeriodActive,
+                cls.periodTrigger,
               ]
                 .filter(Boolean)
                 .join(" ")}
+          data-state={displayValue.period === "PM" ? "active" : undefined}
               onClick={() => togglePeriod("PM")}
               aria-pressed={displayValue.period === "PM"}
               data-active={displayValue.period === "PM" || undefined}
@@ -572,12 +576,13 @@ export function ClockFace({
         aria-label={
           selectionMode === "hours" ? "Select hours" : "Select minutes"
         }
-        aria-valuemin={0}
-        aria-valuemax={sliderMax}
+        aria-valuemin={sliderRange.min}
+        aria-valuemax={sliderRange.max}
         aria-valuenow={sliderNow}
         tabIndex={disabled ? -1 : 0}
       >
         <svg
+          aria-hidden="true"
           className={cls.clockHand}
           viewBox="0 0 100 100"
           style={{
@@ -614,10 +619,10 @@ export function ClockFace({
         {innerNumbers.map((num, index) => renderNumber(num, index, true))}
       </div>
 
-      <div className={cls.clockActions}>
+      <div className={cls.footer}>
         <button
           type="button"
-          className={cls.clockCancelButton}
+          className={cls.cancelTrigger}
           onClick={onCancel}
           disabled={disabled}
         >
@@ -625,11 +630,11 @@ export function ClockFace({
         </button>
         <button
           type="button"
-          className={cls.clockOkButton}
+          className={cls.confirmTrigger}
           onClick={onConfirm}
           disabled={disabled || !isCurrentTimeInRange}
         >
-          {okText}
+          {confirmText}
         </button>
       </div>
     </div>

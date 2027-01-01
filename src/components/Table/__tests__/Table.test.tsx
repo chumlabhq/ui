@@ -1,15 +1,22 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, within, fireEvent } from "@testing-library/react";
+import { act, render, screen, within, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Table } from "../index";
+import { Table } from "../index.js";
 import type { ColumnDef } from "@tanstack/react-table";
+import { setReducedMotion } from "../../../test/matchMedia.js";
+import { lazyLoaded } from "../../../test/lazyLoads.js";
+
+// The stub answers nothing by default, so every file that renders a
+// motion-aware component states the preference it is testing under.
+beforeEach(() => setReducedMotion(false));
+
 import {
   getColumnId,
   getSortDirection,
   isInteractiveElement,
   exportTableToCSV,
   copyToClipboard,
-} from "../utils";
+} from "../utils.js";
 
 interface Person {
   id: string;
@@ -37,18 +44,31 @@ describe("Table", () => {
     it("applies default slot styles with no classes prop", () => {
       const { container } = render(<Table columns={columns} data={data} />);
       const th = container.querySelector("th");
-      // A bare Table must render styled, not naked density-only markup.
+      // A bare Table must render styled, not naked padding-only markup.
       expect(th?.className).toContain("bg-cl-bg-elevated");
       expect(th?.className).toContain("border-cl-border");
     });
 
-    it("replaces only the overridden slot, keeping other defaults", () => {
+    it("composes an override with the slot's default, and the override wins on conflict", () => {
       const { container } = render(
-        <Table columns={columns} data={data} classes={{ headerCell: "MINE" }} />,
+        <Table
+          columns={columns}
+          data={data}
+          classes={{ headerCell: "MINE bg-fuchsia-500" }}
+        />,
       );
-      expect(container.querySelector("th")?.className).toContain("MINE");
-      expect(container.querySelector("th")?.className).not.toContain("bg-cl-bg-elevated");
-      // An unspecified slot still gets its default.
+      const th = container.querySelector("th")?.className ?? "";
+
+      // The consumer's own classes arrive.
+      expect(th).toContain("MINE");
+      // And the library's default is still there rather than discarded. This
+      // used to assert the opposite: `classes` replaced the slot outright, so a
+      // consumer overriding one slot silently lost the focus ring with it.
+      expect(th).toContain("border-b");
+      // Where the two collide, the consumer's value is ordered last and wins.
+      expect(th).toContain("bg-fuchsia-500");
+      expect(th).not.toContain("bg-cl-bg-elevated");
+      // An unspecified slot still gets its default, untouched.
       expect(container.querySelector("tbody td")?.className).toContain("text-cl-text");
     });
 
@@ -110,9 +130,9 @@ describe("Table", () => {
       expect(screen.getByText("alice@example.com")).toBeInTheDocument();
     });
 
-    it("applies ariaLabel to region", () => {
+    it("applies aria-label to region", () => {
       render(
-        <Table columns={columns} data={data} ariaLabel="Users table" />
+        <Table columns={columns} data={data} aria-label="Users table" />
       );
 
       expect(screen.getByRole("region", { name: "Users table" })).toBeInTheDocument();
@@ -175,14 +195,12 @@ describe("Table", () => {
 
       const sortButton = screen.getByRole("button", { name: "Sort by age" });
 
-      // Click once -> sorts (direction depends on Table default)
       await user.click(sortButton);
 
       let rows = screen.getAllByRole("row");
       const firstDataCells1 = within(rows[1]).getAllByRole("gridcell");
       const firstAge = firstDataCells1[1].textContent;
 
-      // Click again -> reverses direction
       await user.click(sortButton);
 
       rows = screen.getAllByRole("row");
@@ -206,7 +224,6 @@ describe("Table", () => {
       const sortButton = screen.getByRole("button", { name: "Sort by age" });
       await user.click(sortButton);
 
-      // Should have a sort direction (ascending or descending)
       const sortValue = ageHeader.getAttribute("aria-sort");
       expect(["ascending", "descending"]).toContain(sortValue);
     });
@@ -235,9 +252,9 @@ describe("Table", () => {
       expect(checkboxes.length).toBe(0);
     });
 
-    it("calls onSelectionChange when a row checkbox is clicked", async () => {
+    it("calls onSelectedRowIdsChange when a row checkbox is clicked", async () => {
       const user = userEvent.setup();
-      const onSelectionChange = vi.fn();
+      const onSelectedRowIdsChange = vi.fn();
 
       render(
         <Table
@@ -245,7 +262,7 @@ describe("Table", () => {
           data={data}
           selectionMode="multiple"
           getRowId={getRowId}
-          onSelectionChange={onSelectionChange}
+          onSelectedRowIdsChange={onSelectedRowIdsChange}
         />
       );
 
@@ -253,12 +270,12 @@ describe("Table", () => {
       // Click the first data row checkbox (index 1, since 0 is "select all")
       await user.click(checkboxes[1]);
 
-      expect(onSelectionChange).toHaveBeenCalled();
+      expect(onSelectedRowIdsChange).toHaveBeenCalled();
     });
 
     it("selects all rows when select-all checkbox is clicked", async () => {
       const user = userEvent.setup();
-      const onSelectionChange = vi.fn();
+      const onSelectedRowIdsChange = vi.fn();
 
       render(
         <Table
@@ -266,21 +283,21 @@ describe("Table", () => {
           data={data}
           selectionMode="multiple"
           getRowId={getRowId}
-          onSelectionChange={onSelectionChange}
+          onSelectedRowIdsChange={onSelectedRowIdsChange}
         />
       );
 
       const checkboxes = screen.getAllByRole("checkbox");
       await user.click(checkboxes[0]); // select all
 
-      expect(onSelectionChange).toHaveBeenCalledWith(
+      expect(onSelectedRowIdsChange).toHaveBeenCalledWith(
         expect.arrayContaining(["1", "2", "3"])
       );
     });
 
     it("selects a single row and reports its id", async () => {
       const user = userEvent.setup();
-      const onSelectionChange = vi.fn();
+      const onSelectedRowIdsChange = vi.fn();
 
       render(
         <Table
@@ -288,7 +305,7 @@ describe("Table", () => {
           data={data}
           selectionMode="multiple"
           getRowId={getRowId}
-          onSelectionChange={onSelectionChange}
+          onSelectedRowIdsChange={onSelectedRowIdsChange}
         />
       );
 
@@ -296,12 +313,12 @@ describe("Table", () => {
       // Click second data row (index 2 = Bob)
       await user.click(checkboxes[2]);
 
-      expect(onSelectionChange).toHaveBeenCalledWith(["2"]);
+      expect(onSelectedRowIdsChange).toHaveBeenCalledWith(["2"]);
     });
 
     it("deselects a row when clicked again", async () => {
       const user = userEvent.setup();
-      const onSelectionChange = vi.fn();
+      const onSelectedRowIdsChange = vi.fn();
 
       render(
         <Table
@@ -309,17 +326,15 @@ describe("Table", () => {
           data={data}
           selectionMode="multiple"
           getRowId={getRowId}
-          onSelectionChange={onSelectionChange}
+          onSelectedRowIdsChange={onSelectedRowIdsChange}
         />
       );
 
       const checkboxes = screen.getAllByRole("checkbox");
-      // Select then deselect first row
       await user.click(checkboxes[1]);
       await user.click(checkboxes[1]);
 
-      // Last call should be empty array (deselected)
-      const lastCall = onSelectionChange.mock.calls[onSelectionChange.mock.calls.length - 1];
+      const lastCall = onSelectedRowIdsChange.mock.calls[onSelectedRowIdsChange.mock.calls.length - 1];
       expect(lastCall[0]).toEqual([]);
     });
 
@@ -335,7 +350,6 @@ describe("Table", () => {
       );
 
       const checkboxes = screen.getAllByRole("checkbox");
-      // Row checkboxes at indices 1 and 3 should be checked
       expect(checkboxes[1]).toBeChecked();
       expect(checkboxes[2]).not.toBeChecked();
       expect(checkboxes[3]).toBeChecked();
@@ -355,22 +369,22 @@ describe("Table", () => {
       expect(screen.queryByText("Alice")).not.toBeInTheDocument();
     });
 
-    it("respects shimmerRowCount", () => {
+    it("respects shimmerCount", () => {
       const { container: _container } = render(
-        <Table columns={columns} data={data} loading shimmerRowCount={5} />
+        <Table columns={columns} data={data} loading shimmerCount={5} />
       );
 
-      // shimmerRowCount=5 means 5 shimmer rows rendered + 1 default = 6
+      // shimmerCount=5 means 5 shimmer rows rendered + 1 default = 6
       const shimmerContainer = screen.getByRole("status");
       expect(shimmerContainer).toBeInTheDocument();
     });
 
-    it("renders correct number of shimmer rows for given shimmerRowCount", () => {
+    it("renders correct number of shimmer rows for given shimmerCount", () => {
       render(
-        <Table columns={columns} data={data} loading shimmerRowCount={3} />
+        <Table columns={columns} data={data} loading shimmerCount={3} />
       );
 
-      // TableShimmer renders 1 header row + shimmerRowCount data rows
+      // TableShimmer renders 1 header row + shimmerCount data rows
       const shimmerStatus = screen.getByRole("status");
       // The shimmer status container children: 1 header + 3 data = 4 child divs
       expect(shimmerStatus.children.length).toBe(4);
@@ -432,7 +446,7 @@ describe("Table", () => {
         <Table
           columns={columns}
           data={data}
-          classes={{ container: "my-container" }}
+          classes={{ root: "my-container" }}
         />
       );
 
@@ -456,7 +470,6 @@ describe("Table", () => {
       );
 
       const rows = screen.getAllByRole("row");
-      // Click the first data row (index 1)
       await user.click(rows[1]);
 
       expect(onRowClick).toHaveBeenCalledWith(
@@ -503,26 +516,69 @@ describe("Table", () => {
       );
 
       const rows = screen.getAllByRole("row");
-      // Data rows should have data-clickable
       expect(rows[1]).toHaveAttribute("data-clickable", "true");
     });
   });
 
-  describe("Density", () => {
-    it("sets data-density attribute", () => {
+  describe("Size", () => {
+    it("sets data-size attribute", () => {
       render(
-        <Table columns={columns} data={data} density="compact" />
+        <Table columns={columns} data={data} size="sm" />
       );
 
       const region = screen.getByRole("region");
-      expect(region).toHaveAttribute("data-density", "compact");
+      expect(region).toHaveAttribute("data-size", "sm");
     });
 
-    it("defaults density to comfortable", () => {
+    it("defaults size to md", () => {
       render(<Table columns={columns} data={data} />);
 
       const region = screen.getByRole("region");
-      expect(region).toHaveAttribute("data-density", "comfortable");
+      expect(region).toHaveAttribute("data-size", "md");
+    });
+
+    // The padding each size paints is the one compact, comfortable and
+    // spacious painted before the rename, class for class.
+    it.each([
+      ["sm", "px-2 py-1 text-xs"],
+      ["md", "px-3 py-2.5 text-sm"],
+      ["lg", "px-5 py-4 text-base"],
+    ] as const)("size %s pads cells with %s", (size, classes) => {
+      render(<Table columns={columns} data={data} size={size} />);
+
+      const cell = screen.getAllByRole("gridcell")[0];
+      for (const cls of classes.split(" ")) expect(cell.className.split(/\s+/)).toContain(cls);
+    });
+
+    // Run K, item 2b: the size's classes must replace the base cell's padding
+    // and type, not sit beside them. Beside them, Tailwind's stylesheet order
+    // decided, and `px-4 py-3 text-sm` won over sm's and md's padding and lg's
+    // type: sm, md and lg painted 16 / 16 / 20 px and lg 14 px type. The class
+    // list is what decides the paint, so no conflicting base class may remain.
+    it.each([
+      ["sm", ["px-4", "py-3", "text-sm"]],
+      ["md", ["px-4", "py-3"]],
+      ["lg", ["px-4", "py-3", "text-sm"]],
+    ] as const)("size %s leaves none of the base cell's %j beside its own", (size, losers) => {
+      render(
+        <Table columns={columns} data={data} size={size} selectionMode="multiple" expandable renderExpandedRow={() => null} />,
+      );
+
+      const cells = [...screen.getAllByRole("gridcell"), ...screen.getAllByRole("columnheader")];
+      expect(cells.length).toBeGreaterThan(4);
+      for (const cell of cells) {
+        const list = cell.className.split(/\s+/);
+        for (const loser of losers) expect(list, `${cell.tagName} ${cell.className}`).not.toContain(loser);
+      }
+    });
+
+    it("a consumer's classes.cell padding still replaces the size's", () => {
+      render(<Table columns={columns} data={data} size="sm" classes={{ cell: "px-7" }} />);
+
+      const list = screen.getAllByRole("gridcell")[0].className.split(/\s+/);
+      expect(list).toContain("px-7");
+      expect(list).not.toContain("px-2");
+      expect(list).toContain("py-1");
     });
   });
 
@@ -606,7 +662,6 @@ describe("Table", () => {
       const clearButton = screen.getByRole("button", { name: "Clear search" });
       await user.click(clearButton);
 
-      // All rows should be back
       expect(screen.getByText("Alice")).toBeInTheDocument();
       expect(screen.getByText("Bob")).toBeInTheDocument();
       expect(screen.getByText("Charlie")).toBeInTheDocument();
@@ -677,8 +732,8 @@ describe("Table", () => {
         />
       );
 
-      const expandButton = screen.getAllByRole("button", { name: /expand row/i })[0];
-      await user.click(expandButton);
+      const expandTrigger = screen.getAllByRole("button", { name: /expand row/i })[0];
+      await user.click(expandTrigger);
 
       expect(screen.getByText("Details for Alice")).toBeInTheDocument();
 
@@ -688,9 +743,9 @@ describe("Table", () => {
       expect(screen.queryByText("Details for Alice")).not.toBeInTheDocument();
     });
 
-    it("calls onExpandedChange with expanded row ids", async () => {
+    it("calls onExpandedRowIdsChange with expanded row ids", async () => {
       const user = userEvent.setup();
-      const onExpandedChange = vi.fn();
+      const onExpandedRowIdsChange = vi.fn();
 
       render(
         <Table
@@ -698,7 +753,7 @@ describe("Table", () => {
           data={data}
           getRowId={getRowId}
           expandable
-          onExpandedChange={onExpandedChange}
+          onExpandedRowIdsChange={onExpandedRowIdsChange}
           renderExpandedRow={(row) => <div>Details for {row.name}</div>}
         />
       );
@@ -706,7 +761,7 @@ describe("Table", () => {
       const expandButtons = screen.getAllByRole("button", { name: /expand row/i });
       await user.click(expandButtons[0]);
 
-      expect(onExpandedChange).toHaveBeenCalledWith(["1"]);
+      expect(onExpandedRowIdsChange).toHaveBeenCalledWith(["1"]);
     });
 
     it("expands row on row click when expandOnRowClick is true", async () => {
@@ -752,32 +807,51 @@ describe("Table", () => {
           columns={columns}
           data={data}
           pinnedColumns={["name"]}
-          onPinColumn={() => {}}
+          onPinnedColumnsChange={() => {}}
         />
       );
 
-      // Should have separate grids for pinned and unpinned
       const grids = screen.getAllByRole("grid");
       expect(grids.length).toBe(2);
     });
 
-    it("calls onPinColumn when pin button is clicked", async () => {
+    it("calls onPinnedColumnsChange when pin button is clicked", async () => {
       const user = userEvent.setup();
-      const onPinColumn = vi.fn();
+      const onPinnedColumnsChange = vi.fn();
 
       render(
         <Table
           columns={columns}
           data={data}
           pinnableColumns={["name", "age", "email"]}
-          onPinColumn={onPinColumn}
+          onPinnedColumnsChange={onPinnedColumnsChange}
         />
       );
 
-      const pinButtons = screen.getAllByRole("button", { name: /pin .* column/i });
-      await user.click(pinButtons[0]);
+      await user.click(screen.getByRole("button", { name: /^pin age column/i }));
 
-      expect(onPinColumn).toHaveBeenCalled();
+      expect(onPinnedColumnsChange).toHaveBeenCalledWith(["age"]);
+    });
+
+    it("hands onPinnedColumnsChange the full new array, appending and removing", async () => {
+      const user = userEvent.setup();
+      const onPinnedColumnsChange = vi.fn();
+
+      render(
+        <Table
+          columns={columns}
+          data={data}
+          pinnedColumns={["name"]}
+          pinnableColumns={["name", "age", "email"]}
+          onPinnedColumnsChange={onPinnedColumnsChange}
+        />
+      );
+
+      await user.click(screen.getByRole("button", { name: /^pin email column/i }));
+      expect(onPinnedColumnsChange).toHaveBeenLastCalledWith(["name", "email"]);
+
+      await user.click(screen.getByRole("button", { name: /unpin name column/i }));
+      expect(onPinnedColumnsChange).toHaveBeenLastCalledWith([]);
     });
 
     it("shows unpin button for already pinned columns", () => {
@@ -787,7 +861,7 @@ describe("Table", () => {
           data={data}
           pinnedColumns={["name"]}
           pinnableColumns={["name", "age", "email"]}
-          onPinColumn={() => {}}
+          onPinnedColumnsChange={() => {}}
         />
       );
 
@@ -798,17 +872,53 @@ describe("Table", () => {
   });
 
   describe("Keyboard navigation", () => {
+    // Run K: sized to its control, an expand or drag cell that kept the tab
+    // stop was a 48 px focusable target its own control obscured to a 12 px
+    // strip (axe target-size, a11y-full). The control holds the cell's focus,
+    // and the grid's entry is the first cell that is not one of them.
+    it.each([
+      ["expandable", { expandable: true, renderExpandedRow: () => null }, "Expand row"],
+      ["reorderable", { reorderable: true, onRowReorder: () => {} }, "Reorder row 1. Use the arrow keys to move it."],
+    ] as const)("a %s table's control cell gives its tab stop to its control", (_name, props, label) => {
+      render(<Table columns={columns} data={data} {...props} />);
+      const row = screen.getAllByRole("row")[1];
+      const cells = within(row).getAllByRole("gridcell");
+      const control = within(cells[0]).getByRole("button", { name: label });
+      expect(cells[0]).toHaveAttribute("tabindex", "-1");
+      expect(control).not.toHaveAttribute("tabindex", "-1");
+      expect(cells[1]).toHaveAttribute("tabindex", "0");
+      // Arrowing onto the control cell focuses its control, not the cell.
+      act(() => cells[1].focus());
+      fireEvent.keyDown(cells[1], { key: "ArrowLeft" });
+      expect(control).toHaveFocus();
+      expect(cells[0]).toHaveAttribute("tabindex", "-1");
+    });
+
     it("moves focus right with ArrowRight key", async () => {
       render(<Table columns={columns} data={data} />);
 
       const cells = screen.getAllByRole("gridcell");
-      // Focus the first cell
       fireEvent.keyDown(cells[0], { key: "ArrowRight" });
 
       // Verify that the focus state was updated (cell gets tabIndex 0)
       // The component sets focusedCell state which controls tabIndex
       // We just verify no error is thrown and the event is handled
       expect(cells[0]).toBeInTheDocument();
+    });
+
+    it("moves to the visually adjacent cell in a right-to-left table: ArrowLeft is the next column", () => {
+      render(<div dir="rtl"><Table columns={columns} data={data} /></div>);
+
+      const row = screen.getAllByRole("row")[1];
+      const cells = within(row).getAllByRole("gridcell");
+      act(() => cells[1].focus());
+      fireEvent.keyDown(cells[1], { key: "ArrowLeft" });
+      expect(cells[2]).toHaveFocus();
+      fireEvent.keyDown(cells[2], { key: "ArrowRight" });
+      fireEvent.keyDown(cells[1], { key: "ArrowRight" });
+      expect(cells[0]).toHaveFocus();
+      fireEvent.keyDown(cells[0], { key: "ArrowRight" });
+      expect(cells[0]).toHaveFocus();
     });
 
     it("moves focus down with ArrowDown key", async () => {
@@ -828,6 +938,54 @@ describe("Table", () => {
       fireEvent.keyDown(cells[0], { key: "Escape" });
 
       expect(cells[0]).toBeInTheDocument();
+    });
+  });
+
+  /**
+   * A column's resize handle sits on its inline-end edge, and in a
+   * right-to-left table that edge is on the left: the A2 audit measured the
+   * handle on the cell's right (its start) and both the arrows and a drag
+   * moving the width the physical way, so the edge that moved went the
+   * opposite way to the pointer and the key.
+   */
+  describe("Column resize in a right-to-left table", () => {
+    const handleOf = (container: HTMLElement) => container.querySelector("[data-resize-handle]") as HTMLElement;
+
+    it("widens the column on ArrowLeft, which moves its inline-end edge left", () => {
+      const { container } = render(<div dir="rtl"><Table columns={columns} data={data} resizable /></div>);
+      const handle = handleOf(container);
+      const start = Number(handle.getAttribute("aria-valuenow"));
+      fireEvent.keyDown(handle, { key: "ArrowLeft" });
+      expect(Number(handle.getAttribute("aria-valuenow"))).toBe(start + 8);
+      fireEvent.keyDown(handle, { key: "ArrowRight" });
+      fireEvent.keyDown(handle, { key: "ArrowRight" });
+      expect(Number(handle.getAttribute("aria-valuenow"))).toBe(start - 8);
+    });
+
+    it("widens the column when its handle is dragged left", () => {
+      const { container } = render(<div dir="rtl"><Table columns={columns} data={data} resizable /></div>);
+      const handle = handleOf(container);
+      const start = Number(handle.getAttribute("aria-valuenow"));
+      fireEvent.mouseDown(handle, { clientX: 100 });
+      fireEvent.mouseMove(document, { clientX: 70 });
+      fireEvent.mouseUp(document, { clientX: 70 });
+      expect(Number(handle.getAttribute("aria-valuenow"))).toBe(start + 30);
+    });
+
+    it("draws the handle on the inline-end edge and the header's room for it on the same side", () => {
+      const { container } = render(<Table columns={columns} data={data} resizable />);
+      const handle = handleOf(container);
+      expect(handle).toHaveClass("end-0");
+      expect(handle).not.toHaveClass("right-0");
+      expect(handle.previousElementSibling).toHaveClass("pe-3");
+    });
+
+    it("mirrors the expand icon, which points along the inline axis", () => {
+      const { container } = render(
+        <Table columns={columns} data={data} expandable getRowId={(r) => r.id} renderExpandedRow={() => null} />,
+      );
+      const icon = container.querySelector("button[aria-label='Expand row'] svg");
+      expect(icon).toHaveClass("rtl:-scale-x-100");
     });
   });
 
@@ -861,6 +1019,73 @@ describe("Table", () => {
       expect(screen.getByText("Total: 3 rows")).toBeInTheDocument();
     });
 
+    /**
+     * footerContent is "rendered inside <tfoot>", so rows are what it takes.
+     * Table used to wrap every footer in a row and cell of its own, which put
+     * each of those rows inside a <td>: invalid DOM that the browser reports
+     * on load ("<tr> cannot be a child of <td>") and that the HTML parser
+     * rearranges, so server markup and the client disagree.
+     */
+    describe("footerContent", () => {
+      /** console.error during `run`, restored even when an assertion in it throws. */
+      const consoleErrorsDuring = (run: () => void) => {
+        const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+        try {
+          run();
+          return spy.mock.calls.map((c) => String(c[0]));
+        } finally {
+          spy.mockRestore();
+        }
+      };
+
+      it.each([
+        [
+          "a fragment of rows",
+          <>
+            <tr><td colSpan={3}>Total: 3 rows</td></tr>
+            <tr><td colSpan={3}>Updated today</td></tr>
+          </>,
+        ],
+        [
+          "an array of rows",
+          [
+            <tr key="a"><td colSpan={3}>Total: 3 rows</td></tr>,
+            <tr key="b"><td colSpan={3}>Updated today</td></tr>,
+          ],
+        ],
+      ])("renders %s directly in the tfoot, no row nested in a cell", (_label, footer) => {
+        let tfoot: HTMLElement | null = null;
+        const errors = consoleErrorsDuring(() => {
+          tfoot = render(<Table columns={columns} data={data} showFooter footerContent={footer} />).container.querySelector("tfoot");
+        });
+        expect(tfoot!.querySelector("td tr")).toBeNull();
+        expect([...tfoot!.children].map((r) => r.textContent)).toEqual(["Total: 3 rows", "Updated today"]);
+        expect(errors).toEqual([]);
+      });
+
+      it("keeps text in one full-width row, so no text node sits in <tfoot>", () => {
+        let container: HTMLElement | null = null;
+        const errors = consoleErrorsDuring(() => {
+          container = render(<Table columns={columns} data={data} showFooter footerContent="Total: 3 rows" />).container;
+        });
+        const rows = container!.querySelectorAll("tfoot > tr");
+        expect(rows).toHaveLength(1);
+        const cell = rows[0].querySelector("td")!;
+        expect(cell.colSpan).toBe(3);
+        expect(cell.textContent).toBe("Total: 3 rows");
+        expect(errors).toEqual([]);
+      });
+
+      it("keeps a non-row element in the full-width row too", () => {
+        const { container } = render(
+          <Table columns={columns} data={data} showFooter footerContent={<span>Summary</span>} />,
+        );
+        const rows = container.querySelectorAll("tfoot > tr");
+        expect(rows).toHaveLength(1);
+        expect(rows[0].querySelector("td > span")?.textContent).toBe("Summary");
+      });
+    });
+
     it("does not render footer by default", () => {
       const { container } = render(
         <Table columns={columns} data={data} />
@@ -883,7 +1108,6 @@ describe("Table", () => {
       );
 
       const rows = screen.getAllByRole("row");
-      // Bob's row (index 2) should be selected
       expect(rows[2]).toHaveAttribute("data-selected", "true");
     });
   });
@@ -974,9 +1198,7 @@ describe("Table", () => {
       await user.keyboard("{Escape}");
 
       expect(onCellEdit).not.toHaveBeenCalled();
-      // Input should be gone
       expect(screen.queryByDisplayValue("Alice")).not.toBeInTheDocument();
-      // Original cell text should be back
       expect(screen.getByText("Alice")).toBeInTheDocument();
     });
   });
@@ -1010,7 +1232,7 @@ describe("Table", () => {
         <Table
           columns={columns}
           data={data}
-          enableInfiniteScroll
+          infiniteScroll
           hasMore
           loadingMore
           onLoadMore={() => {}}
@@ -1025,7 +1247,7 @@ describe("Table", () => {
         <Table
           columns={columns}
           data={data}
-          enableInfiniteScroll
+          infiniteScroll
           hasMore
           loadingMore
           onLoadMore={() => {}}
@@ -1041,7 +1263,7 @@ describe("Table", () => {
         <Table
           columns={columns}
           data={data}
-          enableInfiniteScroll
+          infiniteScroll
           hasMore={false}
           onLoadMore={() => {}}
           infiniteEndContent="No more data"
@@ -1053,7 +1275,7 @@ describe("Table", () => {
   });
 
   describe("Copy on click", () => {
-    it("calls onCellCopy when a cell is clicked with enableCopyOnClick", async () => {
+    it("calls onCellCopy when a cell is clicked with copyOnClick", async () => {
       const user = userEvent.setup();
       const onCellCopy = vi.fn();
 
@@ -1068,7 +1290,7 @@ describe("Table", () => {
           columns={columns}
           data={data}
           getRowId={getRowId}
-          enableCopyOnClick
+          copyOnClick
           onCellCopy={onCellCopy}
         />
       );
@@ -1154,10 +1376,11 @@ describe("Table", () => {
       });
       await user.click(filterButtons[0]);
 
-      // Filter dropdown should appear (portal renders filter content)
-      const filterContent = document.querySelector("[data-table-filter-content]");
-      expect(filterContent).toBeInTheDocument();
-      // The dropdown should contain Filter text
+      // The panel is a lazy half (see FilterPanel) that lands on the render
+      // after its chunk, so the wait is on that load rather than on a clock.
+      await lazyLoaded();
+      const filterContent = screen.getByRole("dialog");
+      expect(filterContent).toHaveAttribute("data-table-filter-content");
       expect(filterContent?.textContent).toContain("Filter");
     });
 
@@ -1182,15 +1405,21 @@ describe("Table", () => {
         name: /filter/i,
       });
       await user.click(filterButtons[0]);
+      await lazyLoaded();
 
-      // Click on a filter option inside the filter dropdown
       const filterContent = document.querySelector("[data-table-filter-content]");
-      const optionButtons = filterContent?.querySelectorAll("button");
-      // The first button might be "Clear", the subsequent ones are options
-      if (optionButtons && optionButtons.length > 0) {
-        const lastOption = optionButtons[optionButtons.length - 1];
-        await user.click(lastOption);
-      }
+      expect(filterContent, "the filter dropdown did not open").not.toBeNull();
+
+      const option = within(filterContent as HTMLElement).getByRole("button", {
+        name: "Bob",
+      });
+      await user.click(option);
+
+      // The test is named for filtering; asserting it is the point. Scoped to
+      // the grid because the option button also reads "Bob".
+      const grid = screen.getByRole("grid");
+      expect(within(grid).getByText("Bob")).toBeInTheDocument();
+      expect(within(grid).queryByText("Alice")).not.toBeInTheDocument();
     });
   });
 
@@ -1201,7 +1430,7 @@ describe("Table", () => {
           columns={columns}
           data={data}
           showSearch
-          searchIconPosition="right"
+          searchIconPosition="end"
         />
       );
 
@@ -1218,7 +1447,6 @@ describe("Table", () => {
         />
       );
 
-      // The search input should still exist but no SVG icon sibling
       expect(screen.getByLabelText("Search table")).toBeInTheDocument();
       const searchWrapper = container.querySelector("[data-table-search]");
       const icons = searchWrapper?.querySelectorAll("svg");
@@ -1232,12 +1460,11 @@ describe("Table", () => {
         <Table
           columns={columns}
           data={data}
-          pinnedRightColumns={["email"]}
-          onPinColumn={() => {}}
+          pinnedEndColumns={["email"]}
+          onPinnedColumnsChange={() => {}}
         />
       );
 
-      // Should have separate grids for pinned sections
       const grids = screen.getAllByRole("grid");
       expect(grids.length).toBeGreaterThanOrEqual(2);
     });
@@ -1245,35 +1472,25 @@ describe("Table", () => {
 
   describe("Mobile card rendering", () => {
     it("renders mobile cards when renderMobileCard is provided and mobileBreakpoint met", () => {
-      // Mock matchMedia to simulate mobile viewport
-      const originalMatchMedia = window.matchMedia;
-      window.matchMedia = vi.fn().mockImplementation((query: string) => ({
-        matches: true,
-        media: query,
-        onchange: null,
-        addListener: vi.fn(),
-        removeListener: vi.fn(),
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-        dispatchEvent: vi.fn(),
-      }));
-
+      // This used to stub matchMedia to `matches: true` and assert nothing.
+      // The stub was inert: Table switches on window.innerWidth against
+      // responsiveBreakpoint, never on a media query, so the mobile branch was
+      // not reached and there was nothing to assert. jsdom reports 1024, so a
+      // breakpoint above it is what puts the table in card mode.
       render(
         <Table
           columns={columns}
           data={data}
-          responsiveBreakpoint={1024}
+          responsiveBreakpoint={9999}
           renderMobileCard={(row) => <div data-testid="mobile-card">{row.name}</div>}
         />
       );
 
-      // Restore
-      window.matchMedia = originalMatchMedia;
+      expect(screen.getAllByTestId("mobile-card")).toHaveLength(data.length);
+      expect(screen.queryByRole("grid")).not.toBeInTheDocument();
     });
   });
 });
-
-// ── Utility function tests ──────────────────────────────────────────────────
 
 describe("getColumnId", () => {
   it("returns accessorKey when available", () => {
@@ -1445,7 +1662,6 @@ describe("exportTableToCSV", () => {
 
     exportTableToCSV(testData, testColumns);
 
-    // The link.download should be set to "table-export.csv"
     expect(clickSpy).toHaveBeenCalled();
   });
 
@@ -1459,7 +1675,6 @@ describe("exportTableToCSV", () => {
     exportTableToCSV(testData, testColumns);
 
     const blob = createObjectURLSpy.mock.calls[0][0] as Blob;
-    // Read blob content
     expect(blob).toBeDefined();
     expect(clickSpy).toHaveBeenCalled();
   });
@@ -1486,7 +1701,6 @@ describe("exportTableToCSV", () => {
       { accessorKey: "name", header: "Name" },
     ];
 
-    // Should not throw
     exportTableToCSV(testData, testColumns);
     expect(clickSpy).toHaveBeenCalled();
   });
@@ -1620,9 +1834,35 @@ describe("copyToClipboard", () => {
     expect(result).toBe(true);
     expect(execCommandSpy).toHaveBeenCalledWith("copy");
   });
-});
 
-// ─── Table Icons ──────────────────────────────────────────────────────────────
+  // Run I: a throwing execCommand left the fallback's textarea in the page,
+  // and a refused copy still reported success.
+  it("removes its textarea when execCommand throws, and reports the failure", async () => {
+    Object.defineProperty(navigator, "clipboard", { value: undefined, writable: true, configurable: true });
+    if (!document.execCommand) {
+      (document as unknown as Record<string, unknown>).execCommand = vi.fn();
+    }
+    vi.spyOn(document, "execCommand").mockImplementation(() => {
+      throw new Error("not supported");
+    });
+
+    const result = await copyToClipboard("leak check");
+
+    expect(result).toBe(false);
+    expect(document.querySelectorAll("textarea")).toHaveLength(0);
+  });
+
+  it("reports a copy execCommand refuses", async () => {
+    Object.defineProperty(navigator, "clipboard", { value: undefined, writable: true, configurable: true });
+    if (!document.execCommand) {
+      (document as unknown as Record<string, unknown>).execCommand = vi.fn();
+    }
+    vi.spyOn(document, "execCommand").mockReturnValue(false);
+
+    expect(await copyToClipboard("refused")).toBe(false);
+    expect(document.querySelectorAll("textarea")).toHaveLength(0);
+  });
+});
 
 import {
   ChevronDownIcon,
@@ -1637,7 +1877,7 @@ import {
   SearchIcon,
   PinIcon,
   FilterIcon,
-} from "../icons";
+} from "../icons.js";
 
 describe("Table Icons", () => {
   const icons = [
@@ -1668,16 +1908,22 @@ describe("Table Icons", () => {
   });
 
   describe("FilterIcon", () => {
-    it("renders with active=true", () => {
+    // ADR 002 R4: `active` is a state the icon reports, not a class it picks.
+    // The opacity now lives in `filterTrigger`'s default as a data-variant, so
+    // a consumer overriding that key keeps control of both states.
+    it("marks itself active", () => {
       const { container } = render(<FilterIcon className="test" active={true} />);
-      const svg = container.querySelector("svg");
-      expect(svg).toHaveClass("opacity-100");
+      expect(container.querySelector("svg")).toHaveAttribute("data-active", "true");
     });
 
-    it("renders with active=false (default)", () => {
+    it("carries no active marker by default", () => {
       const { container } = render(<FilterIcon className="test" />);
-      const svg = container.querySelector("svg");
-      expect(svg).toHaveClass("opacity-60");
+      expect(container.querySelector("svg")).not.toHaveAttribute("data-active");
+    });
+
+    it("still passes the caller's className through", () => {
+      const { container } = render(<FilterIcon className="test" />);
+      expect(container.querySelector("svg")).toHaveClass("test");
     });
   });
 });
@@ -1686,7 +1932,7 @@ describe("Table – additional coverage", () => {
   describe("maxWidth / maxHeight / minHeight styles", () => {
     it("applies maxWidth as number to container style", () => {
       const { container } = render(
-        <Table columns={columns} data={data} maxWidth={800} ariaLabel="t" />,
+        <Table columns={columns} data={data} maxWidth={800} aria-label="t" />,
       );
       const region = container.querySelector("[data-table-container]");
       expect((region as HTMLElement).style.maxWidth).toBe("800px");
@@ -1694,7 +1940,7 @@ describe("Table – additional coverage", () => {
 
     it("applies maxWidth as string to container style", () => {
       const { container } = render(
-        <Table columns={columns} data={data} maxWidth="50vw" ariaLabel="t" />,
+        <Table columns={columns} data={data} maxWidth="50vw" aria-label="t" />,
       );
       const region = container.querySelector("[data-table-container]");
       expect((region as HTMLElement).style.maxWidth).toBe("50vw");
@@ -1702,7 +1948,7 @@ describe("Table – additional coverage", () => {
 
     it("applies maxHeight as number", () => {
       const { container } = render(
-        <Table columns={columns} data={data} maxHeight={400} ariaLabel="t" />,
+        <Table columns={columns} data={data} maxHeight={400} aria-label="t" />,
       );
       const region = container.querySelector("[data-table-container]");
       expect((region as HTMLElement).style.maxHeight).toBe("400px");
@@ -1710,7 +1956,7 @@ describe("Table – additional coverage", () => {
 
     it("applies maxHeight as string", () => {
       const { container } = render(
-        <Table columns={columns} data={data} maxHeight="60vh" ariaLabel="t" />,
+        <Table columns={columns} data={data} maxHeight="60vh" aria-label="t" />,
       );
       const region = container.querySelector("[data-table-container]");
       expect((region as HTMLElement).style.maxHeight).toBe("60vh");
@@ -1718,7 +1964,7 @@ describe("Table – additional coverage", () => {
 
     it("applies minHeight as number", () => {
       const { container } = render(
-        <Table columns={columns} data={data} minHeight={200} ariaLabel="t" />,
+        <Table columns={columns} data={data} minHeight={200} aria-label="t" />,
       );
       const region = container.querySelector("[data-table-container]");
       expect((region as HTMLElement).style.minHeight).toBe("200px");
@@ -1726,7 +1972,7 @@ describe("Table – additional coverage", () => {
 
     it("applies minHeight as string", () => {
       const { container } = render(
-        <Table columns={columns} data={data} minHeight="20rem" ariaLabel="t" />,
+        <Table columns={columns} data={data} minHeight="20rem" aria-label="t" />,
       );
       const region = container.querySelector("[data-table-container]");
       expect((region as HTMLElement).style.minHeight).toBe("20rem");
@@ -1736,16 +1982,15 @@ describe("Table – additional coverage", () => {
   describe("hideVerticalScrollbar / hideHorizontalScrollbar", () => {
     it("applies hideVerticalScrollbar class", () => {
       const { container } = render(
-        <Table columns={columns} data={data} hideVerticalScrollbar ariaLabel="t" />,
+        <Table columns={columns} data={data} hideVerticalScrollbar aria-label="t" />,
       );
       const region = container.querySelector("[data-table-container]");
-      // should get scrollbar hide class applied
       expect(region).toBeInTheDocument();
     });
 
     it("applies hideHorizontalScrollbar class", () => {
       const { container } = render(
-        <Table columns={columns} data={data} hideHorizontalScrollbar ariaLabel="t" />,
+        <Table columns={columns} data={data} hideHorizontalScrollbar aria-label="t" />,
       );
       const region = container.querySelector("[data-table-container]");
       expect(region).toBeInTheDocument();
@@ -1753,7 +1998,7 @@ describe("Table – additional coverage", () => {
 
     it("applies both scrollbar classes", () => {
       const { container } = render(
-        <Table columns={columns} data={data} hideVerticalScrollbar hideHorizontalScrollbar ariaLabel="t" />,
+        <Table columns={columns} data={data} hideVerticalScrollbar hideHorizontalScrollbar aria-label="t" />,
       );
       expect(container.querySelector("[data-table-container]")).toBeInTheDocument();
     });
@@ -1761,29 +2006,29 @@ describe("Table – additional coverage", () => {
 
   describe("getRowId prop", () => {
     it("uses custom getRowId for row identification", () => {
-      const onSelectionChange = vi.fn();
+      const onSelectedRowIdsChange = vi.fn();
       render(
         <Table
           columns={columns}
           data={data}
           getRowId={(row) => (row as Person).id}
           selectionMode="multiple"
-          onSelectionChange={onSelectionChange}
-          ariaLabel="t"
+          onSelectedRowIdsChange={onSelectedRowIdsChange}
+          aria-label="t"
         />,
       );
       expect(screen.getAllByRole("checkbox").length).toBeGreaterThan(0);
     });
   });
 
-  describe("enableColumnResizing", () => {
-    it("renders with enableColumnResizing without error", () => {
+  describe("resizable", () => {
+    it("renders with resizable without error", () => {
       render(
         <Table
           columns={columns}
           data={data}
-          enableColumnResizing
-          ariaLabel="t"
+          resizable
+          aria-label="t"
         />,
       );
       expect(screen.getByRole("region")).toBeInTheDocument();
@@ -1795,26 +2040,26 @@ describe("Table – additional coverage", () => {
         <Table
           columns={columns}
           data={data}
-          enableColumnResizing
+          resizable
           onColumnSizingChange={onColumnSizingChange}
-          ariaLabel="t"
+          aria-label="t"
         />,
       );
       expect(screen.getByRole("region")).toBeInTheDocument();
     });
   });
 
-  describe("enableRowDragDrop", () => {
-    it("renders drag handles when enableRowDragDrop is true", () => {
+  describe("reorderable", () => {
+    it("renders drag handles when reorderable is true", () => {
       render(
         <Table
           columns={columns}
           data={data}
-          enableRowDragDrop
-          ariaLabel="t"
+          reorderable
+          aria-label="t"
         />,
       );
-      const handles = screen.getAllByLabelText("Drag to reorder");
+      const handles = screen.getAllByRole("button", { name: /Reorder row/ });
       expect(handles.length).toBe(data.length);
     });
 
@@ -1823,12 +2068,12 @@ describe("Table – additional coverage", () => {
         <Table
           columns={columns}
           data={data}
-          enableRowDragDrop
-          dragColumnPosition="right"
-          ariaLabel="t"
+          reorderable
+          dragColumnPosition="end"
+          aria-label="t"
         />,
       );
-      expect(screen.getAllByLabelText("Drag to reorder").length).toBe(data.length);
+      expect(screen.getAllByRole("button", { name: /Reorder row/ }).length).toBe(data.length);
     });
   });
 
@@ -1843,15 +2088,17 @@ describe("Table – additional coverage", () => {
             name: { options: [{ value: "Alice", label: "Alice" }] },
           }}
           onColumnFiltersChange={onColumnFiltersChange}
-          ariaLabel="t"
+          aria-label="t"
         />,
       );
       const filterBtn = screen.getByLabelText("Filter name");
       await userEvent.click(filterBtn);
+      await lazyLoaded();
       // Use getAllByText and pick the one inside the filter dropdown (button element)
       const options = screen.getAllByText("Alice");
       const filterOption = options.find((el) => el.closest("button") && el.closest("[data-table-filter-content]"));
-      if (filterOption) await userEvent.click(filterOption);
+      expect(filterOption, "the filter dropdown did not open").toBeDefined();
+      await userEvent.click(filterOption!);
       expect(onColumnFiltersChange).toHaveBeenCalled();
     });
   });
@@ -1864,7 +2111,7 @@ describe("Table – additional coverage", () => {
           data={data}
           selectionMode="multiple"
           selectAllMode="page"
-          ariaLabel="t"
+          aria-label="t"
         />,
       );
       expect(screen.getAllByRole("checkbox").length).toBeGreaterThan(0);
@@ -1873,6 +2120,7 @@ describe("Table – additional coverage", () => {
 
   describe("mobile card onContextMenu", () => {
     it("renders mobile cards with onContextMenu when mobileBreakpoint is exceeded", () => {
+      const onContextMenu = vi.fn();
       // jsdom innerWidth is 0, so mobileBreakpoint of 9999 ensures mobile view
       render(
         <Table
@@ -1880,15 +2128,14 @@ describe("Table – additional coverage", () => {
           data={data}
           responsiveBreakpoint={9999}
           renderMobileCard={(row) => <div data-testid="mobile-card">{(row as Person).name}</div>}
-          onContextMenu={vi.fn()}
-          ariaLabel="t"
+          onContextMenu={onContextMenu}
+          aria-label="t"
         />,
       );
-      const cards = screen.queryAllByTestId("mobile-card");
-      if (cards.length > 0) {
-        fireEvent.contextMenu(cards[0].parentElement!);
-      }
-      // Test passes if no error thrown
+      const cards = screen.getAllByTestId("mobile-card");
+      expect(cards.length).toBeGreaterThan(0);
+      fireEvent.contextMenu(cards[0].parentElement!);
+      expect(onContextMenu).toHaveBeenCalled();
     });
   });
 
@@ -1901,10 +2148,9 @@ describe("Table – additional coverage", () => {
           data={data}
           columnVisibility={{ age: false }}
           onColumnVisibilityChange={onColumnVisibilityChange}
-          ariaLabel="t"
+          aria-label="t"
         />,
       );
-      // age column should be hidden
       expect(screen.queryByText("Age")).not.toBeInTheDocument();
     });
   });
@@ -1922,11 +2168,12 @@ describe("Table – additional coverage", () => {
             name: { options: [{ value: "a", label: "A" }] },
           }}
           renderColumnFilter={renderColumnFilter}
-          ariaLabel="t"
+          aria-label="t"
         />,
       );
       const filterBtn = screen.getByLabelText("Filter name");
       await userEvent.click(filterBtn);
+      await lazyLoaded();
       expect(renderColumnFilter).toHaveBeenCalled();
     });
   });
@@ -1940,7 +2187,7 @@ describe("Table – additional coverage", () => {
           data={data}
           showSearch
           onSearchClear={onSearchClear}
-          ariaLabel="t"
+          aria-label="t"
         />,
       );
       const searchInput = screen.getByLabelText("Search table");
@@ -1966,17 +2213,17 @@ describe("Table – additional coverage", () => {
               multi: false,
             },
           }}
-          ariaLabel="t"
+          aria-label="t"
         />,
       );
       const filterBtn = screen.getByLabelText("Filter name");
       await userEvent.click(filterBtn);
-      // The filter dropdown content should be in DOM
+      await lazyLoaded();
       expect(document.querySelector("[data-table-filter-content]")).toBeInTheDocument();
-      // Click Alice option (inside the filter dropdown button)
       const aliceOptions = screen.getAllByText("Alice");
       const aliceBtn = aliceOptions.find((el) => el.closest("[data-table-filter-content]"));
-      if (aliceBtn) await userEvent.click(aliceBtn);
+      expect(aliceBtn, "no Alice option in the filter dropdown").toBeDefined();
+      await userEvent.click(aliceBtn!);
       // dropdown should close after single select
       expect(document.querySelector("[data-table-filter-content]")).not.toBeInTheDocument();
     });
@@ -1993,10 +2240,149 @@ describe("Table – additional coverage", () => {
           columns={groupedColumns}
           data={data}
           groupBy={["name"]}
-          ariaLabel="t"
+          aria-label="t"
         />,
       );
       expect(screen.getByRole("region")).toBeInTheDocument();
     });
+  });
+});
+
+describe("filter panel placement and direction", () => {
+  const PANEL_WIDTH = 180;
+  let trigger: { left: number; right: number };
+
+  const box = (left: number, top: number, width: number, height: number) =>
+    ({ left, right: left + width, top, bottom: top + height, width, height, x: left, y: top, toJSON() {} }) as DOMRect;
+
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      if (this.tagName === "BUTTON" && this.getAttribute("aria-label") === "Filter name") return box(trigger.left, 40, trigger.right - trigger.left, 14);
+      if (this.hasAttribute("data-table-filter-content")) {
+        const own = this.closest("[dir]")?.getAttribute("dir") === "rtl";
+        const offset = parseFloat(this.style.left || this.style.insetInlineStart);
+        const left = this.style.left || !own ? offset : window.innerWidth - offset - PANEL_WIDTH;
+        return box(left, 58, PANEL_WIDTH, 71);
+      }
+      return box(0, 0, 0, 0);
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    document.documentElement.removeAttribute("dir");
+  });
+
+  const open = async (ui: Parameters<typeof render>[0]) => {
+    render(ui);
+    await userEvent.click(screen.getByLabelText("Filter name"));
+    await lazyLoaded();
+    const panel = document.querySelector("[data-table-filter-content]") as HTMLElement;
+    expect(panel, "the filter panel did not open").not.toBeNull();
+    return panel.getBoundingClientRect();
+  };
+
+  const table = (
+    <Table
+      columns={columns}
+      data={data}
+      aria-label="t"
+      filterableColumns={{ name: { options: [{ label: "Alice", value: "Alice" }] } }}
+    />
+  );
+
+  it("aligns the panel's right edge to the trigger's in a right-to-left page", async () => {
+    document.documentElement.setAttribute("dir", "rtl");
+    trigger = { left: 600, right: 614 };
+    const panel = await open(table);
+    expect([panel.left, panel.right]).toEqual([614 - PANEL_WIDTH, 614]);
+  });
+
+  it("mirrors the short-of-room branch: the panel ends where a 220 px estimate would", async () => {
+    document.documentElement.setAttribute("dir", "rtl");
+    trigger = { left: 41, right: 55 };
+    const panel = await open(table);
+    expect([panel.left, panel.right]).toEqual([41 + 220 - PANEL_WIDTH, 41 + 220]);
+  });
+
+  it("leaves a left-to-right panel at its trigger's left edge", async () => {
+    trigger = { left: 400, right: 414 };
+    expect((await open(table)).left).toBe(400);
+  });
+
+  it("leaves the left-to-right short-of-room branch where it was", async () => {
+    trigger = { left: window.innerWidth - 55, right: window.innerWidth - 41 };
+    const panel = await open(table);
+    expect([panel.left, panel.right]).toEqual([window.innerWidth - 41 - 220, window.innerWidth - 41 - 220 + PANEL_WIDTH]);
+  });
+
+  it("places a right-to-left table's panel by the table's direction when the page is left-to-right", async () => {
+    trigger = { left: 600, right: 614 };
+    const panel = await open(<div dir="rtl">{table}</div>);
+    expect([panel.left, panel.right]).toEqual([614 - PANEL_WIDTH, 614]);
+  });
+
+  describe("after the viewport resizes", () => {
+    const resize = (width: number, to: { left: number; right: number }) => {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
+      trigger = to;
+      fireEvent(window, new Event("resize"));
+    };
+    afterEach(() => {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: 1024 });
+    });
+
+    it("keeps a right-to-left panel beside its trigger", async () => {
+      document.documentElement.setAttribute("dir", "rtl");
+      trigger = { left: 41, right: 55 };
+      await open(table);
+      resize(360, { left: 41, right: 55 });
+      const panel = document.querySelector("[data-table-filter-content]")!.getBoundingClientRect();
+      expect([panel.left, panel.right]).toEqual([41 + 220 - PANEL_WIDTH, 41 + 220]);
+    });
+
+    it("moves a left-to-right panel with its trigger", async () => {
+      trigger = { left: 969, right: 983 };
+      await open(table);
+      resize(360, { left: 305, right: 319 });
+      const panel = document.querySelector("[data-table-filter-content]")!.getBoundingClientRect();
+      expect([panel.left, panel.right]).toEqual([319 - 220, 319 - 220 + PANEL_WIDTH]);
+    });
+  });
+});
+
+describe("Table search field takes its text direction from its text", () => {
+  it("lays out the placeholder and typed text by their first strong character", () => {
+    render(<Table columns={columns} data={data} showSearch />);
+    expect(screen.getByPlaceholderText("Search...").className.split(" ")).toEqual(
+      expect.arrayContaining(["[unicode-bidi:plaintext]", "placeholder:[unicode-bidi:plaintext]"]),
+    );
+  });
+});
+
+describe("Table selection ids under grouping", () => {
+  // Run I: select-all over grouped rows put the synthetic group ids
+  // ("role:Engineer") in onSelectedRowIdsChange beside the data rows.
+  it("reports data row ids only", () => {
+    const onSelectedRowIdsChange = vi.fn();
+    render(
+      <Table
+        data={[
+          { id: "1", name: "Grace", role: "Admiral" },
+          { id: "2", name: "Ada", role: "Engineer" },
+          { id: "3", name: "Alan", role: "Engineer" },
+        ]}
+        columns={[
+          { id: "name", accessorKey: "name", header: "Name" },
+          { id: "role", accessorKey: "role", header: "Role" },
+        ]}
+        getRowId={(r) => r.id}
+        selectionMode="multiple"
+        groupBy={["role"]}
+        onSelectedRowIdsChange={onSelectedRowIdsChange}
+      />,
+    );
+    fireEvent.click(document.querySelector('thead input[type="checkbox"]')!);
+    expect(onSelectedRowIdsChange).toHaveBeenLastCalledWith(["1", "2", "3"]);
   });
 });

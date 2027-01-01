@@ -1,7 +1,8 @@
 import { memo } from "react";
-import type { SearchableDropdownOption as OptionType, SearchableDropdownClasses } from "../utils/types";
-import { cn } from "../../../utils/cn";
-import { CheckIcon } from "../utils/icons";
+import type { SearchableDropdownOption as OptionType, SearchableDropdownClasses } from "../utils/types.js";
+import { cn } from "../../../utils/scopedCn.js";
+import { CheckIcon } from "../utils/icons.js";
+import { pointerMoved } from "../../../utils/isBrowser.js";
 
 export const SearchableDropdownOption = memo(function SearchableDropdownOption({
   option,
@@ -12,7 +13,6 @@ export const SearchableDropdownOption = memo(function SearchableDropdownOption({
   classes,
   showSelectedIcon,
   selectedIcon,
-  CheckIconComponent,
   onSelect,
   onHover,
 }: {
@@ -24,19 +24,13 @@ export const SearchableDropdownOption = memo(function SearchableDropdownOption({
   classes: Required<SearchableDropdownClasses>;
   showSelectedIcon: boolean;
   selectedIcon?: React.ReactNode;
-  CheckIconComponent?: React.ComponentType<{ className?: string }>;
   onSelect: (option: OptionType) => void;
   onHover: (index: number) => void;
 }) {
   const combinedClassName =
     cn(
-      classes.option,
-      isSelected && classes.optionSelected,
-      isFocused && classes.optionFocused,
-      option.disabled && classes.optionDisabled,
+      classes.item,
     ) || undefined;
-
-  const IconComponent = CheckIconComponent || CheckIcon;
 
   return (
     <div
@@ -46,13 +40,13 @@ export const SearchableDropdownOption = memo(function SearchableDropdownOption({
       aria-disabled={option.disabled || undefined}
       className={combinedClassName}
       data-selected={isSelected || undefined}
-      data-focused={isFocused || undefined}
+      data-highlighted={isFocused || undefined}
       data-disabled={option.disabled || undefined}
       data-value={option.value}
       onClick={() => {
         if (!option.disabled) onSelect(option);
       }}
-      onMouseEnter={() => onHover(index)}
+      onMouseMove={option.disabled ? undefined : () => { if (pointerMoved()) onHover(index); }}
     >
       <span className="flex-1 truncate">
         {option.content || option.label}
@@ -60,7 +54,7 @@ export const SearchableDropdownOption = memo(function SearchableDropdownOption({
       {isSelected &&
         showSelectedIcon &&
         (selectedIcon || (
-          <IconComponent className={classes.checkIcon} />
+          <CheckIcon className={classes.itemIndicator} />
         ))}
     </div>
   );

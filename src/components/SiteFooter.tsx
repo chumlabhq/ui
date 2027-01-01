@@ -1,7 +1,6 @@
-import { Link, useLocation, useNavigate } from "react-router-dom";
-import { useBuyMeCoffee } from "./useBuyMeCoffee";
-import { useTheme } from "../contexts/ThemeContext";
-import Reveal from "./Reveal/Reveal";
+import { Link } from "react-router-dom";
+import { useBuyMeCoffee } from "./useBuyMeCoffee.js";
+import { useTheme } from "../contexts/ThemeContext.js";
 import logoLight from "../assets/images/logo-light.png";
 import logoDark from "../assets/images/logo-dark.png";
 
@@ -17,8 +16,8 @@ import logoDark from "../assets/images/logo-dark.png";
  * `is-visible` on each row; `prefers-reduced-motion: reduce` short-circuits).
  *
  * Spec hrefs that have no matching `App.tsx` route map to existing
- * conventions: `/components → /accordion`, `/playground → /#ai-playground`,
- * `/docs → /getting-started`, `/changelog → GitHub releases`,
+ * conventions: `/components → /accordion`, `/docs → /getting-started`,
+ * `/changelog → GitHub releases`,
  * `/license → GitHub LICENSE`. The Support button still triggers the
  * existing BuyMeCoffee modal (no `/support` route exists).
  */
@@ -35,31 +34,28 @@ const STARS: Array<{ x: string; y: string; size: string; opacity: number }> = [
 ];
 
 export function SiteFooter() {
-  const navigate = useNavigate();
-  const location = useLocation();
   const { open: openBuyCoffee } = useBuyMeCoffee();
   const { theme } = useTheme();
 
-  const goToAIPlayground = (e: React.MouseEvent<HTMLAnchorElement>) => {
-    e.preventDefault();
-    if (location.pathname === "/") {
-      document
-        .getElementById("ai-playground")
-        ?.scrollIntoView({ behavior: "smooth", block: "start" });
-    } else {
-      navigate("/#ai-playground");
-    }
-  };
-
   return (
-    <Reveal
-      as="footer"
-      delay={0}
-      translateY={0}
-      duration={200}
-      className="relative bg-bg-base border-t border-cl-border mt-12 sm:mt-16 overflow-hidden"
-    >
-      {/* Decorative starfield (top half only). */}
+    // A full-width rule, and no background of its own.
+    //
+    // The background is the load-bearing part. Every section used to re-declare
+    // `bg-bg-base` on top of a root that already had it — identical colour, but
+    // a separate paint each time, and adjacent paints of `rgb(5, 6, 8)` do not
+    // come out identical on a P3 / high-dynamic-range display. The 64px margin
+    // gap between the last section and this element rendered as a visibly
+    // darker band. Proved by stripping the section backgrounds in the live page
+    // and watching it go. One element paints the page now; nothing beneath it
+    // repaints the same colour, and the rule sits on an unbroken surface.
+    //
+    // Deliberately NOT wrapped in `Reveal`. The footer is the largest flat
+    // surface on the site, and Reveal gives whatever it wraps `will-change:
+    // opacity` — which promotes it to its own compositing layer, painting the
+    // same token a shade off the section above it. It also meant the footer
+    // could sit at `opacity: 0` indefinitely when its observer never reported
+    // an intersection.
+    <footer className="relative border-t border-cl-border mt-12 sm:mt-16 overflow-hidden">
       <div
         aria-hidden
         className="absolute inset-x-0 top-0 h-[55%] pointer-events-none"
@@ -80,14 +76,11 @@ export function SiteFooter() {
       </div>
 
       <div className="relative mx-auto max-w-[1200px] px-4 sm:px-5 md:px-6 lg:px-8 py-6 sm:py-8">
-        {/* ROW 1 — Brand block. Logo flips with theme: the light-variant
-            PNG (white wordmark) on dark surfaces, the dark-variant PNG
-            (black wordmark) on cream paper. */}
         <div className="mb-6">
           <Link
             to="/"
             aria-label="Chumlab home"
-            className="inline-flex items-center group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent/40 focus-visible:ring-offset-4 focus-visible:ring-offset-cl-bg rounded-md"
+            className="inline-flex items-center group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:ring-offset-4 focus-visible:ring-offset-cl-bg rounded-md"
             data-track-event="nav_click"
             data-track-location="footer"
             data-track-target="logo"
@@ -100,9 +93,7 @@ export function SiteFooter() {
           </Link>
         </div>
 
-        {/* ROW 2 — Link columns */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 sm:gap-8 mb-6">
-          {/* Product */}
           <FooterColumn title="Product">
             <FooterLink>
               <Link
@@ -114,18 +105,6 @@ export function SiteFooter() {
               >
                 Components
               </Link>
-            </FooterLink>
-            <FooterLink>
-              <a
-                href="/#ai-playground"
-                onClick={goToAIPlayground}
-                className={`${LINK_CLASS} inline-flex items-center gap-2`}
-                data-track-event="nav_click"
-                data-track-location="footer"
-                data-track-target="playground"
-              >
-                AI Playground
-              </a>
             </FooterLink>
             <FooterLink>
               <Link
@@ -140,7 +119,6 @@ export function SiteFooter() {
             </FooterLink>
           </FooterColumn>
 
-          {/* Resources */}
           <FooterColumn title="Resources">
             <FooterLink>
               <Link
@@ -166,7 +144,6 @@ export function SiteFooter() {
             </FooterLink>
           </FooterColumn>
 
-          {/* Company */}
           <FooterColumn title="Company">
             <FooterLink>
               <button
@@ -262,7 +239,7 @@ export function SiteFooter() {
               <span>Got feedback? Ping us at</span>
               <a
                 href="mailto:hello@chumlab.com?subject=Feedback%20on%20Chumlab&body=Hi%20Chumlab%20team%2C%0A%0A"
-                className="text-cl-text hover:text-cl-accent transition-colors underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent/40 focus-visible:ring-offset-2 focus-visible:ring-offset-cl-bg rounded"
+                className="text-cl-text hover:text-cl-accent transition-colors underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cl-bg rounded"
                 data-track-event="email_click"
                 data-track-location="footer"
                 data-track-target="feedback"
@@ -273,12 +250,12 @@ export function SiteFooter() {
           </div>
         </div>
       </div>
-    </Reveal>
+    </footer>
   );
 }
 
 const LINK_CLASS =
-  "font-sans text-[14px] text-cl-text hover:text-cl-text transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent/40 focus-visible:ring-offset-2 focus-visible:ring-offset-cl-bg rounded";
+  "font-sans text-[14px] text-cl-text hover:text-cl-text transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cl-bg rounded";
 
 function FooterColumn({
   title,

@@ -1,14 +1,12 @@
 import { useState, useCallback, useMemo, useRef, useEffect } from "react";
+import { useMenuNavigation } from "../../../utils/menu/useMenuNavigation.js";
 import type {
   MultiSelectOption,
   UseMultiSelectDropdownProps,
   UseMultiSelectDropdownReturn,
-} from "./types";
-import { useControllableState } from "../../../utils/useControllableState";
+} from "./types.js";
+import { useControllableState } from "../../../utils/useControllableState.js";
 
-function getFirstEnabledIndex(opts: MultiSelectOption[]): number {
-  return opts.findIndex((o) => !o.disabled);
-}
 
 export function useMultiSelectDropdown({
   options = [],
@@ -16,13 +14,14 @@ export function useMultiSelectDropdown({
   defaultValue,
   disabled = false,
   showSearch = true,
-  onSearch,
-  searchDebounceMs = 300,
+  searchOptions,
+  searchDebounce = 300,
   onValueChange,
   initialOptions = [],
-  onLoadInitialOptions,
+  loadInitialOptions,
   loadInitialOnOpen = false,
   onLoadError,
+  typeaheadTimeout = 500,
   open: openProp,
   defaultOpen = false,
   onOpenChange,
@@ -33,13 +32,12 @@ export function useMultiSelectDropdown({
     onChange: onOpenChange,
   });
 
-  const [currentValues, setCurrentValues] = useControllableState<string[]>({
+  const [currentValues, setCurrentValues, resetValue] = useControllableState<string[]>({
     value,
     defaultValue: defaultValue ?? [],
   });
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [focusedIndex, setFocusedIndex] = useState(-1);
   const [isSearching, setIsSearching] = useState(false);
   const [isLoadingInitial, setIsLoadingInitial] = useState(false);
   const [asyncOptions, setAsyncOptions] = useState<MultiSelectOption[]>([]);
@@ -49,7 +47,7 @@ export function useMultiSelectDropdown({
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const shouldRestoreFocusRef = useRef(false);
 
-  const isAsync = typeof onSearch === "function";
+  const isAsync = typeof searchOptions === "function";
 
   const allInitialOptions = useMemo(
     () => [...initialOptions, ...loadedInitialOptions],
@@ -87,12 +85,12 @@ export function useMultiSelectDropdown({
   }, [isAsync, searchQuery, asyncOptions, allInitialOptions, filteredSyncOptions]);
 
   useEffect(() => {
-    if (!isOpen || !loadInitialOnOpen || !onLoadInitialOptions || hasLoadedInitial) {
+    if (!isOpen || !loadInitialOnOpen || !loadInitialOptions || hasLoadedInitial) {
       return;
     }
 
     setIsLoadingInitial(true);
-    onLoadInitialOptions()
+    loadInitialOptions()
       .then((results) => {
         setLoadedInitialOptions(results);
         setHasLoadedInitial(true);
@@ -103,10 +101,10 @@ export function useMultiSelectDropdown({
       .finally(() => {
         setIsLoadingInitial(false);
       });
-  }, [isOpen, loadInitialOnOpen, onLoadInitialOptions, hasLoadedInitial, onLoadError]);
+  }, [isOpen, loadInitialOnOpen, loadInitialOptions, hasLoadedInitial, onLoadError]);
 
   useEffect(() => {
-    if (!isAsync || !onSearch || !searchQuery.trim()) {
+    if (!isAsync || !searchOptions || !searchQuery.trim()) {
       setAsyncOptions([]);
       setIsSearching(false);
       return;
@@ -120,7 +118,7 @@ export function useMultiSelectDropdown({
 
     debounceRef.current = setTimeout(async () => {
       try {
-        const results = await onSearch(searchQuery);
+        const results = await searchOptions(searchQuery);
         setAsyncOptions(results);
       } catch (error: unknown) {
         onLoadError?.(error);
@@ -128,28 +126,23 @@ export function useMultiSelectDropdown({
       } finally {
         setIsSearching(false);
       }
-    }, searchDebounceMs);
+    }, searchDebounce);
 
     return () => {
       if (debounceRef.current) {
         clearTimeout(debounceRef.current);
       }
     };
-  }, [searchQuery, onSearch, searchDebounceMs, isAsync, onLoadError]);
+  }, [searchQuery, searchOptions, searchDebounce, isAsync, onLoadError]);
 
   const handleToggle = useCallback(() => {
     if (disabled) return;
+    // The active index is not reset here: `useMenuNavigation` clears it when
+    // the surface closes, so resetting again would be a second owner.
     setIsOpen((prev: boolean) => {
-      if (prev) {
-        setSearchQuery("");
-        setFocusedIndex(-1);
-        setAsyncOptions([]);
-        return false;
-      }
       setSearchQuery("");
-      setFocusedIndex(-1);
       setAsyncOptions([]);
-      return true;
+      return !prev;
     });
   }, [disabled, setIsOpen]);
 
@@ -157,7 +150,6 @@ export function useMultiSelectDropdown({
     shouldRestoreFocusRef.current = true;
     setIsOpen(false);
     setSearchQuery("");
-    setFocusedIndex(-1);
     setAsyncOptions([]);
   }, [setIsOpen]);
 
@@ -179,6 +171,11 @@ export function useMultiSelectDropdown({
     [currentValues, allOptions, onValueChange, setCurrentValues]
   );
 
+  const clearValue = useCallback(() => {
+    setCurrentValues([]);
+    onValueChange?.([], []);
+  }, [onValueChange, setCurrentValues]);
+
   const handleRemoveOption = useCallback(
     (optionValue: string) => {
       const newValues = currentValues.filter((v) => v !== optionValue);
@@ -191,94 +188,61 @@ export function useMultiSelectDropdown({
     [currentValues, allOptions, onValueChange, setCurrentValues]
   );
 
+  /**
+   * The shared keyboard model. Space is the one key this component decides for
+   * itself: with the search box open it is a character, otherwise it commits.
+   */
+  const {
+    activeIndex: focusedIndex,
+    setActiveIndex: setFocusedIndex,
+    onKeyDown: onMenuKeyDown,
+  } = useMenuNavigation<MultiSelectOption>({
+    items: displayOptions,
+    isOpen,
+    isDisabled: (option) => !!option.disabled,
+    onSelect: handleOptionToggle,
+    typeahead: { getLabel: (option) => option.label, timeout: typeaheadTimeout },
+    onOpen: handleToggle,
+    onClose: (reason) => {
+      if (reason === "escape") handleClose();
+    },
+  });
+
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent) => {
       if (disabled) return;
 
-      switch (event.key) {
-        case "Enter":
-          event.preventDefault();
-          if (isOpen && focusedIndex >= 0 && displayOptions[focusedIndex]) {
-            handleOptionToggle(displayOptions[focusedIndex]);
-          } else if (!isOpen) {
-            handleToggle();
-          }
-          break;
-        case " ":
-          if (!showSearch || !isOpen) {
-            event.preventDefault();
-            if (isOpen && focusedIndex >= 0 && displayOptions[focusedIndex]) {
-              handleOptionToggle(displayOptions[focusedIndex]);
-            } else if (!isOpen) {
-              handleToggle();
-            }
-          }
-          break;
-        case "Escape":
-          if (isOpen) {
-            event.preventDefault();
-            handleClose();
-          }
-          break;
-        case "ArrowDown":
-          event.preventDefault();
-          if (!isOpen) {
-            setIsOpen(true);
-            const first = getFirstEnabledIndex(displayOptions);
-            if (first !== -1) setFocusedIndex(first);
-          } else {
-            setFocusedIndex((prev) => {
-              const nextIndex = prev < displayOptions.length - 1 ? prev + 1 : 0;
-              for (let i = nextIndex; i < displayOptions.length; i++) {
-                if (!displayOptions[i].disabled) return i;
-              }
-              for (let i = 0; i < nextIndex; i++) {
-                if (!displayOptions[i].disabled) return i;
-              }
-              return prev;
-            });
-          }
-          break;
-        case "ArrowUp":
-          event.preventDefault();
-          if (isOpen) {
-            setFocusedIndex((prev) => {
-              const nextIndex = prev > 0 ? prev - 1 : displayOptions.length - 1;
-              for (let i = nextIndex; i >= 0; i--) {
-                if (!displayOptions[i].disabled) return i;
-              }
-              for (let i = displayOptions.length - 1; i > nextIndex; i--) {
-                if (!displayOptions[i].disabled) return i;
-              }
-              return prev;
-            });
-          }
-          break;
-        case "Home":
-          event.preventDefault();
-          if (isOpen) {
-            const firstEnabledIndex = displayOptions.findIndex(
-              (option) => !option.disabled,
-            );
-            if (firstEnabledIndex !== -1) {
-              setFocusedIndex(firstEnabledIndex);
-            }
-          }
-          break;
-        case "End":
-          event.preventDefault();
-          if (isOpen) {
-            for (let i = displayOptions.length - 1; i >= 0; i--) {
-              if (!displayOptions[i].disabled) {
-                setFocusedIndex(i);
-                break;
-              }
-            }
-          }
-          break;
+      // The search box owns typing only while it has focus. Keys arriving at
+      // the trigger still commit on Space and still run type-ahead, which is
+      // how SearchableDropdown has always split the two.
+      const inSearchField =
+        (event.target as HTMLElement | null)?.tagName === "INPUT" && showSearch && isOpen;
+      if (
+        inSearchField &&
+        (event.key === " " ||
+          (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey))
+      ) {
+        return;
       }
+
+      if (
+        !isOpen &&
+        showSearch &&
+        event.key !== " " &&
+        event.key.length === 1 &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey
+      ) {
+        event.preventDefault();
+        setIsOpen(true);
+        setSearchQuery(event.key);
+        return;
+      }
+
+      onMenuKeyDown(event);
     },
-    [disabled, isOpen, focusedIndex, displayOptions, showSearch, handleToggle, handleClose, handleOptionToggle, setIsOpen]
+    [disabled, isOpen, showSearch, onMenuKeyDown, setIsOpen],
   );
 
   return {
@@ -297,6 +261,8 @@ export function useMultiSelectDropdown({
     handleClose,
     handleOptionToggle,
     handleRemoveOption,
+    clearValue,
     handleKeyDown,
+    resetValue,
   };
 }

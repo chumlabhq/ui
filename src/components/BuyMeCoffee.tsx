@@ -1,17 +1,17 @@
 import { useCallback, useMemo, useState, type ReactNode } from "react";
-import Modal from "./Modal/Modal";
+import Modal from "./Modal/Modal.js";
 import {
   BuyMeCoffeeContext,
   type BuyMeCoffeeContextValue,
-} from "./useBuyMeCoffee";
-import { Button } from "./ui";
-import { trackEvent } from "../lib/analytics";
-import { useCreateFeedbackMutation } from "../redux/api/feedbackApi";
+} from "./useBuyMeCoffee.js";
+import { Button } from "./ui/index.js";
+import { trackEvent } from "../lib/analytics.js";
+import { useCreateFeedbackMutation } from "../redux/api/feedbackApi.js";
 import {
   useCreateOrderMutation,
   useVerifyPaymentMutation,
-} from "../redux/api/paymentApi";
-import { useGetMeQuery } from "../redux/api/authApi";
+} from "../redux/api/paymentApi.js";
+import { AUTH_ENABLED, useGetMeQuery } from "../redux/api/authApi.js";
 
 /**
  * Razorpay's checkout.js attaches a global `window.Razorpay` constructor.
@@ -117,7 +117,14 @@ function BuyMeCoffeeModal({
   const [verifyPayment] = useVerifyPaymentMutation();
   const [createFeedback] = useCreateFeedbackMutation();
 
-  const { data: meData, isError: meHasError } = useGetMeQuery();
+  // Skipped, alongside the OAuth removal in App.tsx. With no sign-in route the
+  // cookie is never set, so this answered 401 on every page load and
+  // `authedUser` was always undefined — every branch below already took the
+  // anonymous path. Skipped rather than deleted so the wiring and its types
+  // stay intact: drop `AUTH_ENABLED` back to a live check to restore it.
+  const { data: meData, isError: meHasError } = useGetMeQuery(undefined, {
+    skip: !AUTH_ENABLED,
+  });
   const authedUser = meHasError ? undefined : meData?.user;
 
   const submitting = creatingOrder || paying;
@@ -267,13 +274,13 @@ function BuyMeCoffeeModal({
       onOpenChange={handleOpenChange}
       showHeader={false}
       showCloseButton={false}
-      preventOutsideClick={submitting}
+      closeOnOverlayClick={!submitting}
       maxWidth={520}
       unstyled
       classes={{
         root: "fixed inset-0 z-50 flex items-center justify-center",
         overlay: "fixed inset-0 bg-cl-bg/80",
-        container:
+        positioner:
           "relative z-10 flex items-center justify-center p-4 sm:p-6 w-full",
         content:
           "relative outline-none w-full sm:w-[520px] rounded-lg bg-cl-bg-elevated text-cl-text overflow-hidden",
@@ -470,7 +477,7 @@ function PickAmountStep({
           rows={3}
           maxLength={500}
           placeholder="Optional. Short and specific is best."
-          className="w-full px-3 py-2.5 bg-cl-bg-elevated text-cl-text placeholder:text-cl-text-disabled rounded-md outline-none resize-none leading-snug text-[14px]"
+          className="w-full px-3 py-2.5 bg-cl-bg-elevated text-cl-text placeholder:text-cl-text-disabled rounded-md outline-none resize-none text-[14px] leading-snug"
           style={{ border: "0.5px solid var(--border-faint)" }}
         />
       </div>

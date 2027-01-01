@@ -1,7 +1,8 @@
-import { forwardRef, type ReactNode } from "react";
-import { FieldLabel } from "./FieldLabel";
-import { CircularLoader } from "../components/Loader";
-import { cn } from "./cn";
+import { forwardRef, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { FieldLabel } from "./FieldLabel.js";
+import { CircularLoader } from "../components/Loader/index.js";
+import { cn } from "./cn.js";
+import { ErrorAlert, SuccessStatus } from "./FormValue.js";
 
 export interface FieldWrapperProps {
   fieldId: string;
@@ -18,10 +19,10 @@ export interface FieldWrapperProps {
   suffix?: ReactNode;
   startIcon?: ReactNode;
   endIcon?: ReactNode;
-  onStartIconClick?: () => void;
-  onEndIconClick?: () => void;
-  startIconLabel?: string;
-  endIconLabel?: string;
+  onStartIconClick?: (event: MouseEvent<HTMLButtonElement>) => void;
+  onEndIconClick?: (event: MouseEvent<HTMLButtonElement>) => void;
+  startIconAriaLabel?: string;
+  endIconAriaLabel?: string;
   clearable?: boolean;
   onClearClick?: () => void;
   clearLabel?: string;
@@ -33,6 +34,7 @@ export interface FieldWrapperProps {
   loaderSize?: number;
   fullWidth?: boolean;
   className?: string;
+  style?: CSSProperties;
   wrapperClassName?: string;
   labelClassName?: string;
   errorClassName?: string;
@@ -84,8 +86,8 @@ export const FieldWrapper = forwardRef<HTMLDivElement, FieldWrapperProps>(
       endIcon,
       onStartIconClick,
       onEndIconClick,
-      startIconLabel,
-      endIconLabel,
+      startIconAriaLabel,
+      endIconAriaLabel,
       clearable = false,
       onClearClick,
       clearLabel = "Clear",
@@ -97,6 +99,7 @@ export const FieldWrapper = forwardRef<HTMLDivElement, FieldWrapperProps>(
       loaderSize = 16,
       fullWidth = false,
       className,
+      style,
       wrapperClassName,
       labelClassName,
       errorClassName,
@@ -118,10 +121,11 @@ export const FieldWrapper = forwardRef<HTMLDivElement, FieldWrapperProps>(
     const descriptionId = `${fieldId}-description`;
     const isDisabled = disabled;
     const showSuccess = !error && success;
+    const shownSuccess = showSuccess ? successMessage : undefined;
 
     const loaderElement = loading
       ? (loader ?? (
-          <CircularLoader size={loaderSize} thickness={2} aria-hidden="true" />
+          <CircularLoader size={loaderSize} thickness={2} />
         ))
       : null;
 
@@ -129,10 +133,11 @@ export const FieldWrapper = forwardRef<HTMLDivElement, FieldWrapperProps>(
       <div
         ref={ref}
         data-slot="container"
-        className={cn(fullWidth && "w-full", loading && "opacity-50 pointer-events-none", className) || undefined}
+        className={cn(fullWidth && "w-full", className) || undefined}
+        style={style}
         data-disabled={isDisabled || undefined}
         data-error={error || undefined}
-        data-success={showSuccess || undefined}
+        data-valid={showSuccess || undefined}
         data-loading={loading || undefined}
         data-size={dataSize}
         data-readonly={dataReadonly || undefined}
@@ -165,7 +170,7 @@ export const FieldWrapper = forwardRef<HTMLDivElement, FieldWrapperProps>(
           {prefix != null && (
             <span
               data-slot="prefix"
-              className={cn("inline-flex shrink-0 select-none", prefixClassName)}
+              className={cn("inline-flex shrink-0", prefixClassName)}
             >
               {prefix}
             </span>
@@ -178,7 +183,7 @@ export const FieldWrapper = forwardRef<HTMLDivElement, FieldWrapperProps>(
                 className={cn("inline-flex shrink-0 cursor-pointer")}
                 onClick={onStartIconClick}
                 disabled={isDisabled || loading}
-                aria-label={startIconLabel}
+                aria-label={startIconAriaLabel}
               >
                 {startIcon}
               </button>
@@ -196,7 +201,7 @@ export const FieldWrapper = forwardRef<HTMLDivElement, FieldWrapperProps>(
           {clearable && currentLength > 0 && (
             <button
               type="button"
-              className="inline-flex shrink-0 cursor-pointer opacity-50 hover:opacity-100 transition-opacity"
+              className="inline-flex shrink-0 cursor-pointer opacity-50 hover:opacity-100 transition-opacity motion-reduce:transition-none"
               onClick={onClearClick}
               disabled={isDisabled || loading}
               aria-label={clearLabel}
@@ -212,7 +217,7 @@ export const FieldWrapper = forwardRef<HTMLDivElement, FieldWrapperProps>(
                 className={cn("inline-flex shrink-0 cursor-pointer")}
                 onClick={onEndIconClick}
                 disabled={isDisabled || loading}
-                aria-label={endIconLabel}
+                aria-label={endIconAriaLabel}
               >
                 {endIcon}
               </button>
@@ -228,7 +233,7 @@ export const FieldWrapper = forwardRef<HTMLDivElement, FieldWrapperProps>(
           {suffix != null && (
             <span
               data-slot="suffix"
-              className={cn("inline-flex shrink-0 select-none", suffixClassName)}
+              className={cn("inline-flex shrink-0", suffixClassName)}
             >
               {suffix}
             </span>
@@ -249,27 +254,23 @@ export const FieldWrapper = forwardRef<HTMLDivElement, FieldWrapperProps>(
           </div>
         )}
 
-        {error && errorMessage && (
-          <div
-            id={errorId}
-            role="alert"
-            data-slot="error"
-            className={errorClassName}
-          >
-            {errorMessage}
-          </div>
-        )}
+        {/* ADR 002 Amendment B: `error` and `success` collapse into one `message`
+            part, so validity has to be readable on the message element itself.
+            The root carries data-valid too (above), but a consumer styling the
+            merged part can only reach it from here. */}
+        <ErrorAlert
+          id={errorId}
+          data-slot={error && errorMessage ? "error" : undefined}
+          className={errorClassName}
+          message={error && errorMessage}
+        />
 
-        {showSuccess && successMessage && (
-          <div
-            id={successId}
-            role="status"
-            data-slot="success"
-            className={successClassName}
-          >
-            {successMessage}
-          </div>
-        )}
+        <SuccessStatus
+          id={successId}
+          data-slot={shownSuccess ? "success" : undefined}
+          className={successClassName}
+          message={shownSuccess}
+        />
       </div>
     );
   },

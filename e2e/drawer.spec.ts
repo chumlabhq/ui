@@ -1,358 +1,227 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./_test";
 import { injectAxe, checkA11y } from "axe-playwright";
+import { gotoFixture } from "./_nav";
+import { motionEnded } from "./_motion";
 
-test.describe("Drawer Component - Cross-Browser Tests", () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto("/demo/drawer");
-    await page.waitForLoadState("domcontentloaded");
-  });
+/**
+ * Repointed from /drawer to fixture pages, then cut to what needs a browser.
+ *
+ * Every test here used to open the drawer via
+ * `getByRole("button", { name: "Navigation Menu" })`. That label, and five
+ * others the spec relied on, had been gone from the demo for some time — all 18
+ * tests failed on the same timeout (E2E-INVENTORY.md). Ten of the eighteen then
+ * turned out to duplicate Drawer.test.tsx and were deleted rather than
+ * repointed (E2E-TRIAGE.md); what is left is focus, geometry, gesture and axe.
+ */
 
-  test.describe("Basic Functionality", () => {
-    test("should open drawer on trigger click", async ({ page }) => {
-      await page.getByRole("button", { name: "Navigation Menu" }).click();
+const DIALOG = '[role="dialog"]';
 
-      const dialog = page.getByRole("dialog", { name: "Navigation menu" });
-      await expect(dialog).toBeVisible();
-      await expect(dialog).toHaveAttribute("aria-modal", "true");
-    });
-
-    test("should close drawer on overlay click", async ({ page }) => {
-      await page.getByRole("button", { name: "Navigation Menu" }).click();
-      const dialog = page.getByRole("dialog", { name: "Navigation menu" });
-      await expect(dialog).toBeVisible();
-
-      const viewport = page.viewportSize()!;
-      await page.mouse.click(viewport.width - 50, viewport.height / 2);
-
-      await expect(dialog).not.toBeVisible();
-    });
-
-    test("should close drawer on Escape key", async ({ page }) => {
-      await page.getByRole("button", { name: "Navigation Menu" }).click();
-      const dialog = page.getByRole("dialog", { name: "Navigation menu" });
-      await expect(dialog).toBeVisible();
-
-      await page.keyboard.press("Escape");
-
-      await expect(dialog).not.toBeVisible();
-    });
-
-    test("should close drawer via DrawerCloseButton", async ({ page }) => {
-      await page.getByRole("button", { name: "Shopping Cart" }).click();
-      const dialog = page.getByRole("dialog", { name: "Shopping cart" });
-      await expect(dialog).toBeVisible();
-
-      await dialog.locator("[data-drawer-close]").click();
-
-      await expect(dialog).not.toBeVisible();
-    });
-  });
-
-  test.describe("Direction Variants", () => {
-    test("should open drawers from all four directions", async ({ page }) => {
-      const directions = ["left", "right", "top", "bottom"] as const;
-
-      for (const dir of directions) {
-        const trigger = page
-          .getByRole("button", { name: dir, exact: true })
-          .first();
-        await trigger.click();
-
-        const dialog = page.getByRole("dialog", { name: `${dir} drawer` });
-        await expect(dialog).toBeVisible();
-        await expect(dialog).toHaveAttribute("data-direction", dir);
-
-        await page.keyboard.press("Escape");
-        await expect(dialog).not.toBeVisible();
-      }
-    });
-  });
-
+test.describe("Drawer", () => {
   test.describe("Focus Management", () => {
-    test("should trap focus inside modal drawer", async ({
-      page,
-      browserName,
-    }) => {
-      await page.getByRole("button", { name: "Shopping Cart" }).click();
-      const dialog = page.getByRole("dialog", { name: "Shopping cart" });
-      await expect(dialog).toBeVisible();
+    test("restores focus to the trigger on close", async ({ page }) => {
+      await gotoFixture(page, "Drawer", "with-trigger");
+      const trigger = page.locator("[data-harness-trigger]");
 
-      await page.waitForFunction(
-        () => document.activeElement?.closest("[data-drawer-panel]") !== null,
-        null,
-        { timeout: 3000 },
-      );
-
-      const focusableCount = await dialog
-        .locator(
-          'button:not([disabled]), a[href], input:not([disabled]), [tabindex]:not([tabindex="-1"])',
-        )
-        .count();
-      expect(focusableCount).toBeGreaterThan(0);
-
-      if (browserName !== "webkit") {
-        for (let i = 0; i < focusableCount + 2; i++) {
-          await page.keyboard.press("Tab");
-        }
-
-        const activeInsideDialog = await page.evaluate(() =>
-          document.activeElement?.closest("[data-drawer-panel]") ? true : false,
-        );
-        expect(activeInsideDialog).toBe(true);
-      }
-    });
-
-    test("should restore focus to trigger on close", async ({
-      page,
-      browserName,
-    }) => {
-      const trigger = page.getByRole("button", { name: "Shopping Cart" });
-      await trigger.click();
-      const dialog = page.getByRole("dialog", { name: "Shopping cart" });
-      await expect(dialog).toBeVisible();
+      // Opened from the keyboard, not a click. WebKit does not focus a button
+      // on click unless Full Keyboard Access is on, so on that engine a click
+      // leaves `document.activeElement` on <body> and there is no prior focus
+      // for the drawer to restore — the assertion would be about the platform
+      // rather than the component. Verified: focus, Enter, Escape returns focus
+      // to the trigger in webkit. This is also the path SC 2.4.3 is about.
+      await trigger.focus();
+      await page.keyboard.press("Enter");
+      await expect(page.locator(DIALOG)).toBeVisible();
 
       await page.keyboard.press("Escape");
+      await expect(page.locator(DIALOG)).not.toBeVisible();
+      await expect(trigger).toBeFocused();
+    });
+
+    test("traps Tab within the drawer", async ({ page }) => {
+      await gotoFixture(page, "Drawer", "with-trigger");
+      await page.locator("[data-harness-trigger]").click();
+      await expect(page.locator(DIALOG)).toBeVisible();
+
+      for (let i = 0; i < 6; i++) await page.keyboard.press("Tab");
+
+      const inside = await page.evaluate(
+        () => !!document.activeElement?.closest('[role="dialog"]'),
+      );
+      expect(inside, "Tab escaped the drawer").toBe(true);
+    });
+  });
+
+  test.describe("Gestures", () => {
+    test("dismisses a bottom sheet on a downward swipe", async ({ page }) => {
+      await gotoFixture(page, "Drawer", "swipeable-bottom");
+      const dialog = page.locator(DIALOG);
+      await expect(dialog).toBeVisible();
+
+      const box = (await dialog.boundingBox())!;
+      const x = box.x + box.width / 2;
+      const start = box.y + 12;
+      // Kept inside the viewport. The drag used to end at `box.y + box.height`,
+      // which on a 1280x720 desktop viewport is below the bottom edge; Chromium
+      // still reports pointer events there and Firefox does not deliver them at
+      // all — not even on `window` — so the sheet never saw the end of the drag
+      // and never dismissed. The travel below is still well past the dismissal
+      // threshold, so the assertion is unchanged in substance.
+      const viewport = page.viewportSize()!;
+      const finish = Math.min(start + box.height, viewport.height - 2);
+
+      await page.mouse.move(x, start);
+      await page.mouse.down();
+      // Intermediate moves, not a single jump: the drag handler reads deltas
+      // between pointer events, and headless chromium delivers exactly the
+      // moves that are asked for (E2E-INVENTORY.md, resizablepanel).
+      for (let i = 1; i <= 8; i++) {
+        await page.mouse.move(x, start + ((finish - start) * i) / 8);
+      }
+      await page.mouse.up();
+
       await expect(dialog).not.toBeVisible();
+    });
 
-      if (browserName === "webkit") {
-        const focusOutsideDialog = await page.evaluate(
-          () => !document.activeElement?.closest("[data-drawer-panel]"),
-        );
-        expect(focusOutsideDialog).toBe(true);
-      } else {
-        await page.waitForFunction(
-          (text) =>
-            document.activeElement?.tagName === "BUTTON" &&
-            document.activeElement?.textContent?.includes(text),
-          "Shopping Cart",
-          { timeout: 3000 },
-        );
-        await expect(trigger).toBeFocused();
-      }
+    test("raises the panel when the snap point index rises", async ({ page }) => {
+      await gotoFixture(page, "Drawer", "snap-points");
+      const dialog = page.locator(DIALOG);
+      await expect(dialog).toBeVisible();
+
+      // A snap point moves the panel, it does not resize it: the fraction
+      // becomes a `translateY` percentage, so the observable is the top edge.
+      const topAt = async (index: number) => {
+        await page.locator(`[data-harness-index="${index}"]`).click();
+        await motionEnded(page);
+        return (await dialog.boundingBox())!.y;
+      };
+
+      const low = await topAt(0);
+      const high = await topAt(2);
+      expect(high).toBeLessThan(low);
     });
   });
 
-  test.describe("Non-Modal Drawer", () => {
-    test("should open without overlay", async ({ page }) => {
-      await page.getByRole("button", { name: "Open Sidebar" }).click();
+  /**
+   * A top or bottom sheet scrolls by touch, and dismisses from its handle.
+   *
+   * Both sheets carried `touch-action: pan-x`, which hands every vertical
+   * gesture to the page: a finger in the content of a tall bottom sheet
+   * scrolled nothing (scrollTop 0 after a 150px drag), and on a top sheet,
+   * where "more content" and "dismiss" are the same direction, every vertical
+   * drag closed it. Measured with real touch input in Mobile Chrome.
+   *
+   * The browser decides touch-action at touchstart, before the page knows the
+   * direction or the scroll position, and a pan it has started cannot be taken
+   * back — so the sheet leaves its content to the browser and starts the
+   * dismiss drag only from the handle or the header, which take
+   * `touch-action: none`.
+   */
+  test.describe("Sheet touch", () => {
+    for (const side of ["top", "bottom"] as const) {
+      const fixture = `tall-swipeable-${side}`;
+      const dismiss = side === "bottom" ? 1 : -1;
 
-      const dialog = page.getByRole("dialog", {
-        name: "Sidebar navigation",
+      test(`${fixture}: a touch drag in the content scrolls it, and one on the handle dismisses`, async ({ page }, info) => {
+        test.skip(info.project.name !== "Mobile Chrome", "real touch input through CDP");
+        await gotoFixture(page, "Drawer", fixture);
+        const panel = page.locator(DIALOG);
+        await expect(panel).toBeVisible();
+        await page.waitForFunction(() => getComputedStyle(document.querySelector("[data-drawer-panel]")!).transform === "matrix(1, 0, 0, 1, 0, 0)", undefined, { polling: "raf" });
+        const cdp = await page.context().newCDPSession(page);
+        const drag = async (x: number, y: number, dy: number) => {
+          await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+          for (let i = 1; i <= 12; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y + (dy * i) / 12 }] });
+          await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        };
+
+        const box = (await panel.boundingBox())!;
+        const x = box.x + box.width / 2;
+        // Finger up: toward more content on both sheets.
+        await drag(x, box.y + box.height / 2, -150);
+        await expect.poll(() => panel.evaluate((p) => p.scrollTop), { message: "a drag in the content did not scroll it" }).toBeGreaterThan(0);
+        const scrolled = await panel.evaluate((p) => Math.round(p.scrollTop));
+        await expect(panel, "a drag in the content dismissed the sheet").toBeVisible();
+
+        const handle = (await panel.locator("[data-drawer-handle]").boundingBox())!;
+        await drag(x, handle.y + handle.height / 2, 150 * dismiss);
+        console.log(`SHEET_TOUCH ${fixture}: content drag scrollTop=${scrolled}, open after; handle drag dismissed`);
+        await expect(panel, "a drag on the handle did not dismiss the sheet").toHaveCount(0);
       });
-      await expect(dialog).toBeVisible();
 
-      const overlayCount = await page
-        .locator(
-          "[data-drawer-overlay]",
-        )
-        .count();
+      test(`${fixture}: content takes touch, the handle and header start the drag`, async ({ page }) => {
+        await gotoFixture(page, "Drawer", fixture);
+        const panel = page.locator(DIALOG);
+        await expect(panel).toBeVisible();
+        const actions = await panel.evaluate((p) => ({
+          panel: getComputedStyle(p).touchAction,
+          handle: getComputedStyle(p.querySelector("[data-drawer-handle]")!).touchAction,
+          header: getComputedStyle(p.querySelector("[data-drawer-header]")!).touchAction,
+        }));
+        expect(actions).toEqual({ panel: "auto", handle: "none", header: "none" });
 
-      const visibleOverlays = [];
-      for (let i = 0; i < overlayCount; i++) {
-        const overlay = page.locator("[data-drawer-overlay]").nth(i);
-        const isVisible = await overlay.isVisible();
-        if (isVisible) visibleOverlays.push(i);
-      }
+        // The drag-start rule, through synthetic touch pointers: the engines
+        // differ in how they deliver real touch, the rule does not. Capture is
+        // a no-op because a synthetic pointer is not an active one.
+        const dragFrom = (selector: string) =>
+          panel.evaluate((p, { selector, dy }) => {
+            Element.prototype.setPointerCapture = () => {};
+            Element.prototype.releasePointerCapture = () => {};
+            const el = p.querySelector(selector)!;
+            const r = el.getBoundingClientRect();
+            const at = (type: string, y: number, buttons: number) =>
+              el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, pointerType: "touch", isPrimary: true, button: 0, buttons, clientX: r.left + 20, clientY: y }));
+            const y0 = r.top + Math.min(10, r.height / 2);
+            at("pointerdown", y0, 1);
+            for (let i = 1; i <= 6; i++) at("pointermove", y0 + (dy * i) / 6, 1);
+            at("pointerup", y0 + dy, 0);
+          }, { selector, dy: 200 * dismiss });
 
-      const sidebarParent = dialog.locator("..");
-      const hasSidebarOverlay = await sidebarParent
-        .locator("[data-drawer-overlay]")
-        .count();
-      expect(hasSidebarOverlay).toBe(0);
-    });
-
-    test("should not have aria-modal attribute", async ({ page }) => {
-      await page.getByRole("button", { name: "Open Sidebar" }).click();
-
-      const dialog = page.getByRole("dialog", {
-        name: "Sidebar navigation",
+        await dragFrom("p");
+        await expect(panel, "a touch drag that started in the content dismissed the sheet").toBeVisible();
+        await dragFrom("[data-drawer-header]");
+        await expect(panel, "a touch drag on the header did not dismiss the sheet").toHaveCount(0);
+        console.log(`SHEET_RULE ${fixture}: ${JSON.stringify(actions)}; content drag kept it open, header drag dismissed`);
       });
-      await expect(dialog).toBeVisible();
-      await expect(dialog).not.toHaveAttribute("aria-modal");
-    });
-  });
-
-  test.describe("Keep Mounted", () => {
-    test("should preserve form input across open/close", async ({ page }) => {
-      await page.getByRole("button", { name: "Open Form Drawer" }).click();
-      const dialog = page.getByRole("dialog", { name: "Form drawer" });
-      await expect(dialog).toBeVisible();
-
-      const input = page.getByPlaceholder("Enter your name");
-      await input.fill("Test User");
-      await expect(input).toHaveValue("Test User");
-
-      await page.keyboard.press("Escape");
-
-      const root = page
-        .locator('[data-drawer-panel][aria-label="Form drawer"]')
-        .locator("..")
-        .first();
-      await expect(root).toHaveAttribute("data-state", "closed");
-
-      await page.getByRole("button", { name: "Open Form Drawer" }).click();
-      await expect(root).toHaveAttribute("data-state", "open");
-
-      await expect(input).toHaveValue("Test User");
-    });
-  });
-
-  test.describe("Overlay Customization", () => {
-    test("should render overlay with custom opacity", async ({ page }) => {
-      await page.getByRole("button", { name: "Dark Overlay" }).click();
-      const dialog = page.getByRole("dialog", {
-        name: "Dark overlay drawer",
-      });
-      await expect(dialog).toBeVisible();
-
-      const overlay = dialog.locator("..").locator("[data-drawer-overlay]");
-
-      await page.waitForFunction(
-        () => {
-          const el = document.querySelector(
-            '[data-state="open"] [data-drawer-overlay]',
-          );
-          return el ? parseFloat(getComputedStyle(el).opacity) > 0 : false;
-        },
-        null,
-        { timeout: 5000 },
-      );
-
-      const opacity = await overlay.evaluate(
-        (el) => getComputedStyle(el).opacity,
-      );
-      expect(Number(opacity)).toBeGreaterThan(0);
-    });
-  });
-
-  test.describe("Swipeable Drawer", () => {
-    test("should open swipeable bottom sheet", async ({ page }) => {
-      await page
-        .getByRole("button", { name: "Swipeable Bottom Sheet" })
-        .click();
-
-      const dialog = page.getByRole("dialog", { name: "Swipeable drawer" });
-      await expect(dialog).toBeVisible();
-      await expect(dialog).toHaveAttribute("data-direction", "bottom");
-    });
-  });
-
-  test.describe("Snap Points", () => {
-    test("should change snap point on button click", async ({ page }) => {
-      await page
-        .getByRole("button", { name: "Bottom Sheet with Snap Points" })
-        .click();
-
-      const dialog = page.getByRole("dialog", { name: "Snap points drawer" });
-      await expect(dialog).toBeVisible();
-
-      const btn60 = dialog.getByRole("button", { name: "60%" });
-      await btn60.click();
-
-      const header = dialog.locator("[data-drawer-header]");
-      await expect(header).toContainText("60%");
-    });
+    }
   });
 
   test.describe("Accessibility", () => {
-    test("should have correct ARIA attributes on dialog", async ({ page }) => {
-      await page.getByRole("button", { name: "Navigation Menu" }).click();
-
-      const dialog = page.getByRole("dialog", { name: "Navigation menu" });
-      await expect(dialog).toBeVisible();
-      await expect(dialog).toHaveAttribute("aria-modal", "true");
-      await expect(dialog).toHaveAttribute("aria-label", "Navigation menu");
-      await expect(dialog).toHaveAttribute("tabindex", "-1");
-    });
-
-    test("should prefer aria-label over auto-wired aria-labelledby", async ({
-      page,
-    }) => {
-      await page.getByRole("button", { name: "Shopping Cart" }).click();
-
-      const dialog = page.getByRole("dialog", { name: "Shopping cart" });
-      await expect(dialog).toBeVisible();
-
-      await expect(dialog).toHaveAttribute("aria-label", "Shopping cart");
-      const labelledBy = await dialog.getAttribute("aria-labelledby");
-      expect(labelledBy).toBeNull();
-    });
-
-    test("should pass axe accessibility audit", async ({ page }) => {
+    test("passes an axe audit", async ({ page }) => {
+      await gotoFixture(page, "Drawer", "open");
       await injectAxe(page);
-
-      await page.getByRole("button", { name: "Shopping Cart" }).click();
-      const dialog = page.getByRole("dialog", { name: "Shopping cart" });
-      await expect(dialog).toBeVisible();
-
-      await checkA11y(page, "[data-drawer-panel]", {
-        detailedReport: true,
-        axeOptions: {
-          rules: {
-            region: { enabled: false },
-            "button-name": { enabled: false },
-            "color-contrast": { enabled: false },
-          },
-        },
-      });
+      await checkA11y(page, DIALOG, { detailedReport: true });
     });
   });
 
-  test.describe("Mobile Interactions", () => {
-    test("should be usable on mobile viewport", async ({
-      page,
-      isMobile,
-    }) => {
-      const trigger = page.getByRole("button", { name: "Navigation Menu" });
-      if (isMobile) {
-        await trigger.tap();
-      } else {
-        await trigger.click();
-      }
+  test.describe("Mobile", () => {
+    test("renders within the viewport at 375px", async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 667 });
+      await gotoFixture(page, "Drawer", "open");
 
-      const dialog = page.getByRole("dialog", { name: "Navigation menu" });
+      const dialog = page.locator(DIALOG);
       await expect(dialog).toBeVisible();
-
-      const viewport = page.viewportSize()!;
-      if (isMobile) {
-        await page.touchscreen.tap(viewport.width - 20, viewport.height / 2);
-      } else {
-        await page.mouse.click(viewport.width - 50, viewport.height / 2);
-      }
-
-      await expect(dialog).not.toBeVisible();
+      const box = (await dialog.boundingBox())!;
+      expect(box.width).toBeLessThanOrEqual(375);
     });
 
-    test("should open swipeable drawer on mobile", async ({
-      page,
-      isMobile,
-    }) => {
-      const trigger = page.getByRole("button", {
-        name: "Swipeable Bottom Sheet",
-      });
-      if (isMobile) {
-        await trigger.tap();
-      } else {
-        await trigger.click();
-      }
-
-      const dialog = page.getByRole("dialog", { name: "Swipeable drawer" });
-      await expect(dialog).toBeVisible();
+    test("opens from a tap", async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 667 });
+      await gotoFixture(page, "Drawer", "with-trigger");
+      await page.locator("[data-harness-trigger]").click();
+      await expect(page.locator(DIALOG)).toBeVisible();
     });
   });
 
   test.describe("Visual Stability", () => {
-    test("should not shift layout when opening a drawer", async ({ page }) => {
-      const bodyWidth = await page.evaluate(() => document.body.offsetWidth);
+    test("does not shift the page when it opens", async ({ page }) => {
+      await gotoFixture(page, "Drawer", "with-trigger");
+      const before = await page.evaluate(() => document.body.scrollWidth);
 
-      await page.getByRole("button", { name: "Navigation Menu" }).click();
-      const dialog = page.getByRole("dialog", { name: "Navigation menu" });
-      await expect(dialog).toBeVisible();
+      await page.locator("[data-harness-trigger]").click();
+      await expect(page.locator(DIALOG)).toBeVisible();
 
-      const bodyWidthAfter = await page.evaluate(
-        () => document.body.offsetWidth,
-      );
-      expect(bodyWidthAfter).toBe(bodyWidth);
+      const after = await page.evaluate(() => document.body.scrollWidth);
+      expect(after).toBe(before);
     });
   });
 });

@@ -49,6 +49,23 @@ export default function Example() {
 | `shadow` | Preset (`"none"` to `"2xl"`) or custom CSS shadow string |
 | `asChild` | Merges trigger props onto the child element instead of wrapping |
 
+### A tooltip on an interactive element: `asChild`
+
+When the trigger is a button, a link or any focusable component, including this library's own
+`Button`, make that element the only child and set `asChild`. The tooltip's handlers and its
+`aria-describedby` go onto it, so it keeps its single tab stop and a screen reader reads the
+tooltip when it takes focus.
+
+```tsx
+<Tooltip content="Delete the file" asChild>
+  <Button aria-label="Delete">…</Button>
+</Tooltip>
+```
+
+Without `asChild`, a focusable direct child is detected and given the description, but a
+focusable element nested inside another one is not: the wrapper takes the description, and the
+control that receives focus announces nothing.
+
 ---
 
 ## All Props
@@ -67,7 +84,7 @@ export default function Example() {
 | `wordWrap` | `"normal"` \| `"break-word"` \| `"nowrap"` | `"break-word"` | Word wrap behavior for tooltip content. |
 | `delayDuration` | number | `200` | Delay in milliseconds before showing the tooltip. |
 | `hideDelayDuration` | number | `100` | Delay in milliseconds before hiding the tooltip. |
-| `disableHoverableContent` | boolean | `false` | When true, the tooltip content is not hoverable (closes on mouse leave of trigger). |
+| `hoverableContent` | boolean | `true` | Keeps the tooltip open while the pointer moves onto it (WCAG 1.4.13). `false` closes it as soon as the pointer leaves the trigger. |
 | `open` | boolean | — | Controlled open state. |
 | `defaultOpen` | boolean | `false` | Default uncontrolled open state. |
 | `onOpenChange` | object | — | (open: boolean) => void — Callback when the open state changes. |
@@ -78,12 +95,17 @@ export default function Example() {
 | `truncate` | boolean | `false` | Whether to truncate the trigger content with ellipsis. |
 | `truncateWidth` | number \| string | — | Width at which to truncate the trigger content. |
 | `shadow` | string | `"lg"` | Shadow preset or custom CSS shadow value. Presets: 'none', 'sm', 'md', 'lg', 'xl', '2xl'. |
-| `zIndex` | number | `9999` | Z-index for the tooltip. |
+| `zIndex` | number | `11000` | Z-index for the tooltip. |
 | `portal` | boolean | `true` | Whether to render the tooltip in a portal. |
-| `portalContainer` | object | — | HTMLElement \| null — Custom container element for the tooltip portal. |
+| `portalContainer` | object | — | HTMLElement \| null — Custom container element for the tooltip portal. Read only when `portal` is true; with `portal={false}` it chooses nothing. |
 | `asChild` | boolean | `false` | When true, the trigger renders as the child element instead of wrapping it. |
 | `triggerDisplay` | string | `"inline-flex"` | CSS display property for the trigger wrapper. |
 | `className` | string | — | CSS class for the trigger wrapper element. |
+| `style` | object | — | Inline styles for the trigger wrapper element, with `className`. |
+| `id` | string | — | Id of the element that takes focus: the child it wraps, or the wrapper around plain text. Wins over the child's own. |
+| `aria-label` | string | — | Accessible name of the element that takes focus: the child it wraps, or the wrapper around plain text. Wins over the child's own. |
+| `aria-labelledby` | string | — | Ids of the elements that name the element that takes focus: the child it wraps, or the wrapper around plain text. Wins over the child's own. |
+| `aria-describedby` | string | — | Ids of the elements that describe the element that takes focus: the child it wraps, or the wrapper around plain text; joined after the child's own and before the tooltip's id while it is open. |
 | `classes` | object | — | CSS class overrides for sub-elements. |
 | `unstyled` | boolean | `false` | When true, removes all default styling. |
 | `contentStyle` | object | — | Inline styles applied to the tooltip content element. |
@@ -91,6 +113,13 @@ export default function Example() {
 | `baseArrowStyle` | object | — | Inline styles applied to the base arrow element. |
 
 ## Styling Guide
+
+> **A plain utility replaces the library's for that property, in every state.**
+> `classes={{ slot: "text-red-500" }}` drops the library's `hover:text-…` and
+> `data-[state=…]:text-…` on that slot as well — otherwise they would sit beside
+> your class and win in their own state, leaving your override in the DOM and
+> inert. Pass your own variant to keep one: `"text-red-500 hover:text-red-400"`.
+> A variant YOU pass is never dropped.
 
 ### Slots
 
@@ -107,11 +136,21 @@ trigger (span wrapper, or merged via asChild)
 | `trigger` | Wrapper around the child element |
 | `content` | Tooltip popup (bg, border, padding, text) |
 | `arrow` | Arrow triangle fill |
-| `baseArrow` | Arrow border/outline |
+| `arrow` | Arrow border/outline |
 
 ### Dark mode
 
 Defaults include `dark:` variants. Content uses `bg-white dark:bg-gray-800`, `text-gray-900 dark:text-white`, `border-gray-200 dark:border-gray-700`.
+
+---
+
+## Keyboard Interactions
+
+| Key | Behaviour |
+|-----|-----------|
+| `Tab` | Moves focus to the trigger, which shows the tooltip — hover is not the only way in. |
+| `Escape` | Hides it while the trigger keeps focus. From a link inside the tooltip, focus returns to the trigger. Always: there is no prop to turn it off, because WCAG 1.4.13 requires hover or focus content to be dismissible. |
+| `Tab`, `Shift+Tab` inside the tooltip | Past either end of its content, focus goes back through the trigger, so it is never left on the page body. |
 
 ---
 
@@ -133,6 +172,7 @@ Defaults include `dark:` variants. Content uses `bg-white dark:bg-gray-800`, `te
 | Tooltip flickers | Delay too short | Increase `delayDuration` |
 | Arrow wrong color | Custom bg without arrow match | Set `arrowColor` to match `content` bg |
 | Tooltip on non-interactive element | Wraps a `div` | Use `asChild` or ensure child is focusable |
+| Focusing a nested button announces no tooltip | The focusable element is not the Tooltip's direct child | Make it the child and set `asChild` |
 
 ---
 

@@ -5,15 +5,23 @@
 //                           runtimes copied from node_modules
 //   public/preview.html     the preview document with the generated import map
 //                           and the token blocks extracted from src/index.css
+//   public/preview-bridge.js  copied from the playground tree
+//
+// Everything it writes is gitignored, and `prebuild` no longer runs it: the
+// playground is off the site (docs/playground-removal.md). The bridge itself
+// lives with the playground rather than in public/ so that a plain `npm run
+// build` ships none of it.
 //
 // @chumlab/ui is unpublished, so no CDN can resolve it - the iframe's import
 // map must point every allowlisted specifier at these local files.
 import { build } from "esbuild";
+import { rmOwnedDir, writeOwnedManifest } from "./rm-owned-dir.mjs";
 import {
   copyFileSync,
   existsSync,
   mkdirSync,
   readFileSync,
+  readdirSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -87,7 +95,7 @@ for (const specifier of NPM_SPECIFIERS) {
 // @chumlab/ui entries come straight from its exports map so new subpaths are
 // picked up without touching this script. dist files are already ESM.
 for (const [key, value] of Object.entries(pkg.exports)) {
-  const target = typeof value === "object" ? value.import : value;
+  const target = typeof value === "object" ? value.import.default : value;
   if (!target || !target.endsWith(".js")) continue;
   const specifier = key === "." ? "@chumlab/ui" : `@chumlab/ui/${key.slice(2)}`;
   const out = key === "." ? "chumlab-ui/index" : `chumlab-ui/${key.slice(2)}`;
@@ -95,7 +103,10 @@ for (const [key, value] of Object.entries(pkg.exports)) {
   importMap[specifier] = `/preview-vendor/${out}.js`;
 }
 
-rmSync(outDir, { recursive: true, force: true });
+// esbuild names its own split chunks, so the manifest from the last run is the
+// only record of what belongs here. `public/preview-vendor` is this script's
+// alone; a file it did not write is a person's.
+rmOwnedDir(outDir, { owner: "build-preview-vendor", owns: [] });
 
 await build({
   entryPoints,
@@ -187,7 +198,18 @@ ${JSON.stringify({ imports: importMap }, null, 2)}
 `;
 
 writeFileSync(path.join(repoRoot, "public", "preview.html"), html);
+copyFileSync(
+  path.join(repoRoot, "src", "pages", "playground", "preview", "preview-bridge.js"),
+  path.join(repoRoot, "public", "preview-bridge.js")
+);
 rmSync(shimDir, { recursive: true, force: true });
+
+// Whatever landed, chunks included, so the next run knows what it may clear.
+writeOwnedManifest(
+  outDir,
+  "build-preview-vendor",
+  readdirSync(outDir),
+);
 
 console.log(
   `preview vendor built: ${entryPoints.length} entries, import map with ${Object.keys(importMap).length} specifiers`

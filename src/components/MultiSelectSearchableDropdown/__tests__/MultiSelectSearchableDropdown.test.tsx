@@ -1,8 +1,14 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MultiSelectSearchableDropdown } from "../index";
-import type { MultiSelectOption } from "../utils/types";
+import { MultiSelectSearchableDropdown } from "../index.js";
+import type { MultiSelectOption } from "../utils/types.js";
+
+import { setReducedMotion } from "../../../test/matchMedia.js";
+
+// The stub answers nothing by default, so every file that renders a
+// motion-aware component states the preference it is testing under.
+beforeEach(() => setReducedMotion(false));
 
 const options: MultiSelectOption[] = [
   { value: "apple", label: "Apple" },
@@ -172,7 +178,6 @@ describe("MultiSelectSearchableDropdown", () => {
 
       // "Apple" appears both as a chip and in the dropdown options
       const allApples = screen.getAllByText("Apple");
-      // Click the dropdown option (last occurrence)
       await user.click(allApples[allApples.length - 1]);
 
       expect(onValueChange).toHaveBeenCalledWith([], []);
@@ -213,12 +218,12 @@ describe("MultiSelectSearchableDropdown", () => {
       );
     });
 
-    it("shows '+N' when more items selected than maxDisplayedChips", () => {
+    it("shows '+N' when more items selected than maxVisible", () => {
       render(
         <MultiSelectSearchableDropdown
           options={options}
           defaultValue={["apple", "banana", "cherry", "date"]}
-          maxDisplayedChips={2}
+          maxVisible={2}
         />
       );
       expect(screen.getByText("+2")).toBeInTheDocument();
@@ -246,9 +251,7 @@ describe("MultiSelectSearchableDropdown", () => {
       const searchInput = screen.getByPlaceholderText("Search...");
       await user.type(searchInput, "app");
 
-      // Only Apple should be visible after filtering
       expect(screen.getByText("Apple")).toBeInTheDocument();
-      // Other options should be filtered out
       expect(screen.queryByText("Banana")).not.toBeInTheDocument();
     });
 
@@ -380,7 +383,7 @@ describe("MultiSelectSearchableDropdown", () => {
   describe("renderTrigger prop", () => {
     it("renders custom trigger via renderTrigger and calls setTriggerNode", () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const renderTrigger = vi.fn(({ ref, onClick, isOpen }: any) => (
+      const renderTrigger = vi.fn(({ ref, onClick }: any, { isOpen }: any) => (
         <button ref={ref} onClick={onClick} data-testid="custom-trigger" data-open={isOpen}>
           Custom trigger
         </button>
@@ -456,12 +459,12 @@ describe("MultiSelectSearchableDropdown", () => {
           defaultValue={["apple", "banana"]}
         />
       );
-      const hiddenInput = document.querySelector('input[type="hidden"]');
+      const hiddenInput = document.querySelector('input[aria-hidden="true"]');
       expect(hiddenInput).toBeInTheDocument();
       expect(hiddenInput).toHaveAttribute("name", "fruits");
     });
 
-    it("hidden input value reflects selected options joined by comma", () => {
+    it("renders one hidden input per selected value", () => {
       render(
         <MultiSelectSearchableDropdown
           options={options}
@@ -469,10 +472,10 @@ describe("MultiSelectSearchableDropdown", () => {
           defaultValue={["apple", "cherry"]}
         />
       );
-      const hiddenInput = document.querySelector(
-        'input[type="hidden"]'
-      ) as HTMLInputElement;
-      expect(hiddenInput.value).toBe("apple,cherry");
+      const hiddenInputs = document.querySelectorAll<HTMLInputElement>(
+        'input[aria-hidden="true"][name="fruits"]'
+      );
+      expect([...hiddenInputs].map((input) => input.value)).toEqual(["apple", "cherry"]);
     });
   });
 
@@ -490,13 +493,13 @@ describe("MultiSelectSearchableDropdown", () => {
       expect(screen.getByText("Loading...")).toBeInTheDocument();
     });
 
-    it("renders custom loadingText when loading", () => {
+    it("renders custom loadingContent when loading", () => {
       render(
         <MultiSelectSearchableDropdown
           options={options}
           loading
           open
-          loadingText="Fetching..."
+          loadingContent="Fetching..."
         />
       );
       expect(screen.getByText("Fetching...")).toBeInTheDocument();
@@ -571,5 +574,43 @@ describe("MultiSelectSearchableDropdown", () => {
 
       expect(trigger).toHaveAttribute("aria-expanded", "false");
     });
+  });
+});
+
+describe("MultiSelectSearchableDropdown focus callbacks", () => {
+  it("forwards the trigger's native focus and blur events", async () => {
+    const user = userEvent.setup();
+    const onFocus = vi.fn();
+    const onBlur = vi.fn();
+    render(
+      <>
+        <MultiSelectSearchableDropdown options={options} onFocus={onFocus} onBlur={onBlur} />
+        <button>Outside</button>
+      </>,
+    );
+    const trigger = screen.getByRole("combobox");
+    await user.click(trigger);
+    await user.click(screen.getByRole("button", { name: "Outside" }));
+    expect(onFocus).toHaveBeenCalledWith(expect.objectContaining({ type: "focus", target: trigger }));
+    expect(onBlur).toHaveBeenCalledWith(expect.objectContaining({ type: "blur", target: trigger }));
+  });
+});
+
+describe("placeholder state", () => {
+  // Documented on the trigger since before S3, and never emitted.
+  it("marks the trigger data-placeholder while nothing is selected, and not after", () => {
+    const { rerender } = render(<MultiSelectSearchableDropdown options={[{ value: "a", label: "Apple" }]} value={[]} onValueChange={() => {}} />);
+    expect(screen.getByRole("combobox")).toHaveAttribute("data-placeholder", "true");
+    rerender(<MultiSelectSearchableDropdown options={[{ value: "a", label: "Apple" }]} value={["a"]} onValueChange={() => {}} />);
+    expect(screen.getByRole("combobox")).not.toHaveAttribute("data-placeholder");
+  });
+});
+
+describe("MultiSelectSearchableDropdown search field takes its text direction from its text", () => {
+  it("lays out the placeholder and typed text by their first strong character", async () => {
+    render(<MultiSelectSearchableDropdown options={options} defaultOpen />);
+    expect(screen.getByPlaceholderText("Search...").className.split(" ")).toEqual(
+      expect.arrayContaining(["[unicode-bidi:plaintext]", "placeholder:[unicode-bidi:plaintext]"]),
+    );
   });
 });

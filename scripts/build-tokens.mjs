@@ -1,0 +1,205 @@
+/**
+ * Generates src/styles/tokens.css - the stylesheet consumers import - from the
+ * --cl-* token blocks in src/index.css.
+ *
+ * The library and the docs site must not drift: index.css is where tokens are
+ * authored and where the docs read them from, so the published file is derived
+ * rather than maintained in parallel.
+ *
+ * The output ships UNCOMPILED on purpose. Its `@theme` block is what lets a
+ * consumer's Tailwind generate the cl-* utilities the components emit; running
+ * Tailwind over it at publish time would consume `@theme` and strip the one
+ * thing consumers need.
+ */
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const SRC = resolve(root, "src/index.css");
+const OUT = resolve(root, "src/styles/tokens.css");
+
+// A real declaration, not a comment fragment that happens to start with --cl-.
+const DECL = /^--[a-z0-9-]+\s*:\s*[^;]+;$/;
+
+const lines = readFileSync(SRC, "utf8").split("\n").map((l) => l.trim());
+
+/**
+ * Declarations matching `prefix` inside the brace-block opened by `selector`.
+ *
+ * index.css mentions these selectors in prose too (and reopens
+ * `[data-theme="light"]` inside a media query with no --cl-* in it), so a
+ * loose match lands on a comment or an empty block. Only a line that actually
+ * OPENS a block counts, and of those, the first one carrying the tokens wins.
+ */
+function blockDecls(selector, prefix) {
+  const openers = lines
+    .map((l, i) => [l, i])
+    .filter(([l]) => l.endsWith("{") && l.slice(0, -1).trim().endsWith(selector));
+
+  if (!openers.length) throw new Error(`build-tokens: no block opens with: ${selector}`);
+
+  for (const [, start] of openers) {
+    const out = [];
+    for (let i = start + 1; i < lines.length && lines[i] !== "}"; i++) {
+      if (DECL.test(lines[i]) && prefix.test(lines[i])) out.push(lines[i]);
+    }
+    if (out.length) return out;
+  }
+  return [];
+}
+
+const dark = blockDecls(':root[data-theme="dark"]', /^--cl-/);
+const light = blockDecls(':root[data-theme="light"]', /^--cl-/);
+const theme = blockDecls("@theme inline", /^--(color|radius|shadow)-cl-/);
+
+const names = (ds) => new Set(ds.map((d) => d.split(":")[0].trim()));
+
+/**
+ * What each token is for: the `@cl-token-intents` comment in index.css, one
+ * `--cl-name  intent` line per token. Copied into the generated header so a
+ * consumer reading the shipped file sees the intent beside the name. Tokens are
+ * public API; one without a stated purpose gets reused for the wrong one.
+ */
+function tokenIntents() {
+  const start = lines.findIndex((l) => l.includes("@cl-token-intents"));
+  if (start < 0) return null;
+  const out = new Map();
+  for (let i = start + 1; i < lines.length && !lines[i].startsWith("*/"); i++) {
+    const m = lines[i].match(/^(--cl-[a-z0-9-]+)\s+(.+)$/);
+    if (m) out.set(m[1], m[2].trim());
+  }
+  return out;
+}
+const intents = tokenIntents();
+
+// A dark token with no light counterpart would silently keep its dark value in
+// a light-themed consumer app - a bug that only shows up visually.
+const darkNames = names(dark);
+const lightNames = names(light);
+const orphaned = [...darkNames].filter((n) => !lightNames.has(n));
+const unpaired = [...lightNames].filter((n) => !darkNames.has(n));
+
+// A @theme mapping pointing at a token that does not exist yields a utility
+// that resolves to nothing - exactly the failure this file exists to prevent.
+const dangling = theme
+  .map((t) => t.match(/var\((--cl-[a-z0-9-]+)\)/)?.[1])
+  .filter((ref) => ref && !darkNames.has(ref));
+
+const unintended = intents ? [...darkNames].filter((n) => !intents.has(n)) : [];
+const staleIntents = intents ? [...intents.keys()].filter((n) => !darkNames.has(n)) : [];
+const problems = [
+  !intents && "no @cl-token-intents block in src/index.css",
+  unintended.length && `tokens with no intent line: ${unintended.join(", ")}`,
+  staleIntents.length && `intent lines naming no token: ${staleIntents.join(", ")}`,
+  orphaned.length && `dark tokens with no light value: ${orphaned.join(", ")}`,
+  unpaired.length && `light tokens with no dark value: ${unpaired.join(", ")}`,
+  dangling.length && `@theme maps to undefined tokens: ${dangling.join(", ")}`,
+  !dark.length && "no dark tokens found",
+  !theme.length && "no @theme mappings found",
+].filter(Boolean);
+
+if (problems.length) {
+  console.error("build-tokens FAILED:");
+  for (const p of problems) console.error(`  - ${p}`);
+  process.exit(1);
+}
+
+const indent = (ds, depth = 1) => ds.map((d) => `${"  ".repeat(depth)}${d}`).join("\n");
+
+const width = Math.max(...[...intents.keys()].map((n) => n.length));
+const intentLines = [...intents].map(([n, t]) => ` *   ${n.padEnd(width)}  ${t}`).join("\n");
+const generated = `/**
+ * @chumlab/ui design tokens.
+ *
+ * GENERATED by scripts/build-tokens.mjs from src/index.css - do not edit.
+ *
+ * What each token is for:
+ *
+${intentLines}
+ *
+ * Ships as SOURCE CSS, deliberately uncompiled: the \`@theme\` block below is what
+ * lets a consumer's Tailwind generate the \`cl-*\` utilities the components emit.
+ *
+ * In the consumer's stylesheet:
+ *
+ *   @import "tailwindcss";
+ *   @import "@chumlab/ui/style.css";
+ *   @source "../node_modules/@chumlab/ui/dist";
+ */
+
+/* Declared before it is used, so the order is the one written here rather than
+ * the one the browser happens to see first. */
+@layer chumlab.tokens;
+
+/* The tokens sit in a cascade layer and the utilities deliberately do not.
+ *
+ * An unlayered declaration beats every layered one whatever its specificity, so
+ * a consumer writing \`:root { --cl-accent: … }\` in their own stylesheet wins —
+ * which it did not before: these rules are \`:root\` too, the same specificity,
+ * so it came down to which stylesheet was imported last and a consumer who
+ * imported ours second lost silently.
+ *
+ * The utilities must NOT move into a layer for the same reason in reverse: they
+ * are \`.flex:where(.cl-s)\`, and the \`.cl-s\` marker is what makes them beat a
+ * consumer's own \`.flex\` on the library's own elements. Layered, they would
+ * lose to any unlayered rule and the marker would stop meaning anything. */
+@layer chumlab.tokens {
+  /* Dark is the default: it is the surface the components were designed against.
+   *
+   * Both switches are honoured, because the components' \`dark:\` utilities key off
+   * the \`.dark\` class (see the @custom-variant in styles.css). If tokens listened
+   * only to [data-theme], a consumer setting class="dark" would get dark utilities
+   * with light tokens - or the reverse - which is unreadable either way. */
+  :root,
+  :root.dark,
+  :root[data-theme="dark"] {
+${indent(dark, 2)}
+  }
+
+  :root.light,
+  :root[data-theme="light"] {
+${indent(light, 2)}
+  }
+}
+
+/* Outside the layer: \`@theme\` is a Tailwind directive that generates utilities
+ * from these names, not a rule the cascade resolves. */
+@theme inline {
+${indent(theme)}
+}
+`;
+
+/**
+ * `--check` compares instead of writing.
+ *
+ * The committed copy had drifted from src/index.css: two tokens missing
+ * outright and two stale values. Nothing shipped wrong, because `build:tokens`
+ * runs first in `build:lib` and `dist/tokens.css` is always regenerated — but
+ * a committed generated artefact that nothing compares against its source is
+ * the same shape as every stale record this branch has found.
+ */
+if (process.argv.includes("--check")) {
+  const committed = existsSync(OUT) ? readFileSync(OUT, "utf8") : null;
+  if (committed === generated) {
+    console.log(`✓ tokens.css matches src/index.css (${dark.length} dark, ${light.length} light)`);
+    process.exit(0);
+  }
+  console.error(
+    committed === null
+      ? `${OUT} does not exist`
+      : "src/styles/tokens.css is stale — run `npm run build:tokens` and commit the result.",
+  );
+  if (committed !== null) {
+    const before = new Set(committed.split("\n").map((l) => l.trim()));
+    const after = new Set(generated.split("\n").map((l) => l.trim()));
+    for (const line of after) if (!before.has(line) && line.startsWith("--")) console.error(`  + ${line}`);
+    for (const line of before) if (!after.has(line) && line.startsWith("--")) console.error(`  - ${line}`);
+  }
+  process.exit(1);
+}
+
+mkdirSync(dirname(OUT), { recursive: true });
+writeFileSync(OUT, generated);
+
+console.log(`✓ tokens.css: ${dark.length} dark, ${light.length} light, ${theme.length} @theme mappings`);

@@ -1,9 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
-import { useCascadingDropdown } from "../utils/useCascadingDropdown";
-import type { CascadingOption } from "../utils/types";
-
-// ─── Shared fixtures ──────────────────────────────────────────────────────────
+import { useCascadingDropdown } from "../utils/useCascadingDropdown.js";
+import type { CascadingOption } from "../utils/types.js";
 
 const flatOptions: CascadingOption[] = [
   { value: "fruits", label: "Fruits" },
@@ -72,10 +70,7 @@ function makeKeyEvent(key: string): React.KeyboardEvent {
   } as unknown as React.KeyboardEvent;
 }
 
-// ─── Tests ────────────────────────────────────────────────────────────────────
-
 describe("useCascadingDropdown", () => {
-  // ── 1. Initial state ────────────────────────────────────────────────────────
   describe("initial state", () => {
     it("returns isOpen=false by default", () => {
       const { result } = renderHook(() =>
@@ -145,7 +140,6 @@ describe("useCascadingDropdown", () => {
     });
   });
 
-  // ── 2. handleToggle ─────────────────────────────────────────────────────────
   describe("handleToggle", () => {
     it("opens dropdown when closed", () => {
       const { result } = renderHook(() =>
@@ -201,7 +195,6 @@ describe("useCascadingDropdown", () => {
     });
   });
 
-  // ── 3. handleClose ──────────────────────────────────────────────────────────
   describe("handleClose", () => {
     it("sets isOpen to false", () => {
       const { result } = renderHook(() =>
@@ -252,7 +245,6 @@ describe("useCascadingDropdown", () => {
     });
   });
 
-  // ── 4. handleMenuItemHover ──────────────────────────────────────────────────
   describe("handleMenuItemHover", () => {
     it("sets focusedIndex to the hovered index", () => {
       const { result } = renderHook(() =>
@@ -288,7 +280,6 @@ describe("useCascadingDropdown", () => {
     });
   });
 
-  // ── 5. handleMenuItemClick ──────────────────────────────────────────────────
   describe("handleMenuItemClick", () => {
     it("selects a flat option and updates internalValue", () => {
       const { result } = renderHook(() =>
@@ -355,7 +346,6 @@ describe("useCascadingDropdown", () => {
     });
   });
 
-  // ── 6. handleSubmenuItemClick — single-select ───────────────────────────────
   describe("handleSubmenuItemClick (single-select)", () => {
     it("selects a submenu item (single mode)", () => {
       const { result } = renderHook(() =>
@@ -432,7 +422,6 @@ describe("useCascadingDropdown", () => {
     });
   });
 
-  // ── 7. handleSubmenuItemClick — multi-select ────────────────────────────────
   describe("handleSubmenuItemClick (multi-select)", () => {
     it("adds item to multi-select array", () => {
       const { result } = renderHook(() =>
@@ -478,7 +467,6 @@ describe("useCascadingDropdown", () => {
     });
   });
 
-  // ── 8. Controlled value ─────────────────────────────────────────────────────
   describe("controlled value", () => {
     it("uses provided value prop as internalValue", () => {
       const { result } = renderHook(() =>
@@ -505,7 +493,6 @@ describe("useCascadingDropdown", () => {
     });
   });
 
-  // ── 9. Controlled open ──────────────────────────────────────────────────────
   describe("controlled open", () => {
     it("uses provided open prop", () => {
       const { result } = renderHook(() =>
@@ -522,7 +509,6 @@ describe("useCascadingDropdown", () => {
     });
   });
 
-  // ── 10. getDisplayValue ─────────────────────────────────────────────────────
   describe("getDisplayValue", () => {
     it("returns empty string when nothing is selected", () => {
       const { result } = renderHook(() =>
@@ -583,7 +569,6 @@ describe("useCascadingDropdown", () => {
     });
   });
 
-  // ── 11. isSubmenuOpen ───────────────────────────────────────────────────────
   describe("isSubmenuOpen", () => {
     it("returns false when no submenu is active", () => {
       const { result } = renderHook(() =>
@@ -602,7 +587,6 @@ describe("useCascadingDropdown", () => {
     });
   });
 
-  // ── 12. Keyboard – ArrowDown ────────────────────────────────────────────────
   describe("keyboard navigation – ArrowDown", () => {
     it("opens dropdown and focuses first item if closed", () => {
       const { result } = renderHook(() =>
@@ -626,7 +610,6 @@ describe("useCascadingDropdown", () => {
       const { result } = renderHook(() =>
         useCascadingDropdown({ options: flatOptions, defaultOpen: true })
       );
-      // Start at last index
       act(() => { result.current.setFocusedIndex(2); });
       act(() => { result.current.handleKeyDown(makeKeyEvent("ArrowDown")); });
       expect(result.current.focusedIndex).toBe(0);
@@ -667,7 +650,6 @@ describe("useCascadingDropdown", () => {
     });
   });
 
-  // ── 13. Keyboard – ArrowUp ──────────────────────────────────────────────────
   describe("keyboard navigation – ArrowUp", () => {
     it("moves focus up within main menu", () => {
       const { result } = renderHook(() =>
@@ -721,16 +703,19 @@ describe("useCascadingDropdown", () => {
       expect(result.current.submenuFocusedIndex).toBe(1);
     });
 
-    it("is a no-op when dropdown is closed", () => {
+    it("opens on the last enabled option when closed", () => {
+      // Changed with the menu primitive, deliberately, and the fourth surface
+      // to gain it. ARIA's menu pattern opens on ArrowUp and lands on the last
+      // item; the branch here was guarded on `isOpen` with no `else`.
       const { result } = renderHook(() =>
         useCascadingDropdown({ options: flatOptions })
       );
       act(() => { result.current.handleKeyDown(makeKeyEvent("ArrowUp")); });
-      expect(result.current.focusedIndex).toBe(-1);
+      expect(result.current.isOpen).toBe(true);
+      expect(result.current.focusedIndex).toBe(2);
     });
   });
 
-  // ── 14. Keyboard – Home / End ───────────────────────────────────────────────
   describe("keyboard navigation – Home / End", () => {
     it("Home focuses the first enabled menu item", () => {
       const { result } = renderHook(() =>
@@ -792,7 +777,6 @@ describe("useCascadingDropdown", () => {
     });
   });
 
-  // ── 15. Keyboard – ArrowRight ───────────────────────────────────────────────
   describe("keyboard navigation – ArrowRight", () => {
     it("opens submenu for the focused item with children", () => {
       const { result } = renderHook(() =>
@@ -830,7 +814,6 @@ describe("useCascadingDropdown", () => {
     });
   });
 
-  // ── 16. Keyboard – ArrowLeft ────────────────────────────────────────────────
   describe("keyboard navigation – ArrowLeft", () => {
     it("closes submenu and resets submenuFocusedIndex", () => {
       const { result } = renderHook(() =>
@@ -857,7 +840,40 @@ describe("useCascadingDropdown", () => {
     });
   });
 
-  // ── 17. Keyboard – Escape ───────────────────────────────────────────────────
+  describe("keyboard navigation – the arrows follow the submenu's side", () => {
+    const inside = (dir: "ltr" | "rtl") => {
+      const wrapper = document.createElement("div");
+      wrapper.setAttribute("dir", dir);
+      const el = document.createElement("div");
+      wrapper.appendChild(el);
+      document.body.appendChild(wrapper);
+      return el;
+    };
+    const keyIn = (key: string, el: Element) =>
+      ({ key, currentTarget: el, preventDefault: vi.fn(), defaultPrevented: false }) as unknown as React.KeyboardEvent;
+
+    it.each([
+      ["end", "ltr", "ArrowRight", "ArrowLeft"],
+      ["start", "ltr", "ArrowLeft", "ArrowRight"],
+      ["end", "rtl", "ArrowLeft", "ArrowRight"],
+      ["start", "rtl", "ArrowRight", "ArrowLeft"],
+    ] as const)("submenuSide %s in %s: %s opens it, %s does not and closes it from inside", (side, dir, toward, away) => {
+      const el = inside(dir);
+      const { result } = renderHook(() =>
+        useCascadingDropdown({ options: nestedOptions, defaultOpen: true, submenuSide: side })
+      );
+      act(() => { result.current.setFocusedIndex(0); });
+      act(() => { result.current.handleKeyDown(keyIn(away, el)); });
+      expect(result.current.activeSubmenu).toBeNull();
+      act(() => { result.current.handleKeyDown(keyIn(toward, el)); });
+      expect(result.current.activeSubmenu).toBe("fruits");
+      expect(result.current.submenuFocusedIndex).toBe(0);
+      act(() => { result.current.handleKeyDown(keyIn(away, el)); });
+      expect(result.current.activeSubmenu).toBeNull();
+      el.parentElement!.remove();
+    });
+  });
+
   describe("keyboard navigation – Escape", () => {
     it("closes submenu when in submenu context", () => {
       const { result } = renderHook(() =>
@@ -881,7 +897,6 @@ describe("useCascadingDropdown", () => {
     });
   });
 
-  // ── 18. Keyboard – Enter / Space ───────────────────────────────────────────
   describe("keyboard navigation – Enter / Space", () => {
     it("selects focused submenu item on Enter", () => {
       const onValueChange = vi.fn();
@@ -956,7 +971,6 @@ describe("useCascadingDropdown", () => {
     });
   });
 
-  // ── 19. Keyboard – Tab ──────────────────────────────────────────────────────
   describe("keyboard navigation – Tab", () => {
     it("closes dropdown on Tab", () => {
       const { result } = renderHook(() =>
@@ -967,7 +981,6 @@ describe("useCascadingDropdown", () => {
     });
   });
 
-  // ── 20. Keyboard – disabled dropdown ───────────────────────────────────────
   describe("keyboard navigation – disabled dropdown", () => {
     it("ignores all key events when disabled", () => {
       const { result } = renderHook(() =>
@@ -978,7 +991,6 @@ describe("useCascadingDropdown", () => {
     });
   });
 
-  // ── 21. handleSubmenuItemHover ──────────────────────────────────────────────
   describe("handleSubmenuItemHover", () => {
     it("sets submenuFocusedIndex", () => {
       const { result } = renderHook(() =>
@@ -989,7 +1001,6 @@ describe("useCascadingDropdown", () => {
     });
   });
 
-  // ── 22. handleSubmenuMouseEnter / Leave ─────────────────────────────────────
   describe("handleSubmenuMouseEnter / Leave", () => {
     it("handleSubmenuMouseEnter does not throw", () => {
       const { result } = renderHook(() =>
@@ -1010,7 +1021,6 @@ describe("useCascadingDropdown", () => {
     });
   });
 
-  // ── 23. Client-side menu search ─────────────────────────────────────────────
   describe("client-side menu search (showMenuSearch)", () => {
     it("filters options by search query", () => {
       const { result } = renderHook(() =>
@@ -1048,7 +1058,6 @@ describe("useCascadingDropdown", () => {
     });
   });
 
-  // ── 24. Client-side submenu search ──────────────────────────────────────────
   describe("client-side submenu search (showSubmenuSearch)", () => {
     it("filters submenu options by query", () => {
       const { result } = renderHook(() =>
@@ -1078,40 +1087,38 @@ describe("useCascadingDropdown", () => {
     });
   });
 
-  // ── 25. Async menu search ───────────────────────────────────────────────────
-  describe("async menu search (onMenuSearch)", () => {
+  describe("async menu search (searchMenu)", () => {
     beforeEach(() => { vi.useFakeTimers(); });
 
-    it("calls onMenuSearch after debounce delay", async () => {
-      const onMenuSearch = vi.fn().mockResolvedValue([flatOptions[0]]);
+    it("calls searchMenu after debounce delay", async () => {
+      const searchMenu = vi.fn().mockResolvedValue([flatOptions[0]]);
       const { result } = renderHook(() =>
         useCascadingDropdown({
           options: flatOptions,
-          onMenuSearch,
-          searchDebounceMs: 300,
+          searchMenu,
+          searchDebounce: 300,
         })
       );
       act(() => { result.current.onMenuSearchChange("fru"); });
       // Not called immediately
-      expect(onMenuSearch).not.toHaveBeenCalled();
-      // Advance timers
+      expect(searchMenu).not.toHaveBeenCalled();
       await act(async () => { vi.advanceTimersByTime(300); });
-      expect(onMenuSearch).toHaveBeenCalledWith("fru");
+      expect(searchMenu).toHaveBeenCalledWith("fru");
     });
 
     it("sets isMenuSearching=true while debounce is pending", () => {
-      const onMenuSearch = vi.fn().mockResolvedValue([]);
+      const searchMenu = vi.fn().mockResolvedValue([]);
       const { result } = renderHook(() =>
-        useCascadingDropdown({ options: flatOptions, onMenuSearch, searchDebounceMs: 300 })
+        useCascadingDropdown({ options: flatOptions, searchMenu, searchDebounce: 300 })
       );
       act(() => { result.current.onMenuSearchChange("fru"); });
       expect(result.current.isMenuSearching).toBe(true);
     });
 
     it("resets isMenuSearching when query is cleared", () => {
-      const onMenuSearch = vi.fn().mockResolvedValue([]);
+      const searchMenu = vi.fn().mockResolvedValue([]);
       const { result } = renderHook(() =>
-        useCascadingDropdown({ options: flatOptions, onMenuSearch, searchDebounceMs: 300 })
+        useCascadingDropdown({ options: flatOptions, searchMenu, searchDebounce: 300 })
       );
       act(() => { result.current.onMenuSearchChange("fru"); });
       act(() => { result.current.onMenuSearchChange(""); });
@@ -1121,7 +1128,6 @@ describe("useCascadingDropdown", () => {
     afterEach(() => { vi.useRealTimers(); });
   });
 
-  // ── 26. setFocusedIndex / setSubmenuFocusedIndex ────────────────────────────
   describe("setFocusedIndex and setSubmenuFocusedIndex", () => {
     it("setFocusedIndex updates focusedIndex", () => {
       const { result } = renderHook(() =>
@@ -1140,7 +1146,6 @@ describe("useCascadingDropdown", () => {
     });
   });
 
-  // ── 27. getFilteredSubmenuOptions – loadedChildren fallback ─────────────────
   describe("getFilteredSubmenuOptions with static children", () => {
     it("returns children from the option when no loadedChildren", () => {
       const { result } = renderHook(() =>
@@ -1159,35 +1164,34 @@ describe("useCascadingDropdown", () => {
     });
   });
 
-  // ── 28. onLoadChildren (async child loading) ────────────────────────────────
-  describe("onLoadChildren", () => {
+  describe("loadChildren", () => {
     it("loads children when hovering option with hasChildren", async () => {
       const dynamicChildren: CascadingOption[] = [
         { value: "dynamic-1", label: "Dynamic 1" },
       ];
-      const onLoadChildren = vi.fn().mockResolvedValue(dynamicChildren);
+      const loadChildren = vi.fn().mockResolvedValue(dynamicChildren);
       const lazyOptions: CascadingOption[] = [
         { value: "lazy", label: "Lazy", hasChildren: true },
       ];
       const { result } = renderHook(() =>
-        useCascadingDropdown({ options: lazyOptions, onLoadChildren })
+        useCascadingDropdown({ options: lazyOptions, loadChildren })
       );
       await act(async () => {
         result.current.handleMenuItemHover(lazyOptions[0], 0);
       });
-      expect(onLoadChildren).toHaveBeenCalledWith(lazyOptions[0]);
+      expect(loadChildren).toHaveBeenCalledWith(lazyOptions[0]);
       expect(result.current.loadedChildren["lazy"]).toEqual(dynamicChildren);
     });
 
-    it("calls onLoadError when onLoadChildren rejects", async () => {
+    it("calls onLoadError when loadChildren rejects", async () => {
       const error = new Error("Load failed");
-      const onLoadChildren = vi.fn().mockRejectedValue(error);
+      const loadChildren = vi.fn().mockRejectedValue(error);
       const onLoadError = vi.fn();
       const lazyOptions: CascadingOption[] = [
         { value: "lazy", label: "Lazy", hasChildren: true },
       ];
       const { result } = renderHook(() =>
-        useCascadingDropdown({ options: lazyOptions, onLoadChildren, onLoadError })
+        useCascadingDropdown({ options: lazyOptions, loadChildren, onLoadError })
       );
       await act(async () => {
         result.current.handleMenuItemHover(lazyOptions[0], 0);
@@ -1196,7 +1200,6 @@ describe("useCascadingDropdown", () => {
     });
   });
 
-  // ── 29. menuSearchQuery / submenuSearchQuery state ──────────────────────────
   describe("search query state", () => {
     it("tracks menuSearchQuery", () => {
       const { result } = renderHook(() =>

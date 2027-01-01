@@ -8,16 +8,22 @@ export interface OtpInputLabelProps {
 }
 
 export interface OtpInputClasses {
+  /** The field and everything labelling it. */
   root?: string;
-  wrapper?: string;
+  /** The row of boxes. */
+  control?: string;
+  /** One run of boxes when `groups` splits the code up. */
   group?: string;
+  /** A single character box. */
   input?: string;
-  inputFocused?: string;
+  /** The label above the row. */
   label?: string;
-  error?: string;
+  /** The error or hint line under the row. */
+  message?: string;
+  /** What is drawn between two groups. */
   separator?: string;
+  /** The helper line under the label. */
   description?: string;
-  success?: string;
 }
 
 export interface OtpInputRenderProps {
@@ -76,7 +82,6 @@ export interface OtpInputProps
   renderInput?: (props: OtpInputRenderProps) => ReactNode;
   validate?: (char: string) => boolean;
   inputAriaLabel?: (index: number, length: number) => string;
-  groupAriaLabel?: string;
   classes?: OtpInputClasses;
   unstyled?: boolean;
 }

@@ -1,50 +1,44 @@
-import { useState } from "react";
-import { Slider } from "../../components/Slider";
-import type { SliderValue, SliderMark } from "../../components/Slider";
-import { useTheme } from "./ThemeContext";
+import type { SliderClasses } from "../../components/Slider/index.js";
+import {
+  useState } from "react";
+import { Slider } from "../../components/Slider/index.js";
+import type { SliderValue,
+  SliderMark } from "../../components/Slider/index.js";
+import { Button } from "../../components/Button/index.js";
+import { useTheme } from "./ThemeContext.js";
 import {
   DocsHero,
   Section,
   DemoWrapper,
-  PropsTable,
-  PropRow,
   DocControlledPattern,
   DocEdgeCases,
   DocDoDont,
-} from "./components";
+  ComponentDocs,
+  ComponentAnatomy,
+  CopyPasteBlock,
+  SetupNote,
+} from "./components/index.js";
+import { FormDemo } from "./components/FormDemo.js";
 
-// ─── Themed Classes ──────────────────────────────────────────────────────────
-
-const getClasses = (_dark: boolean) => ({
+const getClasses = () => ({
  card: `rounded-cl-lg p-5 bg-cl-bg-elevated`,
   label: `text-xs font-medium text-cl-text-tertiary`,
   text: `text-sm text-cl-text-secondary`,
   textMuted: `text-xs text-cl-text-secondary`,
-  badge: `inline-flex px-2 py-0.5 rounded text-xs font-mono tabular-nums bg-cl-bg-hover text-cl-text border border-cl-border dark:bg-cl-bg-elevated dark:text-cl-text-secondary dark:border dark:border-cl-text/10`,
-  btn: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-bg-elevated text-cl-text hover:bg-cl-bg-elevated`,
-  btnPrimary: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-accent text-white hover:bg-cl-accent/90`,
+  badge: `inline-flex px-2 py-0.5 rounded text-xs font-mono tabular-nums bg-cl-bg-hover text-cl-text-chrome border border-cl-text/10`,
+  btn: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover cursor-pointer`,
+  btnPrimary: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-accent text-cl-on-accent hover:bg-cl-accent/90`,
  kbd: `px-2 py-1 rounded-cl-md text-[11px] font-mono min-w-[2.5rem] text-center font-medium bg-cl-bg-elevated border border-cl-border text-cl-text-secondary`,
  note: `mt-3 p-3 rounded-cl-md text-xs bg-cl-bg-elevated border border-cl-border text-cl-accent`,
   slider: {
     root: "flex flex-col gap-2 w-full",
     label: `text-sm font-medium text-cl-text`,
     description: `text-xs text-cl-text-secondary`,
-    wrapper: "relative select-none touch-none",
-    track: `rounded-full bg-cl-bg-hover dark:bg-cl-text/[0.12]`,
+    track: `rounded-full bg-cl-bg-track`,
     range: "rounded-full bg-cl-accent",
-    thumb: `absolute rounded-full bg-white dark:bg-cl-text shadow-md transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:ring-offset-2 hover:shadow-lg cursor-grab focus-visible:ring-offset-white dark:focus-visible:ring-offset-cl-bg`,
-    thumbActive: "cursor-grabbing shadow-lg ring-2 ring-cl-accent ring-offset-2",
-    thumbDisabled: "opacity-50 cursor-not-allowed",
-    tooltip: "absolute px-2 py-1 text-xs font-medium text-white bg-cl-bg rounded-cl-md shadow-sm whitespace-nowrap pointer-events-none",
-    mark: "absolute",
-    markDot: `rounded-full bg-white border-2 border-cl-border-input dark:border-2 dark:border-cl-border`,
-    markDotActive: `border border-cl-border-input-focus dark:border dark:border-cl-border-input-focus bg-white`,
-    markLabel: `text-xs text-cl-text-secondary`,
-    error: "text-sm text-cl-error mt-1",
-  },
+    thumb: `absolute rounded-full bg-white shadow-md transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:ring-offset-2 hover:shadow-lg cursor-grab focus-visible:ring-offset-cl-bg`,
+  } satisfies SliderClasses,
 });
-
-// ─── Custom thumb icons ──────────────────────────────────────────────────────
 
 const HeartIcon = () => (
   <svg viewBox="0 0 20 20" fill="currentColor" className="w-3 h-3 text-cl-accent">
@@ -64,19 +58,23 @@ const VolumeIcon = () => (
   </svg>
 );
 
-// ─── Component ───────────────────────────────────────────────────────────────
-
 const SliderDemo = () => {
   const { isDarkMode: dark } = useTheme();
-  const c = getClasses(dark);
+  const c = getClasses();
 
-  // ─── State ──────────────────────────────────────────────────────────
   const [basic, setBasic] = useState(50);
+
+  const [basic2, setBasic2] = useState(50);
+
+  const [basic22, setBasic22] = useState(50);
+
   const [range, setRange] = useState<SliderValue>([25, 75]);
   const [stepped, setStepped] = useState(50);
   const [controlled, setControlled] = useState(30);
   const [volume, setVolume] = useState(65);
+  const [volume2, setVolume2] = useState(65);
   const [price, setPrice] = useState<SliderValue>([200, 800]);
+  const [price2, setPrice2] = useState<SliderValue>([200, 800]);
   const [temp, setTemp] = useState(22);
   const [opacity, setOpacity] = useState(80);
   const [animFast, setAnimFast] = useState(3);
@@ -85,6 +83,7 @@ const SliderDemo = () => {
   const [animOff, setAnimOff] = useState(3);
   const [custom1, setCustom1] = useState(50);
   const [custom2, setCustom2] = useState(3);
+  const [custom22, setCustom22] = useState(3);
   const [vertical, setVertical] = useState(40);
   const [invertedVal, setInvertedVal] = useState(70);
   const [minDist, setMinDist] = useState<SliderValue>([20, 80]);
@@ -116,11 +115,14 @@ const SliderDemo = () => {
         code={`import { Slider } from "@chumlab/ui/slider";`}
       />
 
-      {/* ── Basic ────────────────────────────────────────────────────── */}
+      <SetupNote />
+
+      <ComponentAnatomy name="Slider" />
+
       <Section title="Basic Usage" description="Works out-of-the-box with built-in styles, dark mode, and keyboard navigation (arrow keys). No custom classes needed." isDarkMode={dark}>
         <DemoWrapper isDarkMode={dark} layout="block">
           <div className="flex flex-col gap-6 w-full sm:max-w-sm">
-            {/* Basic usage — works out-of-the-box with built-in styles */}
+            {}
             <Slider
               label="Volume"
               value={basic}
@@ -135,7 +137,6 @@ const SliderDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ── Range ────────────────────────────────────────────────────── */}
       <Section title="Range Slider" description="Pass a [number, number] tuple as value for two-thumb range selection." isDarkMode={dark}>
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full sm:max-w-sm space-y-3">
@@ -147,7 +148,6 @@ const SliderDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ── With Label & Description ──────────────────────────────── */}
       <Section title="Label & Description" description="Form-integrated slider with label, description, and error state." isDarkMode={dark}>
         <DemoWrapper isDarkMode={dark}>
           <div className="flex flex-col gap-8 w-full sm:max-w-sm">
@@ -249,8 +249,7 @@ const SliderDemo = () => {
                 markDotSize={10}
                 classes={{
                   ...c.slider,
-                  markDot: `rounded-full bg-cl-bg-hover dark:bg-cl-text/10`,
-                  markDotActive: dark ? "bg-cl-accent/90" : "bg-cl-accent",
+                  mark: `rounded-full bg-cl-bg-hover`,
                 }}
               />
             </div>
@@ -272,8 +271,8 @@ const SliderDemo = () => {
                       height: "10px",
                       borderRadius: "1px",
                       backgroundColor: isActive
-                        ? (dark ? "#818cf8" : "#6366f1")
-                        : (dark ? "#4b5563" : "#d1d5db"),
+                        ? ("var(--cl-accent)")
+                        : ("var(--cl-bg-track)"),
                       transform: "translateY(-50%)",
                     }}
                   />
@@ -294,8 +293,8 @@ const SliderDemo = () => {
                       width: "8px",
                       height: "8px",
                       backgroundColor: isActive
-                        ? (dark ? "#818cf8" : "#6366f1")
-                        : (dark ? "#4b5563" : "#d1d5db"),
+                        ? ("var(--cl-accent)")
+                        : ("var(--cl-bg-track)"),
                       transform: "translateY(-50%) rotate(45deg)",
                     }}
                   />
@@ -320,7 +319,7 @@ const SliderDemo = () => {
               <Slider
                 value={animFast}
                 onValueChange={(v) => setAnimFast(v as number)}
-                transitionDuration={100}
+                animationDuration={100}
                 marks={ratingMarks}
                 min={1}
                 max={5}
@@ -345,7 +344,7 @@ const SliderDemo = () => {
               <Slider
                 value={animSlow}
                 onValueChange={(v) => setAnimSlow(v as number)}
-                transitionDuration={600}
+                animationDuration={600}
                 marks={ratingMarks}
                 min={1}
                 max={5}
@@ -358,7 +357,7 @@ const SliderDemo = () => {
               <Slider
                 value={animOff}
                 onValueChange={(v) => setAnimOff(v as number)}
-                transitionDuration={0}
+                animationDuration={0}
                 marks={ratingMarks}
                 min={1}
                 max={5}
@@ -375,7 +374,7 @@ const SliderDemo = () => {
           <div className="flex flex-col gap-10 w-full sm:max-w-sm">
             <div className="space-y-1">
               <span className={c.label}>On hover/drag</span>
-              <Slider value={basic} onValueChange={(v) => setBasic(v as number)} showTooltip classes={c.slider} />
+              <Slider value={basic2} onValueChange={(v) => setBasic2(v as number)} showTooltip classes={c.slider} />
             </div>
             <div className="space-y-1">
               <span className={c.label}>Always visible</span>
@@ -411,8 +410,7 @@ const SliderDemo = () => {
                 )}
                 classes={{
                   ...c.slider,
-                  thumb: `absolute rounded-full bg-white border-2 border-cl-border-input-focus shadow-md transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:ring-offset-2 hover:shadow-lg cursor-grab dark:focus-visible:ring-offset-cl-bg`,
-                  thumbActive: "cursor-grabbing shadow-lg ring-2 ring-cl-accent ring-offset-2",
+                  thumb: `absolute rounded-full bg-white border-2 border-cl-border-input-focus shadow-md transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:ring-offset-2 hover:shadow-lg cursor-grab focus-visible:ring-offset-cl-bg`,
                   range: "rounded-full bg-cl-accent/90",
                 }}
                 showTooltip
@@ -421,8 +419,8 @@ const SliderDemo = () => {
             <div className="space-y-1">
               <span className={c.label}>Star rating</span>
               <Slider
-                value={custom2}
-                onValueChange={(v) => setCustom2(v as number)}
+                value={custom22}
+                onValueChange={(v) => setCustom22(v as number)}
                 min={1}
                 max={5}
                 step={1}
@@ -431,8 +429,7 @@ const SliderDemo = () => {
                 )}
                 classes={{
                   ...c.slider,
-                  thumb: `absolute rounded-full bg-white border-2 border-cl-warning shadow-md transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-warning focus-visible:ring-offset-2 hover:shadow-lg cursor-grab dark:focus-visible:ring-offset-cl-bg`,
-                  thumbActive: "cursor-grabbing shadow-lg ring-2 ring-cl-warning ring-offset-2",
+                  thumb: `absolute rounded-full bg-white border-2 border-cl-warning shadow-md transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-warning focus-visible:ring-offset-2 hover:shadow-lg cursor-grab focus-visible:ring-offset-cl-bg`,
                   range: "rounded-full bg-cl-warning/30",
                 }}
                 showTooltip
@@ -442,8 +439,8 @@ const SliderDemo = () => {
             <div className="space-y-1">
               <span className={c.label}>Volume icon</span>
               <Slider
-                value={volume}
-                onValueChange={(v) => setVolume(v as number)}
+                value={volume2}
+                onValueChange={(v) => setVolume2(v as number)}
                 renderThumb={() => (
                   <div className={`flex items-center justify-center w-full h-full text-cl-accent`}>
                     <VolumeIcon />
@@ -457,8 +454,8 @@ const SliderDemo = () => {
             <div className="space-y-1">
               <span className={c.label}>Emoji thumb</span>
               <Slider
-                value={basic}
-                onValueChange={(v) => setBasic(v as number)}
+                value={basic22}
+                onValueChange={(v) => setBasic22(v as number)}
                 renderThumb={({ value: v }) => (
                   <div className="flex items-center justify-center w-full h-full text-xs">
                     {v < 30 ? "\u{1F61E}" : v < 70 ? "\u{1F610}" : "\u{1F60A}"}
@@ -466,7 +463,7 @@ const SliderDemo = () => {
                 )}
                 classes={{
                   ...c.slider,
-                  thumb: `absolute rounded-full bg-white border border-cl-border-input shadow-md transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:ring-offset-2 hover:shadow-lg cursor-grab dark:focus-visible:ring-offset-cl-bg dark:border dark:border-cl-border`,
+                  thumb: `absolute rounded-full bg-white border border-cl-border-input shadow-md transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:ring-offset-2 hover:shadow-lg cursor-grab focus-visible:ring-offset-cl-bg`,
                 }}
                 showTooltip
               />
@@ -496,9 +493,18 @@ const SliderDemo = () => {
             <Slider value={controlled} onValueChange={(v) => setControlled(v as number)} classes={c.slider} showTooltip />
             <div className="flex gap-2 flex-wrap">
               {[0, 25, 50, 75, 100].map((v) => (
-                <button key={v} type="button" className={controlled === v ? c.btnPrimary : c.btn} onClick={() => setControlled(v)}>
+                <Button
+                  key={v}
+                  size="sm"
+                  className={
+                    controlled === v
+                      ? "rounded-cl-md bg-cl-accent text-cl-on-accent hover:bg-cl-accent/90"
+                      : "rounded-cl-md bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover"
+                  }
+                  onClick={() => setControlled(v)}
+                >
                   {v}
-                </button>
+                </Button>
               ))}
             </div>
             <div className={c.text}>Value: <span className={c.badge}>{controlled}</span></div>
@@ -527,7 +533,7 @@ const SliderDemo = () => {
             />
             <div className={c.text}>
               Live: <span className={c.badge}>{commitVal}</span>{" "}
-              Committed: <span className={c.badge}>{lastCommit}</span>
+              Committed: <span className={c.badge} data-demo-action>{lastCommit}</span>
             </div>
           </div>
         </DemoWrapper>
@@ -557,7 +563,7 @@ const SliderDemo = () => {
 
       <Section title="Loading State" description="Show a loading state while the value is being saved." isDarkMode={dark}>
         <DemoWrapper isDarkMode={dark}>
-          <Slider label="Saving preference..." defaultValue={50} loading classes={c.slider} />
+          <Slider label="Volume" defaultValue={50} loading classes={c.slider} />
         </DemoWrapper>
       </Section>
 
@@ -614,8 +620,7 @@ const SliderDemo = () => {
                   classes={{
                     ...c.slider,
                     range: `rounded-full ${rangeCls}`,
-                    thumb: `absolute rounded-full bg-white ${border} shadow-md transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:${ring} focus-visible:ring-offset-2 hover:shadow-lg cursor-grab dark:focus-visible:ring-offset-cl-bg`,
-                    thumbActive: `cursor-grabbing shadow-lg ${ring} ring-2 ring-offset-2`,
+                    thumb: `absolute rounded-full bg-white ${border} shadow-md transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:${ring} focus-visible:ring-offset-2 hover:shadow-lg cursor-grab focus-visible:ring-offset-cl-bg`,
                   }}
                 />
               </div>
@@ -634,8 +639,7 @@ const SliderDemo = () => {
                 defaultValue={60}
                 classes={{
                   ...c.slider,
-                  thumb: `absolute rounded-cl-md bg-cl-accent shadow-md transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:ring-offset-2 hover:shadow-lg cursor-grab dark:focus-visible:ring-offset-cl-bg`,
-                  thumbActive: "cursor-grabbing shadow-lg",
+                  thumb: `absolute rounded-cl-md bg-cl-accent shadow-md transition-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:ring-offset-2 hover:shadow-lg cursor-grab focus-visible:ring-offset-cl-bg`,
                 }}
               />
             </div>
@@ -646,9 +650,9 @@ const SliderDemo = () => {
                 defaultValue={45}
                 classes={{
                   ...c.slider,
-                  track: `rounded-full h-3 bg-cl-bg-hover dark:bg-cl-bg-hover`,
+                  track: `rounded-full h-3 bg-cl-bg-hover`,
                   range: "rounded-full bg-gradient-to-r from-cl-accent/150 to-cl-accent",
-                  wrapper: "relative select-none touch-none py-1",
+                  control: "relative select-none touch-none py-1",
                 }}
               />
             </div>
@@ -656,21 +660,15 @@ const SliderDemo = () => {
         </DemoWrapper>
       </Section>
 
-      <Section title="Form Integration" description="Hidden inputs are rendered when name is set. The value is submitted with the form." isDarkMode={dark}>
+      <Section
+        title="In a form"
+        description="A real form: the field with name and required, Submit and Reset, and the FormData the browser built, read back."
+        isDarkMode={dark}
+      >
         <DemoWrapper isDarkMode={dark}>
-          <div className="w-full sm:max-w-sm space-y-3">
-            <Slider
-              name="brightness"
-              label="Brightness"
-              value={opacity}
-              onValueChange={(v) => setOpacity(v as number)}
-              required
-              classes={c.slider}
-              showTooltip
-              formatTooltip={(v) => `${v}%`}
-            />
-            <div className={c.note}>Hidden input: <code>name="brightness" value="{opacity}"</code></div>
-          </div>
+          <FormDemo onEmpty="A Slider always holds a value, so required never blocks the submit. A range submits price[0] and price[1].">
+            <Slider name="price" label="Price" min={0} max={100} defaultValue={[20, 80]} required />
+          </FormDemo>
         </DemoWrapper>
       </Section>
 
@@ -680,8 +678,8 @@ const SliderDemo = () => {
           <div className="w-full sm:max-w-md space-y-4">
             <Slider
               label="Price Range"
-              value={price}
-              onValueChange={setPrice}
+              value={price2}
+              onValueChange={setPrice2}
               min={0}
               max={1000}
               step={10}
@@ -705,120 +703,7 @@ const SliderDemo = () => {
         </DemoWrapper>
       </Section>
 
-      <Section title="Props Reference" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow name="value" type="number | [number, number]" description="Current value — number for single, tuple for range" isDarkMode={dark} />
-            <PropRow name="defaultValue" type="number | [number, number]" description="Default uncontrolled value" isDarkMode={dark} />
-            <PropRow name="onValueChange" type="(value) => void" description="Fires on every value change during drag" isDarkMode={dark} />
-            <PropRow name="onValueCommit" type="(value) => void" description="Fires when the user finishes dragging (pointer up)" isDarkMode={dark} />
-            <PropRow name="min" type="number" defaultVal="0" description="Minimum value" isDarkMode={dark} />
-            <PropRow name="max" type="number" defaultVal="100" description="Maximum value" isDarkMode={dark} />
-            <PropRow name="step" type="number" defaultVal="1" description="Step increment" isDarkMode={dark} />
-            <PropRow name="minStepsBetweenThumbs" type="number" defaultVal="0" description="Minimum distance between range thumbs (in steps)" isDarkMode={dark} />
-            <PropRow name="orientation" type='"horizontal" | "vertical"' defaultVal='"horizontal"' description="Slider orientation" isDarkMode={dark} />
-            <PropRow name="inverted" type="boolean" defaultVal="false" description="Reverse the slider direction" isDarkMode={dark} />
-            <PropRow name="showTooltip" type="boolean" defaultVal="false" description="Show value tooltip on hover/drag" isDarkMode={dark} />
-            <PropRow name="tooltipAlways" type="boolean" defaultVal="false" description="Always show tooltip" isDarkMode={dark} />
-            <PropRow name="formatTooltip" type="(value: number) => string" defaultVal="String" description="Format the tooltip display value" isDarkMode={dark} />
-            <PropRow name="marks" type="SliderMark[]" description="Array of { value, label? } for tick marks" isDarkMode={dark} />
-            <PropRow name="showMarkLabels" type="boolean" defaultVal="true" description="Show mark label text" isDarkMode={dark} />
-            <PropRow name="markDotSize" type="number" defaultVal="6" description="Diameter of mark dots in pixels" isDarkMode={dark} />
-            <PropRow name="transitionDuration" type="number" defaultVal="200" description="Duration in ms of the click-to-jump animation when the user clicks a mark or any point on the track. Set to 0 to disable. Automatically suppressed during an active drag." isDarkMode={dark} />
-            <PropRow name="renderMark" type="(props) => ReactNode" description="Custom mark dot renderer. Receives { value, label, isActive, isDisabled, percent }" isDarkMode={dark} />
-            <PropRow name="renderThumb" type="(props) => ReactNode" description="Custom thumb content renderer. Receives { value, index, isDragging, isDisabled }" isDarkMode={dark} />
-            <PropRow name="label" type="ReactNode" description="Label above the slider" isDarkMode={dark} />
-            <PropRow name="description" type="ReactNode" description="Description below the label" isDarkMode={dark} />
-            <PropRow name="disabled" type="boolean" defaultVal="false" description="Disable the slider" isDarkMode={dark} />
-            <PropRow name="required" type="boolean" defaultVal="false" description="Mark as required (appends *)" isDarkMode={dark} />
-            <PropRow name="error" type="boolean" defaultVal="false" description="Error state" isDarkMode={dark} />
-            <PropRow name="errorMessage" type="ReactNode" description="Error message shown below" isDarkMode={dark} />
-            <PropRow name="name" type="string" description="Form input name — renders hidden input(s)" isDarkMode={dark} />
-            <PropRow name="classes" type="SliderClasses" description="CSS class overrides per slot (root, track, range, thumb, tooltip, mark, etc.)" isDarkMode={dark} />
-            <PropRow name="unstyled" type="boolean" defaultVal="false" description="Remove all default classes" isDarkMode={dark} />
-            <PropRow name="ref" type="Ref<HTMLDivElement>" description="Forwarded ref to the root div" isDarkMode={dark} />
-          </PropsTable>
-        </div>
-      </Section>
-
-      <Section title="SliderClasses Slots" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow name="root" type="string" description="Root container" isDarkMode={dark} />
-            <PropRow name="label" type="string" description="Label element" isDarkMode={dark} />
-            <PropRow name="description" type="string" description="Description text" isDarkMode={dark} />
-            <PropRow name="wrapper" type="string" description="Track wrapper (contains track + thumbs)" isDarkMode={dark} />
-            <PropRow name="track" type="string" description="Full-length track background" isDarkMode={dark} />
-            <PropRow name="range" type="string" description="Filled portion of the track" isDarkMode={dark} />
-            <PropRow name="thumb" type="string" description="Draggable thumb element" isDarkMode={dark} />
-            <PropRow name="thumbActive" type="string" description="Active/dragging thumb" isDarkMode={dark} />
-            <PropRow name="thumbDisabled" type="string" description="Disabled thumb" isDarkMode={dark} />
-            <PropRow name="tooltip" type="string" description="Value tooltip" isDarkMode={dark} />
-            <PropRow name="mark" type="string" description="Mark container" isDarkMode={dark} />
-            <PropRow name="markDot" type="string" description="Mark tick dot" isDarkMode={dark} />
-            <PropRow name="markDotActive" type="string" description="Active mark dot (within range)" isDarkMode={dark} />
-            <PropRow name="markLabel" type="string" description="Mark label text" isDarkMode={dark} />
-            <PropRow name="error" type="string" description="Error message" isDarkMode={dark} />
-          </PropsTable>
-        </div>
-      </Section>
-
-      <Section title="Data Attributes" description="Use for CSS-based state styling." isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow name="data-disabled" type="Root, thumb" description="Present when disabled" isDarkMode={dark} />
-            <PropRow name="data-error" type="Root" description="Present when error state is active" isDarkMode={dark} />
-            <PropRow name="data-loading" type="Root" description="Present when loading=true" isDarkMode={dark} />
-            <PropRow name="data-success" type="Root" description="Present when success=true (without error)" isDarkMode={dark} />
-            <PropRow name="data-orientation" type="Root, wrapper" description='"horizontal" or "vertical"' isDarkMode={dark} />
-            <PropRow name="data-index" type="Thumb" description="0 for single/first thumb, 1 for second range thumb" isDarkMode={dark} />
-            <PropRow name="data-dragging" type="Thumb" description="Present when thumb is being dragged" isDarkMode={dark} />
-            <PropRow name="data-disabled" type="Thumb" description="Present on disabled thumbs" isDarkMode={dark} />
-          </PropsTable>
-        </div>
-      </Section>
-
-      <Section title="Accessibility" description="Built-in accessibility features." isDarkMode={dark}>
-        <div className={c.card}>
-          <div className={`space-y-2 text-sm text-cl-text-secondary`}>
-            {[
-              'Each thumb renders role="slider" with aria-valuenow, aria-valuemin, and aria-valuemax',
-              "aria-label per thumb provides an accessible name for screen readers",
-              "Full keyboard control for value adjustment",
-              'aria-orientation is set to match the orientation prop ("horizontal" or "vertical")',
-              "Label is linked via aria-labelledby when provided",
-              "Error message is linked via aria-describedby for screen reader announcements",
-              "Hidden inputs are rendered for native form submission when name is set",
-              "Range sliders render two separate slider roles — one per thumb",
-            ].map((text) => (
-              <p key={text} className="flex items-start gap-2">
-                <span className={`mt-0.5 shrink-0 text-cl-success`}>&#10003;</span>
-                <span>{text}</span>
-              </p>
-            ))}
-          </div>
-        </div>
-        <div className={`${c.card} mt-3`}>
-          <p className={`text-xs font-semibold mb-3 text-cl-text-secondary`}>
-            Keyboard Reference
-          </p>
-          <div className={`space-y-2 text-sm text-cl-text-secondary`}>
-            {[
-              ["Arrow Left / Down", "Decrease value by one step"],
-              ["Arrow Right / Up", "Increase value by one step"],
-              ["Home", "Set to minimum value"],
-              ["End", "Set to maximum value"],
-              ["Page Up", "Increase by larger step (10x)"],
-              ["Page Down", "Decrease by larger step (10x)"],
-            ].map(([key, desc]) => (
-              <div key={key} className="flex items-center gap-3">
-                <kbd className={c.kbd}>{key}</kbd>
-                <span>{desc}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </Section>
+      <ComponentDocs name="Slider" />
 
       <DocControlledPattern
         isDarkMode={dark}
@@ -851,6 +736,8 @@ const SliderDemo = () => {
           "Do not forget to set height on vertical sliders.",
         ]}
       />
+
+      <CopyPasteBlock name="Slider" />
     </div>
   );
 };

@@ -1,25 +1,44 @@
-import { useState, useCallback } from "react";
-import { SearchableDropdown } from "../../components/SearchableDropdown";
-import type { SearchableDropdownOption } from "../../components/SearchableDropdown";
-import { useTheme } from "./ThemeContext";
+import type { SearchableDropdownClasses } from "../../components/SearchableDropdown/index.js";
+import {
+  useState,
+  useCallback } from "react";
+import { SearchableDropdown } from "../../components/SearchableDropdown/index.js";
+import { CountryFlag } from "../../components/CountryFlag/index.js";
+import type { SearchableDropdownOption } from "../../components/SearchableDropdown/index.js";
+import { Button } from "../../components/Button/index.js";
+import { useTheme } from "./ThemeContext.js";
 import {
   DocsHero,
   Section,
   DemoWrapper,
   DemoLabel,
-  PropsTable,
-  PropRow,
   DocControlledPattern,
   DocEdgeCases,
   DocDoDont,
-} from "./components";
-import {
-  fetchCountries,
-  searchCountries,
-  type Country,
-} from "./lib/countries";
+  ComponentDocs,
+  ComponentAnatomy,
+  CopyPasteBlock,
+  SetupNote,
+} from "./components/index.js";
+import { FormDemo } from "./components/FormDemo.js";
+import { COUNTRIES, type Country } from "./lib/countryCatalog.js";
+import { PhoneFrame } from "./components/PhoneFrame.js";
+import { NextLoadControl } from "./components/FakeLoader.js";
+import { useFakeLoader } from "./components/useFakeLoader.js";
 
-// ─── Static Data ────────────────────────────────────────────────────────────
+/**
+ * The async examples' data source: a static country list, filtered here and
+ * resolved after LATENCY_MS so the loading state shows. It replaced calls to
+ * this site's own API, which no copied example could reach.
+ */
+const LATENCY_MS = 400;
+const withLatency = (value: Country[]): Promise<Country[]> =>
+  new Promise((resolve) => setTimeout(() => resolve(value), LATENCY_MS));
+const fetchCountries = (): Promise<Country[]> => withLatency(COUNTRIES);
+const searchCountries = (query: string): Promise<Country[]> => {
+  const q = query.trim().toLowerCase();
+  return withLatency(q ? COUNTRIES.filter((c) => c.name.toLowerCase().includes(q)) : []);
+};
 
 const fruitOptions: SearchableDropdownOption[] = [
   { value: "apple", label: "Apple" },
@@ -38,18 +57,73 @@ const countryOptions: SearchableDropdownOption[] = [
   {
     value: "us",
     label: "United States",
-    content: <span>🇺🇸 United States</span>,
+    content: (
+      <span className="flex items-center gap-2">
+        <CountryFlag code="US" size="md" className="rounded-cl-sm" />
+        United States
+      </span>
+    ),
   },
   {
     value: "gb",
     label: "United Kingdom",
-    content: <span>🇬🇧 United Kingdom</span>,
+    content: (
+      <span className="flex items-center gap-2">
+        <CountryFlag code="GB" size="md" className="rounded-cl-sm" />
+        United Kingdom
+      </span>
+    ),
   },
-  { value: "ca", label: "Canada", content: <span>🇨🇦 Canada</span> },
-  { value: "au", label: "Australia", content: <span>🇦🇺 Australia</span> },
-  { value: "de", label: "Germany", content: <span>🇩🇪 Germany</span> },
-  { value: "fr", label: "France", content: <span>🇫🇷 France</span> },
-  { value: "jp", label: "Japan", content: <span>🇯🇵 Japan</span> },
+  {
+    value: "ca",
+    label: "Canada",
+    content: (
+      <span className="flex items-center gap-2">
+        <CountryFlag code="CA" size="md" className="rounded-cl-sm" />
+        Canada
+      </span>
+    ),
+  },
+  {
+    value: "au",
+    label: "Australia",
+    content: (
+      <span className="flex items-center gap-2">
+        <CountryFlag code="AU" size="md" className="rounded-cl-sm" />
+        Australia
+      </span>
+    ),
+  },
+  {
+    value: "de",
+    label: "Germany",
+    content: (
+      <span className="flex items-center gap-2">
+        <CountryFlag code="DE" size="md" className="rounded-cl-sm" />
+        Germany
+      </span>
+    ),
+  },
+  {
+    value: "fr",
+    label: "France",
+    content: (
+      <span className="flex items-center gap-2">
+        <CountryFlag code="FR" size="md" className="rounded-cl-sm" />
+        France
+      </span>
+    ),
+  },
+  {
+    value: "jp",
+    label: "Japan",
+    content: (
+      <span className="flex items-center gap-2">
+        <CountryFlag code="JP" size="md" className="rounded-cl-sm" />
+        Japan
+      </span>
+    ),
+  },
 ];
 
 const statusOptions: SearchableDropdownOption[] = [
@@ -111,8 +185,6 @@ const disabledItemOptions: SearchableDropdownOption[] = [
   { value: "option5", label: "Available Option 3" },
 ];
 
-// ─── Icons ──────────────────────────────────────────────────────────────────
-
 const StarIcon = ({ className }: { className?: string }) => (
   <svg
     viewBox="0 0 20 20"
@@ -150,45 +222,25 @@ const CustomChevronIcon = ({
   </svg>
 );
 
-// ─── Themed Classes ─────────────────────────────────────────────────────────
-
-const getClasses = (dark: boolean) => ({
+const getClasses = () => ({
   dropdown: {
-    wrapper: "relative",
- trigger: `flex items-center justify-between gap-2 w-full px-3 py-2 text-left rounded-cl-md transition-colors border border-cl-border-input bg-white text-cl-text hover:border-cl-border-input focus:outline-none focus:ring-2 focus:ring-cl-accent focus:border-transparent dark:border dark:border-cl-border dark:bg-cl-bg-elevated dark:text-white dark:hover:border-cl-border dark:focus:outline-none dark:focus:ring-2 dark:focus:ring-cl-accent`,
-    triggerText: "flex-1 truncate",
- content: `rounded-cl-md shadow-lg overflow-hidden bg-white border border-cl-border dark:bg-cl-bg-elevated dark:border dark:border-cl-border`,
-    searchInput: `flex items-center gap-2 px-3 py-2 border-b border-cl-border bg-cl-bg-hover dark:border dark:border-cl-border dark:bg-cl-bg`,
-    searchInputElement: `flex-1 bg-transparent focus:outline-none text-cl-text placeholder:text-cl-text-tertiary dark:text-white dark:placeholder:text-cl-text-tertiary`,
+    trigger: `flex items-center justify-between gap-2 w-full px-3 py-2 text-start rounded-cl-md transition-colors border border-cl-border-input bg-cl-bg-panel text-cl-text hover:border-cl-border-input-hover focus:outline-none focus:ring-2 focus:ring-cl-accent focus:border-transparent`,
+    content: `rounded-cl-md shadow-lg overflow-hidden bg-cl-bg-panel border border-cl-border`,
+    searchInput: `flex items-center gap-2 px-3 py-2 border-b border-cl-border bg-cl-bg-recessed`,
     searchIcon: `w-4 h-4 shrink-0 text-cl-text-tertiary`,
-    optionList: "max-h-60 overflow-y-auto",
-    option: `flex items-center justify-between px-3 py-2 cursor-pointer transition-colors text-cl-text hover:bg-black/5 dark:text-cl-text dark:hover:bg-white/10`,
-    optionSelected: dark
-      ? "bg-cl-accent/50 font-medium"
-      : "bg-cl-accent/10 font-medium",
-    optionFocused: dark ? "bg-white/10" : "bg-black/5",
-    optionDisabled: "opacity-50 cursor-not-allowed pointer-events-none",
-    chevron: `w-4 h-4 shrink-0 transition-transform duration-200 text-cl-text-secondary`,
-    checkIcon: `w-4 h-4 shrink-0 text-cl-accent`,
-    clearIcon: `absolute right-8 top-1/2 -translate-y-1/2 p-0.5 rounded hover:bg-cl-bg-hover dark:hover:bg-cl-bg-elevated cursor-pointer text-cl-text-secondary`,
-    noResults: `px-3 py-4 text-sm text-center text-cl-text-secondary`,
     label: `block text-sm font-medium mb-1 text-cl-text-secondary`,
-    error: `text-sm mt-1 text-cl-error`,
-    shimmerItem: `mx-2 my-1.5 h-4 rounded bg-cl-text/10 animate-pulse`,
-  },
+  } satisfies SearchableDropdownClasses,
  card: `rounded-cl-lg p-5 bg-cl-bg-elevated`,
  kbd: `px-2 py-1 rounded-cl-md text-[11px] font-mono min-w-[2.5rem] text-center font-medium bg-cl-bg-elevated border border-cl-border text-cl-text-secondary`,
   label: `text-xs font-medium text-cl-text-tertiary`,
-  btn: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-bg-elevated text-cl-text hover:bg-cl-bg-elevated`,
+  btn: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover cursor-pointer`,
  note: `mt-3 p-3 rounded-cl-md text-xs bg-cl-bg-elevated border border-cl-border text-cl-accent`,
 });
-
-// ─── Extra theme variants for the theme demos ───────────────────────────────
 
 const darkTheme = {
   wrapper: "relative",
   trigger:
-    "flex items-center justify-between gap-2 w-full px-3 py-2 text-left rounded-cl-md transition-colors border border-[#2a2f3a] bg-[#0a0d12] text-white hover:bg-[#11151c] focus:outline-none focus:ring-2 focus:ring-cl-accent",
+    "flex items-center justify-between gap-2 w-full px-3 py-2 text-start rounded-cl-md transition-colors border border-[#2a2f3a] bg-[#0a0d12] text-white hover:bg-[#11151c] focus:outline-none focus:ring-2 focus:ring-cl-accent",
   triggerText: "flex-1 truncate",
   content:
     "rounded-cl-md shadow-lg overflow-hidden bg-[#0a0d12] border border-[#2a2f3a]",
@@ -211,7 +263,7 @@ const darkTheme = {
 const warmTheme = {
   wrapper: "relative",
   trigger:
-    "flex items-center justify-between gap-2 w-full px-3 py-2 text-left border border-cl-warning rounded-cl-md bg-cl-warning/15 text-cl-warning hover:bg-cl-warning/15 focus:outline-none focus:ring-2 focus:ring-cl-warning",
+    "flex items-center justify-between gap-2 w-full px-3 py-2 text-start border border-cl-warning rounded-cl-md bg-cl-warning/15 text-cl-text hover:bg-cl-warning/15 focus:outline-none focus:ring-2 focus:ring-cl-warning",
   triggerText: "flex-1 truncate",
   content:
     "rounded-cl-md shadow-lg overflow-hidden bg-cl-warning/15 border border-cl-warning",
@@ -231,14 +283,19 @@ const warmTheme = {
   noResults: "px-3 py-4 text-sm text-cl-warning text-center",
 };
 
-// ─── Demo ───────────────────────────────────────────────────────────────────
+/** What a good search of the cities returns; declared here so its identity holds across renders. */
+const CITY_LIST = ["Amsterdam", "Barcelona", "Berlin", "Dublin", "Lisbon", "London", "Lyon", "Madrid", "Paris", "Prague", "Rome", "Vienna"];
+const answerCities = (query: string) =>
+  CITY_LIST.filter((city) => city.toLowerCase().includes(query.toLowerCase())).map((city) => ({ value: city.toLowerCase(), label: city }));
 
 const SearchableDropdownDemo = () => {
   const { isDarkMode: dark } = useTheme();
-  const c = getClasses(dark);
+  const cities = useFakeLoader(answerCities, "Couldn't search the cities. Type again to retry.");
+  const c = getClasses();
 
   const [basicValue, setBasicValue] = useState<string | null>(null);
   const [countryValue, setCountryValue] = useState<string | null>(null);
+  const [portalEl, setPortalEl] = useState<HTMLDivElement | null>(null);
   const [statusValue, setStatusValue] = useState<string | null>(null);
   const [disabledItemValue, setDisabledItemValue] = useState<string | null>(
     null,
@@ -255,6 +312,8 @@ const SearchableDropdownDemo = () => {
   const [asyncPrefetchValue, setAsyncPrefetchValue] = useState<string | null>(
     null,
   );
+  const [asyncLoadError, setAsyncLoadError] = useState("no error");
+  const [formSubmit, setFormSubmit] = useState("not fired yet");
   const [customSelectedValue, setCustomSelectedValue] = useState<string | null>(
     null,
   );
@@ -310,10 +369,11 @@ const SearchableDropdownDemo = () => {
       label: country.name,
       content: (
         <span className="flex items-center gap-2">
-          <img
-            src={`https://chumflagscdn.s3.ap-south-1.amazonaws.com/flags/${country.code.toLowerCase()}.svg`}
+          <CountryFlag
+            code={country.code}
+            size="md"
             alt={`${country.name} flag`}
-            className="w-5 h-4 object-cover rounded-cl-sm border border-cl-border"
+            className="rounded-cl-sm"
           />
           <span className="flex flex-col">
             <span className="text-sm">{country.name}</span>
@@ -327,10 +387,11 @@ const SearchableDropdownDemo = () => {
       ),
       selectedContent: (
         <span className="flex items-center gap-2">
-          <img
-            src={`https://chumflagscdn.s3.ap-south-1.amazonaws.com/flags/${country.code.toLowerCase()}.svg`}
+          <CountryFlag
+            code={country.code}
+            size="md"
             alt={`${country.name} flag`}
-            className="w-5 h-4 object-cover rounded-cl-sm border border-cl-border"
+            className="rounded-cl-sm"
           />
           <span>{country.name}</span>
         </span>
@@ -366,6 +427,10 @@ const SearchableDropdownDemo = () => {
         code={`import { SearchableDropdown } from "@chumlab/ui/searchable-dropdown";`}
       />
 
+      <SetupNote />
+
+      <ComponentAnatomy name="SearchableDropdown" />
+
       {/* ─── Basic Usage ─────────────────────────────────────────────────── */}
       <Section
         title="Basic Usage"
@@ -376,6 +441,7 @@ const SearchableDropdownDemo = () => {
           <div className="w-full sm:max-w-64">
             {/* Basic usage — works out-of-the-box with built-in styles */}
             <SearchableDropdown
+              label="Fruit"
               options={fruitOptions}
               value={basicValue}
               onValueChange={(value) => setBasicValue(value)}
@@ -396,6 +462,7 @@ const SearchableDropdownDemo = () => {
             <div>
               <DemoLabel isDarkMode={dark}>Default (empty)</DemoLabel>
               <SearchableDropdown
+                label="Fruit"
                 options={fruitOptions}
                 placeholder="Search fruits..."
                 classes={c.dropdown}
@@ -404,6 +471,7 @@ const SearchableDropdownDemo = () => {
             <div>
               <DemoLabel isDarkMode={dark}>Selected</DemoLabel>
               <SearchableDropdown
+                label="Fruit"
                 options={fruitOptions}
                 defaultValue="banana"
                 placeholder="Search fruits..."
@@ -413,6 +481,7 @@ const SearchableDropdownDemo = () => {
             <div>
               <DemoLabel isDarkMode={dark}>Disabled</DemoLabel>
               <SearchableDropdown
+                label="Fruit"
                 options={fruitOptions}
                 defaultValue="cherry"
                 disabled
@@ -426,19 +495,21 @@ const SearchableDropdownDemo = () => {
             <div>
               <DemoLabel isDarkMode={dark}>Error state</DemoLabel>
               <SearchableDropdown
+                label="Fruit"
                 options={fruitOptions}
                 placeholder="Search fruits..."
                 error
                 errorMessage="This field is required"
                 classes={{
                   ...c.dropdown,
- trigger: `flex items-center justify-between gap-2 w-full px-3 py-2 text-left rounded-cl-md transition-colors border border-cl-error bg-white text-cl-text hover:border-cl-error focus:outline-none focus:ring-2 focus:ring-cl-error dark:border dark:border-cl-error dark:bg-cl-bg-elevated dark:text-white dark:hover:border-cl-error dark:focus:outline-none dark:focus:ring-2 dark:focus:ring-cl-error`,
+ trigger: `flex items-center justify-between gap-2 w-full px-3 py-2 text-start rounded-cl-md transition-colors border border-cl-error bg-cl-bg-panel text-cl-text hover:border-cl-error focus:outline-none focus:ring-2 focus:ring-cl-error`,
                 }}
               />
             </div>
             <div>
               <DemoLabel isDarkMode={dark}>Loading state</DemoLabel>
               <SearchableDropdown
+                label="Fruit"
                 options={[]}
                 placeholder="Loading..."
                 loading={true}
@@ -449,6 +520,7 @@ const SearchableDropdownDemo = () => {
             <div>
               <DemoLabel isDarkMode={dark}>Clearable (selected)</DemoLabel>
               <SearchableDropdown
+                label="Fruit"
                 options={fruitOptions}
                 defaultValue="grape"
                 clearable
@@ -469,6 +541,7 @@ const SearchableDropdownDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full sm:max-w-64">
             <SearchableDropdown
+              label="Fruit"
               options={fruitOptions}
               defaultValue="cherry"
               placeholder="Search fruits..."
@@ -488,6 +561,7 @@ const SearchableDropdownDemo = () => {
           <div className="flex items-end gap-4">
             <div className="w-full sm:max-w-64">
               <SearchableDropdown
+                label="Fruit"
                 options={fruitOptions}
                 value={controlledValue}
                 onValueChange={(v) => setControlledValue(v)}
@@ -497,22 +571,22 @@ const SearchableDropdownDemo = () => {
                 classes={c.dropdown}
               />
             </div>
-            <button
-              type="button"
-              className={c.btn}
+            <Button
+              size="sm"
+              className="rounded-cl-md bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover"
               onMouseDown={(e) => e.stopPropagation()}
               onClick={() => setControlledOpen(!controlledOpen)}
             >
               {controlledOpen ? "Close" : "Open"}
-            </button>
+            </Button>
             {controlledValue && (
-              <button
-                type="button"
-                className={c.btn}
+              <Button
+                size="sm"
+                className="rounded-cl-md bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover"
                 onClick={() => setControlledValue(null)}
               >
                 Clear
-              </button>
+              </Button>
             )}
           </div>
         </DemoWrapper>
@@ -527,6 +601,7 @@ const SearchableDropdownDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full sm:max-w-64">
             <SearchableDropdown
+              label="Fruit"
               options={fruitOptions}
               value={clearableValue}
               onValueChange={(v) => setClearableValue(v)}
@@ -535,14 +610,14 @@ const SearchableDropdownDemo = () => {
               classes={c.dropdown}
             />
           </div>
+          {clearableValue && (
+            <p
+              className={`w-full text-sm mt-2 text-cl-accent`}
+            >
+              Selected: {clearableValue}
+            </p>
+          )}
         </DemoWrapper>
-        {clearableValue && (
-          <p
-            className={`text-sm mt-2 text-cl-accent`}
-          >
-            Selected: {clearableValue}
-          </p>
-        )}
       </Section>
 
       {/* ─── Custom Trigger ──────────────────────────────────────────────── */}
@@ -554,22 +629,20 @@ const SearchableDropdownDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full sm:max-w-72">
             <SearchableDropdown
+              aria-label="Fruit"
               options={fruitOptions}
               value={renderTriggerValue}
               onValueChange={(v) => setRenderTriggerValue(v)}
               placeholder="Pick a fruit..."
               classes={c.dropdown}
-              renderTrigger={({
-                ref,
-                isOpen,
-                selectedOption,
-                placeholder: ph,
-                ...rest
-              }) => (
+              renderTrigger={(
+                { ref, ...triggerProps },
+                { isOpen, selectedOption, placeholder },
+              ) => (
                 <button
                   ref={ref as React.RefCallback<HTMLButtonElement>}
-                  {...rest}
-                  className={`flex items-center gap-3 w-full px-4 py-3 text-left rounded-cl-lg border-2 transition-all ${isOpen ? (dark ? "border-cl-border-input-focus bg-cl-bg-elevated text-white shadow-lg shadow-accent/20" : "border-cl-border-input-focus bg-white text-cl-text shadow-lg shadow-accent/20") : dark ? "border-cl-border bg-cl-bg-elevated text-white hover:border-cl-border" : "border-cl-border-input bg-white text-cl-text hover:border-cl-border-input"}`}
+                  {...triggerProps}
+                  className={`flex items-center gap-3 w-full px-4 py-3 text-start rounded-cl-lg border-2 transition-all ${isOpen ? ("border-cl-border-input-focus bg-cl-bg-input text-cl-text shadow-lg shadow-accent/20") : "border-cl-border-input bg-cl-bg-input text-cl-text hover:border-cl-border-input"} cursor-pointer`}
                 >
                   <span
                     className={`text-xl ${selectedOption ? "" : "opacity-50"}`}
@@ -577,10 +650,10 @@ const SearchableDropdownDemo = () => {
                     {selectedOption ? "🍎" : "🔍"}
                   </span>
                   <span className="flex-1 truncate font-medium">
-                    {selectedOption?.label ?? ph}
+                    {selectedOption?.label ?? placeholder}
                   </span>
                   <span
-                    className={`text-xs px-2 py-0.5 rounded-full ${isOpen ? (dark ? "bg-cl-accent/20 text-cl-accent" : "bg-cl-accent/10 text-cl-accent") : dark ? "bg-cl-bg-elevated text-cl-text-tertiary" : "bg-cl-bg-hover text-cl-text-tertiary"}`}
+                    className={`text-xs px-2 py-0.5 rounded-full ${isOpen ? ("bg-cl-accent/10 text-cl-text") : "bg-cl-bg-hover text-cl-text-secondary"}`}
                   >
                     {isOpen ? "Open" : "Closed"}
                   </span>
@@ -594,9 +667,9 @@ const SearchableDropdownDemo = () => {
             Important: renderTrigger must return a {"<button>"} element
           </p>
           <p>
-            The props include type=&quot;button&quot; so spreading ...rest
-            prevents accidental form submission. Use `renderTrigger` to return a
-            native `button` for listbox accessibility.
+            The first argument includes type=&quot;button&quot;, so spreading it
+            prevents accidental form submission; the state you draw from is the
+            second argument. Return a native `button` for listbox accessibility.
           </p>
         </div>
       </Section>
@@ -610,6 +683,7 @@ const SearchableDropdownDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full sm:max-w-64">
             <SearchableDropdown
+              label="Country"
               options={countryOptions}
               value={countryValue}
               onValueChange={(v) => setCountryValue(v)}
@@ -622,19 +696,20 @@ const SearchableDropdownDemo = () => {
 
       {/* ─── Async Search ────────────────────────────────────────────────── */}
       <Section
-        title="Async Search (Real API)"
-        description="Use onSearch to fetch options asynchronously. Results are debounced and a shimmer skeleton displays while loading."
+        title="Async Search"
+        description="Use searchOptions to fetch options asynchronously. Results are debounced and a shimmer skeleton displays while loading."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full sm:max-w-80">
             <SearchableDropdown
+              label="Country"
               value={asyncCountryValue}
               onValueChange={(v) => setAsyncCountryValue(v)}
               placeholder="Search countries..."
-              onSearch={handleAsyncSearch}
-              searchDebounceMs={300}
-              noResultsContent="No countries found"
+              searchOptions={handleAsyncSearch}
+              searchDebounce={300}
+              emptyContent="No countries found"
               classes={c.dropdown}
             />
           </div>
@@ -642,27 +717,28 @@ const SearchableDropdownDemo = () => {
         <p
           className={`text-sm mt-2 text-cl-text-secondary`}
         >
-          Type to search countries using REST Countries API. Results are
-          debounced (300ms).
+          Type to search the country list. Results are debounced (300ms) and
+          arrive after a simulated 400 ms delay.
         </p>
       </Section>
 
       {/* ─── Async with Static Initial Options ───────────────────────────── */}
       <Section
         title="Async with Static Initial Options"
-        description="Combine onSearch with initialOptions to show static options before the user starts typing."
+        description="Combine searchOptions with initialOptions to show static options before the user starts typing."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full sm:max-w-80">
             <SearchableDropdown
+              label="Country"
               value={asyncStaticInitialValue}
               onValueChange={(v) => setAsyncStaticInitialValue(v)}
               placeholder="Select or search countries..."
-              onSearch={handleAsyncSearch}
+              searchOptions={handleAsyncSearch}
               initialOptions={countryOptions}
-              searchDebounceMs={300}
-              noResultsContent="No countries found"
+              searchDebounce={300}
+              emptyContent="No countries found"
               classes={c.dropdown}
             />
           </div>
@@ -678,23 +754,27 @@ const SearchableDropdownDemo = () => {
       {/* ─── Async with Dynamic Prefetch ─────────────────────────────────── */}
       <Section
         title="Async with Dynamic Prefetch"
-        description="Use onLoadInitialOptions with loadInitialOnOpen to fetch options when the dropdown first opens."
+        description="Use loadInitialOptions with loadInitialOnOpen to fetch options when the dropdown first opens."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full sm:max-w-80">
             <SearchableDropdown
+              label="Country"
               value={asyncPrefetchValue}
               onValueChange={(v) => setAsyncPrefetchValue(v)}
               placeholder="Select or search countries..."
-              onSearch={handleAsyncSearch}
-              onLoadInitialOptions={handleLoadInitialOptions}
+              searchOptions={handleAsyncSearch}
+              loadInitialOptions={handleLoadInitialOptions}
               loadInitialOnOpen
-              searchDebounceMs={300}
-              noResultsContent="No countries found"
-              onLoadError={(err) => console.error("Load failed:", err)}
+              searchDebounce={300}
+              emptyContent="No countries found"
+              onLoadError={(err) => setAsyncLoadError(err instanceof Error ? err.message : String(err))}
               classes={c.dropdown}
             />
+            <div className="mt-3 rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary" data-demo-action>
+              onLoadError: {asyncLoadError}
+            </div>
           </div>
         </DemoWrapper>
         <p
@@ -713,6 +793,7 @@ const SearchableDropdownDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full sm:max-w-64">
             <SearchableDropdown
+              label="Status"
               options={statusOptions}
               value={statusValue}
               onValueChange={(v) => setStatusValue(v)}
@@ -726,7 +807,7 @@ const SearchableDropdownDemo = () => {
       {/* ─── Custom Selected State & Icon ────────────────────────────────── */}
       <Section
         title="Custom Selected State & Icon"
-        description="Customize how selected options appear with optionSelected class and custom icons."
+        description="Customize the selected indicator with selectedIcon, or hide it with showSelectedIcon={false}."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
@@ -734,13 +815,14 @@ const SearchableDropdownDemo = () => {
             <div className="w-full sm:max-w-64">
               <DemoLabel isDarkMode={dark}>Star icon</DemoLabel>
               <SearchableDropdown
+                label="Fruit"
                 options={fruitOptions}
                 value={customSelectedValue}
                 onValueChange={(v) => setCustomSelectedValue(v)}
                 placeholder="Search with star..."
                 selectedIcon={
                   <StarIcon
-                    className={`w-4 h-4 shrink-0 text-cl-warning`}
+                    className={`w-4 h-4 shrink-0 text-cl-text`}
                   />
                 }
                 classes={c.dropdown}
@@ -749,6 +831,7 @@ const SearchableDropdownDemo = () => {
             <div className="w-full sm:max-w-64">
               <DemoLabel isDarkMode={dark}>No icon</DemoLabel>
               <SearchableDropdown
+                label="Fruit"
                 options={fruitOptions}
                 value={noIconValue}
                 onValueChange={(v) => setNoIconValue(v)}
@@ -756,9 +839,6 @@ const SearchableDropdownDemo = () => {
                 showSelectedIcon={false}
                 classes={{
                   ...c.dropdown,
-                  optionSelected: dark
-                    ? "bg-cl-accent/50 font-medium"
-                    : "bg-cl-accent/10 font-medium",
                 }}
               />
             </div>
@@ -775,6 +855,7 @@ const SearchableDropdownDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full sm:max-w-64">
             <SearchableDropdown
+              label="Fruit"
               options={fruitOptions}
               value={noSearchValue}
               onValueChange={(v) => setNoSearchValue(v)}
@@ -797,6 +878,7 @@ const SearchableDropdownDemo = () => {
             <div className="w-full sm:max-w-64">
               <DemoLabel isDarkMode={dark}>Dark Theme</DemoLabel>
               <SearchableDropdown
+                aria-label="Fruit"
                 options={fruitOptions}
                 value={darkThemeValue}
                 onValueChange={(v) => setDarkThemeValue(v)}
@@ -807,6 +889,7 @@ const SearchableDropdownDemo = () => {
             <div className="w-full sm:max-w-64">
               <DemoLabel isDarkMode={dark}>Warm Theme</DemoLabel>
               <SearchableDropdown
+                aria-label="Fruit"
                 options={fruitOptions}
                 value={warmThemeValue}
                 onValueChange={(v) => setWarmThemeValue(v)}
@@ -827,6 +910,7 @@ const SearchableDropdownDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full sm:max-w-64">
             <SearchableDropdown
+              label="Option"
               options={disabledItemOptions}
               value={disabledItemValue}
               onValueChange={(v) => setDisabledItemValue(v)}
@@ -857,7 +941,7 @@ const SearchableDropdownDemo = () => {
             </div>
             <div className="w-full sm:max-w-64">
               <SearchableDropdown
-                label="Required Field"
+                label="Fruit"
                 required
                 options={fruitOptions}
                 value={requiredValue}
@@ -880,15 +964,14 @@ const SearchableDropdownDemo = () => {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              const fd = new FormData(e.currentTarget);
-              alert(`FormData: fruit = ${fd.get("fruit")}`);
+              setFormSubmit(JSON.stringify([...new FormData(e.currentTarget).entries()]));
             }}
             className="flex items-end gap-4"
           >
             <div className="w-full sm:max-w-64">
               <SearchableDropdown
                 name="fruit"
-                label="Fruit (in form)"
+                label="Fruit"
                 options={fruitOptions}
                 value={formIntegrationValue}
                 onValueChange={(v) => setFormIntegrationValue(v)}
@@ -896,10 +979,13 @@ const SearchableDropdownDemo = () => {
                 classes={c.dropdown}
               />
             </div>
-            <button type="submit" className={c.btn}>
+            <Button type="submit" className={c.btn}>
               Submit
-            </button>
+            </Button>
           </form>
+          <div className="mt-3 rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary" data-demo-action>
+            onSubmit: {formSubmit}
+          </div>
         </DemoWrapper>
       </Section>
 
@@ -912,6 +998,7 @@ const SearchableDropdownDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full sm:max-w-64">
             <SearchableDropdown
+              label="Fruit"
               options={fruitOptions}
               value={disabledValue}
               disabled
@@ -934,7 +1021,7 @@ const SearchableDropdownDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full sm:max-w-64">
             <SearchableDropdown
-              label="Required Field"
+              label="Fruit"
               options={fruitOptions}
               value={errorValue}
               onValueChange={(v) => setErrorValue(v)}
@@ -944,7 +1031,7 @@ const SearchableDropdownDemo = () => {
               placeholder="Search fruits..."
               classes={{
                 ...c.dropdown,
- trigger: `flex items-center justify-between gap-2 w-full px-3 py-2 text-left rounded-cl-md transition-colors border border-cl-error bg-white text-cl-text focus:outline-none focus:ring-2 focus:ring-cl-error dark:border dark:border-cl-error dark:bg-cl-bg-elevated dark:text-white dark:focus:outline-none dark:focus:ring-2 dark:focus:ring-cl-error`,
+ trigger: `flex items-center justify-between gap-2 w-full px-3 py-2 text-start rounded-cl-md transition-colors border border-cl-error bg-cl-bg-panel text-cl-text focus:outline-none focus:ring-2 focus:ring-cl-error`,
               }}
             />
           </div>
@@ -975,7 +1062,7 @@ const SearchableDropdownDemo = () => {
       {/* ─── Success State ─────────────────────────────────────────────────── */}
       <Section
         title="Success State"
-        description="Use success and successMessage to display a success confirmation. The trigger receives data-success for custom styling."
+        description="Use success and successMessage to display a success confirmation. The trigger receives data-valid for custom styling."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
@@ -990,7 +1077,7 @@ const SearchableDropdownDemo = () => {
               placeholder="Search fruits..."
               classes={{
                 ...c.dropdown,
- trigger: `flex items-center justify-between gap-2 w-full px-3 py-2 text-left rounded-cl-md transition-colors ${successValue ? (dark ? "border border-cl-success bg-cl-bg-elevated text-white focus:outline-none focus:ring-2 focus:ring-cl-success" : "border-cl-success bg-white text-cl-text focus:outline-none focus:ring-2 focus:ring-cl-success") : dark ? "border-cl-border bg-cl-bg-elevated text-white hover:border-cl-border focus:outline-none focus:ring-2 focus:ring-cl-accent" : "border-cl-border-input bg-white text-cl-text hover:border-cl-border-input focus:outline-none focus:ring-2 focus:ring-cl-accent focus:border-transparent"}`,
+ trigger: `flex items-center justify-between gap-2 w-full px-3 py-2 text-start rounded-cl-md transition-colors ${successValue ? ("border-cl-success bg-cl-bg-input text-cl-text focus:outline-none focus:ring-2 focus:ring-cl-success") : "border-cl-border-input bg-cl-bg-input text-cl-text hover:border-cl-border-input focus:outline-none focus:ring-2 focus:ring-cl-accent focus:border-transparent"}`,
               }}
             />
           </div>
@@ -1008,17 +1095,19 @@ const SearchableDropdownDemo = () => {
             <div className="w-full sm:max-w-64">
               <DemoLabel isDarkMode={dark}>Custom chevron</DemoLabel>
               <SearchableDropdown
+                label="Fruit"
                 options={fruitOptions}
                 value={customChevronValue}
                 onValueChange={(v) => setCustomChevronValue(v)}
                 placeholder="Search fruits..."
-                ChevronIcon={CustomChevronIcon}
+                chevronIcon={<CustomChevronIcon className="w-4 h-4" />}
                 classes={c.dropdown}
               />
             </div>
             <div className="w-full sm:max-w-64">
               <DemoLabel isDarkMode={dark}>No chevron</DemoLabel>
               <SearchableDropdown
+                label="Fruit"
                 options={fruitOptions}
                 value={noChevronValue}
                 onValueChange={(v) => setNoChevronValue(v)}
@@ -1040,6 +1129,7 @@ const SearchableDropdownDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full">
             <SearchableDropdown
+              label="Fruit"
               options={fruitOptions}
               value={fullWidthValue}
               onValueChange={(v) => setFullWidthValue(v)}
@@ -1059,13 +1149,15 @@ const SearchableDropdownDemo = () => {
       >
         <DemoWrapper isDarkMode={dark}>
           <SearchableDropdown
+            label="Fruit"
             options={fruitOptions}
-            placeholder="Default (scrollable)"
+            placeholder="Select a fruit"
             classes={c.dropdown}
           />
           <SearchableDropdown
+            label="Fruit"
             options={fruitOptions}
-            placeholder="lockScroll enabled"
+            placeholder="Select a fruit"
             lockScroll
             classes={c.dropdown}
           />
@@ -1082,14 +1174,15 @@ const SearchableDropdownDemo = () => {
           <div className="w-full space-y-8">
             <div>
               <DemoLabel isDarkMode={dark}>
-                dropdownPosition=&quot;bottom&quot; (default)
+                dropdownSide=&quot;bottom&quot; (default)
               </DemoLabel>
               <div className="w-full sm:max-w-64">
                 <SearchableDropdown
+                  label="Fruit"
                   options={fruitOptions}
                   value={posBotValue}
                   onValueChange={(v) => setPosBotValue(v)}
-                  dropdownPosition="bottom"
+                  dropdownSide="bottom"
                   placeholder="Opens below..."
                   classes={c.dropdown}
                 />
@@ -1097,14 +1190,15 @@ const SearchableDropdownDemo = () => {
             </div>
             <div>
               <DemoLabel isDarkMode={dark}>
-                dropdownPosition=&quot;top&quot;
+                dropdownSide=&quot;top&quot;
               </DemoLabel>
               <div className="w-full sm:max-w-64">
                 <SearchableDropdown
+                  label="Fruit"
                   options={fruitOptions}
                   value={posTopValue}
                   onValueChange={(v) => setPosTopValue(v)}
-                  dropdownPosition="top"
+                  dropdownSide="top"
                   placeholder="Opens above..."
                   classes={c.dropdown}
                 />
@@ -1123,15 +1217,16 @@ const SearchableDropdownDemo = () => {
           <div className="w-full space-y-8">
             <div>
               <DemoLabel isDarkMode={dark}>
-                forceDropdownPosition (forced bottom)
+                forceDropdownSide (forced bottom)
               </DemoLabel>
               <div className="w-full sm:max-w-64">
                 <SearchableDropdown
+                  label="Fruit"
                   options={fruitOptions}
                   value={forceBotValue}
                   onValueChange={(v) => setForceBotValue(v)}
-                  dropdownPosition="bottom"
-                  forceDropdownPosition
+                  dropdownSide="bottom"
+                  forceDropdownSide
                   placeholder="Always opens below..."
                   classes={c.dropdown}
                 />
@@ -1139,15 +1234,16 @@ const SearchableDropdownDemo = () => {
             </div>
             <div>
               <DemoLabel isDarkMode={dark}>
-                forceDropdownPosition (forced top)
+                forceDropdownSide (forced top)
               </DemoLabel>
               <div className="w-full sm:max-w-64">
                 <SearchableDropdown
+                  label="Fruit"
                   options={fruitOptions}
                   value={forceTopValue}
                   onValueChange={(v) => setForceTopValue(v)}
-                  dropdownPosition="top"
-                  forceDropdownPosition
+                  dropdownSide="top"
+                  forceDropdownSide
                   placeholder="Always opens above..."
                   classes={c.dropdown}
                 />
@@ -1156,24 +1252,25 @@ const SearchableDropdownDemo = () => {
           </div>
         </DemoWrapper>
         <div className={c.note}>
-          When forceDropdownPosition is true, the dropdown will always open in
+          When forceDropdownSide is true, the dropdown will always open in
           the specified direction regardless of available viewport space.
         </div>
         <DemoWrapper isDarkMode={dark} layout="flex-col">
           <div className="w-full space-y-8">
             <div>
               <DemoLabel isDarkMode={dark}>
-                forceDropdownPosition + lockScroll
+                forceDropdownSide + lockScroll
               </DemoLabel>
               <div className="w-full sm:max-w-64">
                 <SearchableDropdown
+                  label="Fruit"
                   options={fruitOptions}
                   value={forceLockValue}
                   onValueChange={(v) => setForceLockValue(v)}
-                  dropdownPosition="bottom"
-                  forceDropdownPosition
+                  dropdownSide="bottom"
+                  forceDropdownSide
                   lockScroll
-                  placeholder="Forced bottom + scroll locked"
+                  placeholder="Select a fruit"
                   classes={c.dropdown}
                 />
               </div>
@@ -1181,7 +1278,7 @@ const SearchableDropdownDemo = () => {
           </div>
         </DemoWrapper>
         <div className={c.note}>
-          Combining forceDropdownPosition with lockScroll prevents the page from
+          Combining forceDropdownSide with lockScroll prevents the page from
           scrolling while the dropdown is open, ensuring the menu stays anchored
           in place.
         </div>
@@ -1194,13 +1291,26 @@ const SearchableDropdownDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
-          <div className="w-full sm:max-w-64">
-            <SearchableDropdown
-              options={fruitOptions}
-              placeholder="Renders to document.body..."
-              portalContainer={null}
-              classes={c.dropdown}
-            />
+          <div className="flex flex-col gap-4">
+            <div className="w-full sm:max-w-64">
+              <SearchableDropdown
+                options={fruitOptions}
+                placeholder="Select a fruit"
+                portalContainer={portalEl}
+                classes={c.dropdown}
+                aria-label="Fruit"
+              />
+            </div>
+            <div
+              ref={setPortalEl}
+              className={`relative min-h-[60px] rounded-cl-md border-2 border-dashed p-3 border-cl-border-input bg-cl-bg-hover`}
+            >
+              <p
+                className={`text-xs text-cl-text-tertiary`}
+              >
+                Portal target container -- the dropdown renders here
+              </p>
+            </div>
           </div>
         </DemoWrapper>
         <div className={c.note}>
@@ -1218,6 +1328,7 @@ const SearchableDropdownDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full sm:max-w-64">
             <SearchableDropdown
+              label="Fruit"
               options={fruitOptions}
               value={keepMountedValue}
               onValueChange={(v) => setKeepMountedValue(v)}
@@ -1232,7 +1343,7 @@ const SearchableDropdownDemo = () => {
       {/* ─── Custom Dropdown Gap ─────────────────────────────────────────── */}
       <Section
         title="Custom Dropdown Gap"
-        description="Control the gap between the trigger and dropdown with the dropdownGap prop (in pixels). Default is 4px."
+        description="Control the gap between the trigger and dropdown with the dropdownOffset prop (in pixels). Default is 4px."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="flex-col">
@@ -1241,8 +1352,9 @@ const SearchableDropdownDemo = () => {
               <DemoLabel isDarkMode={dark}>No gap (0px)</DemoLabel>
               <div className="w-full sm:max-w-64">
                 <SearchableDropdown
+                  label="Fruit"
                   options={fruitOptions}
-                  dropdownGap={0}
+                  dropdownOffset={0}
                   placeholder="No gap..."
                   classes={c.dropdown}
                 />
@@ -1252,10 +1364,11 @@ const SearchableDropdownDemo = () => {
               <DemoLabel isDarkMode={dark}>Large gap (16px)</DemoLabel>
               <div className="w-full sm:max-w-64">
                 <SearchableDropdown
+                  label="Fruit"
                   options={fruitOptions}
                   value={customGapValue}
                   onValueChange={(v) => setCustomGapValue(v)}
-                  dropdownGap={16}
+                  dropdownOffset={16}
                   placeholder="Large gap..."
                   classes={c.dropdown}
                 />
@@ -1274,6 +1387,7 @@ const SearchableDropdownDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full sm:max-w-64">
             <SearchableDropdown
+              label="Fruit"
               options={fruitOptions}
               value={zIndexValue}
               onValueChange={(v) => setZIndexValue(v)}
@@ -1292,18 +1406,19 @@ const SearchableDropdownDemo = () => {
       {/* ─── Custom Clear Icon ───────────────────────────────────────────── */}
       <Section
         title="Custom Clear Icon"
-        description="Replace the default clear icon with a custom icon component via the ClearIcon prop."
+        description="Replace the default clear icon with a custom icon via the clearIcon prop."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full sm:max-w-64">
             <SearchableDropdown
+              label="Fruit"
               options={fruitOptions}
               value={customClearIconValue}
               onValueChange={(v) => setCustomClearIconValue(v)}
               clearable
               placeholder="Search fruits..."
-              ClearIcon={() => (
+              clearIcon={
                 <svg
                   viewBox="0 0 20 20"
                   fill="currentColor"
@@ -1316,7 +1431,7 @@ const SearchableDropdownDemo = () => {
                     clipRule="evenodd"
                   />
                 </svg>
-              )}
+              }
               classes={c.dropdown}
             />
           </div>
@@ -1326,21 +1441,22 @@ const SearchableDropdownDemo = () => {
       {/* ─── Custom Check Icon ───────────────────────────────────────────── */}
       <Section
         title="Custom Check Icon"
-        description="Replace the default check icon with a custom icon component via the CheckIcon prop."
+        description="Replace the default check icon with a custom icon via the selectedIcon prop."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full sm:max-w-64">
             <SearchableDropdown
+              label="Fruit"
               options={fruitOptions}
               value={customCheckIconValue}
               onValueChange={(v) => setCustomCheckIconValue(v)}
               placeholder="Search fruits..."
-              CheckIcon={({ className }) => (
+              selectedIcon={
                 <svg
                   viewBox="0 0 20 20"
                   fill="currentColor"
-                  className={className}
+                  className="w-4 h-4 shrink-0 text-cl-accent"
                   aria-hidden="true"
                 >
                   <path
@@ -1349,7 +1465,7 @@ const SearchableDropdownDemo = () => {
                     clipRule="evenodd"
                   />
                 </svg>
-              )}
+              }
               classes={c.dropdown}
             />
           </div>
@@ -1359,19 +1475,20 @@ const SearchableDropdownDemo = () => {
       {/* ─── Custom Search Icon ──────────────────────────────────────────── */}
       <Section
         title="Custom Search Icon"
-        description="Replace the default search icon with a custom icon component via the SearchIcon prop. This is unique to SearchableDropdown."
+        description="Replace the default search icon with a custom icon via the searchIcon prop. This is unique to SearchableDropdown."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full sm:max-w-64">
             <SearchableDropdown
+              label="Fruit"
               options={fruitOptions}
-              placeholder="Custom search icon..."
-              SearchIcon={({ className }) => (
+              placeholder="Select a fruit"
+              searchIcon={
                 <svg
                   viewBox="0 0 20 20"
                   fill="currentColor"
-                  className={className}
+                  className="w-4 h-4 shrink-0 text-cl-text-tertiary"
                   aria-hidden="true"
                 >
                   <path
@@ -1380,7 +1497,7 @@ const SearchableDropdownDemo = () => {
                     clipRule="evenodd"
                   />
                 </svg>
-              )}
+              }
               classes={c.dropdown}
             />
           </div>
@@ -1396,23 +1513,25 @@ const SearchableDropdownDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full sm:max-w-64">
             <SearchableDropdown
+              label="Fruit"
               options={fruitOptions}
               value={focusBlurValue}
               onValueChange={(v) => setFocusBlurValue(v)}
               placeholder="Focus or blur me..."
-              onFocus={() => setFocusMessage("Dropdown focused")}
-              onBlur={() => setFocusMessage("Dropdown blurred")}
+              onFocus={(event) => setFocusMessage(`Dropdown focused: ${event.type} on <${event.target.tagName.toLowerCase()}>`)}
+              onBlur={(event) => setFocusMessage(`Dropdown blurred: ${event.type} on <${event.target.tagName.toLowerCase()}>`)}
               classes={c.dropdown}
             />
           </div>
+          {focusMessage && (
+            <p
+              className={`w-full text-sm mt-2 text-cl-accent`}
+              data-demo-action
+            >
+              {focusMessage}
+            </p>
+          )}
         </DemoWrapper>
-        {focusMessage && (
-          <p
-            className={`text-sm mt-2 text-cl-accent`}
-          >
-            {focusMessage}
-          </p>
-        )}
         <div className={c.note}>
           These callbacks fire on the trigger button's focus/blur events.
           Perfect for form validation libraries that track field touch state.
@@ -1428,6 +1547,7 @@ const SearchableDropdownDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full sm:max-w-64">
             <SearchableDropdown
+              label="Fruit"
               options={fruitOptions}
               value={customKeyDownValue}
               onValueChange={(v) => setCustomKeyDownValue(v)}
@@ -1444,14 +1564,14 @@ const SearchableDropdownDemo = () => {
               classes={c.dropdown}
             />
           </div>
+          {keyDownMessage && (
+            <p
+              className={`w-full text-sm mt-2 text-cl-success`}
+            >
+              {keyDownMessage}
+            </p>
+          )}
         </DemoWrapper>
-        {keyDownMessage && (
-          <p
-            className={`text-sm mt-2 text-cl-success`}
-          >
-            {keyDownMessage}
-          </p>
-        )}
       </Section>
 
       {/* ─── className, style & aria-label ───────────────────────────────── */}
@@ -1468,6 +1588,7 @@ const SearchableDropdownDemo = () => {
               </DemoLabel>
               <div className="w-full sm:max-w-64">
                 <SearchableDropdown
+                  aria-label="Fruit"
                   options={fruitOptions}
                   placeholder="Search fruits..."
                   className={`opacity-90`}
@@ -1481,6 +1602,7 @@ const SearchableDropdownDemo = () => {
               </DemoLabel>
               <div className="w-full sm:max-w-64">
                 <SearchableDropdown
+                  aria-label="Fruit"
                   options={fruitOptions}
                   value={classNameStyleValue}
                   onValueChange={(v) => setClassNameStyleValue(v)}
@@ -1516,8 +1638,9 @@ const SearchableDropdownDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <div className="flex flex-wrap gap-8">
             <div className="w-full sm:max-w-64">
-              <DemoLabel isDarkMode={dark}>3 shimmer items</DemoLabel>
+              <DemoLabel id="searchable-dropdown-shimmer-3" isDarkMode={dark}>3 shimmer items</DemoLabel>
               <SearchableDropdown
+                aria-labelledby="searchable-dropdown-shimmer-3"
                 options={[]}
                 placeholder="Loading..."
                 loading={true}
@@ -1526,8 +1649,9 @@ const SearchableDropdownDemo = () => {
               />
             </div>
             <div className="w-full sm:max-w-64">
-              <DemoLabel isDarkMode={dark}>8 shimmer items</DemoLabel>
+              <DemoLabel id="searchable-dropdown-shimmer-8" isDarkMode={dark}>8 shimmer items</DemoLabel>
               <SearchableDropdown
+                aria-labelledby="searchable-dropdown-shimmer-8"
                 options={[]}
                 placeholder="Loading..."
                 loading={true}
@@ -1548,19 +1672,21 @@ const SearchableDropdownDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <div className="flex flex-wrap gap-8">
             <div className="w-full sm:max-w-64">
-              <DemoLabel isDarkMode={dark}>Default text</DemoLabel>
+              <DemoLabel id="searchable-dropdown-empty-default" isDarkMode={dark}>Default text</DemoLabel>
               <SearchableDropdown
+                aria-labelledby="searchable-dropdown-empty-default"
                 options={[]}
                 placeholder="No options..."
                 classes={c.dropdown}
               />
             </div>
             <div className="w-full sm:max-w-64">
-              <DemoLabel isDarkMode={dark}>Custom ReactNode</DemoLabel>
+              <DemoLabel id="searchable-dropdown-empty-custom" isDarkMode={dark}>Custom ReactNode</DemoLabel>
               <SearchableDropdown
+                aria-labelledby="searchable-dropdown-empty-custom"
                 options={[]}
-                placeholder="Custom empty..."
-                noResultsContent={
+                placeholder="Select an item"
+                emptyContent={
                   <span className="flex flex-col items-center gap-1 py-2">
                     <span
                       className={`text-lg text-cl-text-tertiary`}
@@ -1597,12 +1723,12 @@ const SearchableDropdownDemo = () => {
               clearable
               placeholder="Search fruits..."
               searchPlaceholder="Type to filter..."
-              ChevronIcon={CustomChevronIcon}
-              CheckIcon={({ className }) => (
+              chevronIcon={<CustomChevronIcon className="w-4 h-4" />}
+              selectedIcon={
                 <svg
                   viewBox="0 0 20 20"
                   fill="currentColor"
-                  className={className}
+                  className="w-4 h-4 shrink-0 text-cl-accent"
                   aria-hidden="true"
                 >
                   <path
@@ -1611,7 +1737,7 @@ const SearchableDropdownDemo = () => {
                     clipRule="evenodd"
                   />
                 </svg>
-              )}
+              }
               classes={c.dropdown}
             />
           </div>
@@ -1623,651 +1749,82 @@ const SearchableDropdownDemo = () => {
         </div>
       </Section>
 
-      {/* ─── Props Table ─────────────────────────────────────────────────── */}
-      <Section title="SearchableDropdown Props" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="options"
-              type="SearchableDropdownOption[]"
-              defaultVal="[]"
-              description="Array of selectable options"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="value"
-              type="string | null"
-              description="Controlled selected value"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="defaultValue"
-              type="string"
-              description="Initial value in uncontrolled mode"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onValueChange"
-              type="(value: string | null, option) => void"
-              description="Callback when selection changes (null when cleared)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="open"
-              type="boolean"
-              description="Controlled open state"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="defaultOpen"
-              type="boolean"
-              defaultVal="false"
-              description="Initial open state in uncontrolled mode"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onOpenChange"
-              type="(open: boolean) => void"
-              description="Callback when open state changes"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onSearch"
-              type="(query: string) => Promise<Option[]>"
-              description="Async search function"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="searchDebounceMs"
-              type="number"
-              defaultVal="300"
-              description="Search debounce delay (ms)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="initialOptions"
-              type="SearchableDropdownOption[]"
-              defaultVal="[]"
-              description="Static initial options for async mode"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onLoadInitialOptions"
-              type="() => Promise<Option[]>"
-              description="Async function to load initial options"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="loadInitialOnOpen"
-              type="boolean"
-              defaultVal="false"
-              description="Load initial options when dropdown first opens"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onLoadError"
-              type="(error: unknown) => void"
-              description="Callback when async loading fails"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="showSearch"
-              type="boolean"
-              defaultVal="true"
-              description="Show search input in dropdown"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="searchPlaceholder"
-              type="string"
-              defaultVal='"Search..."'
-              description="Search input placeholder text"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="id"
-              type="string"
-              defaultVal="auto-generated"
-              description="ID for ARIA attribute generation"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="name"
-              type="string"
-              description="Form field name -- renders a hidden input"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="placeholder"
-              type="ReactNode"
-              defaultVal='"Select an option"'
-              description="Placeholder content when no selection"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="disabled"
-              type="boolean"
-              defaultVal="false"
-              description="Disable the entire dropdown"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="error"
-              type="boolean"
-              defaultVal="false"
-              description="Show error state"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="errorMessage"
-              type="ReactNode"
-              description="Error message displayed below trigger"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="label"
-              type="ReactNode"
-              description="Accessible label element"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="required"
-              type="boolean"
-              defaultVal="false"
-              description="Whether the field is required"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="clearable"
-              type="boolean"
-              defaultVal="false"
-              description="Show clear button and allow deselection"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="noResultsContent"
-              type="ReactNode"
-              defaultVal='"No results found"'
-              description="Content shown when no options match"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="showChevron"
-              type="boolean"
-              defaultVal="true"
-              description="Show the dropdown chevron icon"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="showSelectedIcon"
-              type="boolean"
-              defaultVal="true"
-              description="Show check icon on selected option"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="selectedIcon"
-              type="ReactNode"
-              description="Custom icon for selected option"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="fullWidth"
-              type="boolean"
-              defaultVal="false"
-              description="Stretch to fill container width"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="loading"
-              type="boolean"
-              defaultVal="false"
-              description="External loading state"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="shimmerCount"
-              type="number"
-              defaultVal="5"
-              description="Number of shimmer skeleton items"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="classes"
-              type="SearchableDropdownClasses"
-              description="Class names for all internal elements"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="className"
-              type="string"
-              description="Root class name (merged with classes.root)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="style"
-              type="CSSProperties"
-              description="Root inline styles"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="keepMounted"
-              type="boolean"
-              defaultVal="false"
-              description="Keep portal in DOM when closed"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="lockScroll"
-              type="boolean"
-              defaultVal="false"
-              description="Lock body scroll while dropdown is open"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="portalContainer"
-              type="HTMLElement | null"
-              defaultVal="document.body"
-              description="Portal target container"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="dropdownPosition"
-              type='"top" | "bottom"'
-              defaultVal='"bottom"'
-              description="Preferred popup position (auto-flips)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="forceDropdownPosition"
-              type="boolean"
-              defaultVal="false"
-              description="When true, locks the dropdown to the specified dropdownPosition without auto-flipping"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="dropdownZIndex"
-              type="number"
-              defaultVal="50"
-              description="z-index of the popup"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="dropdownGap"
-              type="number"
-              defaultVal="4"
-              description="Gap between trigger and popup (px)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="typeaheadTimeout"
-              type="number"
-              defaultVal="500"
-              description="Typeahead buffer timeout in ms"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="unstyled"
-              type="boolean"
-              defaultVal="false"
-              description="Strip all default classes"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="lockScroll"
-              type="boolean"
-              description="Lock body scroll when open"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="aria-label"
-              type="string"
-              description="Listbox aria-label (falls back to label text)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onBlur"
-              type="() => void"
-              description="Called when trigger loses focus"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onFocus"
-              type="() => void"
-              description="Called when trigger gains focus"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onKeyDown"
-              type="(event: React.KeyboardEvent) => void"
-              description="Custom keydown handler (preventDefault to override)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="renderTrigger"
-              type="(props) => ReactNode"
-              description="Custom trigger render function"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="ChevronIcon"
-              type="ComponentType"
-              defaultVal="DefaultChevron"
-              description="Custom chevron icon component"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="CheckIcon"
-              type="ComponentType"
-              defaultVal="DefaultCheck"
-              description="Custom check icon component"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="ClearIcon"
-              type="ComponentType"
-              defaultVal="DefaultClear"
-              description="Custom clear icon component"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="SearchIcon"
-              type="ComponentType"
-              defaultVal="DefaultSearch"
-              description="Custom search icon component"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      <Section title="SearchableDropdownClasses Slots" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="root"
-              type="string"
-              description="Root container element"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="wrapper"
-              type="string"
-              description="Inner wrapper around trigger and portal"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="trigger"
-              type="string"
-              description="Trigger button (combobox)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="triggerText"
-              type="string"
-              description="Text span inside trigger"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="content"
-              type="string"
-              description="Dropdown popup container (portal)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="searchInput"
-              type="string"
-              description="Search input area wrapper"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="searchInputElement"
-              type="string"
-              description="Search input element"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="searchIcon"
-              type="string"
-              description="Search icon element"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="optionList"
-              type="string"
-              description="Scrollable option list wrapper"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="option"
-              type="string"
-              description="Individual option element"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="optionSelected"
-              type="string"
-              description="Additional class for selected option"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="optionFocused"
-              type="string"
-              description="Additional class for keyboard-focused option"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="optionDisabled"
-              type="string"
-              description="Additional class for disabled option"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="chevron"
-              type="string"
-              description="Chevron icon element"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="checkIcon"
-              type="string"
-              description="Check/selected icon element"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="clearIcon"
-              type="string"
-              description="Clear button element (shown when clearable)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="noResults"
-              type="string"
-              description="Empty state container"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="label"
-              type="string"
-              description="Label element"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="error"
-              type="string"
-              description="Error message element"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="shimmer"
-              type="string"
-              description="Shimmer container"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="shimmerItem"
-              type="string"
-              description="Individual shimmer skeleton item"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      {/* ─── Data Attributes ─────────────────────────────────────────────── */}
+      {/* ─── In a form ───────────────────────────────────────────────────── */}
       <Section
-        title="Data Attributes"
-        description="Use for CSS-based state styling."
+        title="In a form"
+        description="A real form: the field with name and required, Submit and Reset, and the FormData the browser built, read back."
         isDarkMode={dark}
       >
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="data-open"
-              type="root, trigger"
-              description="Present when the dropdown is open"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-disabled"
-              type="root, trigger, option"
-              description="Present when disabled"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-error"
-              type="root, trigger"
-              description="Present when in error state"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-success"
-              type="root, trigger"
-              description="Present when in success state"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-full-width"
-              type="root"
-              description="Present when fullWidth is true"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-placeholder"
-              type="trigger"
-              description="Present when no option is selected"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-selected"
-              type="option"
-              description="Present on the selected option"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-focused"
-              type="option"
-              description="Present on the keyboard-focused option"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-value"
-              type="option"
-              description="The option's value string"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-state"
-              type="content (portal)"
-              description='"open" or "closed"'
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-position"
-              type="content (portal)"
-              description='"top" or "bottom" (actual position)'
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
+        <DemoWrapper isDarkMode={dark}>
+          <FormDemo onEmpty="Submit with nothing selected: the browser blocks the submit and moves focus to the trigger. It submits the selected value.">
+            <SearchableDropdown name="fruit" label="Fruit" required options={[{ value: "a", label: "Apple" }, { value: "b", label: "Banana" }, { value: "c", label: "Cherry" }]} />
+          </FormDemo>
+        </DemoWrapper>
       </Section>
+
+      {/* ─── When loading fails ──────────────────────────────────────────── */}
+      <Section
+        title="When loading fails"
+        description="A load that rejects reaches onLoadError, which sets error and errorMessage; the field announces the message. Typing again searches again. Make the next load fail, be slow (loadingContent shows) or return nothing (emptyContent shows); each applies to one load."
+        isDarkMode={dark}
+      >
+        <DemoWrapper isDarkMode={dark} layout="block">
+          <div className="w-full sm:max-w-sm space-y-4">
+            <SearchableDropdown
+              label="City"
+              placeholder="Search cities"
+              searchOptions={cities.load}
+              onLoadError={cities.onLoadError}
+              error={cities.error !== null}
+              errorMessage={cities.error}
+              loadingContent="Searching…"
+              emptyContent="No cities match."
+            />
+            <NextLoadControl loader={cities} />
+          </div>
+        </DemoWrapper>
+      </Section>
+
+      {/* ─── Starts open ─────────────────────────────────────────────────── */}
+      <Section
+        title="Starts open"
+        description="defaultOpen opens it when it mounts; after that it opens and closes on its own, with no state in the page holding it. Open on load, it takes no focus and does not scroll the page: focus moves into it once you use it."
+        isDarkMode={dark}
+      >
+        <DemoWrapper isDarkMode={dark} layout="block">
+          <div className="w-full sm:max-w-xs">
+            <SearchableDropdown
+              label="Language"
+              options={[
+                { value: "en", label: "English" },
+                { value: "fr", label: "French" },
+                { value: "de", label: "German" },
+              ]}
+              defaultOpen
+            />
+          </div>
+        </DemoWrapper>
+      </Section>
+
+      {/* ─── Reference — generated from the schema and the .ai.md ──────── */}
+      {/* ─── At phone width ──────────────────────────────────────────────── */}
+      <Section
+        title="At phone width"
+        codeless="the same component at phone width, in a frame; its code is in the sections above"
+      >
+        <PhoneFrame
+          route="/preview/SearchableDropdown/phone"
+          lookFor="The open list sits under the field, inside the screen."
+        />
+      </Section>
+
+      <ComponentDocs name="SearchableDropdown" />
 
       {/* ─── Accessibility ───────────────────────────────────────────────── */}
-      <Section
-        title="Accessibility"
-        description="Built-in accessibility features."
-        isDarkMode={dark}
-      >
-        <div className={c.card}>
-          <div
-            className={`space-y-2 text-sm text-cl-text-secondary`}
-          >
-            {[
-              'Trigger uses role="combobox" with aria-expanded, aria-haspopup="listbox", and aria-controls',
-              "aria-activedescendant tracks the currently focused option for screen readers",
-              'Popup uses role="listbox" with role="option" items',
-              'Search input has aria-autocomplete="list" for proper screen reader announcement',
-              "Associated label linked via htmlFor and aria-labelledby",
-              'Error messages linked via aria-describedby with role="alert"',
-              "Full keyboard navigation: ArrowDown, ArrowUp, Home, End, Enter, Space, Escape, Tab",
-              "Type-ahead character search when search input is hidden",
-              "Focus automatically restores to trigger on close via Escape or selection",
-              "Focused options automatically scroll into view",
-              'aria-live="polite" status region announces loading state and option count',
-              'Hidden <input type="hidden"> for native form participation when name is set',
-              "Disabled options receive aria-disabled and are skipped during keyboard navigation",
-              'All decorative icons have aria-hidden="true" and focusable="false"',
-              "Click-outside detection handles both mouse and touch events",
-              "Portal rendering prevents overflow clipping while maintaining ARIA relationships",
-              "ref is forwarded to the trigger button for programmatic focus management",
-              "onBlur and onFocus callbacks for form library integration",
-            ].map((text) => (
-              <p key={text} className="flex items-start gap-2">
-                <span
-                  className={`mt-0.5 shrink-0 text-cl-success`}
-                >
-                  &#10003;
-                </span>
-                <span>{text}</span>
-              </p>
-            ))}
-          </div>
-        </div>
-        <div className={`${c.card} mt-3`}>
-          <p
-            className={`text-xs font-semibold mb-3 text-cl-text-secondary`}
-          >
-            Keyboard Reference
-          </p>
-          <div
-            className={`space-y-2 text-sm text-cl-text-secondary`}
-          >
-            {[
-              ["Tab", "Move focus to/from the trigger button"],
-              ["Enter / Space", "Open dropdown or select focused option"],
-              ["ArrowDown", "Open dropdown or move to next enabled option"],
-              ["ArrowUp", "Open dropdown or move to previous enabled option"],
-              ["Home", "Move to first enabled option"],
-              ["End", "Move to last enabled option"],
-              ["Escape", "Close dropdown, restore focus to trigger"],
-              ["Delete / Backspace", "Clear selection (when clearable)"],
-              [
-                "A-Z, 0-9",
-                "Type-ahead: jump to matching option (when search hidden)",
-              ],
-            ].map(([key, desc]) => (
-              <div key={key} className="flex items-center gap-3">
-                <kbd className={c.kbd}>{key}</kbd>
-                <span>{desc}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </Section>
 
       <DocControlledPattern
         isDarkMode={dark}
-        summary="Combine `value` / `onValueChange` with async `onSearch` or static `options`. Control `open` when coordinating with other overlays. Debounce network search in the parent."
+        summary="Combine `value` / `onValueChange` with async `searchOptions` or static `options`. Control `open` when coordinating with other overlays. Debounce network search in the parent."
       />
       <DocEdgeCases
         isDarkMode={dark}
@@ -2290,6 +1847,8 @@ const SearchableDropdownDemo = () => {
           "Do not use duplicate option values.",
         ]}
       />
+
+      <CopyPasteBlock name="SearchableDropdown" />
     </div>
   );
 };

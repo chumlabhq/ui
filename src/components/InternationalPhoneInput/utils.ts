@@ -3,8 +3,8 @@ import type {
   PhoneNumberData,
   PhoneFormatPattern,
   PhoneLengthRule,
-} from "./utils/types";
-import { PHONE_FORMATTING_PATTERNS, PHONE_LENGTH_RULES } from "./constants";
+} from "./utils/types.js";
+import { PHONE_FORMATTING_PATTERNS, PHONE_LENGTH_RULES } from "./constants.js";
 
 export const findCountryByCode = (
   code: string,
@@ -20,6 +20,8 @@ export const findCountryByCode = (
     ) || null
   );
 };
+
+const DIAL_CODE_PRIMARY: Record<string, string> = { "1": "US", "7": "RU" };
 
 export const findCountryByDialCode = (
   dialCode: string,
@@ -205,14 +207,12 @@ export const parseInternationalNumber = (
     };
   }
 
-  const preferredSet = new Set(
-    preferredCountries.map((c) => c.toLowerCase()),
-  );
-  const preferredMatch = matches.find((c) =>
-    preferredSet.has(c.flag.toLowerCase()),
-  );
+  const preferredMatch = preferredCountries
+    .map((code) => matches.find((c) => c.flag.toLowerCase() === code.toLowerCase()))
+    .find(Boolean);
 
-  const winner = preferredMatch || matches[0];
+  const primaryMatch = matches.find((c) => c.value === DIAL_CODE_PRIMARY[matchedDialDigits]);
+  const winner = preferredMatch || primaryMatch || matches[0];
   return {
     dialCode: winner.dialCode,
     phoneNumber: digits.slice(matchedDialDigits.length),

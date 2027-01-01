@@ -1,19 +1,21 @@
 import { forwardRef, useMemo, type CSSProperties } from "react";
-import type { PulseLoaderProps, PulseLoaderClasses } from "./utils/types";
+import type { PulseLoaderProps, PulseLoaderClasses } from "./utils/types.js";
 import {
   DEFAULT_PULSE_LOADER_CLASSES,
   UNSTYLED_PULSE_LOADER_CLASSES,
-} from "./utils/constants";
-import { cn } from "../../utils/cn";
-import { useReducedMotion } from "../../utils/useReducedMotion";
+} from "./utils/constants.js";
+import { cn } from "../../utils/scopedCn.js";
+import { mergeSlot } from "../../utils/mergeSlot.js";
+import { useReducedMotion } from "../../utils/useReducedMotion.js";
 
+import { motionSafeClasses } from "../../utils/classLayers.js";
 const PulseLoader = forwardRef<HTMLDivElement, PulseLoaderProps>(
   (
     {
       size = 40,
-      speed = 1.5,
+      animationDuration = 1500,
       rings = 2,
-      reduceMotion,
+      reduceMotion = "auto",
       classes: classesProp,
       unstyled = false,
       className = "",
@@ -34,16 +36,20 @@ const PulseLoader = forwardRef<HTMLDivElement, PulseLoaderProps>(
 
     const ringElements = Array.from({ length: rings });
 
-    const prefersReducedMotion = useReducedMotion(reduceMotion);
+    const prefersReducedMotion = useReducedMotion(reduceMotion, unstyled);
 
-    const baseClasses = unstyled
+    const baseClassesRaw = unstyled
       ? UNSTYLED_PULSE_LOADER_CLASSES
       : DEFAULT_PULSE_LOADER_CLASSES;
+
+    const baseClasses = motionSafeClasses(
+      baseClassesRaw,
+      useReducedMotion(reduceMotion),
+    );
     const mergedClasses: Required<PulseLoaderClasses> = useMemo(
       () => ({
-        root: classesProp?.root ?? baseClasses.root,
-        core: classesProp?.core ?? baseClasses.core,
-        ring: classesProp?.ring ?? baseClasses.ring,
+        root: mergeSlot(baseClasses.root, classesProp?.root),
+        range: mergeSlot(baseClasses.range, classesProp?.range),
       }),
       [classesProp, baseClasses],
     );
@@ -61,21 +67,21 @@ const PulseLoader = forwardRef<HTMLDivElement, PulseLoaderProps>(
       >
         {/* Core dot */}
         <span
-          className={mergedClasses.core || undefined}
+          className={mergedClasses.range || undefined}
           style={{
             position: "absolute",
             width: `${size * 0.3}px`,
             height: `${size * 0.3}px`,
             borderRadius: "50%",
             backgroundColor: "currentColor",
-            animation: prefersReducedMotion ? "none" : `pulse-loader-core ${speed}s ease-in-out infinite`,
+            animation: prefersReducedMotion ? "none" : `pulse-loader-core ${animationDuration}ms ease-in-out infinite`,
           }}
         />
         {/* Ripple rings */}
         {ringElements.map((_, i) => (
           <span
             key={i}
-            className={mergedClasses.ring || undefined}
+            className={mergedClasses.range || undefined}
             style={{
               position: "absolute",
               width: "100%",
@@ -83,8 +89,8 @@ const PulseLoader = forwardRef<HTMLDivElement, PulseLoaderProps>(
               borderRadius: "50%",
               border: "2px solid currentColor",
               opacity: prefersReducedMotion ? 0.4 : 0,
-              animation: prefersReducedMotion ? "none" : `pulse-loader-ring ${speed}s ease-out infinite`,
-              animationDelay: prefersReducedMotion ? undefined : `${(i * speed) / rings}s`,
+              animation: prefersReducedMotion ? "none" : `pulse-loader-ring ${animationDuration}ms ease-out infinite`,
+              animationDelay: prefersReducedMotion ? undefined : `${(i * animationDuration) / rings}ms`,
             }}
           />
         ))}

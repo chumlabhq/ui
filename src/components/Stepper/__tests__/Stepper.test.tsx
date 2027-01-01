@@ -1,8 +1,14 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Stepper } from "../index";
-import type { Step, StepStatus } from "../utils/types";
+import { Stepper } from "../index.js";
+import type { Step, StepStatus } from "../utils/types.js";
+
+import { setReducedMotion } from "../../../test/matchMedia.js";
+
+// The stub answers nothing by default, so every file that renders a
+// motion-aware component states the preference it is testing under.
+beforeEach(() => setReducedMotion(false));
 
 const basicSteps: Step[] = [
   { id: 1, label: "Step 1" },
@@ -377,7 +383,7 @@ describe("Stepper", () => {
         </svg>
       );
       const iconSteps: Step[] = [
-        { id: 1, label: "Step 1", icon: CustomIcon },
+        { id: 1, label: "Step 1", icon: <CustomIcon /> },
         { id: 2, label: "Step 2" },
       ];
       renderStepper({ steps: iconSteps, variant: "icon", defaultValue: 1 });
@@ -583,9 +589,7 @@ describe("Stepper", () => {
       renderStepper({ value: 2, onValueChange, isStepClickable: () => true });
       const buttons = screen.getAllByRole("button");
       buttons[0].focus();
-      // Press a key that is not handled by the switch (e.g. Tab)
       await user.keyboard("{Escape}");
-      // Focus should not have moved and no value change should have occurred
       expect(onValueChange).not.toHaveBeenCalled();
     });
   });
@@ -593,7 +597,6 @@ describe("Stepper", () => {
   describe("List blur handling (line 813)", () => {
     it("resets lastFocusedStep when focus leaves the stepper entirely", async () => {
       const user = userEvent.setup();
-      // Render stepper with an outside button to receive focus
       const { container } = render(
         <div>
           <Stepper steps={basicSteps} defaultValue={1} value={2} isStepClickable={() => true} />
@@ -675,5 +678,85 @@ describe("Stepper", () => {
       const ol = container.querySelector("ol");
       expect(ol).toHaveClass("flex-col");
     });
+  });
+});
+
+describe("Stepper connectors and the vertical item (6dd19258)", () => {
+  // jsdom resolves no CSS, so the classes an element ends up with for its own
+  // data-orientation are read the way Tailwind orders them: a matching
+  // `data-[orientation=…]:` variant comes after the bare utility and wins.
+  const effective = (el: Element) => {
+    const orientation = el.getAttribute("data-orientation");
+    const tokens = (el.getAttribute("class") ?? "").split(/\s+/).filter(Boolean);
+    const prefix = `data-[orientation=${orientation}]:`;
+    return [
+      ...tokens.filter((t) => !t.includes(":")),
+      ...tokens.filter((t) => t.startsWith(prefix)).map((t) => t.slice(prefix.length)),
+    ];
+  };
+  const last = (tokens: string[], re: RegExp) => tokens.filter((t) => re.test(t)).at(-1);
+
+  it.each(["horizontal", "vertical"] as const)(
+    "%s: every connector has a width and a height, so it paints",
+    (orientation) => {
+      const { container } = renderStepper({ orientation });
+      const connectors = [...container.querySelectorAll("[data-next-status]")];
+      expect(connectors).toHaveLength(3);
+      for (const connector of connectors) {
+        const tokens = effective(connector);
+        expect(last(tokens, /^w-/), `${orientation} connector width`).toBe(orientation === "horizontal" ? "w-full" : "w-0.5");
+        expect(last(tokens, /^h-/), `${orientation} connector height`).toBe(orientation === "horizontal" ? "h-0.5" : "h-6");
+      }
+    },
+  );
+
+  it("starts a vertical step at the inline start rather than centring it", () => {
+    const { container } = renderStepper({ orientation: "vertical" });
+    for (const item of container.querySelectorAll("ol > li")) {
+      expect(last(effective(item), /^items-/)).toBe("items-stretch");
+    }
+  });
+
+  const spacingPx = (tokens: string[], prefix: string) => {
+    const t = tokens.find((x) => new RegExp(`^${prefix}w-\\d+(\\.\\d+)?$`).test(x));
+    return t ? `${Number(t.slice(prefix.length + 2)) * 4}px` : undefined;
+  };
+  const stepVar = (tokens: string[], prefix: string) =>
+    tokens.find((x) => x.startsWith(`${prefix}[--cl-step:`))?.slice(prefix.length + 11, -1);
+
+  it.each([
+    ["numbered", "vertical", "marginInlineStart"],
+    ["icon", "vertical", "marginInlineStart"],
+    ["dot", "vertical", "marginInlineStart"],
+    ["numbered", "horizontal", "marginTop"],
+    ["icon", "horizontal", "marginTop"],
+    ["dot", "horizontal", "marginTop"],
+  ] as const)(
+    "%s %s: the connector is offset by half the indicator's size at every breakpoint",
+    (variant, orientation, side) => {
+      const { container } = renderStepper({ variant, orientation, labelPosition: "bottom" });
+      const indicator = [...container.querySelectorAll("ol [data-state]")].find(
+        (el) => el.classList.contains("rounded-full") && !el.classList.contains("cursor-pointer"),
+      )!;
+      const sizes = (indicator.getAttribute("class") ?? "").split(/\s+/);
+      const list = (container.querySelector("ol")!.getAttribute("class") ?? "").split(/\s+/);
+      expect(spacingPx(sizes, "")).toBeDefined();
+      expect(spacingPx(sizes, "sm:")).toBeDefined();
+      expect(stepVar(list, "")).toBe(spacingPx(sizes, ""));
+      expect(stepVar(list, "sm:")).toBe(spacingPx(sizes, "sm:"));
+      for (const connector of container.querySelectorAll<HTMLElement>("[data-next-status]")) {
+        expect(connector.style[side]).toBe("calc(var(--cl-step) / 2 - 1px)");
+      }
+    },
+  );
+
+  it("an indicatorSize override sets the offset at every breakpoint", () => {
+    const { container } = renderStepper({ orientation: "vertical", indicatorSize: 48 });
+    const ol = container.querySelector("ol")!;
+    expect(ol.style.getPropertyValue("--cl-step")).toBe("48px");
+    expect(stepVar((ol.getAttribute("class") ?? "").split(/\s+/), "sm:")).toBeUndefined();
+    expect(container.querySelector<HTMLElement>("[data-next-status]")!.style.marginInlineStart).toBe(
+      "calc(var(--cl-step) / 2 - 1px)",
+    );
   });
 });

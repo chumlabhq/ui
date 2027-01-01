@@ -7,14 +7,24 @@ import {
   useRef,
   type ChangeEvent,
 } from "react";
-import type { TextAreaProps, TextAreaClasses } from "./utils/types";
-import { DEFAULT_TEXTAREA_CLASSES, UNSTYLED_TEXTAREA_CLASSES } from "./utils/constants";
-import { FieldLabel } from "../../utils/FieldLabel";
-import { FieldWrapper } from "../../utils/FieldWrapper";
-import { cn } from "../../utils/cn";
-import { mergeRefs } from "../../utils/mergeRefs";
-import { useControllableState } from "../../utils/useControllableState";
+import type { TextAreaProps, TextAreaClasses } from "./utils/types.js";
+import {
+  DEFAULT_TEXTAREA_CLASSES,
+  UNSTYLED_TEXTAREA_CLASSES,
+  TEXTAREA_SIZE_CLASSES,
+  DEFAULT_TEXTAREA_SIZE,
+} from "./utils/constants.js";
+import { FieldLabel } from "../../utils/FieldLabel.js";
+import { FieldWrapper } from "../../utils/FieldWrapper.js";
+import { cn } from "../../utils/scopedCn.js";
+import { mergeSlot } from "../../utils/mergeSlot.js";
+import { useAccessibleNameWarning } from "../../utils/useAccessibleNameWarning.js";
+import { mergeRefs } from "../../utils/mergeRefs.js";
+import { useControllableState } from "../../utils/useControllableState.js";
+import { useFormReset } from "../../utils/FormValue.js";
 
+import { motionSafeClasses, structuralOnly } from "../../utils/classLayers.js";
+import { useReducedMotion } from "../../utils/useReducedMotion.js";
 export const TextAreaLabel = FieldLabel;
 
 /**
@@ -52,8 +62,8 @@ const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(
       endIcon,
       onStartIconClick,
       onEndIconClick,
-      startIconLabel,
-      endIconLabel,
+      startIconAriaLabel,
+      endIconAriaLabel,
       onValueChange,
       onChange,
       clearable = false,
@@ -65,6 +75,7 @@ const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(
       loaderSize = 16,
       fullWidth = false,
       className,
+      style,
       classes: classesProp,
       unstyled = false,
       readOnly,
@@ -78,6 +89,13 @@ const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(
   ) => {
     const generatedId = useId();
     const textAreaId = id || generatedId;
+
+    useAccessibleNameWarning("TextArea", {
+      label,
+      "aria-label": (rest as Record<string, unknown>)["aria-label"],
+      "aria-labelledby": (rest as Record<string, unknown>)["aria-labelledby"],
+      title: (rest as Record<string, unknown>).title,
+    });
     const errorId = `${textAreaId}-error`;
     const successId = `${textAreaId}-success`;
     const descriptionId = `${textAreaId}-description`;
@@ -85,32 +103,40 @@ const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(
     const isDisabled = disabled;
     const isInteractive = !isDisabled && !readOnly && !loading;
 
-    // ─── Merged classes ─────────────────────────────────────────────────
-    const baseClasses = unstyled ? UNSTYLED_TEXTAREA_CLASSES : DEFAULT_TEXTAREA_CLASSES;
+    const prefersReducedMotion = useReducedMotion();
+    const baseClassesRaw = unstyled ? UNSTYLED_TEXTAREA_CLASSES : DEFAULT_TEXTAREA_CLASSES;
+    const baseClasses = motionSafeClasses(baseClassesRaw, prefersReducedMotion);
+    // Resolved even when `size` is absent, so an unset prop paints `md` — the
+    // field as it was. `data-size` still reports what the consumer asked for
+    // rather than what was rendered.
+    const sizeClassesRaw = TEXTAREA_SIZE_CLASSES[size ?? DEFAULT_TEXTAREA_SIZE];
+    const sizeClasses = unstyled ? structuralOnly(sizeClassesRaw) : sizeClassesRaw;
     const mergedClasses: Required<TextAreaClasses> = useMemo(
       () => ({
-        root: classesProp?.root ?? baseClasses.root,
-        wrapper: classesProp?.wrapper ?? baseClasses.wrapper,
-        label: classesProp?.label ?? baseClasses.label,
-        description: classesProp?.description ?? baseClasses.description,
-        textarea: classesProp?.textarea ?? baseClasses.textarea,
-        error: classesProp?.error ?? baseClasses.error,
-        success: classesProp?.success ?? baseClasses.success,
-        count: classesProp?.count ?? baseClasses.count,
+        root: mergeSlot(baseClasses.root, classesProp?.root),
+        // Size ahead of the consumer's classes and in the same merge groups, so
+        // `px-5` loses to their `px-8` instead of sitting beside it.
+        control: mergeSlot(cn(baseClasses.control, sizeClasses.control), classesProp?.control),
+        label: mergeSlot(baseClasses.label, classesProp?.label),
+        description: mergeSlot(baseClasses.description, classesProp?.description),
+        input: mergeSlot(cn(baseClasses.input, sizeClasses.input), classesProp?.input),
+        message: mergeSlot(baseClasses.message, classesProp?.message),
+        count: mergeSlot(baseClasses.count, classesProp?.count),
       }),
-      [classesProp, baseClasses],
+      [classesProp, baseClasses, sizeClasses],
     );
 
-    const [currentValue, setCurrentValue] = useControllableState({
+    const [currentValue, setCurrentValue, resetValue] = useControllableState({
       value: value !== undefined ? String(value) : undefined,
       defaultValue: (defaultValue as string) ?? "",
       onChange: onValueChange,
+      component: "TextArea",
     });
 
     const internalRef = useRef<HTMLTextAreaElement | null>(null);
     const mergedRef = useMemo(() => mergeRefs(internalRef, ref), [ref]);
+    useFormReset(internalRef, resetValue, rest.form);
 
-    // ─── Auto-resize ─────────────────────────────────────────────────
     const adjustHeight = useCallback(() => {
       const el = internalRef.current;
       if (!el || !autoResize) return;
@@ -122,9 +148,9 @@ const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(
       adjustHeight();
     }, [currentValue, adjustHeight]);
 
-    // Build aria-describedby from description + error/success/count IDs
     const ariaDescribedBy =
       [
+        rest["aria-describedby"],
         description ? descriptionId : null,
         error && errorMessage ? errorId : null,
         !error && success && successMessage ? successId : null,
@@ -142,15 +168,9 @@ const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(
     );
 
     const handleClear = useCallback(() => {
-      if (onClear) {
-        onClear();
-        return;
-      }
-
       const textarea = internalRef.current;
       if (!textarea) return;
 
-      // Set native value to empty via the prototype setter
       const nativeValueSetter = Object.getOwnPropertyDescriptor(
         HTMLTextAreaElement.prototype,
         "value",
@@ -175,6 +195,7 @@ const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(
         value: textarea,
       });
       onChange?.(event as unknown as ChangeEvent<HTMLTextAreaElement>);
+      onClear?.();
     }, [onClear, onChange, setCurrentValue]);
 
     return (
@@ -193,8 +214,8 @@ const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(
         endIcon={endIcon}
         onStartIconClick={onStartIconClick}
         onEndIconClick={onEndIconClick}
-        startIconLabel={startIconLabel}
-        endIconLabel={endIconLabel}
+        startIconAriaLabel={startIconAriaLabel}
+        endIconAriaLabel={endIconAriaLabel}
         clearable={clearable && isInteractive}
         onClearClick={handleClear}
         clearLabel="Clear textarea"
@@ -206,16 +227,16 @@ const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(
         loaderSize={loaderSize}
         fullWidth={fullWidth}
         className={cn(mergedClasses.root, fullWidth && "w-full", className)}
-        wrapperClassName={mergedClasses.wrapper}
+        style={style}
+        wrapperClassName={mergedClasses.control}
         labelClassName={mergedClasses.label}
-        errorClassName={mergedClasses.error}
-        successClassName={mergedClasses.success}
+        errorClassName={mergedClasses.message}
+        successClassName={mergedClasses.message}
         descriptionClassName={mergedClasses.description}
         countClassName={mergedClasses.count}
         wrapperAlign="items-start"
         data-size={size || undefined}
         data-readonly={readOnly || undefined}
-        data-auto-resize={autoResize || undefined}
       >
         <textarea
           {...rest}
@@ -228,14 +249,14 @@ const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(
           maxLength={maxLength}
           rows={rows}
           data-slot="textarea"
-          className={cn("flex-1 min-w-0", mergedClasses.textarea)}
+          className={cn(mergedClasses.input)}
           style={autoResize ? { overflow: "hidden", resize: "none" } : undefined}
           aria-invalid={error || undefined}
           aria-describedby={ariaDescribedBy}
           aria-required={required || undefined}
           data-disabled={isDisabled || undefined}
           data-error={error || undefined}
-          data-success={(!error && success) || undefined}
+          data-valid={(!error && success) || undefined}
           data-readonly={readOnly || undefined}
           onChange={handleChange}
           value={currentValue}

@@ -1,20 +1,19 @@
 import { cloneElement } from "react";
-import type { ReactElement, Ref } from "react";
-import { cn } from "../../../utils/cn";
-import { mergeTooltipRefs } from "../utils/helpers";
+import type { ReactElement } from "react";
+import { cn } from "../../../utils/scopedCn.js";
+import { getElementRef } from "../../../utils/getElementRef.js";
+import { mergeTooltipRefs } from "../utils/helpers.js";
 
 interface TooltipAsChildTriggerProps {
   child: ReactElement<Record<string, unknown>>;
   setTriggerNode: (node: HTMLElement | null) => void;
   onMouseEnter: () => void;
   onMouseLeave: () => void;
-  onFocus: () => void;
-  onBlur: () => void;
-  onKeyDown: (e: React.KeyboardEvent) => void;
+  onFocus: (e: React.FocusEvent) => void;
+  onBlur: (e: React.FocusEvent) => void;
   onTouchStart: () => void;
   onTouchEnd: () => void;
-  isOpen: boolean;
-  tooltipId: string;
+  naming: Record<string, unknown>;
   triggerClassName?: string;
   tooltipContent: React.ReactNode;
 }
@@ -26,15 +25,13 @@ export function TooltipAsChildTrigger({
   onMouseLeave,
   onFocus,
   onBlur,
-  onKeyDown,
   onTouchStart,
   onTouchEnd,
-  isOpen,
-  tooltipId,
+  naming,
   triggerClassName,
   tooltipContent,
 }: TooltipAsChildTriggerProps) {
-  const childRef = (child.props as { ref?: Ref<HTMLElement> }).ref;
+  const childRef = getElementRef<HTMLElement>(child);
 
   return (
     <>
@@ -57,24 +54,16 @@ export function TooltipAsChildTrigger({
           )?.(e);
         },
         onFocus: (e: React.FocusEvent) => {
-          onFocus();
+          onFocus(e);
           (
             child.props.onFocus as ((e: React.FocusEvent) => void) | undefined
           )?.(e);
         },
         onBlur: (e: React.FocusEvent) => {
-          onBlur();
+          onBlur(e);
           (child.props.onBlur as ((e: React.FocusEvent) => void) | undefined)?.(
             e,
           );
-        },
-        onKeyDown: (e: React.KeyboardEvent) => {
-          onKeyDown(e);
-          (
-            child.props.onKeyDown as
-              | ((e: React.KeyboardEvent) => void)
-              | undefined
-          )?.(e);
         },
         onTouchStart: (e: React.TouchEvent) => {
           onTouchStart();
@@ -92,7 +81,7 @@ export function TooltipAsChildTrigger({
               | undefined
           )?.(e);
         },
-        "aria-describedby": isOpen ? tooltipId : undefined,
+        ...naming,
         className: cn(
           child.props.className as string | undefined,
           triggerClassName,

@@ -1,0 +1,11 @@
+import { CascadingDropdown } from "../../../components/CascadingDropdown/index.js";
+
+const DEPARTMENTS = [
+  { value: "design", label: "Design", children: [{ value: "brand", label: "Brand" }, { value: "product", label: "Product design" }] },
+  { value: "engineering", label: "Engineering", children: [{ value: "web", label: "Web" }, { value: "mobile", label: "Mobile" }] },
+  { value: "sales", label: "Sales", children: [{ value: "emea", label: "EMEA" }, { value: "americas", label: "Americas" }] },
+];
+
+export function Phone() {
+  return <CascadingDropdown label="Team" options={DEPARTMENTS} placeholder="Choose a team" defaultOpen />;
+}

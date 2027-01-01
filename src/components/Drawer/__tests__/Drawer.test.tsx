@@ -1,7 +1,13 @@
-import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach, type MockInstance } from "vitest";
 import { render, screen, waitFor, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createRef, useState } from "react";
+
+import { setReducedMotion } from "../../../test/matchMedia.js";
+
+// The stub answers nothing by default, so every file that renders a
+// motion-aware component states the preference it is testing under.
+beforeEach(() => setReducedMotion(false));
 
 // jsdom doesn't support pointer capture
 beforeAll(() => {
@@ -18,7 +24,7 @@ import {
   DrawerBody,
   DrawerFooter,
   DrawerCloseButton,
-} from "../index";
+} from "../index.js";
 
 function renderDrawer(
   props: Partial<React.ComponentProps<typeof Drawer>> = {},
@@ -31,7 +37,7 @@ function renderDrawer(
         open={true}
         onOpenChange={onOpenChange}
         aria-label="Test drawer"
-        duration={0}
+        animationDuration={0}
         {...props}
       >
         <DrawerHeader>Header</DrawerHeader>
@@ -83,10 +89,10 @@ describe("Drawer", () => {
       expect(screen.getByText("Footer")).toBeInTheDocument();
     });
 
-    it("sets data-direction attribute", () => {
-      renderDrawer({ direction: "right" });
+    it("sets data-side attribute", () => {
+      renderDrawer({ side: "end" });
       const dialog = screen.getByRole("dialog");
-      expect(dialog).toHaveAttribute("data-direction", "right");
+      expect(dialog).toHaveAttribute("data-side", "end");
     });
 
     it("sets data-state='open' on root element when open", () => {
@@ -101,7 +107,7 @@ describe("Drawer", () => {
           open={true}
           onOpenChange={() => {}}
           aria-label="State test"
-          duration={0}
+          animationDuration={0}
           keepMounted
         >
           <DrawerBody>Content</DrawerBody>
@@ -113,7 +119,7 @@ describe("Drawer", () => {
           open={false}
           onOpenChange={() => {}}
           aria-label="State test"
-          duration={0}
+          animationDuration={0}
           keepMounted
         >
           <DrawerBody>Content</DrawerBody>
@@ -130,7 +136,7 @@ describe("Drawer", () => {
           open={true}
           onOpenChange={() => {}}
           aria-label="Inert test"
-          duration={0}
+          animationDuration={0}
           keepMounted
         >
           <DrawerBody>Content</DrawerBody>
@@ -142,7 +148,7 @@ describe("Drawer", () => {
           open={false}
           onOpenChange={() => {}}
           aria-label="Inert test"
-          duration={0}
+          animationDuration={0}
           keepMounted
         >
           <DrawerBody>Content</DrawerBody>
@@ -208,7 +214,7 @@ describe("Drawer", () => {
             open={true}
             onOpenChange={outerOpenChange}
             aria-label="Outer"
-            duration={0}
+            animationDuration={0}
           >
             <DrawerBody>Outer</DrawerBody>
           </Drawer>
@@ -216,7 +222,7 @@ describe("Drawer", () => {
             open={true}
             onOpenChange={innerOpenChange}
             aria-label="Inner"
-            duration={0}
+            animationDuration={0}
           >
             <DrawerBody>Inner</DrawerBody>
           </Drawer>
@@ -240,7 +246,7 @@ describe("Drawer", () => {
           open={true}
           onOpenChange={onOpenChange}
           aria-label="Close test"
-          duration={0}
+          animationDuration={0}
         >
           <DrawerCloseButton data-testid="close-btn" />
         </Drawer>,
@@ -256,7 +262,7 @@ describe("Drawer", () => {
           open={true}
           onOpenChange={() => {}}
           aria-label="Icon test"
-          duration={0}
+          animationDuration={0}
         >
           <DrawerCloseButton data-testid="close-btn" />
         </Drawer>,
@@ -272,7 +278,7 @@ describe("Drawer", () => {
           open={true}
           onOpenChange={() => {}}
           aria-label="Custom test"
-          duration={0}
+          animationDuration={0}
         >
           <DrawerCloseButton data-testid="close-btn">
             <span>X</span>
@@ -291,7 +297,7 @@ describe("Drawer", () => {
           open={true}
           onOpenChange={() => {}}
           aria-label="A11y test"
-          duration={0}
+          animationDuration={0}
         >
           <DrawerCloseButton data-testid="close-btn" />
         </Drawer>,
@@ -309,7 +315,6 @@ describe("Drawer", () => {
       const user = userEvent.setup();
       renderDrawer();
 
-      // Wait for drawer to fully mount and attach event listeners
       await act(async () => {
         await new Promise((r) => setTimeout(r, 100));
       });
@@ -354,7 +359,7 @@ describe("Drawer", () => {
               open={open}
               onOpenChange={(o) => setOpen(o)}
               aria-label="Restore focus test"
-              duration={0}
+              animationDuration={0}
             >
               <DrawerBody>
                 <button>Inside</button>
@@ -389,7 +394,7 @@ describe("Drawer", () => {
             open={true}
             onOpenChange={() => {}}
             aria-label="Initial focus test"
-            duration={0}
+            animationDuration={0}
             initialFocus={inputRef}
           >
             <DrawerBody>
@@ -415,7 +420,7 @@ describe("Drawer", () => {
           open={true}
           onOpenChange={() => {}}
           aria-label="Autofocus test"
-          duration={0}
+          animationDuration={0}
         >
           <DrawerBody>
             <button>First</button>
@@ -439,7 +444,7 @@ describe("Drawer", () => {
           open={true}
           onOpenChange={() => {}}
           aria-label="Fallback focus test"
-          duration={0}
+          animationDuration={0}
         >
           <DrawerBody>
             <button data-testid="first-btn">First</button>
@@ -453,6 +458,47 @@ describe("Drawer", () => {
       });
     });
 
+    /**
+     * Opened from CLOSED, which every other case in this block skips by
+     * rendering with `open` already true. The panel is portalled by a later
+     * effect, so on that first path `panelRef.current` was null, the focus
+     * effect returned early and never re-ran: focus stayed on the trigger.
+     * Measured on the demo page before the fix — `initialFocus` and
+     * `data-autofocus` were both dead there while these tests stayed green.
+     */
+    it("focuses data-autofocus when the drawer opens from closed", async () => {
+      const user = userEvent.setup();
+
+      function TestWrapper() {
+        const [open, setOpen] = useState(false);
+        return (
+          <>
+            <button data-testid="trigger" onClick={() => setOpen(true)}>
+              Open
+            </button>
+            <Drawer
+              open={open}
+              onOpenChange={setOpen}
+              aria-label="Open from closed"
+              animationDuration={0}
+            >
+              <DrawerBody>
+                <button>First</button>
+                <input data-autofocus data-testid="target-input" />
+              </DrawerBody>
+            </Drawer>
+          </>
+        );
+      }
+
+      render(<TestWrapper />);
+      await user.click(screen.getByTestId("trigger"));
+
+      await waitFor(() => {
+        expect(document.activeElement).toBe(screen.getByTestId("target-input"));
+      });
+    });
+
     it("does not trap focus in non-modal mode", async () => {
       const user = userEvent.setup();
 
@@ -463,7 +509,7 @@ describe("Drawer", () => {
             open={true}
             onOpenChange={() => {}}
             aria-label="Non-modal test"
-            duration={0}
+            animationDuration={0}
             modal={false}
           >
             <DrawerBody>
@@ -513,7 +559,7 @@ describe("Drawer", () => {
         <Drawer
           open={true}
           onOpenChange={() => {}}
-          duration={0}
+          animationDuration={0}
         >
           <DrawerHeader>Title</DrawerHeader>
         </Drawer>,
@@ -536,7 +582,7 @@ describe("Drawer", () => {
           open={true}
           onOpenChange={() => {}}
           aria-labelledby="custom-id"
-          duration={0}
+          animationDuration={0}
         >
           <DrawerHeader>Title</DrawerHeader>
         </Drawer>,
@@ -554,6 +600,81 @@ describe("Drawer", () => {
         "aria-describedby",
         "desc-id",
       );
+    });
+  });
+
+  describe("Missing-name warning", () => {
+    const nameWarnings = (warn: MockInstance<typeof console.warn>) =>
+      warn.mock.calls.filter((call) =>
+        String(call[0]).startsWith("Drawer: rendered with no accessible name"),
+      ).length;
+    const nextFrame = () =>
+      act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+
+    let warn: MockInstance<typeof console.warn>;
+    beforeEach(() => {
+      warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    });
+    afterEach(() => warn.mockRestore());
+
+    const Named = ({ open, keepMounted }: { open: boolean; keepMounted?: boolean }) => (
+      <Drawer open={open} onOpenChange={() => {}} keepMounted={keepMounted} animationDuration={0}>
+        <DrawerHeader>Settings</DrawerHeader>
+        Body
+      </Drawer>
+    );
+    const Unnamed = ({ open }: { open: boolean }) => (
+      <Drawer open={open} onOpenChange={() => {}} animationDuration={0}>
+        Body
+      </Drawer>
+    );
+
+    it("does not warn for a closed drawer whose DrawerHeader has not mounted yet", async () => {
+      render(<Named open={false} />);
+      await nextFrame();
+      await nextFrame();
+      expect(nameWarnings(warn)).toBe(0);
+    });
+
+    it("does not warn for a closed, kept-mounted drawer with a DrawerHeader", async () => {
+      render(<Named open={false} keepMounted />);
+      await nextFrame();
+      await nextFrame();
+      expect(nameWarnings(warn)).toBe(0);
+    });
+
+    it("does not warn for a drawer open at mount with a DrawerHeader", async () => {
+      render(<Named open />);
+      await nextFrame();
+      await nextFrame();
+      expect(screen.getByRole("dialog")).toHaveAttribute("aria-labelledby");
+      expect(nameWarnings(warn)).toBe(0);
+    });
+
+    it("does not warn when a closed drawer with a DrawerHeader opens", async () => {
+      const { rerender } = render(<Named open={false} />);
+      await nextFrame();
+      rerender(<Named open />);
+      await nextFrame();
+      await nextFrame();
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
+      expect(nameWarnings(warn)).toBe(0);
+    });
+
+    it("warns once for a drawer open at mount with no DrawerHeader, aria-label or aria-labelledby", async () => {
+      render(<Unnamed open />);
+      await waitFor(() => expect(nameWarnings(warn)).toBe(1));
+      expect(screen.getByRole("dialog")).not.toHaveAttribute("aria-labelledby");
+      expect(screen.getByRole("dialog")).not.toHaveAttribute("aria-label");
+    });
+
+    it("warns when an unnamed drawer opens, not while it is closed", async () => {
+      const { rerender } = render(<Unnamed open={false} />);
+      await nextFrame();
+      await nextFrame();
+      expect(nameWarnings(warn)).toBe(0);
+      rerender(<Unnamed open />);
+      await waitFor(() => expect(nameWarnings(warn)).toBe(1));
     });
   });
 
@@ -588,7 +709,7 @@ describe("Drawer", () => {
           open={true}
           onOpenChange={() => {}}
           aria-label="Keep mounted"
-          duration={0}
+          animationDuration={0}
           keepMounted
         >
           <DrawerBody>Persistent</DrawerBody>
@@ -600,7 +721,7 @@ describe("Drawer", () => {
           open={false}
           onOpenChange={() => {}}
           aria-label="Keep mounted"
-          duration={0}
+          animationDuration={0}
           keepMounted
         >
           <DrawerBody>Persistent</DrawerBody>
@@ -620,7 +741,7 @@ describe("Drawer", () => {
           open={true}
           onOpenChange={() => {}}
           aria-label="Not kept"
-          duration={0}
+          animationDuration={0}
         >
           <DrawerBody>Transient</DrawerBody>
         </Drawer>,
@@ -631,7 +752,7 @@ describe("Drawer", () => {
           open={false}
           onOpenChange={() => {}}
           aria-label="Not kept"
-          duration={0}
+          animationDuration={0}
         >
           <DrawerBody>Transient</DrawerBody>
         </Drawer>,
@@ -662,7 +783,7 @@ describe("Drawer", () => {
           open={false}
           onOpenChange={() => {}}
           aria-label="Transition test"
-          duration={200}
+          animationDuration={200}
           onTransitionEnd={onTransitionEnd}
           keepMounted
         >
@@ -675,7 +796,7 @@ describe("Drawer", () => {
           open={true}
           onOpenChange={() => {}}
           aria-label="Transition test"
-          duration={200}
+          animationDuration={200}
           onTransitionEnd={onTransitionEnd}
           keepMounted
         >
@@ -698,7 +819,7 @@ describe("Drawer", () => {
           open={true}
           onOpenChange={() => {}}
           aria-label="Transition test"
-          duration={200}
+          animationDuration={200}
           onTransitionEnd={onTransitionEnd}
         >
           <DrawerBody>Content</DrawerBody>
@@ -716,7 +837,7 @@ describe("Drawer", () => {
           open={false}
           onOpenChange={() => {}}
           aria-label="Transition test"
-          duration={200}
+          animationDuration={200}
           onTransitionEnd={onTransitionEnd}
           keepMounted
         >
@@ -733,13 +854,13 @@ describe("Drawer", () => {
   });
 
   describe("Direction", () => {
-    it.each(["left", "right", "top", "bottom"] as const)(
-      "sets data-direction='%s' on the panel",
-      (direction) => {
-        renderDrawer({ direction });
+    it.each(["start", "end", "top", "bottom"] as const)(
+      "sets data-side='%s' on the panel",
+      (side) => {
+        renderDrawer({ side });
         expect(screen.getByRole("dialog")).toHaveAttribute(
-          "data-direction",
-          direction,
+          "data-side",
+          side,
         );
       },
     );
@@ -765,49 +886,56 @@ describe("Drawer", () => {
   });
 
   describe("className", () => {
-    it("applies className to the panel element", () => {
-      renderDrawer({ className: "my-custom-class" });
-      const panel = screen.getByRole("dialog");
-      expect(panel.className).toContain("my-custom-class");
-    });
-
-    it("does not apply className to the root wrapper", () => {
+    it("applies className to the root, the outer fixed layer", () => {
       renderDrawer({ className: "my-custom-class" });
       const root = screen.getByRole("dialog").parentElement!;
-      expect(root.className).not.toContain("my-custom-class");
+      expect(root.className).toContain("my-custom-class");
+    });
+
+    it("does not apply className to the panel, which classes.content styles", () => {
+      renderDrawer({ className: "my-custom-class" });
+      const panel = screen.getByRole("dialog");
+      expect(panel.className).not.toContain("my-custom-class");
     });
   });
 
   describe("Direction Styling", () => {
     it.each([
-      ["left", "translateX"],
-      ["right", "translateX"],
+      ["start", "translateX"],
+      ["end", "translateX"],
       ["top", "translateY"],
       ["bottom", "translateY"],
     ] as const)(
-      "applies %s direction with correct transform axis (%s)",
-      (direction, expectedTransform) => {
-        renderDrawer({ direction });
+      "applies %s side with correct transform axis (%s)",
+      (side, expectedTransform) => {
+        renderDrawer({ side });
         const panel = screen.getByRole("dialog");
         const style = panel.getAttribute("style") ?? "";
         expect(style).toContain(expectedTransform);
       },
     );
 
-    it("applies width style for left/right directions", () => {
-      renderDrawer({ direction: "left", size: "400px" });
+    it("applies width style for start/end directions", () => {
+      renderDrawer({ side: "start", size: "400px" });
       const panel = screen.getByRole("dialog");
       expect(panel.style.width).toBe("400px");
     });
 
     it("applies height style for top/bottom directions", () => {
-      renderDrawer({ direction: "top", size: "200px" });
+      renderDrawer({ side: "top", size: "200px" });
       const panel = screen.getByRole("dialog");
       expect(panel.style.height).toBe("200px");
     });
   });
 
   describe("Swipe Gesture Simulation", () => {
+    /**
+     * A finger in contact, as the browser reports it.
+     *
+     * `buttons` is 1 while the contact is down and 0 on the release — the drag
+     * ends on any move that reports nothing pressed, so an event built without
+     * it describes a pointer no real input produces mid-drag.
+     */
     function createPointerEvent(
       type: string,
       clientX: number,
@@ -819,23 +947,57 @@ describe("Drawer", () => {
         clientX,
         clientY,
         pointerId,
+        pointerType: "touch",
+        button: 0,
+        buttons: type === "pointerup" ? 0 : 1,
       });
     }
 
     it("sets touch-action on the panel when swipeable", () => {
-      renderDrawer({ swipeable: true, direction: "left" });
+      renderDrawer({ swipeable: true, side: "start" });
       const panel = screen.getByRole("dialog");
       expect(panel.style.touchAction).toBe("pan-y");
     });
 
-    it("sets touch-action to pan-x for top/bottom direction", () => {
-      renderDrawer({ swipeable: true, direction: "bottom" });
+    it("leaves touch to the browser on a top/bottom sheet, so its content scrolls", () => {
+      renderDrawer({ swipeable: true, side: "bottom" });
       const panel = screen.getByRole("dialog");
-      expect(panel.style.touchAction).toBe("pan-x");
+      expect(panel.style.touchAction).toBe("auto");
+    });
+
+    it("gives the handle, and a sheet's header, touch-action none", () => {
+      renderDrawer({ swipeable: true, side: "bottom" });
+      const handle = document.querySelector<HTMLElement>("[data-drawer-handle]")!;
+      const header = document.querySelector<HTMLElement>("[data-drawer-header]")!;
+      expect(handle.style.touchAction).toBe("none");
+      expect(header.style.touchAction).toBe("none");
+    });
+
+    it.each([false, true])(
+      "keeps the handle's row out of a full-height child's height (unstyled: %s)",
+      (unstyled) => {
+        renderDrawer({ swipeable: true, side: "bottom", unstyled });
+        const panel = screen.getByRole("dialog");
+        const handle = document.querySelector<HTMLElement>("[data-drawer-handle]")!;
+        expect(panel.className.split(" ")).toContain("pt-5");
+        expect(handle.className.split(" ")).toEqual(expect.arrayContaining(["sticky", "h-5", "-mt-5", "-top-5"]));
+        expect(handle.className.split(" ")).not.toContain("top-0");
+      },
+    );
+
+    it("leaves a non-swipeable panel unpadded", () => {
+      renderDrawer({ swipeable: false, side: "bottom" });
+      expect(screen.getByRole("dialog").className.split(" ")).not.toContain("pt-5");
+    });
+
+    it("leaves a side drawer's header to the browser", () => {
+      renderDrawer({ swipeable: true, side: "start" });
+      const header = document.querySelector<HTMLElement>("[data-drawer-header]")!;
+      expect(header.style.touchAction).toBeFalsy();
     });
 
     it("does not set touch-action when not swipeable", () => {
-      renderDrawer({ swipeable: false, direction: "left" });
+      renderDrawer({ swipeable: false, side: "start" });
       const panel = screen.getByRole("dialog");
       expect(panel.style.touchAction).toBeFalsy();
     });
@@ -850,13 +1012,12 @@ describe("Drawer", () => {
       const onOpenChange = vi.fn();
       renderDrawer({
         swipeable: true,
-        direction: "right",
+        side: "end",
         swipeThreshold: 0.3,
         onOpenChange,
       });
 
       const panel = screen.getByRole("dialog");
-      // Mock offsetWidth
       Object.defineProperty(panel, "offsetWidth", { value: 300, configurable: true });
 
       await act(async () => {
@@ -871,6 +1032,33 @@ describe("Drawer", () => {
       });
 
       expect(onOpenChange).toHaveBeenCalled();
+    });
+
+    // A finger on a sheet's content is scrolling it; only the handle or the
+    // header starts the dismiss drag.
+    it("dismisses a bottom sheet on a touch drag from the header, not from the content", async () => {
+      const onOpenChange = vi.fn();
+      renderDrawer({ swipeable: true, side: "bottom", onOpenChange });
+      const panel = screen.getByRole("dialog");
+      Object.defineProperty(panel, "offsetHeight", { value: 300, configurable: true });
+
+      const dragFrom = async (el: Element) => {
+        await act(async () => {
+          el.dispatchEvent(createPointerEvent("pointerdown", 200, 300));
+        });
+        await act(async () => {
+          el.dispatchEvent(createPointerEvent("pointermove", 200, 500));
+        });
+        await act(async () => {
+          el.dispatchEvent(createPointerEvent("pointerup", 200, 500));
+        });
+      };
+
+      await dragFrom(screen.getByRole("button", { name: "First" }));
+      expect(onOpenChange).not.toHaveBeenCalled();
+
+      await dragFrom(document.querySelector("[data-drawer-header]")!);
+      expect(onOpenChange).toHaveBeenCalledWith(false);
     });
   });
 
@@ -887,14 +1075,15 @@ describe("Drawer", () => {
       expect(overlay).toHaveAttribute("aria-hidden", "true");
     });
 
-    it("overlay opacity is set when drawer is visualOpen", async () => {
+    it("overlayOpacity tints the background and leaves the open overlay opaque", async () => {
       renderDrawer({ overlayOpacity: 0.7 });
-      // Wait for visual open via RAF
       await act(async () => {
         await new Promise((r) => setTimeout(r, 50));
       });
       const overlay = document.querySelector("[data-drawer-overlay]") as HTMLElement;
-      expect(overlay.style.opacity).toBe("0.7");
+      // Element opacity would composite overlayBlur back against the sharp page.
+      expect(overlay.style.opacity).toBe("1");
+      expect(overlay.getAttribute("style")).toContain("70%");
     });
   });
 
@@ -909,7 +1098,7 @@ describe("Drawer", () => {
             open={true}
             onOpenChange={() => {}}
             aria-label="Escape test"
-            duration={0}
+            animationDuration={0}
           >
             <DrawerBody>Content</DrawerBody>
           </Drawer>
@@ -932,7 +1121,7 @@ describe("Drawer", () => {
           open={true}
           onOpenChange={() => {}}
           aria-label="Empty drawer"
-          duration={0}
+          animationDuration={0}
         >
           <DrawerBody>
             <p>No focusable elements here</p>
@@ -958,7 +1147,7 @@ describe("Drawer", () => {
           open={true}
           onOpenChange={() => {}}
           aria-label="Scroll lock cleanup"
-          duration={0}
+          animationDuration={0}
           lockScroll
           modal
         >
@@ -987,7 +1176,7 @@ describe("Drawer", () => {
           open={true}
           onOpenChange={() => {}}
           aria-label="Keep test"
-          duration={0}
+          animationDuration={0}
           keepMounted
         >
           <DrawerBody>Content</DrawerBody>
@@ -999,7 +1188,7 @@ describe("Drawer", () => {
           open={false}
           onOpenChange={() => {}}
           aria-label="Keep test"
-          duration={0}
+          animationDuration={0}
           keepMounted
         >
           <DrawerBody>Content</DrawerBody>
@@ -1016,7 +1205,7 @@ describe("Drawer", () => {
           open={true}
           onOpenChange={() => {}}
           aria-label="Toggle test"
-          duration={0}
+          animationDuration={0}
           keepMounted
         >
           <DrawerBody>Persistent Content</DrawerBody>
@@ -1028,7 +1217,7 @@ describe("Drawer", () => {
           open={false}
           onOpenChange={() => {}}
           aria-label="Toggle test"
-          duration={0}
+          animationDuration={0}
           keepMounted
         >
           <DrawerBody>Persistent Content</DrawerBody>
@@ -1042,7 +1231,7 @@ describe("Drawer", () => {
           open={true}
           onOpenChange={() => {}}
           aria-label="Toggle test"
-          duration={0}
+          animationDuration={0}
           keepMounted
         >
           <DrawerBody>Persistent Content</DrawerBody>
@@ -1069,7 +1258,7 @@ describe("Drawer", () => {
           open={false}
           onOpenChange={() => {}}
           aria-label="No callback test"
-          duration={100}
+          animationDuration={100}
           keepMounted
         >
           <DrawerBody>Content</DrawerBody>
@@ -1081,7 +1270,7 @@ describe("Drawer", () => {
           open={true}
           onOpenChange={() => {}}
           aria-label="No callback test"
-          duration={100}
+          animationDuration={100}
           keepMounted
         >
           <DrawerBody>Content</DrawerBody>
@@ -1092,7 +1281,6 @@ describe("Drawer", () => {
         vi.advanceTimersByTime(200);
       });
 
-      // Should not throw
       expect(screen.getByRole("dialog")).toBeInTheDocument();
     });
 
@@ -1104,7 +1292,7 @@ describe("Drawer", () => {
           open={false}
           onOpenChange={() => {}}
           aria-label="Reduce motion test"
-          duration={300}
+          animationDuration={300}
           reduceMotion={true}
           onTransitionEnd={onTransitionEnd}
           keepMounted
@@ -1118,7 +1306,7 @@ describe("Drawer", () => {
           open={true}
           onOpenChange={() => {}}
           aria-label="Reduce motion test"
-          duration={300}
+          animationDuration={300}
           reduceMotion={true}
           onTransitionEnd={onTransitionEnd}
           keepMounted
@@ -1143,7 +1331,7 @@ describe("Drawer", () => {
             open={true}
             onOpenChange={() => {}}
             aria-label="Outer drawer"
-            duration={0}
+            animationDuration={0}
           >
             <DrawerBody>Outer Content</DrawerBody>
           </Drawer>
@@ -1151,7 +1339,7 @@ describe("Drawer", () => {
             open={true}
             onOpenChange={() => {}}
             aria-label="Inner drawer"
-            duration={0}
+            animationDuration={0}
           >
             <DrawerBody>Inner Content</DrawerBody>
           </Drawer>
@@ -1175,7 +1363,7 @@ describe("Drawer", () => {
             open={true}
             onOpenChange={outerChange}
             aria-label="Outer"
-            duration={0}
+            animationDuration={0}
           >
             <DrawerBody>Outer</DrawerBody>
           </Drawer>
@@ -1183,7 +1371,7 @@ describe("Drawer", () => {
             open={true}
             onOpenChange={innerChange}
             aria-label="Inner"
-            duration={0}
+            animationDuration={0}
           >
             <DrawerBody>Inner</DrawerBody>
           </Drawer>
@@ -1198,11 +1386,22 @@ describe("Drawer", () => {
   });
 
   describe("Unstyled Mode", () => {
-    it("applies unstyled classes when unstyled is true", () => {
+    // ADR 001: z-* is structural — an overlay that loses its stacking order
+    // renders behind the content it is meant to cover, which is a layout
+    // failure, not a visual one. DEFAULT_DRAWER_CLASSES.root is z-999999 and
+    // nothing else, so unstyled keeps it whole.
+    it("keeps stacking order when unstyled is true", () => {
       renderDrawer({ unstyled: true });
       const dialog = screen.getByRole("dialog");
-      // Unstyled classes are empty strings, so no class should be applied from defaults
-      expect(dialog.className).not.toContain("z-999999");
+      expect(dialog).toHaveClass("z-999999");
+    });
+
+    it("drops the overlay transition when unstyled is true", () => {
+      renderDrawer({ unstyled: true });
+      const overlay = document.querySelector("[data-drawer-overlay]");
+      if (!overlay) return;
+      expect(overlay).toHaveClass("fixed", "inset-0");
+      expect(overlay).not.toHaveClass("transition-opacity");
     });
   });
 
@@ -1222,10 +1421,10 @@ describe("Drawer", () => {
           open={true}
           onOpenChange={() => {}}
           aria-label="Snap test"
-          duration={0}
+          animationDuration={0}
           swipeable
           snapPoints={[0.3, 0.6, 1]}
-          activeSnapPointIndex={10}
+          snapPointIndex={10}
           onSnapPointIndexChange={onSnapPointChange}
         >
           <DrawerBody>Content</DrawerBody>
@@ -1241,10 +1440,10 @@ describe("Drawer", () => {
           open={true}
           onOpenChange={() => {}}
           aria-label="Snap test"
-          duration={0}
+          animationDuration={0}
           swipeable
           snapPoints={[0.3, 0.6, 1]}
-          activeSnapPointIndex={1.7}
+          snapPointIndex={1.7}
         >
           <DrawerBody>Content</DrawerBody>
         </Drawer>,
@@ -1252,5 +1451,23 @@ describe("Drawer", () => {
 
       expect(screen.getByRole("dialog")).toBeInTheDocument();
     });
+  });
+});
+
+describe("Drawer side follows the inline direction", () => {
+  it("anchors the default start panel to the inline start and signs its slide by the page direction", () => {
+    renderDrawer();
+    const panel = screen.getByRole("dialog");
+    expect(panel).toHaveAttribute("data-side", "start");
+    expect(panel.style.insetInlineStart).toBe("0");
+    expect(panel.style.left).toBe("");
+    expect(panel).toHaveClass("rtl:[--cl-inline-sign:-1]");
+  });
+
+  it("anchors an end panel to the inline end", () => {
+    renderDrawer({ side: "end" });
+    const panel = screen.getByRole("dialog");
+    expect(panel.style.insetInlineEnd).toBe("0");
+    expect(panel.style.right).toBe("");
   });
 });

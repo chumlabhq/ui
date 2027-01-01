@@ -1,20 +1,27 @@
-import { useState } from "react";
+import type { DatePickerClasses } from "../../components/DatePicker/index.js";
+import {
+  useState } from "react";
 import {
   DatePicker,
   type DateRange,
   type DateMarker,
-} from "../../components/DatePicker";
-import { useTheme } from "./ThemeContext";
+  } from "../../components/DatePicker/index.js";
+import { Button } from "../../components/Button/index.js";
+import { TimePicker } from "../../components/TimePicker/index.js";
+import { useTheme } from "./ThemeContext.js";
 import {
   DocsHero,
   Section,
   DemoWrapper,
-  PropsTable,
-  PropRow,
   DocControlledPattern,
   DocEdgeCases,
   DocDoDont,
-} from "./components";
+  ComponentDocs,
+  ComponentAnatomy,
+  CopyPasteBlock,
+  SetupNote,
+} from "./components/index.js";
+import { FormDemo } from "./components/FormDemo.js";
 import {
   subDays,
   addDays,
@@ -24,71 +31,30 @@ import {
   startOfWeek,
 } from "date-fns";
 import { fr, de } from "date-fns/locale";
+import { PhoneFrame } from "./components/PhoneFrame.js";
 
-// ─── Themed Classes ──────────────────────────────────────────────────────────
-
-const getClasses = (dark: boolean) => ({
+const getClasses = () => ({
   datepicker: {
     root: "",
-    trigger: `flex items-center gap-2 w-full px-3.5 py-2.5 rounded-cl-lg border text-sm transition-all cursor-pointer bg-white border-cl-border text-cl-text shadow-sm shadow-black/[0.04] hover:border-cl-border-input focus-within:ring-2 focus-within:ring-cl-accent/15 focus-within:border-cl-border-input-focus dark:bg-cl-text/4 dark:border dark:border-cl-text/10 dark:text-cl-text dark:hover:border-cl-text/20 dark:focus-within:ring-2 dark:focus-within:ring-cl-accent/30 dark:focus-within:border-cl-border-input-focus/50`,
-    input: "flex-1 text-left truncate",
-    calendarIcon: `w-5 h-5 shrink-0 text-cl-text-tertiary`,
-    clearButton: `p-1 rounded-full transition-colors shrink-0 text-cl-text-tertiary hover:text-cl-text-secondary hover:bg-cl-bg-hover dark:text-cl-text-tertiary dark:hover:text-cl-text-secondary dark:hover:bg-cl-text/10`,
+    trigger: `flex items-center gap-2 w-full px-3.5 py-2.5 rounded-cl-lg border text-sm transition-all cursor-pointer bg-cl-bg-input border-cl-text/10 text-cl-text shadow-sm shadow-black/[0.04] hover:border-cl-border-input-hover focus-within:ring-2 focus-within:ring-cl-accent-halo focus-within:border-cl-border-input-focus data-[error]:border-cl-error has-[[data-error]]:border-cl-error data-[valid]:border-cl-success has-[[data-valid]]:border-cl-success data-[disabled]:cursor-not-allowed`,
+    input: "flex-1 text-start truncate",
     label: `block text-[13px] font-medium mb-1.5 text-cl-text-secondary`,
-    error: `text-xs mt-1.5 text-cl-error`,
- calendar: `rounded-cl-lg shadow-xl p-4 bg-cl-bg-elevated border border-cl-border`,
     header: "flex items-center justify-between mb-4",
-    monthNav: "flex items-center gap-1",
-    navButton: `p-1.5 rounded-cl-md transition-colors text-cl-text-secondary hover:text-cl-text hover:bg-cl-bg-hover dark:text-cl-text-tertiary dark:hover:text-cl-text dark:hover:bg-cl-text/10`,
-    navButtonDisabled: "opacity-30 cursor-not-allowed hover:bg-transparent",
-    monthGrid: "flex gap-8",
-    grid: "",
-    weekdayHeader: "grid grid-cols-7 mb-2",
+    navTrigger: `p-1.5 rounded-cl-md transition-colors text-cl-text-chrome-quiet hover:text-cl-text hover:bg-cl-bg-hover`,
     weekday: `text-xs font-semibold text-center py-2 uppercase tracking-wide text-cl-text-tertiary`,
-    day: `relative w-10 h-10 flex items-center justify-center text-sm font-medium rounded-full cursor-pointer transition-all focus:outline-none focus:ring-2 focus:ring-cl-accent focus:ring-offset-1 hover:bg-cl-bg-hover text-cl-text dark:hover:bg-cl-text/10 dark:text-cl-text`,
-    // Selected day uses the brand accent so it reads in both modes —
-    // bg-cl-text would be off-white in dark mode (the giant-white-circle
-    // bug) and turning to literal `bg-cl-text` flips the day's foreground
-    // to the surface tone, making the day number invisible inside the
-    // selected pill.
-    daySelected: `bg-cl-accent text-white hover:bg-cl-accent dark:bg-cl-accent dark:text-white dark:hover:bg-cl-accent`,
-    dayToday: `ring-2 ring-inset font-semibold ring-cl-accent dark:ring-cl-accent`,
-    // Disabled days: 40 % opacity is enough to read as "not allowed"
-    // without dropping into illegibility. The `!` important overrides
-    // the base `text-cl-text` that would otherwise win source-order
-    // cascade and keep disabled days looking the same colour as enabled.
-    dayDisabled: `cursor-not-allowed hover:bg-transparent !text-cl-text-disabled opacity-40`,
-    dayOutside: dark ? "text-cl-text-secondary" : "text-cl-text-secondary",
-    // Range start/end: solid accent pill, but DON'T strip the half-radius
-    // the base day class provides. The base is `rounded-full` (40 px); start
-    // keeps its left corners full, square right; end keeps its right corners
-    // full, square left. `hover:bg-cl-accent` (no opacity change) keeps the
-    // hover state from washing the selected pill out into the lighter
-    // hover overlay.
-    dayRangeStart: `bg-cl-accent text-white hover:bg-cl-accent dark:bg-cl-accent dark:text-white dark:hover:bg-cl-accent rounded-r-none`,
-    dayRangeEnd: `bg-cl-accent text-white hover:bg-cl-accent dark:bg-cl-accent dark:text-white dark:hover:bg-cl-accent rounded-l-none`,
-    // Middle range tint: 18 % in light mode (was 10 % — invisible against
-    // cream paper), 22 % in dark mode. Hover deepens to 25/30 % so middle
-    // days have an interactive feedback in the range strip.
-    dayRangeMiddle: `bg-cl-accent/[0.18] hover:bg-cl-accent/25 dark:bg-cl-accent/25 dark:hover:bg-cl-accent/30 text-cl-text rounded-none`,
-    dayHover: "",
-    dayFocused: "ring-2 ring-cl-accent",
-    dayMarked: "",
-    weekNumber: `text-xs flex items-center justify-center text-cl-text-disabled`,
-    presets: `flex flex-wrap gap-2 pb-4 mb-4 border-b border-cl-border`,
-    presetButton: `px-3 py-1.5 text-xs font-semibold rounded-full transition-all bg-cl-bg-hover text-cl-text hover:bg-cl-bg-hover dark:bg-cl-text/6 dark:text-cl-text-secondary dark:hover:bg-cl-text/[0.12]`,
-    presetActive: `bg-cl-accent/10 text-cl-accent ring-1 ring-cl-accent dark:bg-cl-accent/20 dark:text-cl-accent dark:ring-1 dark:ring-cl-accent/30`,
+    weekNumber: `text-xs flex items-center justify-center text-cl-text-tertiary`,
     footer: `flex justify-center pt-4 mt-4 border-t border-cl-border`,
-    todayButton: `flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-cl-md transition-all text-cl-accent hover:bg-cl-bg-elevated`,
-    markerIndicator: `w-1 h-1 rounded-full absolute bottom-1 left-1/2 -translate-x-1/2 bg-cl-accent dark:bg-cl-accent/90`,
-    markerTooltip: `absolute z-50 px-3 py-2 text-xs rounded-cl-md shadow-lg max-w-[200px] bg-cl-bg text-white dark:bg-cl-bg-elevated dark:text-cl-text`,
+    markerIndicator: `w-1 h-1 rounded-full absolute bottom-1 left-1/2 -translate-x-1/2 bg-cl-accent`,
     monthSelect: `flex items-center gap-1 px-2 py-1.5 text-sm font-semibold bg-transparent border border-none cursor-pointer rounded-cl-md transition-colors text-cl-text hover:bg-cl-bg-elevated`,
     yearSelect: `flex items-center gap-1 px-2 py-1.5 text-sm font-semibold bg-transparent border border-none cursor-pointer rounded-cl-md transition-colors text-cl-text hover:bg-cl-bg-elevated`,
-    monthDropdown: "",
-    yearDropdown: "",
- dropdownMenu: `absolute z-[60] mt-1 max-h-60 overflow-auto rounded-cl-md shadow-lg py-1 min-w-[140px] bg-cl-bg-elevated border border-cl-border`,
-    dropdownItem: `flex items-center justify-between w-full px-3 py-2 text-sm text-left cursor-pointer text-cl-text hover:bg-cl-bg-hover dark:text-cl-text-secondary dark:hover:bg-cl-text/6`,
-    dropdownItemSelected: `font-medium bg-cl-accent/10 text-cl-accent dark:bg-cl-accent/10 dark:text-cl-accent`,
+  } satisfies DatePickerClasses,
+
+  /* Class strings this page reuses in its own markup. Not `classes`
+     keys — DatePicker has no such slots, and passing them there styled
+     nothing. */
+  datepickerExtra: {
+    calendar: `rounded-cl-lg shadow-xl p-4 bg-cl-bg-elevated border border-cl-border`,
+    day: `relative w-10 h-10 flex items-center justify-center text-sm font-medium rounded-full cursor-pointer transition-all focus:outline-none focus:ring-2 focus:ring-cl-accent focus:ring-offset-1 hover:bg-cl-bg-hover text-cl-text`,
   },
  card: `rounded-cl-lg p-5 bg-cl-bg-elevated`,
  kbd: `px-2 py-1 rounded-cl-md text-[11px] font-mono min-w-[2.5rem] text-center font-medium bg-cl-bg-elevated border border-cl-border text-cl-text-secondary`,
@@ -96,15 +62,13 @@ const getClasses = (dark: boolean) => ({
  note: `mt-3 p-3 rounded-cl-md text-xs bg-cl-bg-elevated border border-cl-border text-cl-accent`,
 });
 
-// ─── Demo ────────────────────────────────────────────────────────────────────
-
 const DatePickerDemo = () => {
   const { isDarkMode: dark } = useTheme();
-  const c = getClasses(dark);
+  const [appointmentDay, setAppointmentDay] = useState<Date | null>(null);
+  const [appointmentTime, setAppointmentTime] = useState<string | null>(null);
+  const c = getClasses();
 
-  // Single mode
   const [singleDate, setSingleDate] = useState<Date | null>(null);
-  // Range mode
   const [rangeValue, setRangeValue] = useState<DateRange | null>(null);
   // Independent state for each "Range Selection — Custom Colors" example
   // so picking dates in one variant doesn't propagate into the others.
@@ -112,15 +76,24 @@ const DatePickerDemo = () => {
   const [rangeAmber, setRangeAmber] = useState<DateRange | null>(null);
   const [rangeRose, setRangeRose] = useState<DateRange | null>(null);
   const [rangeGradient, setRangeGradient] = useState<DateRange | null>(null);
-  // Multiple mode
   const [multipleDates, setMultipleDates] = useState<Date[] | null>(null);
-  // Controlled
   const [controlledDate, setControlledDate] = useState<Date | null>(new Date());
-  // Controlled open
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [openControlDate, setOpenControlDate] = useState<Date | null>(null);
-  // Event log
   const [eventLog, setEventLog] = useState<string[]>([]);
+  // One state per section. Twelve pickers shared three variables, so picking
+  // a date in Basic Usage moved Date Markers, Events Calendar, Custom Presets
+  // and Event Callbacks with it, and no section showed what it is captioned
+  // with once the reader touched any of them.
+  const [markersDate, setMarkersDate] = useState<Date | null>(null);
+  const [eventsDate, setEventsDate] = useState<Date | null>(null);
+  const [singlePresetDate, setSinglePresetDate] = useState<Date | null>(null);
+  const [callbackDate, setCallbackDate] = useState<Date | null>(null);
+  const [presetRange, setPresetRange] = useState<DateRange | null>(null);
+  const [multiMonthRange, setMultiMonthRange] = useState<DateRange | null>(null);
+  const [customPresetRange, setCustomPresetRange] = useState<DateRange | null>(null);
+  const [classesRange, setClassesRange] = useState<DateRange | null>(null);
+  const [formatDate, setFormatDate] = useState<Date | null>(new Date());
   const [successDate, setSuccessDate] = useState<Date | null>(new Date());
   const [clearableDate, setClearableDate] = useState<Date | null>(new Date());
   const [forceBotDate, setForceBotDate] = useState<Date | null>(null);
@@ -151,7 +124,6 @@ const DatePickerDemo = () => {
     },
   ];
 
-  // Rich event markers (holidays, absences, events)
   const eventMarkers: DateMarker[] = [
     {
       date: addDays(today, 1),
@@ -209,7 +181,6 @@ const DatePickerDemo = () => {
     },
   ];
 
-  // Custom presets
   const customPresets = [
     { label: "Today", getValue: () => today },
     { label: "Yesterday", getValue: () => subDays(today, 1) },
@@ -256,7 +227,10 @@ const DatePickerDemo = () => {
 import { DatePicker } from "@chumlab/ui/date-picker";`}
       />
 
-      {/* ─── Single Date ────────────────────────────────────────────────── */}
+      <SetupNote />
+
+      <ComponentAnatomy name="DatePicker" />
+
       <Section
         title="Basic Usage"
         description="Default single-date mode. Click a day to select it."
@@ -268,7 +242,7 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
           className="overflow-visible"
         >
           <div className="w-full sm:max-w-xs">
-            {/* Basic usage — works out-of-the-box with built-in styles */}
+            {}
             <DatePicker
               value={singleDate}
               onValueChange={(date) => setSingleDate(date)}
@@ -279,7 +253,6 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
         </DemoWrapper>
       </Section>
 
-      {/* ─── Range Selection ────────────────────────────────────────────── */}
       <Section
         title="Date Range Selection"
         description='Use mode="range" to select a start and end date.'
@@ -292,12 +265,12 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
         >
           <div className="w-full sm:max-w-xs">
             <DatePicker
-              mode="range"
+              selectionMode="range"
               value={rangeValue}
               onValueChange={(range) => setRangeValue(range)}
               label="Select a range"
               placeholder="Start date – End date"
-              showClearButton
+              clearable
               classes={c.datepicker}
             />
           </div>
@@ -312,7 +285,6 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
         </DemoWrapper>
       </Section>
 
-      {/* ─── Range Customization ──────────────────────────────────────── */}
       <Section
         title="Range Selection — Custom Colors"
         description="Customize the range start, end, and middle day colors, plus the trigger and calendar accent."
@@ -330,19 +302,15 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
             >
               <div className="w-full sm:max-w-xs">
                 <DatePicker
-                  mode="range"
+                  aria-label="Date range"
+                  selectionMode="range"
                   value={rangeEmerald}
                   onValueChange={(range) => setRangeEmerald(range)}
                   placeholder="Pick a range..."
-                  showClearButton
+                  clearable
                   classes={{
                     ...c.datepicker,
-                    trigger: `${c.datepicker.trigger} border border-cl-success focus-within:ring-cl-success/15 focus-within:border-cl-success dark:border dark:border-cl-success/30 dark:focus-within:ring-cl-success/30 dark:focus-within:border-cl-success/50`,
-                    daySelected: `bg-cl-success text-cl-bg hover:bg-cl-success dark:bg-cl-success dark:text-cl-bg dark:hover:bg-cl-success/30`,
-                    dayRangeStart: `bg-cl-success text-cl-bg dark:bg-cl-success dark:text-cl-bg rounded-r-none`,
-                    dayRangeEnd: `bg-cl-success text-cl-bg dark:bg-cl-success dark:text-cl-bg rounded-l-none`,
-                    dayRangeMiddle: `bg-cl-success/15 dark:bg-cl-success/20 rounded-none`,
-                    dayToday: `ring-2 ring-inset font-semibold ring-cl-success dark:ring-cl-success`,
+                    trigger: `${c.datepicker.trigger} border border-cl-success focus-within:ring-cl-success/15 focus-within:border-cl-success`,
                   }}
                 />
               </div>
@@ -359,19 +327,15 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
             >
               <div className="w-full sm:max-w-xs">
                 <DatePicker
-                  mode="range"
+                  aria-label="Date range"
+                  selectionMode="range"
                   value={rangeAmber}
                   onValueChange={(range) => setRangeAmber(range)}
                   placeholder="Pick a range..."
-                  showClearButton
+                  clearable
                   classes={{
                     ...c.datepicker,
-                    trigger: `${c.datepicker.trigger} border border-cl-warning focus-within:ring-cl-warning/15 focus-within:border-cl-warning dark:border dark:border-cl-warning/30 dark:focus-within:ring-cl-warning/30 dark:focus-within:border-cl-warning/50`,
-                    daySelected: `bg-cl-warning text-cl-bg hover:bg-cl-warning dark:bg-cl-warning dark:text-cl-bg dark:hover:bg-cl-warning/30`,
-                    dayRangeStart: `bg-cl-warning text-cl-bg dark:bg-cl-warning dark:text-cl-bg rounded-r-none`,
-                    dayRangeEnd: `bg-cl-warning text-cl-bg dark:bg-cl-warning dark:text-cl-bg rounded-l-none`,
-                    dayRangeMiddle: `bg-cl-warning/15 dark:bg-cl-warning/15 rounded-none`,
-                    dayToday: `ring-2 ring-inset font-semibold ring-cl-warning dark:ring-cl-warning`,
+                    trigger: `${c.datepicker.trigger} border border-cl-warning focus-within:ring-cl-warning/15 focus-within:border-cl-warning`,
                   }}
                 />
               </div>
@@ -388,25 +352,21 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
             >
               <div className="w-full sm:max-w-xs">
                 <DatePicker
-                  mode="range"
+                  aria-label="Date range"
+                  selectionMode="range"
                   value={rangeRose}
                   onValueChange={(range) => setRangeRose(range)}
                   placeholder="Pick a range..."
-                  showClearButton
+                  clearable
                   classes={{
                     ...c.datepicker,
-                    trigger: `${c.datepicker.trigger} border border-cl-border-input-focus focus-within:ring-cl-accent/15 focus-within:border-cl-border-input-focus dark:border dark:border-cl-border-input-focus/30 dark:focus-within:ring-cl-accent/30 dark:focus-within:border-cl-border-input-focus/50`,
-                    day: `${c.datepicker.day} font-semibold`,
-                    daySelected: `bg-cl-accent text-white hover:bg-cl-accent dark:bg-cl-accent dark:text-white dark:hover:bg-cl-accent/90 font-bold`,
-                    dayRangeStart: `bg-cl-accent text-white dark:bg-cl-accent dark:text-white rounded-r-none font-bold`,
-                    dayRangeEnd: `bg-cl-accent text-white dark:bg-cl-accent dark:text-white rounded-l-none font-bold`,
-                    dayRangeMiddle: `bg-cl-accent/10 text-cl-accent dark:bg-cl-accent/15 dark:text-cl-accent rounded-none font-semibold`,
-                    dayToday: `ring-2 ring-inset font-bold ring-cl-accent dark:ring-cl-accent`,
-                    weekday: `text-xs font-bold text-center py-2 uppercase tracking-wider text-cl-accent dark:text-cl-accent/60`,
+                    trigger: `${c.datepicker.trigger} border border-cl-border-input-focus focus-within:ring-cl-accent-halo focus-within:border-cl-border-input-focus`,
+                    item: `${c.datepickerExtra.day} font-semibold`,
+                    weekday: `text-xs font-bold text-center py-2 uppercase tracking-wider text-cl-accent`,
                     header: "flex items-center justify-between mb-4",
                     monthSelect: `flex items-center gap-1 px-2 py-1.5 text-sm font-bold bg-transparent border border-none cursor-pointer rounded-cl-md transition-colors text-cl-accent hover:bg-cl-bg-elevated`,
                     yearSelect: `flex items-center gap-1 px-2 py-1.5 text-sm font-bold bg-transparent border border-none cursor-pointer rounded-cl-md transition-colors text-cl-accent hover:bg-cl-bg-elevated`,
-                    navButton: `p-1.5 rounded-cl-md transition-colors text-cl-accent hover:bg-cl-accent/10 dark:text-cl-accent dark:hover:bg-cl-accent/10`,
+                    navTrigger: `p-1.5 rounded-cl-md transition-colors text-cl-accent hover:bg-cl-accent/10`,
                   }}
                 />
               </div>
@@ -423,18 +383,14 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
             >
               <div className="w-full sm:max-w-xs">
                 <DatePicker
-                  mode="range"
+                  aria-label="Date range"
+                  selectionMode="range"
                   value={rangeGradient}
                   onValueChange={(range) => setRangeGradient(range)}
                   placeholder="Pick a range..."
-                  showClearButton
+                  clearable
                   classes={{
                     ...c.datepicker,
-                    daySelected: `bg-cl-accent text-white hover:bg-cl-accent dark:bg-cl-accent dark:text-white dark:hover:bg-cl-accent/90`,
-                    dayRangeStart: `bg-cl-accent text-white dark:bg-cl-accent dark:text-white rounded-l-full rounded-r-none`,
-                    dayRangeEnd: `bg-cl-accent text-white dark:bg-cl-accent dark:text-white rounded-r-full rounded-l-none`,
-                    dayRangeMiddle: `bg-cl-accent/10 dark:bg-cl-accent/20 rounded-none`,
-                    dayToday: `ring-2 ring-inset font-semibold ring-cl-accent dark:ring-cl-accent`,
                   }}
                 />
               </div>
@@ -456,12 +412,12 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
         >
           <div className="w-full sm:max-w-xs">
             <DatePicker
-              mode="multiple"
+              selectionMode="multiple"
               value={multipleDates}
               onValueChange={(dates) => setMultipleDates(dates)}
               label="Select dates"
               placeholder="Pick multiple dates..."
-              showClearButton
+              clearable
               classes={c.datepicker}
             />
           </div>
@@ -489,13 +445,13 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
         >
           <div className="w-full sm:max-w-xs">
             <DatePicker
-              mode="range"
-              value={rangeValue}
-              onValueChange={(range) => setRangeValue(range)}
-              label="Date range with presets"
+              selectionMode="range"
+              value={presetRange}
+              onValueChange={(range) => setPresetRange(range)}
+              label="Date range"
               placeholder="Select range..."
               showPresets
-              showClearButton
+              clearable
               classes={c.datepicker}
             />
           </div>
@@ -505,7 +461,7 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
       {/* ─── Markers ────────────────────────────────────────────────────── */}
       <Section
         title="Date Markers"
-        description="Highlight specific dates with colored indicator dots and hover tooltips showing event details."
+        description="Highlight specific dates with colored indicator dots and hover tooltips showing event details. Each month also lists its marked days and their labels under the grid, so a label can be read without hovering."
         isDarkMode={dark}
       >
         <div className="space-y-4">
@@ -520,9 +476,9 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
             >
               <div className="w-full sm:max-w-xs">
                 <DatePicker
-                  value={singleDate}
-                  onValueChange={(date) => setSingleDate(date)}
-                  label="Calendar with markers"
+                  value={markersDate}
+                  onValueChange={(date) => setMarkersDate(date)}
+                  label="Date"
                   placeholder="Pick a date..."
                   markers={markers}
                   showMarkerIndicator
@@ -544,6 +500,7 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
             >
               <div className="w-full sm:max-w-xs">
                 <DatePicker
+                  label="Date"
                   placeholder="Dots only..."
                   markers={markers}
                   showMarkerIndicator
@@ -564,6 +521,7 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
             >
               <div className="w-full sm:max-w-xs">
                 <DatePicker
+                  label="Date"
                   placeholder="Colored dots..."
                   markers={[
                     { date: addDays(today, 1), label: "Red", color: "#ef4444" },
@@ -595,6 +553,29 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
               </div>
             </DemoWrapper>
           </div>
+          <div>
+            <p className={`text-xs font-medium mb-2 ${c.label}`}>
+              Marked days listed under the grid (open on load)
+            </p>
+            <DemoWrapper
+              isDarkMode={dark}
+              layout="block"
+              className="overflow-visible"
+            >
+              <div className="w-full sm:max-w-xs">
+                <DatePicker
+                  label="Release date"
+                  defaultValue={new Date(2026, 9, 20)}
+                  defaultOpen
+                  markers={[
+                    { date: new Date(2026, 9, 24), label: "Release", color: "#6366f1" },
+                    { date: new Date(2026, 9, 30), label: "Freeze", color: "#ef4444" },
+                  ]}
+                  classes={c.datepicker}
+                />
+              </div>
+            </DemoWrapper>
+          </div>
         </div>
       </Section>
 
@@ -616,6 +597,7 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
             >
               <div className="w-full sm:max-w-xs">
                 <DatePicker
+                  label="Date"
                   placeholder="No past dates"
                   disabledDates={{ disablePast: true }}
                   classes={c.datepicker}
@@ -634,6 +616,7 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
             >
               <div className="w-full sm:max-w-xs">
                 <DatePicker
+                  label="Date"
                   placeholder="No weekends"
                   disabledDates={{ daysOfWeek: [0, 6] }}
                   classes={c.datepicker}
@@ -652,6 +635,7 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
             >
               <div className="w-full sm:max-w-xs">
                 <DatePicker
+                  label="Date"
                   placeholder="Limited range"
                   minDate={subDays(today, 7)}
                   maxDate={addDays(today, 30)}
@@ -676,13 +660,13 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
         >
           <div className="w-full sm:max-w-md">
             <DatePicker
-              mode="range"
-              value={rangeValue}
-              onValueChange={(range) => setRangeValue(range)}
-              label="Two-month range picker"
+              selectionMode="range"
+              value={multiMonthRange}
+              onValueChange={(range) => setMultiMonthRange(range)}
+              label="Date range"
               placeholder="Select range..."
               numberOfMonths={2}
-              showClearButton
+              clearable
               classes={c.datepicker}
             />
           </div>
@@ -702,6 +686,7 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
         >
           <div className="w-full sm:max-w-xs">
             <DatePicker
+              label="Date"
               placeholder="With week numbers"
               showWeekNumbers
               classes={c.datepicker}
@@ -713,13 +698,13 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
       {/* ─── Today Button & Indicator ─────────────────────────────────── */}
       <Section
         title="Today Button & Indicator"
-        description="showTodayIndicator adds a ring on today's date. showTodayButton adds a footer button. Both are independent and off by default."
+        description="showTodayIndicator, on by default, underlines today's date; the underline stays when today is also selected or in a range. Restyle it through classes.item with a data-[today]: variant. showTodayButton, off by default, adds a footer button that jumps to today."
         isDarkMode={dark}
       >
         <div className="space-y-4">
           <div>
             <p className={`text-xs font-medium mb-2 ${c.label}`}>
-              Default — no indicator, no footer
+              Default — today underlined, no footer
             </p>
             <DemoWrapper
               isDarkMode={dark}
@@ -728,6 +713,7 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
             >
               <div className="w-full sm:max-w-xs">
                 <DatePicker
+                  label="Date"
                   placeholder="Clean calendar"
                   classes={c.datepicker}
                 />
@@ -736,7 +722,7 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
           </div>
           <div>
             <p className={`text-xs font-medium mb-2 ${c.label}`}>
-              Today indicator only (ring on today, no footer)
+              showTodayIndicator set explicitly — the same as the default
             </p>
             <DemoWrapper
               isDarkMode={dark}
@@ -745,6 +731,7 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
             >
               <div className="w-full sm:max-w-xs">
                 <DatePicker
+                  label="Date"
                   placeholder="Indicator only"
                   showTodayIndicator
                   classes={c.datepicker}
@@ -754,7 +741,7 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
           </div>
           <div>
             <p className={`text-xs font-medium mb-2 ${c.label}`}>
-              Today button only (footer, no ring)
+              showTodayButton — adds the footer
             </p>
             <DemoWrapper
               isDarkMode={dark}
@@ -763,6 +750,7 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
             >
               <div className="w-full sm:max-w-xs">
                 <DatePicker
+                  label="Date"
                   placeholder="Button only"
                   showTodayButton
                   classes={c.datepicker}
@@ -781,7 +769,8 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
             >
               <div className="w-full sm:max-w-xs">
                 <DatePicker
-                  placeholder="Both enabled"
+                  label="Date"
+                  placeholder="Select a date"
                   showTodayIndicator
                   showTodayButton
                   classes={c.datepicker}
@@ -805,6 +794,7 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
         >
           <div className="w-full sm:max-w-xs">
             <DatePicker
+              label="Date"
               placeholder="Monday start"
               weekStartsOn={1}
               classes={c.datepicker}
@@ -882,7 +872,7 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full sm:max-w-xs">
             <DatePicker
-              label="Checking availability..."
+              label="Date"
               loading
               placeholder="Pick a date"
             />
@@ -893,13 +883,13 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
       {/* ─── Clearable ────────────────────────────────────────────────────── */}
       <Section
         title="Clearable (Unified API)"
-        description="Use the clearable prop as a unified alternative to showClearButton."
+        description="Shows the clear button in the trigger when a value is set. Defaults to true."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full sm:max-w-xs">
             <DatePicker
-              label="Clearable Date"
+              label="Date"
               value={clearableDate}
               onValueChange={(d) => setClearableDate(d)}
               clearable
@@ -921,7 +911,7 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
         >
           <div className="w-full sm:max-w-xs">
             <DatePicker
-              label="Disabled picker"
+              label="Date"
               placeholder="Cannot select"
               disabled
               classes={c.datepicker}
@@ -933,47 +923,49 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
       {/* ─── Controlled ─────────────────────────────────────────────────── */}
       <Section
         title="Controlled Mode"
-        description="External state control via value + onChange."
+        description="External state control via value + onValueChange."
         isDarkMode={dark}
       >
-        <div
-          className={`mb-3 p-3 rounded-cl-md flex items-center gap-3 flex-wrap bg-cl-bg-elevated`}
-        >
-          <span
-            className={`text-xs font-medium text-cl-text-secondary`}
-          >
-            Value:
-          </span>
-          <span
-            className={`text-sm font-mono text-cl-text-secondary`}
-          >
-            {controlledDate?.toLocaleDateString() ?? "null"}
-          </span>
-          <button
-            className={`ml-auto px-3 py-1 text-xs font-medium rounded-cl-md bg-cl-bg-elevated text-cl-text hover:bg-cl-bg-elevated`}
-            onClick={() => setControlledDate(null)}
-          >
-            Clear
-          </button>
-          <button
-            className={`px-3 py-1 text-xs font-medium rounded-cl-md bg-cl-accent text-white hover:bg-cl-accent/90`}
-            onClick={() => setControlledDate(new Date())}
-          >
-            Set Today
-          </button>
-        </div>
         <DemoWrapper
           isDarkMode={dark}
           layout="block"
           className="overflow-visible"
         >
+          <div
+            className={`w-full mb-3 p-3 rounded-cl-md flex items-center gap-3 flex-wrap bg-cl-bg-elevated`}
+          >
+            <span
+              className={`text-xs font-medium text-cl-text-secondary`}
+            >
+              Value:
+            </span>
+            <span
+              className={`text-sm font-mono text-cl-text-secondary`}
+            >
+              {controlledDate?.toLocaleDateString() ?? "null"}
+            </span>
+            <Button
+              size="sm"
+              className={`ms-auto rounded-cl-md bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover`}
+              onClick={() => setControlledDate(null)}
+            >
+              Clear
+            </Button>
+            <Button
+              size="sm"
+              className={`rounded-cl-md bg-cl-accent text-cl-on-accent hover:bg-cl-accent/90`}
+              onClick={() => setControlledDate(new Date())}
+            >
+              Set Today
+            </Button>
+          </div>
           <div className="w-full sm:max-w-xs">
             <DatePicker
               value={controlledDate}
               onValueChange={(date) => setControlledDate(date)}
-              label="Controlled"
+              label="Date"
               placeholder="Pick a date..."
-              showClearButton
+              clearable
               classes={c.datepicker}
             />
           </div>
@@ -992,15 +984,17 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
           className="overflow-visible"
         >
           <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-            <button
-              className={`px-3 py-1.5 text-xs font-medium rounded-cl-md bg-cl-accent text-white hover:bg-cl-accent/90 shrink-0`}
+            <Button
+              size="sm"
+              className="shrink-0 rounded-cl-md bg-cl-accent text-cl-on-accent hover:bg-cl-accent/90"
               onMouseDown={(e) => e.stopPropagation()}
               onClick={() => setCalendarOpen((o) => !o)}
             >
               {calendarOpen ? "Close" : "Open"} Calendar
-            </button>
+            </Button>
             <div className="w-full sm:max-w-xs">
               <DatePicker
+                label="Date"
                 value={openControlDate}
                 onValueChange={(date) => setOpenControlDate(date)}
                 open={calendarOpen}
@@ -1019,27 +1013,6 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
         </DemoWrapper>
       </Section>
 
-      {/* ─── Default Open ─────────────────────────────────────────────────── */}
-      <Section
-        title="Default Open"
-        description="Start with the calendar open using defaultOpen."
-        isDarkMode={dark}
-      >
-        <DemoWrapper
-          isDarkMode={dark}
-          layout="block"
-          className="overflow-visible"
-        >
-          <div className="w-full sm:max-w-xs">
-            <DatePicker
-              defaultOpen
-              placeholder="Starts open..."
-              classes={c.datepicker}
-            />
-          </div>
-        </DemoWrapper>
-      </Section>
-
       {/* ─── Full Width ─────────────────────────────────────────────────── */}
       <Section
         title="Full Width"
@@ -1052,6 +1025,7 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
           className="overflow-visible"
         >
           <DatePicker
+            label="Date"
             placeholder="Full width date picker"
             fullWidth
             classes={c.datepicker}
@@ -1105,15 +1079,15 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
         >
           <div className="w-full sm:max-w-xs">
             <DatePicker
-              value={singleDate}
-              onValueChange={(date) => setSingleDate(date)}
+              value={eventsDate}
+              onValueChange={(date) => setEventsDate(date)}
               label="Team Calendar"
               placeholder="Pick a date..."
               markers={eventMarkers}
               showMarkerIndicator
               showMarkerTooltip
               showTodayIndicator
-              showClearButton
+              clearable
               classes={c.datepicker}
             />
           </div>
@@ -1161,13 +1135,13 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
         >
           <div className="w-full sm:max-w-xs">
             <DatePicker
-              value={singleDate}
-              onValueChange={(date) => setSingleDate(date)}
-              label="Custom presets"
+              value={singlePresetDate}
+              onValueChange={(date) => setSinglePresetDate(date)}
+              label="Date"
               placeholder="Pick a date..."
               showPresets
               presets={customPresets}
-              showClearButton
+              clearable
               classes={c.datepicker}
             />
           </div>
@@ -1187,14 +1161,14 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
         >
           <div className="w-full sm:max-w-xs">
             <DatePicker
-              mode="range"
-              value={rangeValue}
-              onValueChange={(range) => setRangeValue(range)}
+              selectionMode="range"
+              value={customPresetRange}
+              onValueChange={(range) => setCustomPresetRange(range)}
               label="Analytics period"
               placeholder="Select range..."
               showPresets
               presets={rangePresets}
-              showClearButton
+              clearable
               classes={c.datepicker}
             />
           </div>
@@ -1217,6 +1191,7 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
             >
               <div className="w-full sm:max-w-xs">
                 <DatePicker
+                  label="Date"
                   placeholder="Choisir une date..."
                   locale={fr}
                   weekStartsOn={1}
@@ -1234,6 +1209,7 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
             >
               <div className="w-full sm:max-w-xs">
                 <DatePicker
+                  label="Date"
                   placeholder="Datum auswählen..."
                   locale={de}
                   weekStartsOn={1}
@@ -1267,10 +1243,11 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
               >
                 <div className="w-full sm:max-w-xs">
                   <DatePicker
-                    value={controlledDate}
-                    onValueChange={setControlledDate}
+                    label="Date"
+                    value={formatDate}
+                    onValueChange={setFormatDate}
                     dateFormat={fmt}
-                    showClearButton
+                    clearable
                     classes={c.datepicker}
                   />
                 </div>
@@ -1298,7 +1275,8 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
             >
               <div className="w-full sm:max-w-xs">
                 <DatePicker
-                  placeholder="Outside days visible & selectable"
+                  label="Date"
+                  placeholder="Select a date"
                   showOutsideDays
                   outsideDaysSelectable
                   classes={c.datepicker}
@@ -1317,7 +1295,8 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
             >
               <div className="w-full sm:max-w-xs">
                 <DatePicker
-                  placeholder="Outside days hidden"
+                  label="Date"
+                  placeholder="Select a date"
                   showOutsideDays={false}
                   classes={c.datepicker}
                 />
@@ -1340,6 +1319,7 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
         >
           <div className="w-full sm:max-w-xs">
             <DatePicker
+              label="Date"
               placeholder="Fixed 6 weeks"
               fixedWeeks
               classes={c.datepicker}
@@ -1366,6 +1346,7 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
             >
               <div className="w-full sm:max-w-xs">
                 <DatePicker
+                  label="Date"
                   placeholder="Some dates blocked"
                   disabledDates={{
                     dates: [
@@ -1390,6 +1371,7 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
             >
               <div className="w-full sm:max-w-xs">
                 <DatePicker
+                  label="Date"
                   placeholder="Tue & Thu only"
                   disabledDates={{
                     custom: (date) =>
@@ -1416,9 +1398,9 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
         >
           <div className="w-full sm:max-w-xs">
             <DatePicker
-              label="Watch the log below"
+              label="Date"
               placeholder="Interact with me..."
-              showClearButton
+              clearable
               onOpenChange={(isOpen) =>
                 log(`onOpenChange: ${isOpen ? "opened" : "closed"}`)
               }
@@ -1427,10 +1409,10 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
               }
               onClear={() => log("onClear fired")}
               onValueChange={(date) => {
-                setSingleDate(date);
+                setCallbackDate(date);
                 if (date) log(`onValueChange: ${date.toLocaleDateString()}`);
               }}
-              value={singleDate}
+              value={callbackDate}
               classes={c.datepicker}
             />
           </div>
@@ -1446,7 +1428,6 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
         </DemoWrapper>
       </Section>
 
-      {/* ─── Classes System ─────────────────────────────────────────────── */}
       <Section
         title="Classes System"
         description="Override any internal element via the classes prop — 40+ slots for trigger, calendar, days, header, weekdays, presets, footer, dropdowns, and more."
@@ -1464,15 +1445,14 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
             >
               <div className="w-full sm:max-w-xs">
                 <DatePicker
+                  aria-label="Date"
                   placeholder="Pink theme"
                   classes={{
                     ...c.datepicker,
-                    trigger: `${c.datepicker.trigger} border border-cl-border-input-focus focus-within:ring-cl-accent/15 focus-within:border-cl-border-input-focus dark:border dark:border-cl-border-input-focus/30 dark:focus-within:ring-cl-accent/30 dark:focus-within:border-cl-border-input-focus/50`,
-                    daySelected: `bg-cl-accent text-white hover:bg-cl-accent dark:bg-cl-accent dark:text-white dark:hover:bg-cl-accent/90`,
-                    dayToday: `ring-2 ring-inset font-semibold ring-cl-accent dark:ring-cl-accent`,
+                    trigger: `${c.datepicker.trigger} border border-cl-border-input-focus focus-within:ring-cl-accent-halo focus-within:border-cl-border-input-focus`,
                   }}
                   showTodayIndicator
-                  showClearButton
+                  clearable
                 />
               </div>
             </DemoWrapper>
@@ -1491,19 +1471,15 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
                   placeholder="Large calendar"
                   classes={{
                     ...c.datepicker,
-                    calendar: `${c.datepicker.calendar} p-6`,
+                    content: `${c.datepickerExtra.calendar} p-6`,
                     weekday: `text-sm font-bold text-center py-3 uppercase tracking-wider text-cl-text-secondary`,
-                    day: `relative w-12 h-12 flex items-center justify-center text-base font-semibold rounded-full cursor-pointer transition-all focus:outline-none focus:ring-2 focus:ring-cl-accent focus:ring-offset-1 hover:bg-cl-bg-hover text-cl-text dark:hover:bg-cl-text/10 dark:text-cl-text`,
-                    daySelected: c.datepicker.daySelected,
-                    dayToday: c.datepicker.dayToday,
-                    dayDisabled: c.datepicker.dayDisabled,
-                    dayOutside: c.datepicker.dayOutside,
+                    item: `relative w-12 h-12 flex items-center justify-center text-base font-semibold rounded-full cursor-pointer transition-all focus:outline-none focus:ring-2 focus:ring-cl-accent focus:ring-offset-1 hover:bg-cl-bg-hover text-cl-text`,
                     header: "flex items-center justify-between mb-6",
                     monthSelect: `flex items-center gap-1 px-3 py-2 text-base font-bold bg-transparent border border-none cursor-pointer rounded-cl-md transition-colors text-cl-text hover:bg-cl-bg-elevated`,
                     yearSelect: `flex items-center gap-1 px-3 py-2 text-base font-bold bg-transparent border border-none cursor-pointer rounded-cl-md transition-colors text-cl-text hover:bg-cl-bg-elevated`,
                     label: `block text-base font-semibold mb-2 text-cl-text`,
                   }}
-                  label="Large Calendar"
+                  label="Date"
                   showTodayIndicator
                 />
               </div>
@@ -1520,24 +1496,21 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
             >
               <div className="max-w-[220px]">
                 <DatePicker
+                  aria-label="Date"
                   placeholder="Compact"
                   classes={{
                     ...c.datepicker,
-                    trigger: `flex items-center gap-1.5 w-full px-2.5 py-1.5 rounded-cl-md border text-xs transition-all cursor-pointer bg-white border-cl-border text-cl-text shadow-sm dark:bg-cl-text/4 dark:border dark:border-cl-text/10 dark:text-cl-text`,
- calendar: `rounded-cl-md shadow-lg p-2.5 bg-cl-bg-elevated border border-cl-border`,
-                    calendarIcon: `w-3.5 h-3.5 shrink-0 text-cl-text-tertiary`,
+                    trigger: `flex items-center gap-1.5 w-full px-2.5 py-1.5 rounded-cl-md border text-xs transition-all cursor-pointer bg-cl-bg-input border-cl-text/10 text-cl-text shadow-sm`,
+ content: `rounded-cl-md shadow-lg p-2.5 bg-cl-bg-elevated border border-cl-border`,
+                    icon: `w-3.5 h-3.5 shrink-0 text-cl-text-tertiary`,
                     header: "flex items-center justify-between mb-2",
                     weekday: `text-[10px] font-semibold text-center py-1 uppercase text-cl-text-tertiary`,
-                    day: `relative w-7 h-7 flex items-center justify-center text-[11px] font-medium rounded-full cursor-pointer transition-all focus:outline-none hover:bg-cl-bg-hover text-cl-text dark:hover:bg-cl-text/10 dark:text-cl-text-secondary`,
-                    daySelected: c.datepicker.daySelected,
-                    dayToday: c.datepicker.dayToday,
-                    dayDisabled: c.datepicker.dayDisabled,
-                    dayOutside: c.datepicker.dayOutside,
+                    item: `relative w-7 h-7 flex items-center justify-center text-[11px] font-medium rounded-full cursor-pointer transition-all focus:outline-none hover:bg-cl-bg-hover text-cl-text-chrome`,
                     monthSelect: `flex items-center gap-0.5 px-1.5 py-1 text-xs font-semibold bg-transparent border border-none cursor-pointer rounded transition-colors text-cl-text hover:bg-cl-bg-elevated`,
                     yearSelect: `flex items-center gap-0.5 px-1.5 py-1 text-xs font-semibold bg-transparent border border-none cursor-pointer rounded transition-colors text-cl-text hover:bg-cl-bg-elevated`,
-                    navButton: `p-1 rounded transition-colors text-cl-text-tertiary hover:text-cl-text hover:bg-cl-bg-elevated`,
+                    navTrigger: `p-1 rounded transition-colors text-cl-text-tertiary hover:text-cl-text hover:bg-cl-bg-elevated`,
                     footer: `flex justify-center pt-2 mt-2 border-t border-cl-border`,
-                    todayButton: `flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded transition-all text-cl-accent hover:bg-cl-bg-elevated`,
+                    todayTrigger: `flex items-center gap-1.5 px-3 py-1 text-xs font-semibold rounded transition-all text-cl-accent hover:bg-cl-bg-elevated`,
                   }}
                   showTodayIndicator
                   showTodayButton
@@ -1556,16 +1529,15 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
             >
               <div className="w-full sm:max-w-xs">
                 <DatePicker
-                  placeholder="Custom nav"
+                  aria-label="Date"
+                  placeholder="Select a date"
                   classes={{
                     ...c.datepicker,
-                    trigger: `${c.datepicker.trigger} rounded-cl-lg border border-cl-success dark:border dark:border-cl-success/30`,
-                    navButton: `p-2 rounded-cl-lg transition-colors text-cl-success hover:bg-cl-success/15 dark:text-cl-success dark:hover:bg-cl-success/10`,
-                    daySelected: `bg-cl-success text-cl-bg hover:bg-cl-success dark:bg-cl-success dark:text-cl-bg dark:hover:bg-cl-success/30`,
-                    dayToday: `ring-2 ring-inset font-semibold ring-cl-success dark:ring-cl-success`,
+                    trigger: `${c.datepicker.trigger} rounded-cl-lg border border-cl-success`,
+                    navTrigger: `p-2 rounded-cl-lg transition-colors text-cl-success hover:bg-cl-success-bg`,
                   }}
                   showTodayIndicator
-                  showClearButton
+                  clearable
                 />
               </div>
             </DemoWrapper>
@@ -1581,16 +1553,16 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
             >
               <div className="w-full sm:max-w-xs">
                 <DatePicker
-                  mode="range"
-                  value={rangeValue}
-                  onValueChange={(range) => setRangeValue(range)}
+                  aria-label="Date range"
+                  selectionMode="range"
+                  value={classesRange}
+                  onValueChange={(range) => setClassesRange(range)}
                   placeholder="Styled presets"
                   showPresets
-                  showClearButton
+                  clearable
                   classes={{
                     ...c.datepicker,
- presetButton: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-all bg-cl-bg-hover text-cl-text-secondary hover:bg-cl-bg-hover border border-cl-border dark:bg-cl-bg-elevated dark:text-cl-text-secondary dark:hover:bg-cl-text/10`,
-                    presetActive: `bg-cl-accent/10 text-cl-accent border border-cl-border-input-focus dark:bg-cl-accent/20 dark:text-cl-accent dark:border dark:border-cl-border-input-focus/30`,
+ presetTrigger: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-all bg-cl-bg-hover text-cl-text-secondary hover:bg-cl-text/[0.14] border border-cl-border`,
                   }}
                 />
               </div>
@@ -1617,8 +1589,9 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
             >
               <div className="w-full sm:max-w-xs">
                 <DatePicker
+                  label="Date"
                   placeholder="Scroll the page..."
-                  showClearButton
+                  clearable
                   classes={c.datepicker}
                 />
               </div>
@@ -1635,9 +1608,10 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
             >
               <div className="w-full sm:max-w-xs">
                 <DatePicker
+                  label="Date"
                   placeholder="Open me, then try scrolling..."
                   lockScroll
-                  showClearButton
+                  clearable
                   classes={c.datepicker}
                 />
               </div>
@@ -1655,7 +1629,7 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
         <div className="space-y-4">
           <div>
             <p className={`text-xs font-medium mb-2 ${c.label}`}>
-              dropdownPosition=&quot;bottom&quot; (default, auto-flips)
+              dropdownSide=&quot;bottom&quot; (default, auto-flips)
             </p>
             <DemoWrapper
               isDarkMode={dark}
@@ -1664,9 +1638,10 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
             >
               <div className="w-full sm:max-w-xs">
                 <DatePicker
+                  label="Date"
                   value={forceBotDate}
                   onValueChange={(d) => setForceBotDate(d)}
-                  dropdownPosition="bottom"
+                  dropdownSide="bottom"
                   placeholder="Opens below..."
                   classes={c.datepicker}
                 />
@@ -1675,7 +1650,7 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
           </div>
           <div>
             <p className={`text-xs font-medium mb-2 ${c.label}`}>
-              forceDropdownPosition (forced bottom, no auto-flip)
+              forceDropdownSide (forced bottom, no auto-flip)
             </p>
             <DemoWrapper
               isDarkMode={dark}
@@ -1684,10 +1659,11 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
             >
               <div className="w-full sm:max-w-xs">
                 <DatePicker
+                  label="Date"
                   value={forceTopDate}
                   onValueChange={(d) => setForceTopDate(d)}
-                  dropdownPosition="bottom"
-                  forceDropdownPosition
+                  dropdownSide="bottom"
+                  forceDropdownSide
                   placeholder="Always opens below..."
                   classes={c.datepicker}
                 />
@@ -1696,7 +1672,7 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
           </div>
           <div>
             <p className={`text-xs font-medium mb-2 ${c.label}`}>
-              forceDropdownPosition (forced top, no auto-flip)
+              forceDropdownSide (forced top, no auto-flip)
             </p>
             <DemoWrapper
               isDarkMode={dark}
@@ -1705,8 +1681,9 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
             >
               <div className="w-full sm:max-w-xs">
                 <DatePicker
-                  dropdownPosition="top"
-                  forceDropdownPosition
+                  label="Date"
+                  dropdownSide="top"
+                  forceDropdownSide
                   placeholder="Always opens above..."
                   classes={c.datepicker}
                 />
@@ -1715,7 +1692,7 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
           </div>
           <div>
             <p className={`text-xs font-medium mb-2 ${c.label}`}>
-              forceDropdownPosition + lockScroll
+              forceDropdownSide + lockScroll
             </p>
             <DemoWrapper
               isDarkMode={dark}
@@ -1724,10 +1701,11 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
             >
               <div className="w-full sm:max-w-xs">
                 <DatePicker
-                  dropdownPosition="bottom"
-                  forceDropdownPosition
+                  label="Date"
+                  dropdownSide="bottom"
+                  forceDropdownSide
                   lockScroll
-                  placeholder="Forced bottom + scroll locked"
+                  placeholder="Select a date"
                   classes={c.datepicker}
                 />
               </div>
@@ -1749,7 +1727,8 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
         >
           <div className="w-full sm:max-w-xs">
             <DatePicker
-              placeholder="Custom icons"
+              aria-label="Date"
+              placeholder="Select a date"
               calendarIcon={<span className="text-lg">📅</span>}
               clearIcon={<span className="text-sm">✕</span>}
               prevMonthIcon={<span className="text-sm">◀</span>}
@@ -1759,7 +1738,7 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
               todayIcon={<span className="text-sm">⏱</span>}
               showTodayButton
               showTodayIndicator
-              showClearButton
+              clearable
               classes={c.datepicker}
             />
           </div>
@@ -1779,6 +1758,7 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
         >
           <div className="w-full sm:max-w-xs">
             <DatePicker
+              label="Date"
               placeholder="No transitions"
               reduceMotion={true}
               classes={c.datepicker}
@@ -1787,444 +1767,95 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
         </DemoWrapper>
       </Section>
 
-      {/* ─── Props Tables ───────────────────────────────────────────────── */}
-      <Section title="DatePicker Props" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="mode"
-              type='"single"|"range"|"multiple"'
-              defaultVal='"single"'
-              description="Date selection mode"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="value"
-              type="Date | null (single) · DateRange | null (range) · Date[] | null (multiple)"
-              description="Selected value — type depends on mode"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onValueChange"
-              type="(value, richValue) => void"
-              description="Fires when selection changes — callback signature depends on mode"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onClear"
-              type="() => void"
-              description="Clear callback"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="minDate"
-              type="Date"
-              description="Minimum selectable date"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="maxDate"
-              type="Date"
-              description="Maximum selectable date"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="disabledDates"
-              type="DisabledDateOptions"
-              description="Disabled dates configuration"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="weekStartsOn"
-              type="0-6"
-              defaultVal="0"
-              description="First day of week (0=Sunday)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="locale"
-              type="Locale"
-              description="date-fns locale object"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="numberOfMonths"
-              type="number"
-              defaultVal="1"
-              description="Months to display side by side"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="dateFormat"
-              type="string"
-              defaultVal='"MMM d, yyyy"'
-              description="Display format string"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="showTodayIndicator"
-              type="boolean"
-              defaultVal="false"
-              description="Highlight today with a ring"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="showTodayButton"
-              type="boolean"
-              defaultVal="false"
-              description="Show jump-to-today footer button"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="showWeekNumbers"
-              type="boolean"
-              defaultVal="false"
-              description="Show ISO week numbers"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="showOutsideDays"
-              type="boolean"
-              defaultVal="true"
-              description="Show days from adjacent months"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="fixedWeeks"
-              type="boolean"
-              defaultVal="false"
-              description="Always show 6 weeks"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="showPresets"
-              type="boolean"
-              defaultVal="false"
-              description="Show preset quick-select buttons"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="presets"
-              type="DatePreset[]"
-              description="Custom presets (auto-generated if omitted)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="markers"
-              type="DateMarker[]"
-              description="Dates to highlight with indicators"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="showMarkerIndicator"
-              type="boolean"
-              defaultVal="false"
-              description="Show colored dots on marked dates"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="showMarkerTooltip"
-              type="boolean"
-              defaultVal="false"
-              description="Show tooltip on hover for marked dates"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="label"
-              type="ReactNode"
-              description="Label above trigger"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="placeholder"
-              type="string"
-              description="Trigger placeholder text"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="disabled"
-              type="boolean"
-              defaultVal="false"
-              description="Disable the picker"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="error"
-              type="boolean"
-              defaultVal="false"
-              description="Error state"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="errorMessage"
-              type="ReactNode"
-              description="Error text below trigger"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="required"
-              type="boolean"
-              defaultVal="false"
-              description="Required field"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="fullWidth"
-              type="boolean"
-              defaultVal="false"
-              description="Full width trigger"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="showClearButton"
-              type="boolean"
-              defaultVal="false"
-              description="Show clear button in trigger"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="classes"
-              type="DatePickerClasses"
-              description="Slot class overrides (40+ slots)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="unstyled"
-              type="boolean"
-              defaultVal="false"
-              description="Strip all default classes"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="reduceMotion"
-              type='boolean|"auto"'
-              defaultVal='"auto"'
-              description="Disable transitions"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="portalContainer"
-              type="HTMLElement | null"
-              defaultVal="document.body"
-              description="Calendar portal target"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="lockScroll"
-              type="boolean"
-              defaultVal="false"
-              description="Lock body scroll while calendar is open"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="dropdownPosition"
-              type='"top" | "bottom"'
-              defaultVal='"bottom"'
-              description="Preferred calendar position (auto-flips when insufficient space)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="forceDropdownPosition"
-              type="boolean"
-              defaultVal="false"
-              description="When true, locks the calendar to the specified dropdownPosition without auto-flipping"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="dropdownZIndex"
-              type="number"
-              defaultVal="50"
-              description="z-index of the calendar popup"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="dropdownGap"
-              type="number"
-              defaultVal="4"
-              description="Gap in pixels between trigger and calendar popup"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="open"
-              type="boolean"
-              description="Controlled open state of the calendar"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="defaultOpen"
-              type="boolean"
-              defaultVal="false"
-              description="Default open state (uncontrolled)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onOpenChange"
-              type="(open: boolean) => void"
-              description="Called when the open state changes"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onMonthChange"
-              type="(month) => void"
-              description="Month navigation callback"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      {/* ─── Data Attributes ──────────────────────────────────────────── */}
+      {/* ─── In a form ───────────────────────────────────────────────────── */}
       <Section
-        title="Data Attributes"
-        description="Use for CSS-based state styling."
+        title="In a form"
+        description="A real form: the field with name and required, Submit and Reset, and the FormData the browser built, read back."
         isDarkMode={dark}
       >
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="data-disabled"
-              type="root, trigger"
-              description="Present when disabled"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-error"
-              type="root"
-              description="Present when error=true"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-open"
-              type="root"
-              description="Present when calendar is open"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-success"
-              type="root"
-              description="Present when success=true (without error)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-loading"
-              type="root"
-              description="Present when loading=true"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-mode"
-              type="root"
-              description='"single" | "range" | "multiple"'
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-today"
-              type="day cell"
-              description="Present on today's date"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-selected"
-              type="day cell"
-              description="Present on selected dates"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-outside"
-              type="day cell"
-              description="Present on outside-month days"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-range-start"
-              type="day cell"
-              description="Present on range start"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-range-end"
-              type="day cell"
-              description="Present on range end"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-in-range"
-              type="day cell"
-              description="Present on days within range"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-marked"
-              type="day cell"
-              description="Present on marked dates"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
+        <DemoWrapper isDarkMode={dark}>
+          <FormDemo onEmpty="Submit with no day: the browser blocks the submit and moves focus to the trigger. A day submits YYYY-MM-DD, a range one YYYY-MM-DD/YYYY-MM-DD interval, and multiple dates one entry each.">
+            <DatePicker name="day" label="Day" required />
+            <DatePicker name="stay" label="Stay" selectionMode="range" />
+            <DatePicker name="days" label="Days" selectionMode="multiple" />
+          </FormDemo>
+        </DemoWrapper>
       </Section>
+
+      {/* ─── Uncontrolled ────────────────────────────────────────────────── */}
+      <Section
+        title="Uncontrolled"
+        description="defaultValue sets the first date and defaultOpen opens the calendar on first render; after that each picker keeps its own state, with none in the page."
+        isDarkMode={dark}
+      >
+        <DemoWrapper isDarkMode={dark} layout="block">
+          <div className="flex w-full flex-col gap-4 sm:flex-row">
+            <div className="w-full sm:max-w-xs">
+              <DatePicker label="Check-in" defaultValue={new Date(2026, 9, 20)} />
+            </div>
+            <div className="w-full sm:max-w-xs">
+              <DatePicker label="Check-out" defaultOpen />
+            </div>
+          </div>
+        </DemoWrapper>
+      </Section>
+
+      {/* ─── Long labels ─────────────────────────────────────────────────── */}
+      <Section
+        title="Long labels"
+        description="The label and the description wrap above the field, which keeps its width."
+        isDarkMode={dark}
+      >
+        <DemoWrapper isDarkMode={dark} layout="block">
+          <div className="w-full max-w-xs">
+            <DatePicker
+              label="The first day you can start working at the new office"
+              description="Pick a weekday at least two weeks from today, so the equipment can be ordered."
+            />
+          </div>
+        </DemoWrapper>
+      </Section>
+
+      {/* ─── Date and time together ─────────────────────────────────────── */}
+      <Section
+        title="Date and time together"
+        description="A DatePicker and a TimePicker setting one appointment. Each holds its half; the readout below joins them once both are set."
+        isDarkMode={dark}
+      >
+        <DemoWrapper isDarkMode={dark} layout="block">
+          <div data-demo-recipe="date-and-time" className="w-full space-y-4">
+            <div className="flex w-full flex-col gap-4 sm:flex-row">
+              <div className="w-full sm:max-w-xs">
+                <DatePicker label="Day" value={appointmentDay} onValueChange={(day) => setAppointmentDay(day)} />
+              </div>
+              <div className="w-full sm:max-w-xs">
+                <TimePicker label="Time" value={appointmentTime} onValueChange={(time) => setAppointmentTime(time)} />
+              </div>
+            </div>
+            <p aria-live="polite" data-demo-appointment="" className="text-sm text-cl-text">
+              {appointmentDay && appointmentTime
+                ? `Appointment: ${appointmentDay.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })} at ${appointmentTime}`
+                : "Pick a day and a time."}
+            </p>
+          </div>
+        </DemoWrapper>
+      </Section>
+
+      {/* ─── Reference — generated from the schema and the .ai.md ──────── */}
+      {/* ─── At phone width ──────────────────────────────────────────────── */}
+      <Section
+        title="At phone width"
+        codeless="the same component at phone width, in a frame; its code is in the sections above"
+      >
+        <PhoneFrame
+          route="/preview/DatePicker/phone"
+          lookFor="The calendar opens below the field and fits the screen's width."
+        />
+      </Section>
+
+      <ComponentDocs name="DatePicker" />
 
       {/* ─── Accessibility ────────────────────────────────────────────── */}
-      <Section
-        title="Accessibility"
-        description="Built-in accessibility features."
-        isDarkMode={dark}
-      >
-        <div className={c.card}>
-          <div
-            className={`space-y-2 text-sm text-cl-text-secondary`}
-          >
-            {[
-              'Calendar grid uses role="grid" with accessible row and cell structure',
-              "aria-label on each day cell announces the full date for screen readers",
-              "Month and year navigation buttons are labeled for assistive technology",
-              "Date range selection is announced with start and end dates",
-              "Disabled dates are marked with aria-disabled and excluded from tab order",
-              "Full keyboard navigation within the calendar grid",
-              "aria-invalid set on the trigger when error=true",
-              "aria-describedby links error and success messages to the trigger",
-              "label prop auto-associated with trigger via htmlFor",
-              "aria-expanded on trigger reflects calendar open state",
-              "Day cells announce selected, today, and disabled states",
-              "Markers accessible via tooltip on hover/focus",
-              "prefers-reduced-motion respected via reduceMotion prop",
-            ].map((text) => (
-              <p key={text} className="flex items-start gap-2">
-                <span
-                  className={`mt-0.5 shrink-0 text-cl-success`}
-                >
-                  &#10003;
-                </span>
-                <span>{text}</span>
-              </p>
-            ))}
-          </div>
-        </div>
-        <div className={`${c.card} mt-3`}>
-          <p
-            className={`text-xs font-semibold mb-3 text-cl-text-secondary`}
-          >
-            Keyboard Reference
-          </p>
-          <div
-            className={`space-y-2 text-sm text-cl-text-secondary`}
-          >
-            {[
-              ["Tab", "Move focus to/from the trigger"],
-              ["Arrow Left / Right", "Move to previous/next day"],
-              ["Arrow Up / Down", "Move to previous/next week"],
-              ["Enter / Space", "Open calendar / select focused date"],
-              ["Escape", "Close calendar, restore focus to trigger"],
-              ["Page Up", "Go to previous month"],
-              ["Page Down", "Go to next month"],
-            ].map(([key, desc]) => (
-              <div key={key} className="flex items-center gap-3">
-                <kbd className={c.kbd}>{key}</kbd>
-                <span>{desc}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </Section>
 
       <DocControlledPattern
         isDarkMode={dark}
@@ -2251,6 +1882,8 @@ import { DatePicker } from "@chumlab/ui/date-picker";`}
           "Do not rely on placeholder alone for the accessible name.",
         ]}
       />
+
+      <CopyPasteBlock name="DatePicker" />
     </div>
   );
 };

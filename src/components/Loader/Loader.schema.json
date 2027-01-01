@@ -19,14 +19,15 @@
           "description": "Stroke width of track and arc.",
           "default": 2
         },
-        "speed": {
+        "animationDuration": {
           "type": "number",
-          "description": "Animation duration in seconds (lower = faster).",
-          "default": 0.75
+          "description": "One animation cycle, in milliseconds. Lower is faster.",
+          "default": 750
         },
         "trackColor": {
           "type": "string",
-          "description": "Background track color. Default: currentColor at 20% opacity."
+          "description": "Background track color, painted at 20% opacity by the `track` slot.",
+          "default": "currentColor"
         },
         "reduceMotion": {
           "type": [
@@ -38,7 +39,8 @@
             true,
             false,
             "auto"
-          ]
+          ],
+          "default": "auto"
         },
         "classes": {
           "type": "object",
@@ -47,20 +49,22 @@
             "root": {
               "type": "string"
             },
-            "svg": {
+            "control": {
               "type": "string"
             },
             "track": {
               "type": "string"
             },
-            "indicator": {
+            "range": {
               "type": "string"
             }
-          }
+          },
+          "x-tsType": "CircularLoaderClasses | undefined"
         },
         "unstyled": {
           "type": "boolean",
-          "description": "Removes all default styling."
+          "description": "Removes all default styling.",
+          "default": false
         }
       }
     },
@@ -82,14 +86,15 @@
           "description": "Width of the bar (CSS value).",
           "default": "100%"
         },
-        "speed": {
+        "animationDuration": {
           "type": "number",
-          "description": "Animation duration in seconds.",
-          "default": 1.5
+          "description": "One animation cycle, in milliseconds. Lower is faster.",
+          "default": 1500
         },
         "trackColor": {
           "type": "string",
-          "description": "Background track color."
+          "description": "Background track color. Defaults to the bar's colour at 20%, painted on the track only, so the bar keeps full strength.",
+          "default": "color-mix(in srgb, currentColor 20%, transparent)"
         },
         "borderRadius": {
           "type": "number",
@@ -106,7 +111,8 @@
             true,
             false,
             "auto"
-          ]
+          ],
+          "default": "auto"
         },
         "classes": {
           "type": "object",
@@ -115,14 +121,16 @@
             "root": {
               "type": "string"
             },
-            "bar": {
+            "range": {
               "type": "string"
             }
-          }
+          },
+          "x-tsType": "LinearLoaderClasses | undefined"
         },
         "unstyled": {
           "type": "boolean",
-          "description": "Removes all default styling."
+          "description": "Removes all default styling.",
+          "default": false
         }
       }
     },
@@ -131,7 +139,7 @@
       "description": "An animated bouncing dots loading indicator.",
       "type": "object",
       "properties": {
-        "dotSize": {
+        "size": {
           "type": "number",
           "description": "Diameter of each dot in pixels.",
           "default": 8
@@ -146,10 +154,10 @@
           "description": "Number of dots.",
           "default": 3
         },
-        "speed": {
+        "animationDuration": {
           "type": "number",
-          "description": "Full animation cycle duration in seconds.",
-          "default": 1.4
+          "description": "One animation cycle, in milliseconds. Lower is faster.",
+          "default": 1400
         },
         "reduceMotion": {
           "type": [
@@ -161,7 +169,8 @@
             true,
             false,
             "auto"
-          ]
+          ],
+          "default": "auto"
         },
         "classes": {
           "type": "object",
@@ -170,14 +179,16 @@
             "root": {
               "type": "string"
             },
-            "dot": {
+            "range": {
               "type": "string"
             }
-          }
+          },
+          "x-tsType": "DotLoaderClasses | undefined"
         },
         "unstyled": {
           "type": "boolean",
-          "description": "Removes all default styling."
+          "description": "Removes all default styling.",
+          "default": false
         }
       }
     },
@@ -191,10 +202,10 @@
           "description": "Diameter of the circle in pixels.",
           "default": 40
         },
-        "speed": {
+        "animationDuration": {
           "type": "number",
-          "description": "Animation duration in seconds.",
-          "default": 1.5
+          "description": "One animation cycle, in milliseconds. Lower is faster.",
+          "default": 1500
         },
         "rings": {
           "type": "number",
@@ -211,7 +222,8 @@
             true,
             false,
             "auto"
-          ]
+          ],
+          "default": "auto"
         },
         "classes": {
           "type": "object",
@@ -220,19 +232,176 @@
             "root": {
               "type": "string"
             },
-            "core": {
-              "type": "string"
-            },
-            "ring": {
+            "range": {
               "type": "string"
             }
-          }
+          },
+          "x-tsType": "PulseLoaderClasses | undefined"
         },
         "unstyled": {
           "type": "boolean",
-          "description": "Removes all default styling."
+          "description": "Removes all default styling.",
+          "default": false
         }
       }
     }
-  ]
+  ],
+  "subComponents": {
+    "CircularLoader": {
+      "type": "object",
+      "properties": {
+        "size": {
+          "type": "number | undefined",
+          "description": "Width and height in pixels. Default: 20",
+          "default": 20
+        },
+        "thickness": {
+          "type": "number | undefined",
+          "description": "Stroke width of track and arc. Default: 2",
+          "default": 2
+        },
+        "animationDuration": {
+          "type": "number | undefined",
+          "description": "One spin, in milliseconds (lower = faster). Default: 750",
+          "default": 750
+        },
+        "trackColor": {
+          "type": "string | undefined",
+          "description": "Background track color. Default: currentColor at 20% opacity",
+          "default": "currentColor"
+        },
+        "reduceMotion": {
+          "type": "boolean | \"auto\" | undefined",
+          "description": "Controls motion preferences. `\"auto\"` respects the user's OS setting.",
+          "default": "auto"
+        },
+        "classes": {
+          "type": "CircularLoaderClasses | undefined",
+          "description": "CSS class overrides for sub-elements."
+        },
+        "unstyled": {
+          "type": "boolean | undefined",
+          "description": "Removes all default styling.",
+          "default": false
+        }
+      }
+    },
+    "LinearLoader": {
+      "type": "object",
+      "properties": {
+        "height": {
+          "type": "number | undefined",
+          "description": "Height of the bar in pixels. Default: 4",
+          "default": 4
+        },
+        "width": {
+          "type": "string | number | undefined",
+          "description": "Width of the bar (CSS value). Default: \"100%\"",
+          "default": "100%"
+        },
+        "animationDuration": {
+          "type": "number | undefined",
+          "description": "One animation cycle, in milliseconds. Default: 1500",
+          "default": 1500
+        },
+        "trackColor": {
+          "type": "string | undefined",
+          "description": "Background track color. Default: currentColor at 20%, painted on the track only, so the bar keeps full strength",
+          "default": "color-mix(in srgb, currentColor 20%, transparent)"
+        },
+        "borderRadius": {
+          "type": "number | undefined",
+          "description": "Border radius in pixels. Default: 9999 (pill)",
+          "default": 9999
+        },
+        "reduceMotion": {
+          "type": "boolean | \"auto\" | undefined",
+          "description": "Controls motion preferences. `\"auto\"` respects the user's OS setting.",
+          "default": "auto"
+        },
+        "classes": {
+          "type": "LinearLoaderClasses | undefined",
+          "description": "CSS class overrides for sub-elements."
+        },
+        "unstyled": {
+          "type": "boolean | undefined",
+          "description": "Removes all default styling.",
+          "default": false
+        }
+      }
+    },
+    "DotLoader": {
+      "type": "object",
+      "properties": {
+        "size": {
+          "type": "number | undefined",
+          "description": "Diameter of each dot in pixels. Default: 8",
+          "default": 8
+        },
+        "gap": {
+          "type": "number | undefined",
+          "description": "Gap between dots in pixels. Default: 4",
+          "default": 4
+        },
+        "count": {
+          "type": "number | undefined",
+          "description": "Number of dots. Default: 3",
+          "default": 3
+        },
+        "animationDuration": {
+          "type": "number | undefined",
+          "description": "One full bounce cycle, in milliseconds. Default: 1400",
+          "default": 1400
+        },
+        "reduceMotion": {
+          "type": "boolean | \"auto\" | undefined",
+          "description": "Controls motion preferences. `\"auto\"` respects the user's OS setting.",
+          "default": "auto"
+        },
+        "classes": {
+          "type": "DotLoaderClasses | undefined",
+          "description": "CSS class overrides for sub-elements."
+        },
+        "unstyled": {
+          "type": "boolean | undefined",
+          "description": "Removes all default styling.",
+          "default": false
+        }
+      }
+    },
+    "PulseLoader": {
+      "type": "object",
+      "properties": {
+        "size": {
+          "type": "number | undefined",
+          "description": "Diameter of the circle in pixels. Default: 40",
+          "default": 40
+        },
+        "animationDuration": {
+          "type": "number | undefined",
+          "description": "One animation cycle, in milliseconds. Default: 1500",
+          "default": 1500
+        },
+        "rings": {
+          "type": "number | undefined",
+          "description": "Number of ripple rings. Default: 2",
+          "default": 2
+        },
+        "reduceMotion": {
+          "type": "boolean | \"auto\" | undefined",
+          "description": "Controls motion preferences. `\"auto\"` respects the user's OS setting.",
+          "default": "auto"
+        },
+        "classes": {
+          "type": "PulseLoaderClasses | undefined",
+          "description": "CSS class overrides for sub-elements."
+        },
+        "unstyled": {
+          "type": "boolean | undefined",
+          "description": "Removes all default styling.",
+          "default": false
+        }
+      }
+    }
+  }
 }

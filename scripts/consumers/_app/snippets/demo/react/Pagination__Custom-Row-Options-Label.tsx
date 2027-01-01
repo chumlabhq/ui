@@ -1,0 +1,43 @@
+import { useState } from "react";
+import { Pagination } from "@chumlab/ui/pagination";
+
+export default function PaginationExample() {
+  const [customRowsPage, setCustomRowsPage] = useState(1);
+  const [customRowsPerPage, setCustomRowsPerPage] = useState(20);
+  return (
+    <Pagination
+      value={customRowsPage}
+      totalPages={Math.ceil(200 / customRowsPerPage)}
+      rowsPerPage={customRowsPerPage}
+      rowOptions={[20, 40, 60, 80, 100]}
+      onValueChange={setCustomRowsPage}
+      onRowsPerPageChange={
+        (rows) => {
+          setCustomRowsPerPage(rows);
+          setCustomRowsPage(1);
+        }
+      }
+      showRowsPerPage
+      rowsPerPageSuffix="items"
+      classes={
+        {
+                    ...({
+          root: "flex flex-wrap items-center gap-2",
+          navTrigger: "p-2 rounded-cl-md transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer border border-cl-border hover:bg-cl-bg-hover text-cl-text-secondary",
+          ellipsis: "px-2 select-none text-cl-text-tertiary",
+          rowsPerPage: {
+            trigger: "flex items-center gap-2 px-3 py-1.5 rounded-cl-md transition-colors cursor-pointer border border-cl-border bg-cl-bg-panel hover:bg-cl-bg-hover text-cl-text",
+            content: "rounded-cl-md shadow-lg py-1 min-w-[64px] bg-cl-bg-panel border border-cl-border",
+            icon: "w-4 h-4 transition-transform text-cl-text-secondary",
+            positioner: "",
+            item: "px-4 py-1.5 w-full text-start cursor-pointer transition-colors hover:bg-cl-bg-hover data-[selected]:bg-cl-accent-bg data-[selected]:text-cl-accent-hover data-[highlighted]:bg-cl-bg-hover text-cl-text"
+          },
+          label: "text-sm text-cl-text-secondary",
+          pageInfo: "flex items-center"
+        }),
+                    root: "flex flex-wrap items-center justify-between gap-4"
+                  }
+      }
+    />
+  );
+}

@@ -1,10 +1,11 @@
-import { describe, it, expect, vi } from "vitest";
-import { render, screen, act as rtlAct } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, waitFor, act as rtlAct } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { TimePicker } from "../index";
-import { ClockFace } from "../ClockFace";
-import { UNSTYLED_TIMEPICKER_CLASSES } from "../utils/constants";
-import type { ClockFaceClasses, TimeValue } from "../utils/types";
+import { lazyLoaded } from "../../../test/lazyLoads.js";
+import { TimePicker } from "../index.js";
+import { ClockFace } from "../ClockFace.js";
+import { UNSTYLED_TIMEPICKER_CLASSES } from "../utils/constants.js";
+import type { ClockFaceClasses, TimeValue } from "../utils/types.js";
 import {
   parseTimeInput,
   formatTimeValue,
@@ -16,7 +17,7 @@ import {
   isMinutesInRange,
   parseTimeToMinutes,
   pad,
-} from "../utils";
+} from "../utils.js";
 
 describe("TimePicker", () => {
   describe("Rendering", () => {
@@ -87,15 +88,15 @@ describe("TimePicker", () => {
       expect(input).toHaveAttribute("aria-expanded", "false");
     });
 
-    it("has aria-haspopup=listbox for dropdown variant", () => {
-      render(<TimePicker variant="dropdown" />);
+    it("has aria-haspopup=listbox for dropdown mode", () => {
+      render(<TimePicker mode="dropdown" />);
 
       const input = screen.getByRole("combobox");
       expect(input).toHaveAttribute("aria-haspopup", "listbox");
     });
 
-    it("has aria-haspopup=dialog for clock variant", () => {
-      render(<TimePicker variant="clock" />);
+    it("has aria-haspopup=dialog for clock mode", () => {
+      render(<TimePicker mode="clock" />);
 
       const input = screen.getByRole("combobox");
       expect(input).toHaveAttribute("aria-haspopup", "dialog");
@@ -111,7 +112,6 @@ describe("TimePicker", () => {
       const input = screen.getByRole("combobox");
       await user.click(input);
 
-      // Dropdown should be expanded
       expect(input).toHaveAttribute("aria-expanded", "true");
     });
   });
@@ -211,8 +211,8 @@ describe("TimePicker", () => {
       expect(input).toHaveAttribute("aria-describedby", errorEl.id);
     });
 
-    it("sets aria-autocomplete to list for dropdown variant", () => {
-      render(<TimePicker variant="dropdown" />);
+    it("sets aria-autocomplete to list for dropdown mode", () => {
+      render(<TimePicker mode="dropdown" />);
 
       const input = screen.getByRole("combobox");
       expect(input).toHaveAttribute("aria-autocomplete", "list");
@@ -245,6 +245,14 @@ describe("TimePicker", () => {
   });
 
   describe("Clearable", () => {
+    // DatePicker has always defaulted to clearable (DatePicker.tsx `clearable = true`);
+    // TimePicker defaulted to false, so the two pickers on one form behaved differently.
+    it("is clearable by default, like DatePicker", () => {
+      render(<TimePicker value="10:00" />);
+
+      expect(screen.getByLabelText("Clear time")).toBeInTheDocument();
+    });
+
     it("shows clear button when clearable and value is set", () => {
       render(<TimePicker value="10:00" clearable />);
 
@@ -286,11 +294,11 @@ describe("TimePicker", () => {
       expect(screen.getByText("Looks good")).toBeInTheDocument();
     });
 
-    it("sets data-success on root when success", () => {
+    it("sets data-valid on root when success", () => {
       const { container } = render(<TimePicker success />);
 
       const root = container.firstElementChild;
-      expect(root).toHaveAttribute("data-success", "true");
+      expect(root).toHaveAttribute("data-valid", "true");
     });
   });
 
@@ -300,12 +308,12 @@ describe("TimePicker", () => {
 
       const hidden = container.querySelector('input[name="meeting_time"]');
       expect(hidden).toBeInTheDocument();
-      expect(hidden).toHaveAttribute("type", "hidden");
+      expect(hidden).toHaveAttribute("aria-hidden", "true");
+      expect(hidden).toHaveAttribute("tabindex", "-1");
       expect(hidden).toHaveValue("09:00");
     });
   });
 
-  // ─── Dropdown keyboard navigation ────────────────────────────────────
   describe("Dropdown keyboard navigation", () => {
     it("opens dropdown on ArrowDown and focuses first option", async () => {
       const user = userEvent.setup();
@@ -313,11 +321,9 @@ describe("TimePicker", () => {
 
       const input = screen.getByRole("combobox");
       await user.click(input);
-      // Close first
       await user.keyboard("{Escape}");
       expect(input).toHaveAttribute("aria-expanded", "false");
 
-      // ArrowDown should reopen
       await user.keyboard("{ArrowDown}");
       expect(input).toHaveAttribute("aria-expanded", "true");
     });
@@ -354,7 +360,6 @@ describe("TimePicker", () => {
 
       const input = screen.getByRole("combobox");
       await user.click(input);
-      // Go down twice then select
       await user.keyboard("{ArrowDown}{ArrowDown}{Enter}");
 
       // Second option is 01:00
@@ -362,7 +367,6 @@ describe("TimePicker", () => {
     });
   });
 
-  // ─── Typing and filtering ────────────────────────────────────────────
   describe("Typing and filtering", () => {
     it("filters dropdown options as user types", async () => {
       const user = userEvent.setup();
@@ -372,7 +376,6 @@ describe("TimePicker", () => {
       await user.click(input);
       await user.type(input, "14");
 
-      // The portal-rendered listbox should contain the filtered option
       const options = document.querySelectorAll("[role='option']");
       const labels = Array.from(options).map((o) => o.getAttribute("aria-label") || o.textContent);
       expect(labels.some(l => l?.includes("14:00"))).toBe(true);
@@ -413,18 +416,20 @@ describe("TimePicker", () => {
     });
   });
 
-  // ─── Unstyled mode ──────────────────────────────────────────────────
   describe("Unstyled mode", () => {
-    it("uses unstyled classes when unstyled=true", () => {
+    // ADR 001: the root default is "inline-flex flex-col gap-1 text-cl-text …",
+    // which carries both categories — display and flex-direction are structural
+    // and survive; colour and spacing are decorative and do not.
+    it("keeps structural layout and strips decoration when unstyled=true", () => {
       const { container } = render(<TimePicker unstyled />);
-      // With unstyled, root class should be empty
-      const root = container.firstElementChild;
-      // It should not have the default styled classes
-      expect(root?.className).not.toContain("inline-flex");
+      const root = container.firstElementChild!;
+
+      expect(root).toHaveClass("inline-flex", "flex-col");
+      expect(root).not.toHaveClass("text-cl-text");
+      expect(root).not.toHaveClass("gap-1");
     });
   });
 
-  // ─── Loading state ──────────────────────────────────────────────────
   describe("Loading state", () => {
     it("sets data-loading on root when loading", () => {
       const { container } = render(<TimePicker loading />);
@@ -433,7 +438,6 @@ describe("TimePicker", () => {
     });
   });
 
-  // ─── Data attributes ───────────────────────────────────────────────
   describe("Data attributes on open", () => {
     it("sets data-open on root when opened", async () => {
       const user = userEvent.setup();
@@ -447,10 +451,10 @@ describe("TimePicker", () => {
     });
   });
 
-  describe("Clock variant", () => {
-    it("opens clock face dialog on click when variant is clock", async () => {
+  describe("Clock mode", () => {
+    it("opens clock face dialog on click when mode is clock", async () => {
       const user = userEvent.setup();
-      render(<TimePicker variant="clock" format="24h" />);
+      render(<TimePicker mode="clock" format="24h" />);
 
       const input = screen.getByRole("combobox");
       await user.click(input);
@@ -461,10 +465,11 @@ describe("TimePicker", () => {
     it("calls onCancel callback when cancel is clicked on clock", async () => {
       const user = userEvent.setup();
       const onCancel = vi.fn();
-      render(<TimePicker variant="clock" format="24h" onCancel={onCancel} />);
+      render(<TimePicker mode="clock" format="24h" onCancel={onCancel} />);
 
       const input = screen.getByRole("combobox");
       await user.click(input);
+      await lazyLoaded();
 
       const cancelBtn = screen.getByText("Cancel");
       await user.click(cancelBtn);
@@ -478,7 +483,7 @@ describe("TimePicker", () => {
       const onValueChange = vi.fn();
       render(
         <TimePicker
-          variant="clock"
+          mode="clock"
           format="24h"
           onConfirm={onConfirm}
           onValueChange={onValueChange}
@@ -487,12 +492,83 @@ describe("TimePicker", () => {
 
       const input = screen.getByRole("combobox");
       await user.click(input);
+      await lazyLoaded();
 
       const okBtn = screen.getByText("OK");
       await user.click(okBtn);
 
       expect(onConfirm).toHaveBeenCalledTimes(1);
       expect(onValueChange).toHaveBeenCalled();
+    });
+  });
+
+  // A typed time outside minTime/maxTime is refused in both variants: the
+  // clock and the list never offered it, and typing was the one way around
+  // them. The step is only the increment the list and the clock offer.
+  describe.each(["dropdown", "clock"] as const)("Typed time bounds (%s)", (mode) => {
+    const setup = () => {
+      const onValueChange = vi.fn();
+      render(<TimePicker mode={mode} format="24h" minTime="09:00" maxTime="17:00" defaultValue="10:00" onValueChange={onValueChange} />);
+      return { onValueChange, input: screen.getByRole("combobox") };
+    };
+
+    it("does not commit a time after maxTime on Enter, and marks the field invalid", async () => {
+      const user = userEvent.setup();
+      const { onValueChange, input } = setup();
+      await user.click(input);
+      await user.clear(input);
+      await user.type(input, "20:00{Enter}");
+      expect(onValueChange).not.toHaveBeenCalled();
+      expect(input).toHaveValue("20:00");
+      expect(input).toHaveAttribute("aria-invalid", "true");
+    });
+
+    it("does not commit a time before minTime on Tab", async () => {
+      const user = userEvent.setup();
+      const { onValueChange, input } = setup();
+      await user.click(input);
+      await user.clear(input);
+      await user.type(input, "08:15");
+      await user.tab();
+      expect(onValueChange).not.toHaveBeenCalled();
+      expect(input).toHaveAttribute("aria-invalid", "true");
+    });
+
+    it("commits an in-range time off the minute step", async () => {
+      const user = userEvent.setup();
+      const { onValueChange, input } = setup();
+      await user.click(input);
+      await user.clear(input);
+      await user.type(input, "10:07{Enter}");
+      expect(onValueChange).toHaveBeenCalledWith("10:07", { hours: 10, minutes: 7 });
+      expect(input).not.toHaveAttribute("aria-invalid");
+    });
+
+    it("clears the error once an in-range time is committed", async () => {
+      const user = userEvent.setup();
+      const { onValueChange, input } = setup();
+      await user.click(input);
+      await user.clear(input);
+      await user.type(input, "20:00{Enter}");
+      expect(input).toHaveAttribute("aria-invalid", "true");
+      await user.clear(input);
+      await user.type(input, "16:30{Enter}");
+      expect(onValueChange).toHaveBeenCalledWith("16:30", { hours: 16, minutes: 30 });
+      expect(input).not.toHaveAttribute("aria-invalid");
+    });
+  });
+
+  describe("Clock mode arrow keys", () => {
+    it("move no highlight through the unrendered list: Enter commits what was typed", async () => {
+      const user = userEvent.setup();
+      const onValueChange = vi.fn();
+      render(<TimePicker mode="clock" format="24h" minuteStep={15} onValueChange={onValueChange} />);
+      const input = screen.getByRole("combobox");
+      await user.click(input);
+      await user.type(input, "16{ArrowDown}{ArrowDown}");
+      expect(input).not.toHaveAttribute("aria-activedescendant");
+      await user.keyboard("{Enter}");
+      expect(onValueChange).toHaveBeenCalledWith("16:00", { hours: 16, minutes: 0 });
     });
   });
 
@@ -506,7 +582,6 @@ describe("TimePicker", () => {
         getData: () => "14:30",
       };
 
-      // Simulate paste event
       input.dispatchEvent(
         Object.assign(new Event("paste", { bubbles: true }), {
           clipboardData,
@@ -527,7 +602,6 @@ describe("TimePicker", () => {
       await user.click(input);
       await user.keyboard("{ArrowDown}{ArrowDown}{Home}");
 
-      // Should not throw and input should still be expanded
       expect(input).toHaveAttribute("aria-expanded", "true");
     });
 
@@ -552,7 +626,6 @@ describe("TimePicker", () => {
       await user.type(input, "14:30");
       await user.keyboard("{Tab}");
 
-      // Tab should commit the typed value
       expect(input).toBeInTheDocument();
     });
 
@@ -570,32 +643,24 @@ describe("TimePicker", () => {
   });
 });
 
-// ═══════════════════════════════════════════════════════════════════════
-// ClockFace standalone tests
-// ═══════════════════════════════════════════════════════════════════════
 describe("ClockFace", () => {
   const blankClasses: Required<ClockFaceClasses> = {
-    clockContainer: UNSTYLED_TIMEPICKER_CLASSES.clockContainer,
+    clockContent: UNSTYLED_TIMEPICKER_CLASSES.clockContent,
     clockDisplay: UNSTYLED_TIMEPICKER_CLASSES.clockDisplay,
-    clockDisplayHours: UNSTYLED_TIMEPICKER_CLASSES.clockDisplayHours,
-    clockDisplayMinutes: UNSTYLED_TIMEPICKER_CLASSES.clockDisplayMinutes,
-    clockDisplayActive: UNSTYLED_TIMEPICKER_CLASSES.clockDisplayActive,
-    clockDisplaySeparator: UNSTYLED_TIMEPICKER_CLASSES.clockDisplaySeparator,
+    clockHours: UNSTYLED_TIMEPICKER_CLASSES.clockHours,
+    clockMinutes: UNSTYLED_TIMEPICKER_CLASSES.clockMinutes,
+    clockSeparator: UNSTYLED_TIMEPICKER_CLASSES.clockSeparator,
     clockFace: UNSTYLED_TIMEPICKER_CLASSES.clockFace,
     clockHand: UNSTYLED_TIMEPICKER_CLASSES.clockHand,
     clockHandLine: UNSTYLED_TIMEPICKER_CLASSES.clockHandLine,
     clockHandDot: UNSTYLED_TIMEPICKER_CLASSES.clockHandDot,
     clockNumber: UNSTYLED_TIMEPICKER_CLASSES.clockNumber,
-    clockNumberSelected: UNSTYLED_TIMEPICKER_CLASSES.clockNumberSelected,
-    clockNumberInner: UNSTYLED_TIMEPICKER_CLASSES.clockNumberInner,
-    clockNumberDisabled: UNSTYLED_TIMEPICKER_CLASSES.clockNumberDisabled,
     clockCenter: UNSTYLED_TIMEPICKER_CLASSES.clockCenter,
-    clockActions: UNSTYLED_TIMEPICKER_CLASSES.clockActions,
-    clockCancelButton: UNSTYLED_TIMEPICKER_CLASSES.clockCancelButton,
-    clockOkButton: UNSTYLED_TIMEPICKER_CLASSES.clockOkButton,
-    clockPeriodToggle: UNSTYLED_TIMEPICKER_CLASSES.clockPeriodToggle,
-    clockPeriodButton: UNSTYLED_TIMEPICKER_CLASSES.clockPeriodButton,
-    clockPeriodActive: UNSTYLED_TIMEPICKER_CLASSES.clockPeriodActive,
+    footer: UNSTYLED_TIMEPICKER_CLASSES.footer,
+    cancelTrigger: UNSTYLED_TIMEPICKER_CLASSES.cancelTrigger,
+    confirmTrigger: UNSTYLED_TIMEPICKER_CLASSES.confirmTrigger,
+    row: UNSTYLED_TIMEPICKER_CLASSES.row,
+    periodTrigger: UNSTYLED_TIMEPICKER_CLASSES.periodTrigger,
   };
 
   const defaultProps = {
@@ -666,7 +731,6 @@ describe("ClockFace", () => {
     it("renders numbers 1-12 without inner ring", () => {
       render(<ClockFace {...defaultProps} format="12h" value={{ hours: 3, minutes: 0, period: "AM" }} />);
       const slider = screen.getByRole("slider");
-      // Should have 12 on the face, no inner ring
       const innerEls = slider.querySelectorAll("[data-inner]");
       expect(innerEls.length).toBe(0);
     });
@@ -722,7 +786,6 @@ describe("ClockFace", () => {
       const user = userEvent.setup();
       render(<ClockFace {...defaultProps} minuteStep={15} />);
 
-      // Switch to minutes
       const minutesBtn = screen.getAllByRole("button").find((b) => b.textContent === "30");
       await user.click(minutesBtn!);
 
@@ -1002,7 +1065,6 @@ describe("ClockFace", () => {
       const onValueChange = vi.fn();
       render(<ClockFace {...defaultProps} minuteStep={5} onValueChange={onValueChange} />);
 
-      // Switch to minutes
       const minutesBtn = screen.getAllByRole("button").find((b) => b.textContent === "30");
       await user.click(minutesBtn!);
 
@@ -1020,7 +1082,6 @@ describe("ClockFace", () => {
       const onValueChange = vi.fn();
       render(<ClockFace {...defaultProps} minuteStep={5} onValueChange={onValueChange} />);
 
-      // Switch to minutes
       const minutesBtn = screen.getAllByRole("button").find((b) => b.textContent === "30");
       await user.click(minutesBtn!);
 
@@ -1040,7 +1101,6 @@ describe("ClockFace", () => {
         <ClockFace {...defaultProps} minuteStep={5} value={{ hours: 10, minutes: 55 }} onValueChange={onValueChange} />,
       );
 
-      // Switch to minutes
       const minutesBtn = screen.getAllByRole("button").find((b) => b.textContent === "55");
       await user.click(minutesBtn!);
 
@@ -1058,7 +1118,6 @@ describe("ClockFace", () => {
       const onValueChange = vi.fn();
       render(<ClockFace {...defaultProps} onValueChange={onValueChange} />);
 
-      // Switch to minutes
       const minutesBtn = screen.getAllByRole("button").find((b) => b.textContent === "30");
       await user.click(minutesBtn!);
 
@@ -1076,7 +1135,6 @@ describe("ClockFace", () => {
       const onValueChange = vi.fn();
       render(<ClockFace {...defaultProps} minuteStep={15} onValueChange={onValueChange} />);
 
-      // Switch to minutes
       const minutesBtn = screen.getAllByRole("button").find((b) => b.textContent === "30");
       await user.click(minutesBtn!);
 
@@ -1094,7 +1152,6 @@ describe("ClockFace", () => {
       const onValueChange = vi.fn();
       render(<ClockFace {...defaultProps} minuteStep={5} onValueChange={onValueChange} />);
 
-      // Switch to minutes
       const minutesBtn = screen.getAllByRole("button").find((b) => b.textContent === "30");
       await user.click(minutesBtn!);
 
@@ -1142,7 +1199,7 @@ describe("ClockFace", () => {
     });
 
     it("uses custom button text", () => {
-      render(<ClockFace {...defaultProps} cancelText="Abort" okText="Apply" />);
+      render(<ClockFace {...defaultProps} cancelText="Abort" confirmText="Apply" />);
       expect(screen.getByText("Abort")).toBeInTheDocument();
       expect(screen.getByText("Apply")).toBeInTheDocument();
     });
@@ -1210,7 +1267,6 @@ describe("ClockFace", () => {
         />,
       );
 
-      // Switch to minutes
       const minutesBtn = screen.getAllByRole("button").find((b) => b.textContent === "00");
       await user.click(minutesBtn!);
 
@@ -1224,7 +1280,6 @@ describe("ClockFace", () => {
   describe("Display with null value", () => {
     it("uses default time value when value is null", () => {
       render(<ClockFace {...defaultProps} value={null} />);
-      // Should still render without error
       expect(screen.getByRole("slider")).toBeInTheDocument();
       expect(screen.getByLabelText("Select hours")).toBeInTheDocument();
     });
@@ -1262,12 +1317,10 @@ describe("ClockFace", () => {
       const user = userEvent.setup();
       render(<ClockFace {...defaultProps} />);
 
-      // Focus the first button to set up for Tab trap
       const buttons = screen.getAllByRole("button");
       const firstButton = buttons[0];
       firstButton.focus();
 
-      // Press Tab repeatedly - should not throw
       await user.keyboard("{Tab}");
       await user.keyboard("{Tab}");
       expect(document.activeElement).toBeTruthy();
@@ -1290,12 +1343,10 @@ describe("ClockFace", () => {
       const user = userEvent.setup();
       render(<ClockFace {...defaultProps} />);
 
-      // First switch to minutes
       const minutesBtn = screen.getAllByRole("button").find((b) => b.textContent === "30");
       await user.click(minutesBtn!);
       expect(screen.getByLabelText("Select minutes")).toBeInTheDocument();
 
-      // Switch back to hours
       const hoursBtn = screen.getAllByRole("button").find((b) => b.textContent === "10");
       await user.click(hoursBtn!);
       expect(screen.getByLabelText("Select hours")).toBeInTheDocument();
@@ -1303,9 +1354,6 @@ describe("ClockFace", () => {
   });
 });
 
-// ═══════════════════════════════════════════════════════════════════════
-// Utils unit tests
-// ═══════════════════════════════════════════════════════════════════════
 describe("TimePicker utils", () => {
 
   describe("pad", () => {
@@ -1638,9 +1686,7 @@ describe("TimePicker utils", () => {
   });
 });
 
-// ─── TimePicker Icons ─────────────────────────────────────────────────────────
-
-import { ChevronDownIcon, ClockIcon, CheckIcon, ClearIcon } from "../icons";
+import { ChevronDownIcon, ClockIcon, CheckIcon, ClearIcon } from "../icons.js";
 
 describe("TimePicker Icons", () => {
   it.each([
@@ -1668,32 +1714,24 @@ describe("TimePicker Icons", () => {
   });
 });
 
-// ═══════════════════════════════════════════════════════════════════════
-// ClockFace — additional coverage tests
-// ═══════════════════════════════════════════════════════════════════════
 describe("ClockFace (additional coverage)", () => {
   const blankClasses: Required<ClockFaceClasses> = {
-    clockContainer: UNSTYLED_TIMEPICKER_CLASSES.clockContainer,
+    clockContent: UNSTYLED_TIMEPICKER_CLASSES.clockContent,
     clockDisplay: UNSTYLED_TIMEPICKER_CLASSES.clockDisplay,
-    clockDisplayHours: UNSTYLED_TIMEPICKER_CLASSES.clockDisplayHours,
-    clockDisplayMinutes: UNSTYLED_TIMEPICKER_CLASSES.clockDisplayMinutes,
-    clockDisplayActive: UNSTYLED_TIMEPICKER_CLASSES.clockDisplayActive,
-    clockDisplaySeparator: UNSTYLED_TIMEPICKER_CLASSES.clockDisplaySeparator,
+    clockHours: UNSTYLED_TIMEPICKER_CLASSES.clockHours,
+    clockMinutes: UNSTYLED_TIMEPICKER_CLASSES.clockMinutes,
+    clockSeparator: UNSTYLED_TIMEPICKER_CLASSES.clockSeparator,
     clockFace: UNSTYLED_TIMEPICKER_CLASSES.clockFace,
     clockHand: UNSTYLED_TIMEPICKER_CLASSES.clockHand,
     clockHandLine: UNSTYLED_TIMEPICKER_CLASSES.clockHandLine,
     clockHandDot: UNSTYLED_TIMEPICKER_CLASSES.clockHandDot,
     clockNumber: UNSTYLED_TIMEPICKER_CLASSES.clockNumber,
-    clockNumberSelected: UNSTYLED_TIMEPICKER_CLASSES.clockNumberSelected,
-    clockNumberInner: UNSTYLED_TIMEPICKER_CLASSES.clockNumberInner,
-    clockNumberDisabled: UNSTYLED_TIMEPICKER_CLASSES.clockNumberDisabled,
     clockCenter: UNSTYLED_TIMEPICKER_CLASSES.clockCenter,
-    clockActions: UNSTYLED_TIMEPICKER_CLASSES.clockActions,
-    clockCancelButton: UNSTYLED_TIMEPICKER_CLASSES.clockCancelButton,
-    clockOkButton: UNSTYLED_TIMEPICKER_CLASSES.clockOkButton,
-    clockPeriodToggle: UNSTYLED_TIMEPICKER_CLASSES.clockPeriodToggle,
-    clockPeriodButton: UNSTYLED_TIMEPICKER_CLASSES.clockPeriodButton,
-    clockPeriodActive: UNSTYLED_TIMEPICKER_CLASSES.clockPeriodActive,
+    footer: UNSTYLED_TIMEPICKER_CLASSES.footer,
+    cancelTrigger: UNSTYLED_TIMEPICKER_CLASSES.cancelTrigger,
+    confirmTrigger: UNSTYLED_TIMEPICKER_CLASSES.confirmTrigger,
+    row: UNSTYLED_TIMEPICKER_CLASSES.row,
+    periodTrigger: UNSTYLED_TIMEPICKER_CLASSES.periodTrigger,
   };
 
   const defaultProps = {
@@ -1724,7 +1762,6 @@ describe("ClockFace (additional coverage)", () => {
       const rect = { left: 0, top: 0, width: 200, height: 200, bottom: 200, right: 200 };
       vi.spyOn(slider, "getBoundingClientRect").mockReturnValue(rect as DOMRect);
 
-      // Simulate pointer down roughly at the 3 o'clock position (right side center)
       slider.dispatchEvent(
         new PointerEvent("pointerdown", {
           bubbles: true,
@@ -1735,7 +1772,6 @@ describe("ClockFace (additional coverage)", () => {
         }),
       );
 
-      // onValueChange should have been called with an updated hours value
       expect(onValueChange).toHaveBeenCalled();
     });
 
@@ -1776,7 +1812,6 @@ describe("ClockFace (additional coverage)", () => {
       vi.spyOn(slider, "getBoundingClientRect").mockReturnValue(rect as DOMRect);
 
       slider.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, clientX: 190, clientY: 100, button: 0, pointerId: 1 }));
-      // pointer up should not throw
       slider.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, clientX: 190, clientY: 100, pointerId: 1 }));
 
       expect(slider).toBeInTheDocument();
@@ -1793,7 +1828,6 @@ describe("ClockFace (additional coverage)", () => {
       vi.spyOn(slider, "getBoundingClientRect").mockReturnValue(rect as DOMRect);
 
       slider.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, clientX: 190, clientY: 100, button: 0, pointerId: 1 }));
-      // pointercancel should end the drag without throwing
       slider.dispatchEvent(new PointerEvent("pointercancel", { bubbles: true, clientX: 190, clientY: 100, pointerId: 1 }));
 
       expect(slider).toBeInTheDocument();
@@ -1810,10 +1844,8 @@ describe("ClockFace (additional coverage)", () => {
       vi.spyOn(slider, "getBoundingClientRect").mockReturnValue(rect as DOMRect);
 
       slider.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, clientX: 190, clientY: 100, button: 0, pointerId: 1 }));
-      // Different pointerId — should be ignored
       slider.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, clientX: 190, clientY: 100, pointerId: 99 }));
 
-      // Component should still be in dragging state (no error)
       expect(slider).toBeInTheDocument();
     });
 
@@ -1851,7 +1883,6 @@ describe("ClockFace (additional coverage)", () => {
         />,
       );
 
-      // Switch to minutes mode
       const minutesBtn = screen.getAllByRole("button").find((b) => b.textContent === "30");
       await user.click(minutesBtn!);
       onValueChange.mockClear();
@@ -1879,7 +1910,6 @@ describe("ClockFace (additional coverage)", () => {
       render(<ClockFace {...defaultProps} onValueChange={onValueChange} />);
 
       const slider = screen.getByRole("slider");
-      // Move without first pressing down — isDragging is false, should be ignored
       slider.dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX: 190, clientY: 100, pointerId: 1 }));
 
       expect(onValueChange).not.toHaveBeenCalled();
@@ -1919,7 +1949,6 @@ describe("ClockFace (additional coverage)", () => {
       render(<ClockFace {...defaultProps} />);
 
       const buttons = screen.getAllByRole("button");
-      // Focus the first button (Hours display button)
       buttons[0].focus();
       expect(document.activeElement).toBe(buttons[0]);
 
@@ -1929,7 +1958,6 @@ describe("ClockFace (additional coverage)", () => {
         new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true }),
       );
 
-      // Focus should have been moved (last focusable element)
       expect(document.activeElement).toBeTruthy();
     });
 
@@ -1963,7 +1991,6 @@ describe("ClockFace (additional coverage)", () => {
         />,
       );
 
-      // Click AM when already in AM mode — still fires onValueChange
       await user.click(screen.getByText("AM"));
       expect(onValueChange).toHaveBeenCalledWith(
         expect.objectContaining({ period: "AM" }),
@@ -2014,7 +2041,6 @@ describe("ClockFace (additional coverage)", () => {
       // Start drag to enter dragging state
       slider.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, clientX: 190, clientY: 100, button: 0, pointerId: 1 }));
 
-      // Dispatch window-level pointerup to trigger the global listener
       window.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
 
       // Component should handle it without errors
@@ -2023,9 +2049,6 @@ describe("ClockFace (additional coverage)", () => {
   });
 });
 
-// ═══════════════════════════════════════════════════════════════════════
-// TimePicker — additional coverage tests
-// ═══════════════════════════════════════════════════════════════════════
 describe("TimePicker (additional coverage)", () => {
   describe("Keyboard navigation — Escape when closed", () => {
     it("does nothing when Escape is pressed and dropdown is closed", async () => {
@@ -2033,22 +2056,20 @@ describe("TimePicker (additional coverage)", () => {
       render(<TimePicker format="24h" />);
 
       const input = screen.getByRole("combobox");
-      // Don't open the dropdown first
       input.focus();
       await user.keyboard("{Escape}");
 
-      // Should remain closed with no error
       expect(input).toHaveAttribute("aria-expanded", "false");
     });
   });
 
-  describe("Clock variant — value flowing through handleClockChange", () => {
+  describe("Clock mode — value flowing through handleClockChange", () => {
     it("updates displayed value when clock face interaction changes value then OK is clicked", async () => {
       const user = userEvent.setup();
       const onValueChange = vi.fn();
       render(
         <TimePicker
-          variant="clock"
+          mode="clock"
           format="24h"
           value="10:00"
           onValueChange={onValueChange}
@@ -2057,6 +2078,7 @@ describe("TimePicker (additional coverage)", () => {
 
       const input = screen.getByRole("combobox");
       await user.click(input);
+      await lazyLoaded();
 
       // Find the clock face slider via document (it's in a portal but attached to document.body)
       const slider = document.querySelector('[role="slider"]') as HTMLElement;
@@ -2064,7 +2086,6 @@ describe("TimePicker (additional coverage)", () => {
       slider.focus();
       await user.keyboard("{ArrowUp}"); // hours 10 → 11 (calls handleClockChange)
 
-      // Confirm
       await user.click(screen.getByText("OK"));
 
       expect(onValueChange).toHaveBeenCalledWith("11:00", expect.objectContaining({ hours: 11 }));
@@ -2076,7 +2097,7 @@ describe("TimePicker (additional coverage)", () => {
       const onCancel = vi.fn();
       render(
         <TimePicker
-          variant="clock"
+          mode="clock"
           format="24h"
           value="10:00"
           onValueChange={onValueChange}
@@ -2086,6 +2107,7 @@ describe("TimePicker (additional coverage)", () => {
 
       const input = screen.getByRole("combobox");
       await user.click(input);
+      await lazyLoaded();
 
       // Find the clock face slider via document (it's in a portal)
       const slider = document.querySelector('[role="slider"]') as HTMLElement;
@@ -2097,7 +2119,6 @@ describe("TimePicker (additional coverage)", () => {
 
       expect(onCancel).toHaveBeenCalledTimes(1);
       expect(onValueChange).not.toHaveBeenCalled();
-      // Dropdown closed
       expect(input).toHaveAttribute("aria-expanded", "false");
     });
 
@@ -2106,7 +2127,7 @@ describe("TimePicker (additional coverage)", () => {
       const onValueChange = vi.fn();
       render(
         <TimePicker
-          variant="clock"
+          mode="clock"
           format="24h"
           value="14:30"
           onValueChange={onValueChange}
@@ -2115,11 +2136,12 @@ describe("TimePicker (additional coverage)", () => {
 
       const input = screen.getByRole("combobox");
       await user.click(input);
+      await lazyLoaded();
 
-      // Immediately click OK without touching anything → should use parsed "14:30"
       await user.click(screen.getByText("OK"));
 
-      expect(onValueChange).toHaveBeenCalledWith("14:30", expect.objectContaining({ hours: 14, minutes: 30 }));
+      expect(onValueChange).not.toHaveBeenCalled();
+      expect(input).toHaveValue("14:30");
     });
   });
 
@@ -2131,7 +2153,6 @@ describe("TimePicker (additional coverage)", () => {
       const input = screen.getByRole("combobox");
       await user.click(input);
 
-      // Trigger a scroll event — should not throw
       window.dispatchEvent(new Event("scroll", { bubbles: true }));
 
       expect(input).toHaveAttribute("aria-expanded", "true");
@@ -2144,7 +2165,6 @@ describe("TimePicker (additional coverage)", () => {
       const input = screen.getByRole("combobox");
       await user.click(input);
 
-      // Trigger a resize event — should not throw
       window.dispatchEvent(new Event("resize"));
 
       expect(input).toHaveAttribute("aria-expanded", "true");
@@ -2155,7 +2175,6 @@ describe("TimePicker (additional coverage)", () => {
     it("renders dropdown content even when closed with keepMounted=true", () => {
       render(<TimePicker format="24h" minuteStep={60} keepMounted />);
 
-      // Dropdown should be in DOM even when closed
       const listbox = document.querySelector('[role="listbox"]');
       expect(listbox).toBeInTheDocument();
     });
@@ -2173,7 +2192,6 @@ describe("TimePicker (additional coverage)", () => {
       await user.keyboard("{ArrowDown}"); // focus index 0
       await user.keyboard("{ArrowUp}"); // should wrap to last
 
-      // Input should still be open
       expect(input).toHaveAttribute("aria-expanded", "true");
     });
   });
@@ -2200,22 +2218,21 @@ describe("TimePicker (additional coverage)", () => {
       render(<TimePicker format="24h" />);
 
       const input = screen.getByRole("combobox");
-      await user.click(input); // opens
+      await user.click(input);
       expect(input).toHaveAttribute("aria-expanded", "true");
 
-      // Click again on input (not trigger wrapper)
       await user.click(input); // should not crash
       expect(input).toBeInTheDocument();
     });
   });
 
-  describe("12h clock variant OK with no prior value", () => {
+  describe("12h clock mode OK with no prior value", () => {
     it("uses default time value when OK clicked on clock with no value prop", async () => {
       const user = userEvent.setup();
       const onValueChange = vi.fn();
       render(
         <TimePicker
-          variant="clock"
+          mode="clock"
           format="12h"
           onValueChange={onValueChange}
         />,
@@ -2223,6 +2240,7 @@ describe("TimePicker (additional coverage)", () => {
 
       const input = screen.getByRole("combobox");
       await user.click(input);
+      await lazyLoaded();
 
       await user.click(screen.getByText("OK"));
 
@@ -2241,7 +2259,6 @@ describe("TimePicker (additional coverage)", () => {
       const input = screen.getByRole("combobox");
       await user.click(input);
 
-      // Custom renderer should be called
       expect(renderOptionContent).toHaveBeenCalled();
       // Custom output appears in the DOM
       const customEls = document.querySelectorAll("[data-testid='custom']");
@@ -2278,7 +2295,6 @@ describe("TimePicker (additional coverage)", () => {
       const input = screen.getByRole("combobox");
       await user.click(input);
 
-      // Component should be open and functional
       expect(input).toHaveAttribute("aria-expanded", "true");
     });
 
@@ -2296,12 +2312,22 @@ describe("TimePicker (additional coverage)", () => {
   });
 
   describe("onBlur prop", () => {
-    it("accepts onBlur prop without error", () => {
-      // onBlur fires inside double-requestAnimationFrame which JSDOM doesn't run
-      // synchronously; verify the component at least mounts with onBlur provided.
+    it("fires once focus leaves the picker, with the input's native blur event", async () => {
+      // onBlur fires two animation frames after the input's blur, so the
+      // assertion waits for it rather than expecting it synchronously.
+      const user = userEvent.setup();
       const onBlur = vi.fn();
-      render(<TimePicker format="24h" onBlur={onBlur} />);
-      expect(screen.getByRole("combobox")).toBeInTheDocument();
+      render(
+        <>
+          <TimePicker format="24h" onBlur={onBlur} />
+          <button>Outside</button>
+        </>,
+      );
+      const input = screen.getByRole("combobox");
+      input.focus();
+      await user.click(screen.getByRole("button", { name: "Outside" }));
+      await waitFor(() => expect(onBlur).toHaveBeenCalledTimes(1));
+      expect(onBlur).toHaveBeenCalledWith(expect.objectContaining({ type: "blur", target: input }));
     });
   });
 
@@ -2334,7 +2360,6 @@ describe("TimePicker (additional coverage)", () => {
       const input = screen.getByRole("combobox");
       await user.click(input);
 
-      // Listbox should be inside custom portal container
       const listbox = portalEl.querySelector('[role="listbox"]');
       expect(listbox).toBeInTheDocument();
 
@@ -2343,11 +2368,14 @@ describe("TimePicker (additional coverage)", () => {
   });
 });
 
-// ═══════════════════════════════════════════════════════════════════════
-// useTimePicker — hook-level coverage tests
-// ═══════════════════════════════════════════════════════════════════════
 import { renderHook, act } from "@testing-library/react";
-import { useTimePicker } from "../useTimePicker";
+import { useTimePicker } from "../useTimePicker.js";
+
+import { setReducedMotion } from "../../../test/matchMedia.js";
+
+// The stub answers nothing by default, so every file that renders a
+// motion-aware component states the preference it is testing under.
+beforeEach(() => setReducedMotion(false));
 
 describe("useTimePicker (additional coverage)", () => {
   const baseProps = {
@@ -2384,7 +2412,6 @@ describe("useTimePicker (additional coverage)", () => {
       // displayOptions should be populated (24h, step=15 → 96 options)
       const lastIndex = result.current.displayOptions.length - 1;
 
-      // First set focusedIndex to 0
       act(() => {
         result.current.setFocusedIndex(0);
       });
@@ -2446,12 +2473,10 @@ describe("useTimePicker (additional coverage)", () => {
         useTimePicker({ ...baseProps, value: "14:30", onValueChange }),
       );
 
-      // Simulate user clearing the input
       act(() => {
         result.current.handleInputChange("");
       });
 
-      // commitValue via blur
       act(() => {
         result.current.handleBlur();
       });
@@ -2483,7 +2508,6 @@ describe("useTimePicker (additional coverage)", () => {
         useTimePicker({ ...baseProps, onValueChange }),
       );
 
-      // Focus first option
       act(() => {
         result.current.setFocusedIndex(0);
       });
@@ -2549,12 +2573,20 @@ describe("useTimePicker (additional coverage)", () => {
         useTimePicker({ ...baseProps, disabled: true }),
       );
 
-      // Should not throw
       act(() => {
         result.current.handleToggle();
       });
 
       expect(result.current.focusedIndex).toBe(-1);
     });
+  });
+});
+
+describe("TimePicker clock header reads in its own order in a right-to-left page", () => {
+  it("lets the hours, separator and minutes take their own direction, so 09:30 is not painted 30:09", async () => {
+    render(<TimePicker mode="clock" defaultOpen defaultValue="09:30" />);
+    await lazyLoaded();
+    const hours = await screen.findByRole("button", { name: "09" });
+    expect(hours.parentElement).toHaveAttribute("dir", "auto");
   });
 });

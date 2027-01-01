@@ -1,8 +1,15 @@
-import { describe, it, expect, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { CascadingDropdown } from "../index";
-import type { CascadingOption } from "../utils/types";
+import { CascadingDropdown } from "../index.js";
+import { physicalSide } from "../utils/side.js";
+import type { CascadingOption } from "../utils/types.js";
+
+import { setReducedMotion } from "../../../test/matchMedia.js";
+
+// The stub answers nothing by default, so every file that renders a
+// motion-aware component states the preference it is testing under.
+beforeEach(() => setReducedMotion(false));
 
 const simpleOptions: CascadingOption[] = [
   { value: "fruits", label: "Fruits" },
@@ -28,6 +35,12 @@ const nestedOptions: CascadingOption[] = [
     ],
   },
 ];
+
+let pointerAt = 0;
+const movePointerOnto = (element: Element) => {
+  fireEvent.mouseMove(document.body, { clientX: (pointerAt += 10), clientY: 1 });
+  fireEvent.mouseMove(element, { clientX: (pointerAt += 10), clientY: 1 });
+};
 
 describe("CascadingDropdown", () => {
   describe("Rendering", () => {
@@ -142,6 +155,23 @@ describe("CascadingDropdown", () => {
       );
     });
 
+    it("marks the chevron of an item with a submenu to mirror in a right-to-left page", async () => {
+      const user = userEvent.setup();
+      render(<CascadingDropdown options={nestedOptions} />);
+      await user.click(screen.getByRole("button"));
+      const fruitItem = screen.getByText("Fruits").closest("[role='menuitem']")!;
+      expect(fruitItem.querySelector("svg")).toHaveClass("rtl:-scale-x-100");
+    });
+
+    it("points the chevron toward the inline start when the submenu opens there", async () => {
+      const user = userEvent.setup();
+      render(<CascadingDropdown options={nestedOptions} submenuSide="start" />);
+      await user.click(screen.getByRole("button"));
+      const icon = screen.getByText("Fruits").closest("[role='menuitem']")!.querySelector("svg");
+      expect(icon).toHaveClass("-scale-x-100", "rtl:scale-x-100");
+      expect(icon).not.toHaveClass("rtl:-scale-x-100");
+    });
+
     it("shows submenu on hover of parent with children", async () => {
       const user = userEvent.setup();
       render(<CascadingDropdown options={nestedOptions} />);
@@ -165,17 +195,14 @@ describe("CascadingDropdown", () => {
 
       await user.click(screen.getByRole("button"));
 
-      // Hover over parent to open submenu
       const fruitItem = screen.getByText("Fruits").closest("[role='menuitem']");
-      await user.hover(fruitItem!);
+      movePointerOnto(fruitItem!);
 
-      // Wait for submenu to appear
       const submenu = await screen.findByRole("menu", {
         name: "Fruits submenu",
       });
       expect(submenu).toBeInTheDocument();
 
-      // Click on submenu option
       const appleOption = within(submenu).getByText("Apple");
       await user.click(appleOption);
 
@@ -239,10 +266,15 @@ describe("CascadingDropdown", () => {
       expect(trigger).toHaveAttribute("aria-invalid", "true");
     });
 
-    it("sets aria-required when required", () => {
+    it("does not put aria-required on a menu-button trigger", () => {
       render(<CascadingDropdown options={simpleOptions} required />);
       const trigger = screen.getByRole("button");
-      expect(trigger).toHaveAttribute("aria-required", "true");
+      // `aria-required` is not allowed on `button`: it belongs to the roles
+      // that take a value (combobox, listbox, textbox…), and this trigger is a
+      // menu button. axe reports `aria-allowed-attr`, critical — which nothing
+      // saw until a fixture set `required`. The requirement is carried by the
+      // label's asterisk; the five combobox siblings keep the attribute.
+      expect(trigger).not.toHaveAttribute("aria-required");
     });
 
     it("sets custom aria-label on trigger", () => {
@@ -257,8 +289,6 @@ describe("CascadingDropdown", () => {
     });
   });
 });
-
-// ─── CascadingDropdown — Scroll lock (line ~462-479) ─────────────────────────
 
 describe("CascadingDropdown — Scroll lock", () => {
   it("attaches wheel and touchmove listeners when lockScroll is true and dropdown opens", async () => {
@@ -295,8 +325,8 @@ describe("CascadingDropdown — Scroll lock", () => {
 
     render(<CascadingDropdown options={simpleOptions} lockScroll />);
     const trigger = screen.getByRole("button");
-    await user.click(trigger); // open
-    await user.click(trigger); // close
+    await user.click(trigger);
+    await user.click(trigger);
 
     const wheelRemoved = removeSpy.mock.calls.filter(([type]) => type === "wheel");
     expect(wheelRemoved.length).toBeGreaterThan(0);
@@ -304,8 +334,6 @@ describe("CascadingDropdown — Scroll lock", () => {
     removeSpy.mockRestore();
   });
 });
-
-// ─── CascadingDropdown — renderTrigger prop (line ~530, 542, 571-594) ─────────
 
 describe("CascadingDropdown — renderTrigger prop", () => {
   it("calls renderTrigger with the expected props and renders the result", async () => {
@@ -358,8 +386,6 @@ describe("CascadingDropdown — renderTrigger prop", () => {
   });
 });
 
-// ─── CascadingDropdown — Clearable (lines ~634-637) ──────────────────────────
-
 describe("CascadingDropdown — Clearable", () => {
   it("shows clear button when clearable and a value is selected", async () => {
     const user = userEvent.setup();
@@ -387,12 +413,10 @@ describe("CascadingDropdown — Clearable", () => {
       />
     );
 
-    // Select a value first
     await user.click(screen.getByRole("button", { name: /select an option/i }));
     await user.click(screen.getByText("Fruits"));
     onValueChange.mockClear();
 
-    // Now click the clear button
     const clearBtn = screen.getByRole("button", { name: /clear selection/i });
     await user.click(clearBtn);
 
@@ -407,28 +431,21 @@ describe("CascadingDropdown — Clearable", () => {
   });
 });
 
-// ─── CascadingDropdown — keepMounted (line ~643) ─────────────────────────────
-
 describe("CascadingDropdown — keepMounted", () => {
   it("keeps the menu in the DOM when closed with keepMounted=true", async () => {
     const user = userEvent.setup();
     render(<CascadingDropdown options={simpleOptions} keepMounted />);
 
-    // Menu should be present in DOM even before opening (keepMounted)
     const menu = screen.getByRole("menu", { hidden: true });
     expect(menu).toBeInTheDocument();
 
-    // Open then close
     const trigger = screen.getByRole("button");
     await user.click(trigger);
     await user.click(trigger);
 
-    // Menu should still be in DOM after close
     expect(screen.getByRole("menu", { hidden: true })).toBeInTheDocument();
   });
 });
-
-// ─── CascadingDropdown — getSelectedValuesForParent single string (line ~542) ─
 
 describe("CascadingDropdown — single-mode submenu selection display", () => {
   it("shows selected icon on a single-mode submenu item when closeOnSelect is false", async () => {
@@ -455,9 +472,8 @@ describe("CascadingDropdown — single-mode submenu selection display", () => {
 
     await user.click(screen.getByRole("button"));
 
-    // Hover to open submenu
     const fruitItem = screen.getByText("Fruits").closest("[role='menuitem']");
-    await user.hover(fruitItem!);
+    movePointerOnto(fruitItem!);
 
     const submenu = await screen.findByRole("menu", { name: "Fruits submenu" });
 
@@ -465,7 +481,6 @@ describe("CascadingDropdown — single-mode submenu selection display", () => {
     const appleOption = within(submenu).getByText("Apple");
     await user.click(appleOption);
 
-    // Submenu should still be open, Apple should be selected (getSelectedValuesForParent returns [string])
     const submenuAfter = await screen.findByRole("menu", {
       name: "Fruits submenu",
     });
@@ -473,8 +488,6 @@ describe("CascadingDropdown — single-mode submenu selection display", () => {
     expect(within(submenuAfter).getByText("Apple").closest("[aria-checked]")).toHaveAttribute("aria-checked", "true");
   });
 });
-
-// ─── CascadingDropdown — keyboard navigation ─────────────────────────────────
 
 describe("CascadingDropdown — keyboard navigation", () => {
   it("opens the dropdown with ArrowDown key", async () => {
@@ -532,8 +545,6 @@ describe("CascadingDropdown — keyboard navigation", () => {
   });
 });
 
-// ─── CascadingDropdown — menu search (lines ~667-668) ────────────────────────
-
 describe("CascadingDropdown — menu search", () => {
   it("renders search input when showMenuSearch is true", async () => {
     const user = userEvent.setup();
@@ -574,8 +585,6 @@ describe("CascadingDropdown — menu search", () => {
   });
 });
 
-// ─── CascadingDropdown — loading state (lines ~676-681) ──────────────────────
-
 describe("CascadingDropdown — loading state", () => {
   it("shows loading text and shimmer items when loading=true (lines ~676-681)", async () => {
     const user = userEvent.setup();
@@ -583,7 +592,7 @@ describe("CascadingDropdown — loading state", () => {
       <CascadingDropdown
         options={simpleOptions}
         loading
-        loadingText="Loading items..."
+        loadingContent="Loading items..."
         shimmerCount={3}
       />
     );
@@ -593,13 +602,13 @@ describe("CascadingDropdown — loading state", () => {
     expect(screen.getByText("Loading items...")).toBeInTheDocument();
   });
 
-  it("uses custom loadingText when loading", async () => {
+  it("uses custom loadingContent when loading", async () => {
     const user = userEvent.setup();
     render(
       <CascadingDropdown
         options={[]}
         loading
-        loadingText={<span data-testid="custom-loading">Custom loader</span>}
+        loadingContent={<span data-testid="custom-loading">Custom loader</span>}
       />
     );
 
@@ -608,31 +617,37 @@ describe("CascadingDropdown — loading state", () => {
   });
 });
 
-// ─── CascadingDropdown — submenu left position ───────────────────────────────
-
-describe("CascadingDropdown — submenuPosition left", () => {
-  it("renders submenu on the left side when submenuPosition='left'", async () => {
+describe("CascadingDropdown — submenuSide start", () => {
+  it("renders the submenu through the anchored surface when submenuSide='start'", async () => {
     const user = userEvent.setup();
     render(
       <CascadingDropdown
         options={nestedOptions}
-        submenuPosition="left"
+        submenuSide="start"
       />
     );
 
     await user.click(screen.getByRole("button"));
 
     const fruitItem = screen.getByText("Fruits").closest("[role='menuitem']");
-    await user.hover(fruitItem!);
+    movePointerOnto(fruitItem!);
 
-    await screen.findByRole("menu", { name: "Fruits submenu" });
-    // The submenu container should use right-full positioning class
-    const submenuContainers = document.querySelectorAll("[class*='right-full']");
-    expect(submenuContainers.length).toBeGreaterThan(0);
+    const submenu = await screen.findByRole("menu", { name: "Fruits submenu" });
+
+    // The positioning classes this asserted on are gone: the submenu is
+    // portalled and anchored through MenuSurface, so its side is an attribute
+    // and its coordinates are inline styles. Which side it RESOLVES to is a
+    // layout question and jsdom measures every rect as zero — it reports
+    // `right` here, from a zero-width trigger at x=0 — so the side is asserted
+    // in e2e/cascading-submenu.spec.ts, where there is layout. What this tier
+    // can prove is the structure: the surface exists, and it is no longer
+    // inside the menu it opens from.
+    const surface = document.querySelector("[data-cascading-submenu]");
+    expect(surface).not.toBeNull();
+    expect(surface).toContainElement(submenu);
+    expect(screen.getByRole("menu", { name: "Options" }).contains(surface)).toBe(false);
   });
 });
-
-// ─── CascadingDropdown Icons ──────────────────────────────────────────────────
 
 import {
   ChevronDownIcon,
@@ -640,7 +655,7 @@ import {
   ClearIcon,
   SearchIcon,
   CheckIcon,
-} from "../utils/icons";
+} from "../utils/icons.js";
 
 describe("CascadingDropdown Icons", () => {
   it.each([
@@ -665,5 +680,92 @@ describe("CascadingDropdown Icons", () => {
   ])("renders %s with default className", (_name, Icon) => {
     const { container } = render(<Icon />);
     expect(container.querySelector("svg")).toBeInTheDocument();
+  });
+});
+
+describe("CascadingDropdown focus callbacks", () => {
+  it("forwards the trigger's native focus and blur events", async () => {
+    const user = userEvent.setup();
+    const onFocus = vi.fn();
+    const onBlur = vi.fn();
+    render(
+      <>
+        <CascadingDropdown options={simpleOptions} onFocus={onFocus} onBlur={onBlur} />
+        <button>Outside</button>
+      </>,
+    );
+    const trigger = screen.getByRole("button", { name: "Select an option" });
+    await user.click(trigger);
+    await user.click(screen.getByRole("button", { name: "Outside" }));
+    expect(onFocus).toHaveBeenCalledWith(expect.objectContaining({ type: "focus", target: trigger }));
+    expect(onBlur).toHaveBeenCalledWith(expect.objectContaining({ type: "blur", target: trigger }));
+  });
+});
+
+describe("CascadingDropdown — submenuSide is logical", () => {
+  const inside = (dir: string | null) => {
+    const wrapper = document.createElement("div");
+    if (dir) wrapper.setAttribute("dir", dir);
+    const el = document.createElement("div");
+    wrapper.appendChild(el);
+    document.body.appendChild(wrapper);
+    return el;
+  };
+
+  it.each([
+    ["end", "ltr", "right"],
+    ["start", "ltr", "left"],
+    ["end", "rtl", "left"],
+    ["start", "rtl", "right"],
+  ] as const)("%s in %s opens to the %s, read from the closest dir", (side, dir, expected) => {
+    expect(physicalSide(side, inside(dir))).toBe(expected);
+  });
+
+  it("falls back to the document's direction when no ancestor sets one", () => {
+    const el = inside(null);
+    document.documentElement.dir = "rtl";
+    try {
+      expect(physicalSide("end", el)).toBe("left");
+    } finally {
+      document.documentElement.dir = "";
+    }
+    expect(physicalSide("end", el)).toBe("right");
+  });
+});
+
+describe("a selected top-level option", () => {
+  // A leaf at the top level is a `menuitemradio`, and until S3 it rendered no
+  // selected icon: only a submenu's options did, so a chosen top-level value
+  // looked exactly like the options around it.
+  it("shows the selected icon, as a selected submenu option does", async () => {
+    const user = userEvent.setup();
+    render(
+      <CascadingDropdown
+        options={[{ value: "fruit", label: "Fruit", children: [{ value: "a", label: "Apple" }] }, { value: "plain", label: "Plain" }]}
+        defaultValue={{ root: "plain" }}
+      />,
+    );
+    await user.click(screen.getByRole("button"));
+    const selected = screen.getByRole("menuitemradio", { name: "Plain" });
+    expect(selected).toHaveAttribute("data-selected", "true");
+    expect(selected.querySelector("svg")).not.toBeNull();
+  });
+
+  it("shows none with showSelectedIcon={false}", async () => {
+    const user = userEvent.setup();
+    render(<CascadingDropdown options={[{ value: "plain", label: "Plain" }]} defaultValue={{ root: "plain" }} showSelectedIcon={false} />);
+    await user.click(screen.getByRole("button"));
+    expect(screen.getByRole("menuitemradio", { name: "Plain" }).querySelector("svg")).toBeNull();
+  });
+});
+
+describe("CascadingDropdown search fields take their text direction from their text", () => {
+  it("lays out the menu search's placeholder and typed text by their first strong character", async () => {
+    const user = userEvent.setup();
+    render(<CascadingDropdown options={nestedOptions} showMenuSearch />);
+    await user.click(screen.getByRole("button"));
+    expect(screen.getByPlaceholderText("Search...").className.split(" ")).toEqual(
+      expect.arrayContaining(["[unicode-bidi:plaintext]", "placeholder:[unicode-bidi:plaintext]"]),
+    );
   });
 });

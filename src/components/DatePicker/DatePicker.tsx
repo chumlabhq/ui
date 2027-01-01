@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useRef,
   useEffect,
   useId,
@@ -8,7 +9,12 @@ import {
   useMemo,
   useState,
 } from "react";
-import { createPortal } from "react-dom";
+import { useLayer } from "../../utils/layers.js";
+import { mergeRefs } from "../../utils/mergeRefs.js";
+import { FormValue, SuccessStatus, ErrorAlert } from "../../utils/FormValue.js";
+import { cycleTabWithin } from "../../utils/focusUtils.js";
+import { comboboxNameProps } from "../../utils/comboboxName.js";
+import { useAccessibleNameWarning } from "../../utils/useAccessibleNameWarning.js";
 import type {
   DatePickerProps,
   DatePickerClasses,
@@ -19,8 +25,8 @@ import type {
   DateValue,
   DateMarker,
   UseDatePickerProps,
-} from "./utils/types";
-import { useDatePicker } from "./useDatePicker";
+} from "./utils/types.js";
+import { useDatePicker } from "./useDatePicker.js";
 import {
   CalendarIcon,
   ChevronLeftIcon,
@@ -32,7 +38,7 @@ import {
   DoubleChevronRightIcon,
   TodayIcon,
   CheckIcon,
-} from "./icons";
+} from "./icons.js";
 import {
   formatDate,
   formatDateRange,
@@ -43,18 +49,26 @@ import {
   getYear,
   getMonth,
   isSameDay,
-  getDefaultPresets,
-} from "./utils";
-import { cn } from "../../utils/cn";
-import { useStablePositionAfterOpen } from "../../utils/useStablePositionAfterOpen";
-import { isBrowser } from "../../utils/isBrowser";
-import { useReducedMotion } from "../../utils/useReducedMotion";
+  toDateString,
+} from "./utils.js";
+import { cn } from "../../utils/scopedCn.js";
+import { mergeSlot } from "../../utils/mergeSlot.js";
+import { useMenuNavigation } from "../../utils/menu/useMenuNavigation.js";
+import { useHydrated } from "../../utils/useHydrated.js";
+import { useLazyComponent } from "../../utils/useLazyComponent.js";
+import type { PresetsPanelProps } from "./PresetsPanel.js";
+import type { MarkerTooltipProps } from "./MarkerTooltip.js";
+import { isBrowser, MIRROR_IN_RTL, returnFocusAfterOutsidePress } from "../../utils/isBrowser.js";
+import { useReducedMotion } from "../../utils/useReducedMotion.js";
+import { motionSafeClasses } from "../../utils/classLayers.js";
+import { createPortal } from "react-dom";
+import { CircularLoader } from "../Loader/index.js";
+import MenuSurface from "../../utils/menu/MenuSurface.js";
 import {
   DEFAULT_DATEPICKER_CLASSES,
   UNSTYLED_DATEPICKER_CLASSES,
-} from "./constants";
-
-// ─── Sub-component interfaces ────────────────────────────────────────────────
+} from "./constants.js";
+import { SR_ONLY_STYLE } from "../../utils/srOnlyStyle.js";
 
 interface DropdownProps {
   value: number;
@@ -63,7 +77,6 @@ interface DropdownProps {
   buttonClassName?: string;
   menuClassName?: string;
   itemClassName?: string;
-  itemSelectedClassName?: string;
   selectedIcon?: React.ReactNode;
   ariaLabel: string;
 }
@@ -75,15 +88,61 @@ const CustomDropdown = memo(function CustomDropdown({
   buttonClassName,
   menuClassName,
   itemClassName,
-  itemSelectedClassName,
   selectedIcon,
   ariaLabel,
 }: DropdownProps) {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const selectedOptionRef = useRef<HTMLButtonElement>(null);
 
-  const selectedOption = options.find((opt) => opt.value === value);
+  const selectedIndex = options.findIndex((opt) => opt.value === value);
+  const selectedOption = options[selectedIndex];
+
+  // `role="listbox"` is right for a month/year picker, so the behaviour it
+  // promises is implemented here rather than the role dropped: with 12 months
+  // and a long year list, tabbing through every option is not a substitute for
+  // arrow keys and a roving tabindex.
+  const [activeIndex, setActiveIndex] = useState(selectedIndex);
+
+  const toggleMenu = () => {
+    if (!isOpen) setActiveIndex(selectedIndex < 0 ? 0 : selectedIndex);
+    setIsOpen(!isOpen);
+  };
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const list = listRef.current;
+    const option = list?.querySelector<HTMLElement>('[role="option"][tabindex="0"]');
+    option?.focus();
+  }, [isOpen, activeIndex]);
+
+  /**
+   * The shared keyboard model, on the only DatePicker surface it fits.
+   *
+   * A plain vertical list: wrap at the ends, Home and End, Enter and Space to
+   * commit, Escape to dismiss. The calendar grid beside it is not this shape and
+   * is deliberately left alone — see the note above `handleCalendarKeyDown`.
+   *
+   * The index stays local state because opening seeds it from the current
+   * value, and the surface is not unmounted between opens.
+   */
+  const { onKeyDown: handleListKeyDown } = useMenuNavigation<(typeof options)[number]>({
+    items: options,
+    isOpen,
+    activeIndex,
+    onActiveIndexChange: setActiveIndex,
+    onSelect: (option) => {
+      onChange(option.value);
+      setIsOpen(false);
+    },
+    onClose: () => {
+      // Tab as well as Escape: this listbox lives inside the picker's focus
+      // trap, and closing on Tab keeps the trap cycling over the panel rather
+      // than over the menu.
+      setIsOpen(false);
+    },
+  });
 
   useEffect(() => {
     if (!isBrowser) return;
@@ -115,8 +174,9 @@ const CustomDropdown = memo(function CustomDropdown({
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
-      setIsOpen(!isOpen);
-    } else if (e.key === "Escape") {
+      toggleMenu();
+    } else if (e.key === "Escape" && isOpen) {
+      e.preventDefault();
       setIsOpen(false);
     }
   };
@@ -126,7 +186,7 @@ const CustomDropdown = memo(function CustomDropdown({
       <button
         type="button"
         className={buttonClassName}
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={toggleMenu}
         onKeyDown={handleKeyDown}
         aria-label={ariaLabel}
         aria-expanded={isOpen}
@@ -140,8 +200,14 @@ const CustomDropdown = memo(function CustomDropdown({
         )}
       </button>
       {isOpen && (
-        <div className={menuClassName} role="listbox">
-          {options.map((option) => {
+        <div
+          ref={listRef}
+          className={menuClassName}
+          role="listbox"
+          aria-label={ariaLabel}
+          onKeyDown={handleListKeyDown}
+        >
+          {options.map((option, index) => {
             const isSelected = option.value === value;
             return (
               <button
@@ -150,10 +216,9 @@ const CustomDropdown = memo(function CustomDropdown({
                 type="button"
                 role="option"
                 aria-selected={isSelected}
-                className={cn(
-                  itemClassName,
-                  isSelected && itemSelectedClassName,
-                )}
+                tabIndex={index === activeIndex ? 0 : -1}
+                data-selected={isSelected || undefined}
+                className={itemClassName}
                 onClick={() => {
                   onChange(option.value);
                   setIsOpen(false);
@@ -173,27 +238,35 @@ const CustomDropdown = memo(function CustomDropdown({
 
 CustomDropdown.displayName = "CustomDropdown";
 
-// ─── Marker Tooltip Hook ─────────────────────────────────────────────────────
-
+/**
+ * The marker tooltip is the other surface that estimates rather than measures,
+ * and it had the mirror of Table's problem. It carries `role="tooltip"`, which
+ * looks correct and does nothing on its own: a tooltip is announced only when
+ * something references it, and no cell did. It was also hover-only, so its
+ * content — the marker's label, description and type — reached a pointer user
+ * and nobody else.
+ *
+ * `describedBy` wires it to the cell that owns it, and the cell shows it on
+ * focus as well as hover, which is what makes it reachable at all.
+ */
 function useMarkerTooltip(
   marker: DateMarker | undefined,
   showTooltip: boolean,
   portalContainer?: HTMLElement | null,
+  tooltipId?: string,
 ) {
   const [isVisible, setIsVisible] = useState(false);
   const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
 
   const [placement, setPlacement] = useState<"top" | "bottom">("bottom");
 
-  const handleMouseEnter = useCallback((e: React.MouseEvent) => {
+  const handleMouseEnter = useCallback((e: { currentTarget: EventTarget & HTMLElement }) => {
     if (!marker || !showTooltip) return;
-    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const rect = e.currentTarget.getBoundingClientRect();
     const gap = 6;
-    // Default to placing the tooltip below the cell. If that would
-    // overflow the viewport bottom, anchor to the cell's TOP instead and
-    // let translateY(-100%) pull the tooltip up by its actual rendered
-    // height — much tighter than the previous fixed 80 px estimate that
-    // left a 30-50 px gap above the cell when the tooltip was shorter.
+    // Below the cell by default. If that overflows the viewport bottom, anchor
+    // to the cell's TOP and let translateY(-100%) pull the tooltip up by its
+    // rendered height, which a fixed estimate cannot do for a short tooltip.
     let top: number;
     let nextPlacement: "top" | "bottom" = "bottom";
     if (rect.bottom + gap + 100 > window.innerHeight) {
@@ -215,76 +288,46 @@ function useMarkerTooltip(
     setPosition(null);
   }, []);
 
+  // Same guard as the calendar portal. Reachable only from a pointer event
+  // today, so it never fired on a server — but the state that gates it is one
+  // refactor away from being an initial value, which is exactly how Modal and
+  // Drawer got here.
+  const tooltipTarget = useHydrated() ? (portalContainer ?? document.body) : null;
+
+  const Tooltip = useLazyComponent<MarkerTooltipProps>(showTooltip, loadMarkerTooltip);
+
   const tooltipPortal =
-    isVisible && position && marker
+    isVisible && position && marker && tooltipTarget && Tooltip
       ? createPortal(
-          <div
-            role="tooltip"
-            className="bg-cl-bg-elevated text-cl-text border border-cl-border"
-            style={{
-              position: "fixed",
-              zIndex: 100,
-              top: position.top,
-              left: position.left,
-              // When anchored to the cell's top edge (placement="top"),
-              // pull the tooltip up by its full height so the gap is
-              // exactly `gap` regardless of the tooltip's content height.
-              // For bottom placement, the tooltip sits below — only X is
-              // centered.
-              transform:
-                placement === "top"
-                  ? "translate(-50%, -100%)"
-                  : "translateX(-50%)",
-              maxWidth: 240,
-              padding: "8px 12px",
-              borderRadius: 8,
-              fontSize: 12,
-              lineHeight: 1.5,
-              boxShadow: "0 4px 12px rgba(0,0,0,0.25)",
-              pointerEvents: "none",
-            }}
-          >
-            <div className="flex items-center gap-1.5">
-              {marker.color && (
-                <span
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ backgroundColor: marker.color }}
-                />
-              )}
-              <span className="font-semibold">{marker.label}</span>
-            </div>
-            {marker.description && (
-              <div className="text-cl-text-secondary mt-0.5">{marker.description}</div>
-            )}
-            {marker.type && (
-              <div className="text-cl-text-tertiary mt-1 capitalize text-[11px]">{marker.type}</div>
-            )}
-          </div>,
-          portalContainer ?? document.body,
+          // Module-cached identity — see `useLazyComponent`.
+          // eslint-disable-next-line react-hooks/static-components
+          <Tooltip
+            marker={marker}
+            tooltipId={tooltipId}
+            position={position}
+            placement={placement}
+          />,
+          tooltipTarget,
         )
       : null;
 
-  return { tooltipPortal, handleMouseEnter, handleMouseLeave };
+  return {
+    tooltipPortal,
+    handleMouseEnter,
+    handleMouseLeave,
+    // Gated on the tooltip existing, not merely on it being wanted: the
+    // subtree is in a chunk now, and a reference to an element that has not
+    // arrived is a dangling `aria-describedby`.
+    describedBy: isVisible && Tooltip ? tooltipId : undefined,
+  };
 }
-
-// ─── DayCell ─────────────────────────────────────────────────────────────────
 
 interface DayCellProps {
   day: CalendarDay;
   datePickerId: string;
   classes: {
     day: string;
-    daySelected: string;
-    dayToday: string;
-    dayDisabled: string;
-    dayOutside: string;
-    dayRangeStart: string;
-    dayRangeEnd: string;
-    dayRangeMiddle: string;
-    dayFocused: string;
-    dayMarked: string;
     markerIndicator: string;
-    markerTooltip: string;
   };
   isFocused: boolean;
   showOutsideDays: boolean;
@@ -313,37 +356,33 @@ const DayCell = memo(function DayCell({
   onFocus,
   onKeyDown,
 }: DayCellProps) {
-  // Hooks must be called unconditionally — before any early return
   const markerColor = day.marker?.color;
-  const { tooltipPortal, handleMouseEnter: tooltipEnter, handleMouseLeave: tooltipLeave } = useMarkerTooltip(
+  const dayId = `${datePickerId}-day-${day.date.toISOString()}`;
+  const {
+    tooltipPortal,
+    handleMouseEnter: tooltipEnter,
+    handleMouseLeave: tooltipLeave,
+    describedBy,
+  } = useMarkerTooltip(
     day.isMarked ? day.marker : undefined,
     showMarkerTooltip,
     portalContainer,
+    `${dayId}-marker`,
   );
 
   if (day.dayOfMonth === 0 || (day.isOutside && !showOutsideDays)) {
     return <div className={cls.day} aria-hidden="true" />;
   }
 
-  const classNames = cn(
-    cls.day,
-    day.isSelected && cls.daySelected,
-    day.isToday && showTodayIndicator && cls.dayToday,
-    day.isDisabled && cls.dayDisabled,
-    day.isOutside && cls.dayOutside,
-    day.isRangeStart && cls.dayRangeStart,
-    day.isRangeEnd && cls.dayRangeEnd,
-    day.isInRange && cls.dayRangeMiddle,
-    isFocused && cls.dayFocused,
-    day.isMarked && cls.dayMarked,
-  );
+  const classNames = cn(cls.day);
 
   return (
     <>
       <button
         type="button"
-        id={`${datePickerId}-day-${day.date.toISOString()}`}
+        id={dayId}
         role="gridcell"
+        aria-describedby={describedBy}
         aria-selected={day.isSelected || undefined}
         aria-disabled={day.isDisabled || undefined}
         aria-current={day.isToday ? "date" : undefined}
@@ -351,19 +390,34 @@ const DayCell = memo(function DayCell({
         disabled={day.isDisabled}
         className={classNames}
         data-selected={day.isSelected || undefined}
-        data-today={day.isToday || undefined}
+        data-today={(day.isToday && showTodayIndicator) || undefined}
         data-disabled={day.isDisabled || undefined}
         data-outside={day.isOutside || undefined}
         data-range-start={day.isRangeStart || undefined}
         data-range-end={day.isRangeEnd || undefined}
         data-in-range={day.isInRange || undefined}
-        data-focused={isFocused || undefined}
+        // ADR 002 R4 / Amendment D: one attribute with a value, so a consumer
+        // writes data-[range=middle] rather than three booleans. The booleans
+        // stay until Task 3 retires them with the keys they mirror.
+        data-range={
+          day.isRangeStart
+            ? "start"
+            : day.isRangeEnd
+              ? "end"
+              : day.isInRange
+                ? "middle"
+                : undefined
+        }
+        data-highlighted={isFocused || undefined}
         data-marked={day.isMarked || undefined}
         data-marker-type={day.marker?.type || undefined}
         onClick={() => !day.isDisabled && onSelect(day.date, day.isOutside)}
         onMouseEnter={(e) => { onHover(day.date); tooltipEnter(e); }}
         onMouseLeave={() => { onHover(null); tooltipLeave(); }}
-        onFocus={() => onFocus(day.date)}
+        // SC 1.4.13: a pointer-only tooltip tells a keyboard user nothing when
+        // the arrow keys land on a marked day.
+        onFocus={(e) => { onFocus(day.date); tooltipEnter(e); }}
+        onBlur={tooltipLeave}
         onKeyDown={(e) => onKeyDown(e, day.date)}
       >
         {day.dayOfMonth}
@@ -382,94 +436,14 @@ const DayCell = memo(function DayCell({
 
 DayCell.displayName = "DayCell";
 
-// ─── PresetsPanel ────────────────────────────────────────────────────────────
+/** See `useLazyComponent`: the loader has to be a module-scope constant. */
+const loadPresets = () =>
+  import("./PresetsPanel.js").then((module) => module.PresetsPanel);
 
-interface PresetsPanelProps {
-  presets: DatePreset[];
-  mode: "single" | "range" | "multiple";
-  value?: Date | null;
-  rangeValue?: DateRange | null;
-  multipleValue?: Date[] | null;
-  presetsClassName: string;
-  presetButtonClassName: string;
-  presetActiveClassName: string;
-  onPresetClick: (preset: DatePreset) => void;
-}
+const isoDate = (date: Date | null | undefined) => (date ? toDateString(date) : "");
 
-const PresetsPanel = memo(function PresetsPanel({
-  presets,
-  mode,
-  value,
-  rangeValue,
-  multipleValue,
-  presetsClassName,
-  presetButtonClassName,
-  presetActiveClassName,
-  onPresetClick,
-}: PresetsPanelProps) {
-  const isPresetActive = useCallback(
-    (preset: DatePreset) => {
-      const presetValue = preset.getValue();
-
-      if (mode === "single" && value) {
-        return presetValue instanceof Date && isSameDay(presetValue, value);
-      }
-
-      if (mode === "range" && rangeValue?.start && rangeValue?.end) {
-        if (
-          presetValue &&
-          typeof presetValue === "object" &&
-          "start" in presetValue
-        ) {
-          return (
-            presetValue.start &&
-            presetValue.end &&
-            isSameDay(presetValue.start, rangeValue.start) &&
-            isSameDay(presetValue.end, rangeValue.end)
-          );
-        }
-      }
-
-      if (mode === "multiple" && multipleValue?.length) {
-        if (Array.isArray(presetValue)) {
-          if (presetValue.length !== multipleValue.length) return false;
-          return presetValue.every((d) =>
-            multipleValue.some((v) => isSameDay(d, v)),
-          );
-        }
-      }
-
-      return false;
-    },
-    [mode, value, rangeValue, multipleValue],
-  );
-
-  return (
-    <div className={presetsClassName} role="group" aria-label="Date presets" style={{ width: 0, minWidth: "100%" }}>
-      {presets.map((preset) => {
-        const isActive = isPresetActive(preset);
-        return (
-          <button
-            key={preset.label}
-            type="button"
-            className={cn(
-              presetButtonClassName,
-              isActive && presetActiveClassName,
-            )}
-            data-active={isActive || undefined}
-            onClick={() => onPresetClick(preset)}
-          >
-            {preset.label}
-          </button>
-        );
-      })}
-    </div>
-  );
-});
-
-PresetsPanel.displayName = "PresetsPanel";
-
-// ─── DatePicker ──────────────────────────────────────────────────────────────
+const loadMarkerTooltip = () =>
+  import("./MarkerTooltip.js").then((module) => module.MarkerTooltip);
 
 /**
  * DatePicker -- a full-featured date picker supporting single, range, and multiple
@@ -478,10 +452,10 @@ PresetsPanel.displayName = "PresetsPanel";
  *
  * @see DATEPICKER.ai.md for full usage guide, props, styling, and patterns.
  */
-const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(
+const DatePicker = forwardRef<HTMLButtonElement, DatePickerProps>(
   (
     {
-      mode = "single",
+      selectionMode = "single",
       value,
       defaultValue,
       onValueChange,
@@ -516,10 +490,9 @@ const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(
       success = false,
       successMessage,
       loading = false,
-      clearable,
+      clearable = true,
       required = false,
       fullWidth = false,
-      showClearButton = true,
       showCalendarIcon = true,
       calendarIcon,
       clearIcon,
@@ -535,91 +508,83 @@ const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(
       className = "",
       portalContainer,
       lockScroll = false,
-      dropdownZIndex = 50,
-      dropdownPosition = "bottom",
-      forceDropdownPosition = false,
-      dropdownGap = 4,
+      dropdownZIndex: dropdownZIndexProp,
+      dropdownSide = "bottom",
+      forceDropdownSide = false,
+      dropdownOffset = 4,
       keepMounted = false,
       reduceMotion = "auto",
       onMonthChange,
       open: openProp,
       defaultOpen = false,
       onOpenChange,
+      "aria-label": ariaLabel,
+      "aria-labelledby": ariaLabelledBy,
+      "aria-describedby": ariaDescribedBy,
       ...rest
     },
     ref,
   ) => {
-    // ─── Resolved props ───────────────────────────────────────────────
-    const resolvedShowClearButton = showClearButton ?? clearable ?? true;
+    const dropdownZIndex = useLayer(dropdownZIndexProp);
 
-    // ─── Merged classes ────────────────────────────────────────────────
-    const baseClasses = unstyled
+    const prefersReducedMotionForClasses = useReducedMotion(reduceMotion);
+
+    const baseClassesRaw = unstyled
       ? UNSTYLED_DATEPICKER_CLASSES
       : DEFAULT_DATEPICKER_CLASSES;
+    const baseClasses = motionSafeClasses(baseClassesRaw, prefersReducedMotionForClasses);
 
     const mergedClasses = useMemo<Required<DatePickerClasses>>(() => ({
-      root: classesProp?.root ?? baseClasses.root,
-      trigger: classesProp?.trigger ?? baseClasses.trigger,
-      input: classesProp?.input ?? baseClasses.input,
-      calendarIcon: classesProp?.calendarIcon ?? baseClasses.calendarIcon,
-      clearButton: classesProp?.clearButton ?? baseClasses.clearButton,
-      label: classesProp?.label ?? baseClasses.label,
-      error: classesProp?.error ?? baseClasses.error,
-      description: classesProp?.description ?? baseClasses.description,
-      success: classesProp?.success ?? baseClasses.success,
-      calendar: classesProp?.calendar ?? baseClasses.calendar,
-      header: classesProp?.header ?? baseClasses.header,
-      monthNav: classesProp?.monthNav ?? baseClasses.monthNav,
-      navButton: classesProp?.navButton ?? baseClasses.navButton,
-      navButtonDisabled: classesProp?.navButtonDisabled ?? baseClasses.navButtonDisabled,
-      monthGrid: classesProp?.monthGrid ?? baseClasses.monthGrid,
-      grid: classesProp?.grid ?? baseClasses.grid,
-      weekdayHeader: classesProp?.weekdayHeader ?? baseClasses.weekdayHeader,
-      weekday: classesProp?.weekday ?? baseClasses.weekday,
-      day: classesProp?.day ?? baseClasses.day,
-      daySelected: classesProp?.daySelected ?? baseClasses.daySelected,
-      dayToday: classesProp?.dayToday ?? baseClasses.dayToday,
-      dayDisabled: classesProp?.dayDisabled ?? baseClasses.dayDisabled,
-      dayOutside: classesProp?.dayOutside ?? baseClasses.dayOutside,
-      dayRangeStart: classesProp?.dayRangeStart ?? baseClasses.dayRangeStart,
-      dayRangeEnd: classesProp?.dayRangeEnd ?? baseClasses.dayRangeEnd,
-      dayRangeMiddle: classesProp?.dayRangeMiddle ?? baseClasses.dayRangeMiddle,
-      dayHover: classesProp?.dayHover ?? baseClasses.dayHover,
-      dayFocused: classesProp?.dayFocused ?? baseClasses.dayFocused,
-      dayMarked: classesProp?.dayMarked ?? baseClasses.dayMarked,
-      weekNumber: classesProp?.weekNumber ?? baseClasses.weekNumber,
-      presets: classesProp?.presets ?? baseClasses.presets,
-      presetButton: classesProp?.presetButton ?? baseClasses.presetButton,
-      presetActive: classesProp?.presetActive ?? baseClasses.presetActive,
-      footer: classesProp?.footer ?? baseClasses.footer,
-      todayButton: classesProp?.todayButton ?? baseClasses.todayButton,
-      markerIndicator: classesProp?.markerIndicator ?? baseClasses.markerIndicator,
-      markerTooltip: classesProp?.markerTooltip ?? baseClasses.markerTooltip,
-      monthSelect: classesProp?.monthSelect ?? baseClasses.monthSelect,
-      yearSelect: classesProp?.yearSelect ?? baseClasses.yearSelect,
-      monthDropdown: classesProp?.monthDropdown ?? baseClasses.monthDropdown,
-      yearDropdown: classesProp?.yearDropdown ?? baseClasses.yearDropdown,
-      dropdownMenu: classesProp?.dropdownMenu ?? baseClasses.dropdownMenu,
-      dropdownItem: classesProp?.dropdownItem ?? baseClasses.dropdownItem,
-      dropdownItemSelected: classesProp?.dropdownItemSelected ?? baseClasses.dropdownItemSelected,
+      root: mergeSlot(baseClasses.root, classesProp?.root),
+      trigger: mergeSlot(baseClasses.trigger, classesProp?.trigger),
+      input: mergeSlot(baseClasses.input, classesProp?.input),
+      triggerActions: mergeSlot(baseClasses.triggerActions, classesProp?.triggerActions),
+      icon: mergeSlot(baseClasses.icon, classesProp?.icon),
+      clearTrigger: mergeSlot(baseClasses.clearTrigger, classesProp?.clearTrigger),
+      label: mergeSlot(baseClasses.label, classesProp?.label),
+      message: mergeSlot(baseClasses.message, classesProp?.message),
+      description: mergeSlot(baseClasses.description, classesProp?.description),
+      content: mergeSlot(baseClasses.content, classesProp?.content),
+      header: mergeSlot(baseClasses.header, classesProp?.header),
+      row: mergeSlot(baseClasses.row, classesProp?.row),
+      navTrigger: mergeSlot(baseClasses.navTrigger, classesProp?.navTrigger),
+      listRow: mergeSlot(baseClasses.listRow, classesProp?.listRow),
+      list: mergeSlot(baseClasses.list, classesProp?.list),
+      listHeader: mergeSlot(baseClasses.listHeader, classesProp?.listHeader),
+      weekday: mergeSlot(baseClasses.weekday, classesProp?.weekday),
+      item: mergeSlot(baseClasses.item, classesProp?.item),
+      weekNumber: mergeSlot(baseClasses.weekNumber, classesProp?.weekNumber),
+      presetGroup: mergeSlot(baseClasses.presetGroup, classesProp?.presetGroup),
+      presetTrigger: mergeSlot(baseClasses.presetTrigger, classesProp?.presetTrigger),
+      footer: mergeSlot(baseClasses.footer, classesProp?.footer),
+      todayTrigger: mergeSlot(baseClasses.todayTrigger, classesProp?.todayTrigger),
+      markerIndicator: mergeSlot(baseClasses.markerIndicator, classesProp?.markerIndicator),
+      markerList: mergeSlot(baseClasses.markerList, classesProp?.markerList),
+      monthSelect: mergeSlot(baseClasses.monthSelect, classesProp?.monthSelect),
+      yearSelect: mergeSlot(baseClasses.yearSelect, classesProp?.yearSelect),
+      subContent: mergeSlot(baseClasses.subContent, classesProp?.subContent),
+      subItem: mergeSlot(baseClasses.subItem, classesProp?.subItem),
     }), [classesProp, baseClasses]);
 
-    // ─── Reduced motion ────────────────────────────────────────────────
     useReducedMotion(reduceMotion);
 
-    // ─── IDs ───────────────────────────────────────────────────────────
     const generatedId = useId();
     const datePickerId = id || name || generatedId;
-    const triggerId = `${datePickerId}-trigger`;
+    const triggerId = id ?? `${datePickerId}-trigger`;
+    const labelId = `${datePickerId}-label`;
+    const valueId = `${datePickerId}-value`;
+
+  useAccessibleNameWarning("DatePicker", { label, "aria-label": ariaLabel, "aria-labelledby": ariaLabelledBy });
     const calendarId = `${datePickerId}-calendar`;
     const errorId = `${datePickerId}-error`;
+    const successId = `${datePickerId}-success`;
+    const descriptionId = `${datePickerId}-description`;
 
     const containerRef = useRef<HTMLDivElement>(null);
     const triggerRef = useRef<HTMLButtonElement>(null);
+    const mergedTriggerRef = useMemo(() => mergeRefs(triggerRef, ref), [ref]);
     const calendarRef = useRef<HTMLDivElement>(null);
-    const [calendarPos, setCalendarPos] = useState<{ top: number; left: number } | null>(null);
 
-    // ─── Hook ──────────────────────────────────────────────────────────
     const {
       isOpen,
       currentValue,
@@ -639,8 +604,9 @@ const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(
       goToToday,
       handleKeyDown,
       handleCalendarKeyDown,
+      resetValue,
     } = useDatePicker({
-      mode,
+      selectionMode,
       value,
       defaultValue,
       onValueChange,
@@ -661,103 +627,24 @@ const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(
       onMonthChange,
     } as UseDatePickerProps);
 
-    const isCalendarPositionStable = useStablePositionAfterOpen(isOpen);
+    const singleValue = selectionMode === "single" ? (currentValue as Date | null | undefined) : undefined;
+    const rangeValue = selectionMode === "range" ? (currentValue as DateRange | null | undefined) : undefined;
+    const multipleValue = selectionMode === "multiple" ? (currentValue as Date[] | null | undefined) : undefined;
 
-    // Internal typed accessors for the unified value
-    // Read the hook's resolved selection, not the raw prop - an uncontrolled
-    // picker keeps its selection internally and the prop stays undefined.
-    const singleValue = mode === "single" ? (currentValue as Date | null | undefined) : undefined;
-    const rangeValue = mode === "range" ? (currentValue as DateRange | null | undefined) : undefined;
-    const multipleValue = mode === "multiple" ? (currentValue as Date[] | null | undefined) : undefined;
-
-    const emitSingle = mode === "single"
+    const emitSingle = selectionMode === "single"
       ? (onValueChange as ((date: Date | null, dateValue: DateValue | null) => void) | undefined)
       : undefined;
-    const emitRange = mode === "range"
+    const emitRange = selectionMode === "range"
       ? (onValueChange as ((range: DateRange | null, rangeValue: DateRangeValue | null) => void) | undefined)
       : undefined;
-    const emitMultiple = mode === "multiple"
+    const emitMultiple = selectionMode === "multiple"
       ? (onValueChange as ((dates: Date[] | null, dateValues: DateValue[] | null) => void) | undefined)
       : undefined;
 
-    // ─── Calendar positioning ───────────────────────────────────────────
-    useEffect(() => {
-      if (!isOpen || !triggerRef.current) return;
-
-      const updatePos = () => {
-        if (!triggerRef.current) return;
-        const rect = triggerRef.current.getBoundingClientRect();
-        const calendarHeight = calendarRef.current?.offsetHeight ?? 0;
-        const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
-
-        let position = dropdownPosition;
-        if (!forceDropdownPosition) {
-          if (position === "bottom" && rect.bottom + dropdownGap + calendarHeight > viewportHeight) {
-            if (rect.top - dropdownGap - calendarHeight > 0) {
-              position = "top";
-            }
-          } else if (position === "top" && rect.top - dropdownGap - calendarHeight < 0) {
-            if (rect.bottom + dropdownGap + calendarHeight <= viewportHeight) {
-              position = "bottom";
-            }
-          }
-        }
-
-        const calendarWidth = calendarRef.current?.offsetWidth ?? 0;
-        const viewportWidth = window.visualViewport?.width ?? window.innerWidth;
-        const MARGIN = 8;
-
-        let top =
-          position === "top"
-            ? rect.top - calendarHeight - dropdownGap
-            : rect.bottom + dropdownGap;
-        let left = rect.left;
-
-        // Clamp the calendar inside the viewport so it never bleeds past
-        // an edge when the trigger sits near a boundary (right-aligned
-        // form, last cell of a wide table, narrow mobile width, etc.).
-        left = Math.max(
-          MARGIN,
-          Math.min(left, viewportWidth - calendarWidth - MARGIN),
-        );
-
-        // Only pull the calendar back into view when its trigger is actually
-        // on screen. Clamping an off-screen trigger would detach the calendar
-        // and float it over unrelated content — an open picker further down
-        // the page would otherwise appear pinned near the top of the viewport.
-        const triggerInView = rect.bottom > 0 && rect.top < viewportHeight;
-        if (triggerInView) {
-          top = Math.max(
-            MARGIN,
-            Math.min(top, viewportHeight - calendarHeight - MARGIN),
-          );
-        }
-
-        setCalendarPos({ top, left });
-      };
-
-      updatePos();
-
-      if (!lockScroll) {
-        window.addEventListener("scroll", updatePos, true);
-      }
-      window.addEventListener("resize", updatePos);
-
-      return () => {
-        if (!lockScroll) {
-          window.removeEventListener("scroll", updatePos, true);
-        }
-        window.removeEventListener("resize", updatePos);
-      };
-    }, [isOpen, lockScroll, dropdownGap, dropdownPosition, forceDropdownPosition]);
-
-    // ─── Scroll lock ─────────────────────────────────────────────────────
     useEffect(() => {
       if (!isOpen || !lockScroll) return;
 
-      // Block wheel and touch scroll globally — works regardless of which element scrolls
       const preventScroll = (e: Event) => {
-        // Allow scroll inside the calendar itself
         if (calendarRef.current?.contains(e.target as Node)) return;
         e.preventDefault();
       };
@@ -765,7 +652,6 @@ const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(
       window.addEventListener("wheel", preventScroll, { capture: true, passive: false });
       window.addEventListener("touchmove", preventScroll, { capture: true, passive: false });
 
-      // Also block keyboard scroll (arrow keys, page up/down, space on body)
       const preventKeyScroll = (e: KeyboardEvent) => {
         if (calendarRef.current?.contains(e.target as Node)) return;
         const scrollKeys = ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "];
@@ -782,13 +668,13 @@ const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(
       };
     }, [isOpen, lockScroll]);
 
-    // ─── Click outside ─────────────────────────────────────────────────
     useEffect(() => {
       const handleClickOutside = (event: MouseEvent | TouchEvent) => {
         const target = event.target as Node;
         if (containerRef.current?.contains(target)) return;
         if (calendarRef.current?.contains(target)) return;
         handleClose();
+        returnFocusAfterOutsidePress(triggerRef.current, event);
       };
 
       if (isOpen) {
@@ -802,31 +688,106 @@ const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(
       };
     }, [isOpen, handleClose]);
 
-    // ─── Display value ─────────────────────────────────────────────────
+    const previousActiveElement = useRef<HTMLElement | null>(null);
+    const openSinceMount = useRef(isOpen);
+    const pagedByKeyRef = useRef(false);
+
+    useEffect(() => {
+      if (!isOpen) {
+        openSinceMount.current = false;
+        return;
+      }
+
+      const active = document.activeElement;
+      previousActiveElement.current = active instanceof HTMLElement ? active : null;
+      // Captured now rather than read in the cleanup: the ref may point at a
+      // different node by then, and this is the trigger that was open.
+      const trigger = triggerRef.current;
+      const sinceMount = openSinceMount.current;
+
+      // The grid is positioned before it is visible, so focus waits for the
+      // same frame the panel becomes measurable in.
+      const timer = setTimeout(() => {
+        const panel = calendarRef.current;
+        if (!panel) return;
+        const rovingCell = panel.querySelector<HTMLElement>(
+          '[role="gridcell"][tabindex="0"]:not([disabled])',
+        );
+        if (sinceMount) return;
+        panel.setAttribute("aria-modal", "true");
+        (rovingCell ?? panel).focus();
+      }, 10);
+
+      return () => {
+        clearTimeout(timer);
+        // Returning focus is what makes Escape and outside-click recoverable
+        // for a keyboard user; without it focus falls back to <body>.
+        //
+        // The trigger, not `previousActiveElement`, is the destination: this is
+        // a popup owned by a trigger, and a pointer user can open it without
+        // ever focusing anything, in which case the recorded element is <body>.
+        if (!sinceMount) (trigger ?? previousActiveElement.current)?.focus?.({ preventScroll: true });
+      };
+    }, [isOpen]);
+
+    // Roving tabindex moves the attribute; this moves the actual focus with it.
+    // Without it every arrow key recomputed from the one cell that still had
+    // DOM focus, so navigation advanced exactly one day and then stopped.
+    useEffect(() => {
+      if (!isOpen || !focusedDate) return;
+      const panel = calendarRef.current;
+      if (!panel) return;
+      const cell = panel.querySelector<HTMLElement>(
+        '[role="gridcell"][tabindex="0"]:not([disabled])',
+      );
+      if (!cell || cell === document.activeElement) return;
+      // Paging by month unmounts the cell that had focus, which drops the
+      // browser back to <body>; that is our own re-render, not the user
+      // leaving, so the roving cell reclaims it. Any other element outside the
+      // panel means focus genuinely left, and is left alone.
+      const active = document.activeElement;
+      if (panel.contains(active) || ((active === null || active === document.body) && (!openSinceMount.current || pagedByKeyRef.current))) {
+        cell.focus();
+      }
+    }, [isOpen, focusedDate]);
+
+    const handlePanelKeyDown = useCallback(
+      (event: React.KeyboardEvent<HTMLDivElement>) => {
+        pagedByKeyRef.current = true;
+        if (event.key === "Escape") {
+          event.preventDefault();
+          if (openSinceMount.current) triggerRef.current?.focus({ preventScroll: true });
+          handleClose();
+          return;
+        }
+        if (event.key === "Tab" && calendarRef.current) {
+          cycleTabWithin(calendarRef.current, event);
+        }
+      },
+      [handleClose],
+    );
+
     const displayValue = (() => {
-      if (mode === "single" && singleValue) {
+      if (selectionMode === "single" && singleValue) {
         return formatDate(singleValue, dateFormat, locale);
       }
-      if (mode === "range" && (rangeValue?.start || rangeValue?.end)) {
+      if (selectionMode === "range" && (rangeValue?.start || rangeValue?.end)) {
         return formatDateRange(rangeValue, dateFormat, locale);
       }
-      if (mode === "multiple" && multipleValue?.length) {
+      if (selectionMode === "multiple" && multipleValue?.length) {
         return formatMultipleDates(multipleValue, dateFormat, locale);
       }
       return "";
     })();
 
     const defaultPlaceholder = (() => {
-      if (mode === "single") return "Select a date";
-      if (mode === "range") return "Select date range";
+      if (selectionMode === "single") return "Select a date";
+      if (selectionMode === "range") return "Select date range";
       return "Select dates";
     })();
 
     const hasValue = displayValue !== "";
 
-    // ─── Callbacks ─────────────────────────────────────────────────────
-    // SyntheticEvent so this can be invoked from both onClick (MouseEvent)
-    // and the keyboard activation path (KeyboardEvent) without unsafe casts.
     const handleClearClick = useCallback(
       (e: React.SyntheticEvent) => {
         e.stopPropagation();
@@ -840,7 +801,7 @@ const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(
       (preset: DatePreset) => {
         const presetValue = preset.getValue();
 
-        if (mode === "single" && presetValue instanceof Date) {
+        if (selectionMode === "single" && presetValue instanceof Date) {
           const dateValue = {
             date: presetValue,
             dateString: presetValue.toISOString().split("T")[0],
@@ -849,7 +810,7 @@ const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(
           emitSingle?.(presetValue, dateValue);
           handleClose();
         } else if (
-          mode === "range" &&
+          selectionMode === "range" &&
           typeof presetValue === "object" &&
           "start" in presetValue
         ) {
@@ -870,7 +831,7 @@ const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(
               : null,
           });
           handleClose();
-        } else if (mode === "multiple" && Array.isArray(presetValue)) {
+        } else if (selectionMode === "multiple" && Array.isArray(presetValue)) {
           const dates = presetValue;
           const dateValues = dates.map((d) => ({
             date: d,
@@ -880,57 +841,58 @@ const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(
           emitMultiple?.(dates, dateValues);
         }
       },
-      [mode, emitSingle, emitRange, emitMultiple, setCurrentValue, handleClose],
+      [selectionMode, emitSingle, emitRange, emitMultiple, setCurrentValue, handleClose],
     );
 
-    // ─── Derived ───────────────────────────────────────────────────────
     const weekdays = getWeekdayHeaders(weekStartsOn, "EEE", locale);
-    const effectivePresets = presets || getDefaultPresets(mode);
     const fullWidthClass = fullWidth ? "w-full" : "";
     const showFooter = showTodayButton;
 
-    // No hardcoded width — calendar auto-sizes to its grid content
+    // Fetched at mount when `showPresets` is set, null until it resolves. The
+    // panel is inside a portal that only opens on interaction, so the chunk is
+    // always there before anyone can see the space it fills.
+    const PresetsPanel = useLazyComponent<PresetsPanelProps>(showPresets, loadPresets);
 
-    // ─── Classes for DayCell sub-component ─────────────────────────────
     const dayCellClasses = useMemo(
       () => ({
-        day: mergedClasses.day,
-        daySelected: mergedClasses.daySelected,
-        dayToday: mergedClasses.dayToday,
-        dayDisabled: mergedClasses.dayDisabled,
-        dayOutside: mergedClasses.dayOutside,
-        dayRangeStart: mergedClasses.dayRangeStart,
-        dayRangeEnd: mergedClasses.dayRangeEnd,
-        dayRangeMiddle: mergedClasses.dayRangeMiddle,
-        dayFocused: mergedClasses.dayFocused,
-        dayMarked: mergedClasses.dayMarked,
+        day: mergedClasses.item,
         markerIndicator: mergedClasses.markerIndicator,
-        markerTooltip: mergedClasses.markerTooltip,
       }),
       [mergedClasses],
     );
 
-    // ─── Render ────────────────────────────────────────────────────────
     return (
       <div
-        ref={ref}
         {...rest}
         className={cn(mergedClasses.root, fullWidthClass, className)}
         data-disabled={disabled || undefined}
         data-error={error || undefined}
         data-open={isOpen || undefined}
         data-loading={loading || undefined}
-        data-success={success || undefined}
+        data-valid={(!error && success) || undefined}
       >
         {label && (
-          <label htmlFor={triggerId} className={mergedClasses.label}>
+          <label id={labelId} htmlFor={triggerId} className={mergedClasses.label}>
             {label}
             {required && <span aria-hidden="true">*</span>}
           </label>
         )}
 
         {description && (
-          <div className={mergedClasses.description || undefined}>{description}</div>
+          <div id={descriptionId} className={mergedClasses.description || undefined}>{description}</div>
+        )}
+
+        {name && (
+          <FormValue
+            entries={(selectionMode === "multiple"
+              ? [...(multipleValue ?? [])].sort((a, b) => +a - +b).map(toDateString)
+              : [rangeValue && (rangeValue.start || rangeValue.end) ? `${isoDate(rangeValue.start)}/${isoDate(rangeValue.end)}` : isoDate(singleValue)]
+            ).map((date) => [name, date] as const)}
+            required={required}
+            disabled={disabled}
+            onReset={resetValue}
+            focusTarget={triggerRef}
+          />
         )}
 
         <div
@@ -938,91 +900,106 @@ const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(
           className="relative"
         >
           <button
-            ref={triggerRef}
+            ref={mergedTriggerRef}
             type="button"
             id={triggerId}
             role="combobox"
             aria-expanded={isOpen}
             aria-haspopup="dialog"
-            aria-controls={calendarId}
+            aria-controls={isOpen ? calendarId : undefined}
+            {...comboboxNameProps({ valueId, labelId, hasLabel: !!label, ariaLabel, ariaLabelledBy })}
             aria-invalid={error || undefined}
-            aria-describedby={error && errorMessage ? errorId : undefined}
+            aria-describedby={[ariaDescribedBy, description && descriptionId, error && errorMessage ? errorId : undefined, success && !error && successMessage ? successId : undefined].filter(Boolean).join(" ") || undefined}
             aria-required={required || undefined}
-            disabled={disabled}
+            aria-busy={loading || undefined}
+            disabled={disabled || loading}
             onClick={handleToggle}
             onKeyDown={handleKeyDown}
-            className={cn(mergedClasses.trigger, loading && "opacity-50 pointer-events-none")}
+            className={cn(mergedClasses.trigger)}
             data-disabled={disabled || undefined}
             data-error={error || undefined}
+            data-valid={(!error && success) || undefined}
             data-open={isOpen || undefined}
+            data-loading={loading || undefined}
           >
-            <span className={mergedClasses.input}>
+            <span id={valueId} className={mergedClasses.input}>
               {hasValue ? displayValue : placeholder || defaultPlaceholder}
             </span>
-            <div className="flex items-center gap-1">
-              {resolvedShowClearButton && hasValue && !disabled && (
-                <span
-                  role="button"
-                  tabIndex={0}
-                  aria-label="Clear selection"
-                  className={mergedClasses.clearButton}
-                  onClick={handleClearClick}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      handleClearClick(e);
-                    }
-                  }}
-                >
-                  {clearIcon || <XIcon className="w-4 h-4" />}
-                </span>
-              )}
-              {showCalendarIcon &&
+            <div className={mergedClasses.triggerActions || undefined}>
+              {loading ? (
+                <CircularLoader size={16} thickness={2} reduceMotion={reduceMotion} unstyled={unstyled} />
+              ) : (
+                showCalendarIcon &&
                 (calendarIcon || (
-                  <CalendarIcon className={mergedClasses.calendarIcon} />
-                ))}
+                  <CalendarIcon className={mergedClasses.icon} />
+                ))
+              )}
             </div>
           </button>
 
-          {(isOpen || keepMounted) && createPortal(
-            <div
+          {/* A sibling of the trigger, not a child of it. This was a
+              `<span role="button" tabIndex={0}>` inside the trigger `<button>`:
+              interactive content nested in a button is invalid, the inner
+              control never took focus, and its `aria-label` was folded into the
+              trigger's own name. A real button here is reachable by Tab and
+              announces itself. */}
+          {clearable && hasValue && !disabled && !loading && (
+            <button
+              type="button"
+              aria-label="Clear selection"
+              className={mergedClasses.clearTrigger}
+              onClick={handleClearClick}
+            >
+              {clearIcon || <XIcon className="w-4 h-4" />}
+            </button>
+          )}
+
+          {(isOpen || keepMounted) && (
+            <MenuSurface
               ref={calendarRef}
+              trigger={triggerRef}
+              isOpen={isOpen}
+              side={dropdownSide}
+              forceSide={forceDropdownSide}
+              gap={dropdownOffset}
+              zIndex={dropdownZIndex}
+              portalContainer={portalContainer}
+              keepMounted={keepMounted}
+              matchTriggerWidth={false}
+              // The calendar sizes to its content, not to the field that opens
+              // it, which is why it has always set an explicit width.
+              style={{ width: "max-content" }}
               id={calendarId}
               role="dialog"
-              aria-modal="true"
-              aria-label={`${mode === "single" ? "Date" : mode === "range" ? "Date range" : "Multiple dates"} picker`}
-              className={mergedClasses.calendar}
-              style={{
-                position: "fixed",
-                zIndex: dropdownZIndex,
-                width: "max-content",
-                margin: 0,
-                ...(!isOpen ? { display: "none" } : calendarPos && isCalendarPositionStable ? { top: calendarPos.top, left: calendarPos.left } : { visibility: "hidden" as const, top: 0, left: 0 }),
-              }}
+              tabIndex={-1}
+              onKeyDown={handlePanelKeyDown}
+              aria-label={`${selectionMode === "single" ? "Date" : selectionMode === "range" ? "Date range" : "Multiple dates"} picker`}
+              className={mergedClasses.content}
             >
-              {showPresets && (
+              {showPresets && PresetsPanel && (
+                // eslint-disable-next-line react-hooks/static-components
                 <PresetsPanel
-                  presets={effectivePresets}
-                  mode={mode}
+                  presets={presets}
+                  selectionMode={selectionMode}
                   value={singleValue}
                   rangeValue={rangeValue}
                   multipleValue={multipleValue}
-                  presetsClassName={mergedClasses.presets}
-                  presetButtonClassName={mergedClasses.presetButton}
-                  presetActiveClassName={mergedClasses.presetActive}
+                  presetsClassName={mergedClasses.presetGroup}
+                  presetButtonClassName={mergedClasses.presetTrigger}
                   onPresetClick={handlePresetClick}
                 />
               )}
 
-              <div className={mergedClasses.monthGrid}>
+              <div className={mergedClasses.listRow}>
                 {calendarMonths.map((calendarMonth, monthIndex) => {
                   const monthYear = getYear(calendarMonth.month);
                   const monthIdx = getMonth(calendarMonth.month);
+                  const markedDays = calendarMonth.weeks.flat().filter((day) => day.isMarked && !day.isOutside);
 
                   return (
                     <div
-                      key={calendarMonth.month.toISOString()}
-                      className={mergedClasses.grid}
+                      key={monthIndex}
+                      className={mergedClasses.list}
                     >
                       <div className={mergedClasses.header}>
                         {monthIndex === 0 && (
@@ -1030,37 +1007,43 @@ const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(
                             <button
                               type="button"
                               aria-label="Previous year"
-                              onClick={() => handleYearSelect(monthYear - 1)}
-                              className={mergedClasses.navButton}
+                              onClick={(e) => {
+                                e.currentTarget.focus();
+                                handleYearSelect(monthYear - 1);
+                              }}
+                              className={mergedClasses.navTrigger}
                             >
                               {prevYearIcon || (
-                                <DoubleChevronLeftIcon className="w-4 h-4" />
+                                <DoubleChevronLeftIcon className={cn(MIRROR_IN_RTL, "w-4 h-4")} />
                               )}
                             </button>
                             <button
                               type="button"
                               aria-label="Previous month"
-                              onClick={() => handleMonthNavigation("prev")}
-                              className={mergedClasses.navButton}
+                              onClick={(e) => {
+                                e.currentTarget.focus();
+                                handleMonthNavigation("prev");
+                              }}
+                              className={mergedClasses.navTrigger}
                             >
                               {prevMonthIcon || (
-                                <ChevronLeftIcon className="w-4 h-4" />
+                                <ChevronLeftIcon className={cn(MIRROR_IN_RTL, "w-4 h-4")} />
                               )}
                             </button>
                           </>
                         )}
 
-                        <div className={mergedClasses.monthNav}>
+                        <div role="status" style={SR_ONLY_STYLE}>
+                          {formatDate(calendarMonth.month, "MMMM yyyy", locale)}
+                        </div>
+                        <div className={mergedClasses.row}>
                           <CustomDropdown
                             value={monthIdx}
                             options={getMonthOptions(locale)}
                             onChange={(m) => handleMonthSelect(m - monthIndex)}
                             buttonClassName={mergedClasses.monthSelect}
-                            menuClassName={mergedClasses.dropdownMenu}
-                            itemClassName={mergedClasses.dropdownItem}
-                            itemSelectedClassName={
-                              mergedClasses.dropdownItemSelected
-                            }
+                            menuClassName={mergedClasses.subContent}
+                            itemClassName={mergedClasses.subItem}
                             selectedIcon={monthDropdownSelectedIcon}
                             ariaLabel="Select month"
                           />
@@ -1069,11 +1052,8 @@ const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(
                             options={getYearOptions(monthYear)}
                             onChange={handleYearSelect}
                             buttonClassName={mergedClasses.yearSelect}
-                            menuClassName={mergedClasses.dropdownMenu}
-                            itemClassName={mergedClasses.dropdownItem}
-                            itemSelectedClassName={
-                              mergedClasses.dropdownItemSelected
-                            }
+                            menuClassName={mergedClasses.subContent}
+                            itemClassName={mergedClasses.subItem}
                             selectedIcon={yearDropdownSelectedIcon}
                             ariaLabel="Select year"
                           />
@@ -1084,51 +1064,31 @@ const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(
                             <button
                               type="button"
                               aria-label="Next month"
-                              onClick={() => handleMonthNavigation("next")}
-                              className={mergedClasses.navButton}
+                              onClick={(e) => {
+                                e.currentTarget.focus();
+                                handleMonthNavigation("next");
+                              }}
+                              className={mergedClasses.navTrigger}
                             >
                               {nextMonthIcon || (
-                                <ChevronRightIcon className="w-4 h-4" />
+                                <ChevronRightIcon className={cn(MIRROR_IN_RTL, "w-4 h-4")} />
                               )}
                             </button>
                             <button
                               type="button"
                               aria-label="Next year"
-                              onClick={() => handleYearSelect(monthYear + 1)}
-                              className={mergedClasses.navButton}
+                              onClick={(e) => {
+                                e.currentTarget.focus();
+                                handleYearSelect(monthYear + 1);
+                              }}
+                              className={mergedClasses.navTrigger}
                             >
                               {nextYearIcon || (
-                                <DoubleChevronRightIcon className="w-4 h-4" />
+                                <DoubleChevronRightIcon className={cn(MIRROR_IN_RTL, "w-4 h-4")} />
                               )}
                             </button>
                           </>
                         )}
-                      </div>
-
-                      <div
-                        className={mergedClasses.weekdayHeader}
-                        style={showWeekNumbers ? { gridTemplateColumns: "2rem repeat(7, 1fr)" } : undefined}
-                        role="row"
-                        aria-label="Days of the week"
-                      >
-                        {showWeekNumbers && (
-                          <div
-                            className={mergedClasses.weekNumber}
-                            aria-hidden="true"
-                          >
-                            #
-                          </div>
-                        )}
-                        {weekdays.map((day) => (
-                          <div
-                            key={day}
-                            className={mergedClasses.weekday}
-                            role="columnheader"
-                            aria-label={day}
-                          >
-                            {day}
-                          </div>
-                        ))}
                       </div>
 
                       <div
@@ -1139,12 +1099,43 @@ const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(
                           locale,
                         )}
                       >
+                        {/* Inside the grid, not above it. A `row` whose parent
+                            is not a grid, table or rowgroup belongs to no table
+                            structure, and this one sat outside while the six
+                            date rows sat inside — reported on every fixture
+                            that renders the calendar. */}
+                        <div
+                          className={mergedClasses.listHeader}
+                          style={showWeekNumbers ? { gridTemplateColumns: "auto repeat(7, 1fr)" } : undefined}
+                          role="row"
+                          aria-label="Days of the week"
+                        >
+                          {showWeekNumbers && (
+                            <div
+                              className={mergedClasses.weekNumber}
+                              aria-hidden="true"
+                            >
+                              #
+                            </div>
+                          )}
+                          {weekdays.map((day) => (
+                            <div
+                              key={day}
+                              className={mergedClasses.weekday}
+                              role="columnheader"
+                              aria-label={day}
+                            >
+                              {day}
+                            </div>
+                          ))}
+                        </div>
+
                         {calendarMonth.weeks.map((week, weekIndex) => (
                           <div
                             key={weekIndex}
                             role="row"
                             className="grid grid-cols-7"
-                            style={showWeekNumbers ? { gridTemplateColumns: "2rem repeat(7, 1fr)" } : undefined}
+                            style={showWeekNumbers ? { gridTemplateColumns: "auto repeat(7, 1fr)" } : undefined}
                           >
                             {showWeekNumbers && (
                               <div
@@ -1179,6 +1170,16 @@ const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(
                           </div>
                         ))}
                       </div>
+                      {markedDays.length > 0 && (
+                        <p data-marker-list className={mergedClasses.markerList}>
+                          {markedDays.map((day, i) => (
+                            <Fragment key={day.dayOfMonth}>
+                              {i > 0 && " · "}
+                              <span dir="auto">{day.dayOfMonth} {day.marker?.label}</span>
+                            </Fragment>
+                          ))}
+                        </p>
+                      )}
                     </div>
                   );
                 })}
@@ -1189,7 +1190,7 @@ const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(
                   {showTodayButton && todayAction && (
                     <button
                       type="button"
-                      className={mergedClasses.todayButton}
+                      className={mergedClasses.todayTrigger}
                       onClick={handleTodayClick}
                     >
                       <span className="flex items-center gap-2">
@@ -1201,7 +1202,7 @@ const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(
                   {!todayAction && showTodayButton && (
                     <button
                       type="button"
-                      className={mergedClasses.todayButton}
+                      className={mergedClasses.todayTrigger}
                       onClick={goToToday}
                     >
                       <span className="flex items-center gap-2">
@@ -1212,20 +1213,13 @@ const DatePicker = forwardRef<HTMLDivElement, DatePickerProps>(
                   )}
                 </div>
               )}
-            </div>,
-            portalContainer ?? document.body,
+            </MenuSurface>
           )}
         </div>
 
-        {error && errorMessage && (
-          <div id={errorId} role="alert" className={mergedClasses.error}>
-            {errorMessage}
-          </div>
-        )}
+        <ErrorAlert id={errorId} className={mergedClasses.message} message={error && errorMessage} />
 
-        {success && successMessage && !error && (
-          <div className={mergedClasses.success || undefined}>{successMessage}</div>
-        )}
+        <SuccessStatus id={successId} className={mergedClasses.message || undefined} message={success && !error && successMessage} />
       </div>
     );
   },

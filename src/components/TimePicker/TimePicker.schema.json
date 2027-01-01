@@ -20,11 +20,13 @@
     },
     "onValueChange": {
       "type": "object",
-      "description": "(time: string | null, timeValue: TimeValue | null) => void — Called when the selected time changes."
+      "description": "(time: string | null, timeValue: TimeValue | null) => void — Called when the selected time changes.",
+      "x-tsType": "((time: string | null, timeValue: TimeValue | null) => void) | undefined"
     },
     "onBlur": {
       "type": "object",
-      "description": "() => void — Called when the input loses focus."
+      "description": "(event: FocusEvent<HTMLInputElement>) => void — Fires once focus has left the whole time picker, with the input's native blur event.",
+      "x-tsType": "((event: FocusEvent<HTMLInputElement, Element>) => void) | undefined"
     },
     "format": {
       "type": "string",
@@ -42,11 +44,11 @@
     },
     "minTime": {
       "type": "string",
-      "description": "Minimum selectable time (e.g. '09:00')."
+      "description": "Minimum selectable time (e.g. '09:00'). A typed time before it is not committed, and the field shows its error state with aria-invalid."
     },
     "maxTime": {
       "type": "string",
-      "description": "Maximum selectable time (e.g. '17:00')."
+      "description": "Maximum selectable time (e.g. '17:00'). A typed time after it is not committed, and the field shows its error state with aria-invalid."
     },
     "name": {
       "type": "string",
@@ -68,11 +70,13 @@
     },
     "errorMessage": {
       "type": "object",
-      "description": "React.ReactNode — Error message displayed below the input."
+      "description": "React.ReactNode — Error message displayed below the input.",
+      "x-tsType": "ReactNode"
     },
     "description": {
       "type": "object",
-      "description": "React.ReactNode — Helper text displayed below the label."
+      "description": "React.ReactNode — Helper text displayed below the label.",
+      "x-tsType": "ReactNode"
     },
     "success": {
       "type": "boolean",
@@ -80,7 +84,8 @@
     },
     "successMessage": {
       "type": "object",
-      "description": "React.ReactNode — Success message text."
+      "description": "React.ReactNode — Success message text.",
+      "x-tsType": "ReactNode"
     },
     "loading": {
       "type": "boolean",
@@ -88,7 +93,8 @@
     },
     "label": {
       "type": "object",
-      "description": "React.ReactNode — Label displayed above the input."
+      "description": "React.ReactNode — Label displayed above the input.",
+      "x-tsType": "ReactNode"
     },
     "required": {
       "type": "boolean",
@@ -102,7 +108,8 @@
     },
     "endIcon": {
       "type": "object",
-      "description": "React.ReactNode — Custom end icon element replacing the default chevron."
+      "description": "React.ReactNode — Custom end icon element replacing the default chevron.",
+      "x-tsType": "ReactNode"
     },
     "showSelectedIcon": {
       "type": "boolean",
@@ -111,34 +118,37 @@
     },
     "selectedIcon": {
       "type": "object",
-      "description": "React.ReactNode — Custom selected icon element."
+      "description": "React.ReactNode — Custom selected icon element.",
+      "x-tsType": "ReactNode"
     },
     "renderOptionContent": {
       "type": "object",
-      "description": "(time: string, isSelected: boolean) => ReactNode — Custom renderer for dropdown option content."
+      "description": "(time: string, isSelected: boolean) => ReactNode — Custom renderer for dropdown option content.",
+      "x-tsType": "((time: string, isSelected: boolean) => ReactNode) | undefined"
     },
     "fullWidth": {
       "type": "boolean",
       "description": "Expand the picker to fill its parent container.",
       "default": false
     },
-    "variant": {
+    "mode": {
       "type": "string",
       "enum": [
         "dropdown",
         "clock"
       ],
-      "description": "Visual variant: dropdown list or analog clock face.",
+      "description": "How a time is picked: a dropdown list or an analog clock face.",
       "default": "dropdown"
     },
     "clearable": {
       "type": "boolean",
       "description": "Show a clear button when a value is selected.",
-      "default": false
+      "default": true
     },
     "onClear": {
       "type": "object",
-      "description": "() => void — Called when the clear button is clicked."
+      "description": "() => void — Called when the clear button is clicked.",
+      "x-tsType": "(() => void) | undefined"
     },
     "open": {
       "type": "boolean",
@@ -151,14 +161,15 @@
     },
     "onOpenChange": {
       "type": "object",
-      "description": "(open: boolean) => void — Called when the open state changes."
+      "description": "(open: boolean) => void — Called when the open state changes.",
+      "x-tsType": "((open: boolean) => void) | undefined"
     },
     "lockScroll": {
       "type": "boolean",
       "description": "Lock body scroll when dropdown is open.",
       "default": false
     },
-    "dropdownPosition": {
+    "dropdownSide": {
       "type": "string",
       "enum": [
         "top",
@@ -167,7 +178,7 @@
       "description": "Position of the dropdown relative to the trigger.",
       "default": "bottom"
     },
-    "forceDropdownPosition": {
+    "forceDropdownSide": {
       "type": "boolean",
       "description": "When true, locks the dropdown to the specified position without auto-flipping.",
       "default": false
@@ -177,19 +188,20 @@
       "description": "Z-index for the dropdown.",
       "default": 50
     },
-    "dropdownGap": {
+    "dropdownOffset": {
       "type": "number",
       "description": "Gap between trigger and dropdown in pixels.",
       "default": 4
     },
     "keepMounted": {
       "type": "boolean",
-      "description": "Keep dropdown DOM mounted when closed (dropdown variant only).",
+      "description": "Keep dropdown DOM mounted when closed (dropdown mode only).",
       "default": false
     },
     "portalContainer": {
       "type": "object",
-      "description": "HTMLElement | null — Custom container element for the dropdown portal."
+      "description": "HTMLElement | null — Custom container element for the dropdown portal.",
+      "x-tsType": "HTMLElement | null | undefined"
     },
     "classes": {
       "type": "object",
@@ -201,7 +213,7 @@
         "label": {
           "type": "string"
         },
-        "wrapper": {
+        "control": {
           "type": "string"
         },
         "trigger": {
@@ -210,58 +222,46 @@
         "input": {
           "type": "string"
         },
-        "endIcon": {
+        "icon": {
           "type": "string"
         },
-        "clearIcon": {
+        "clearTrigger": {
           "type": "string"
         },
-        "dropdown": {
+        "content": {
           "type": "string"
         },
-        "optionList": {
+        "list": {
           "type": "string"
         },
-        "option": {
+        "item": {
           "type": "string"
         },
-        "optionSelected": {
+        "itemIndicator": {
           "type": "string"
         },
-        "optionFocused": {
+        "empty": {
           "type": "string"
         },
-        "selectedIcon": {
-          "type": "string"
-        },
-        "noResults": {
-          "type": "string"
-        },
-        "error": {
+        "message": {
           "type": "string"
         },
         "description": {
           "type": "string"
         },
-        "success": {
-          "type": "string"
-        },
-        "clockContainer": {
+        "clockContent": {
           "type": "string"
         },
         "clockDisplay": {
           "type": "string"
         },
-        "clockDisplayHours": {
+        "clockHours": {
           "type": "string"
         },
-        "clockDisplayMinutes": {
+        "clockMinutes": {
           "type": "string"
         },
-        "clockDisplayActive": {
-          "type": "string"
-        },
-        "clockDisplaySeparator": {
+        "clockSeparator": {
           "type": "string"
         },
         "clockFace": {
@@ -279,37 +279,26 @@
         "clockNumber": {
           "type": "string"
         },
-        "clockNumberSelected": {
-          "type": "string"
-        },
-        "clockNumberInner": {
-          "type": "string"
-        },
-        "clockNumberDisabled": {
-          "type": "string"
-        },
         "clockCenter": {
           "type": "string"
         },
-        "clockActions": {
+        "footer": {
           "type": "string"
         },
-        "clockCancelButton": {
+        "cancelTrigger": {
           "type": "string"
         },
-        "clockOkButton": {
+        "confirmTrigger": {
           "type": "string"
         },
-        "clockPeriodToggle": {
+        "row": {
           "type": "string"
         },
-        "clockPeriodButton": {
-          "type": "string"
-        },
-        "clockPeriodActive": {
+        "periodTrigger": {
           "type": "string"
         }
-      }
+      },
+      "x-tsType": "TimePickerClasses | undefined"
     },
     "unstyled": {
       "type": "boolean",
@@ -327,22 +316,24 @@
         }
       ],
       "description": "Controls motion preferences. 'auto' respects the user's OS prefers-reduced-motion setting.",
-      "default": false
+      "default": "auto"
     },
     "onCancel": {
       "type": "object",
-      "description": "() => void — Called when the clock cancel button is pressed."
+      "description": "() => void — Called when the clock cancel button is pressed.",
+      "x-tsType": "(() => void) | undefined"
     },
     "onConfirm": {
       "type": "object",
-      "description": "() => void — Called when the clock confirm button is pressed."
+      "description": "() => void — Called when the clock confirm button is pressed.",
+      "x-tsType": "(() => void) | undefined"
     },
     "cancelText": {
       "type": "string",
       "description": "Text for the clock cancel button.",
       "default": "Cancel"
     },
-    "okText": {
+    "confirmText": {
       "type": "string",
       "description": "Text for the clock OK button.",
       "default": "OK"

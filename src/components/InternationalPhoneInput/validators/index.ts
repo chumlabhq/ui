@@ -1,13 +1,9 @@
-// AI Knowledge: See ../INTERNATIONALPHONEINPUT.ai.md for the `validate` prop and
-// opt-in validation guide. This subpath (`@chumlab/ui/phone-validators`) pulls in
-// libphonenumber-js and is intentionally NOT part of the default component bundle.
-// Uses the `/max` metadata for full per-country validation accuracy.
 import {
   isValidPhoneNumber,
   isPossiblePhoneNumber,
   parsePhoneNumberFromString,
 } from "libphonenumber-js/max";
-import type { PhoneNumberData } from "../utils/types";
+import type { PhoneNumberData } from "../utils/types.js";
 
 // Accepted line types under `mobileOnly`. FIXED_LINE_OR_MOBILE is included so
 // regions that cannot disambiguate the two (e.g. US) still pass — only a

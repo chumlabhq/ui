@@ -1,11 +1,12 @@
 import { useEffect, useRef, useCallback, memo, forwardRef, useState, useMemo } from "react";
-import type { ToastProps, ToastClasses } from "./utils/types";
-import { CloseIcon } from "./utils/icons";
-import { getDefaultIcon } from "./utils/getDefaultIcon";
-import { getRoleForType, defaultContainerStyles, DEFAULT_TOAST_CLASSES, UNSTYLED_TOAST_CLASSES } from "./utils/constants";
-import { cn } from "../../utils/cn";
-import { isBrowser } from "../../utils/isBrowser";
+import type { ToastProps, ToastClasses } from "./utils/types.js";
+import { CloseIcon } from "./utils/icons.js";
+import { getDefaultIcon } from "./utils/getDefaultIcon.js";
+import { getRoleForVariant, defaultContainerStyles, DEFAULT_TOAST_CLASSES, UNSTYLED_TOAST_CLASSES } from "./utils/constants.js";
+import { cn } from "../../utils/scopedCn.js";
+import { mergeSlot } from "../../utils/mergeSlot.js";
 
+import { useReducedMotion } from "../../utils/useReducedMotion.js";
 /**
  * Component: Toast
  *
@@ -22,7 +23,7 @@ import { isBrowser } from "../../utils/isBrowser";
  */
 const Toast = memo(forwardRef<HTMLDivElement, ToastProps>(function Toast({
   id,
-  type = "info",
+  variant = "info",
   message,
   description,
   content,
@@ -32,7 +33,7 @@ const Toast = memo(forwardRef<HTMLDivElement, ToastProps>(function Toast({
   icon,
   showCloseButton = true,
   onDismiss,
-  onRemove,
+  closeOnEscape = false,
   role: roleProp,
   classes: classesProp,
   unstyled = false,
@@ -40,56 +41,61 @@ const Toast = memo(forwardRef<HTMLDivElement, ToastProps>(function Toast({
   providerUnstyled = false,
   pauseOnHover = true,
   style,
+  className,
   closeAriaLabel = "Close notification",
+  "aria-label": ariaLabel,
+  "aria-labelledby": ariaLabelledBy,
+  "aria-describedby": ariaDescribedBy,
 }, ref) {
   const deadlineRef = useRef<number>(0);
   const remainingRef = useRef<number>(duration);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const toastRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const resolvedDismissCallback = onDismiss;
-  const onCloseRef = useRef(resolvedDismissCallback);
-  const onRemoveRef = useRef(onRemove);
+  const onDismissRef = useRef(onDismiss);
 
   useEffect(() => {
-    onCloseRef.current = onDismiss;
-    onRemoveRef.current = onRemove;
-  }, [onDismiss, onRemove]);
-  const [isPaused, setIsPaused] = useState(false);
+    onDismissRef.current = onDismiss;
+  }, [onDismiss]);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const isPaused = hovered || focused;
   const [progressPercent, setProgressPercent] = useState(100);
   const [animDuration, setAnimDuration] = useState(duration);
-  const [prefersReducedMotion, setPrefersReducedMotion] = useState(() => {
-    if (!isBrowser) return false;
-    return window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
-  });
-
-  useEffect(() => {
-    if (!isBrowser) return;
-    const mql = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const handler = (e: MediaQueryListEvent) => setPrefersReducedMotion(e.matches);
-    mql.addEventListener("change", handler);
-    return () => mql.removeEventListener("change", handler);
-  }, []);
-
   const isUnstyled = unstyled || providerUnstyled;
+  const prefersReducedMotion = useReducedMotion("auto", isUnstyled);
   const baseClasses = isUnstyled ? UNSTYLED_TOAST_CLASSES : DEFAULT_TOAST_CLASSES;
   const mergedClasses: Required<ToastClasses> = useMemo(() => ({
-    container: classesProp?.container ?? providerClasses?.container ?? baseClasses.container,
-    content: classesProp?.content ?? providerClasses?.content ?? baseClasses.content,
-    message: classesProp?.message ?? providerClasses?.message ?? baseClasses.message,
-    description: classesProp?.description ?? providerClasses?.description ?? baseClasses.description,
-    progress: classesProp?.progress ?? providerClasses?.progress ?? baseClasses.progress,
-    closeButton: classesProp?.closeButton ?? providerClasses?.closeButton ?? baseClasses.closeButton,
-    icon: classesProp?.icon ?? providerClasses?.icon ?? baseClasses.icon,
+    root: mergeSlot(baseClasses.root, classesProp?.root ?? providerClasses?.root),
+    body: mergeSlot(baseClasses.body, classesProp?.body ?? providerClasses?.body),
+    track: mergeSlot(baseClasses.track, classesProp?.track ?? providerClasses?.track),
+    title: mergeSlot(baseClasses.title, classesProp?.title ?? providerClasses?.title),
+    description: mergeSlot(baseClasses.description, classesProp?.description ?? providerClasses?.description),
+    range: mergeSlot(baseClasses.range, classesProp?.range ?? providerClasses?.range),
+    closeTrigger: mergeSlot(baseClasses.closeTrigger, classesProp?.closeTrigger ?? providerClasses?.closeTrigger),
+    icon: mergeSlot(baseClasses.icon, classesProp?.icon ?? providerClasses?.icon),
   }), [classesProp, providerClasses, baseClasses]);
 
-  const defaultIcon = getDefaultIcon(type);
-  const toastRole = roleProp ?? getRoleForType(type);
+  const defaultIcon = getDefaultIcon(variant);
+  const toastRole = roleProp ?? getRoleForVariant(variant);
 
   const handleClose = useCallback(() => {
-    onCloseRef.current?.();
-    onRemoveRef.current(id);
+    onDismissRef.current?.(id);
   }, [id]);
+
+  // On window, in the bubble phase, so it is the last thing an Escape reaches:
+  // an open dialog, drawer, menu or tooltip has already stopped the key or
+  // prevented its default by then, and a marked Escape was theirs.
+  useEffect(() => {
+    if (!closeOnEscape) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      handleClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [closeOnEscape, handleClose]);
 
   useEffect(() => {
     if (duration === Infinity || duration <= 0 || isPaused) return;
@@ -103,6 +109,7 @@ const Toast = memo(forwardRef<HTMLDivElement, ToastProps>(function Toast({
 
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);
+      remainingRef.current = Math.max(0, deadlineRef.current - Date.now());
     };
   }, [duration, handleClose, isPaused]);
 
@@ -112,20 +119,6 @@ const Toast = memo(forwardRef<HTMLDivElement, ToastProps>(function Toast({
       setProgressPercent((remainingRef.current / duration) * 100);
     }
   }, [isPaused, duration]);
-
-  const handleMouseEnter = useCallback(() => {
-    if (pauseOnHover && duration !== Infinity && duration > 0) {
-      if (timerRef.current) clearTimeout(timerRef.current);
-      remainingRef.current = Math.max(0, deadlineRef.current - Date.now());
-      setIsPaused(true);
-    }
-  }, [pauseOnHover, duration]);
-
-  const handleMouseLeave = useCallback(() => {
-    if (pauseOnHover && duration !== Infinity && duration > 0) {
-      setIsPaused(false);
-    }
-  }, [pauseOnHover, duration]);
 
   const hasFiniteDuration = duration !== Infinity && duration > 0;
   const progressAnimationStyle: React.CSSProperties | undefined =
@@ -146,23 +139,31 @@ const Toast = memo(forwardRef<HTMLDivElement, ToastProps>(function Toast({
         if (typeof ref === "function") ref(node);
         else if (ref) (ref as React.MutableRefObject<HTMLDivElement | null>).current = node;
       }}
+      id={id}
       role={toastRole}
+      aria-label={ariaLabel}
+      aria-labelledby={ariaLabelledBy}
+      aria-describedby={ariaDescribedBy}
       aria-live={toastRole === "alert" ? "assertive" : "polite"}
       aria-atomic="true"
       className={cn(
-        !isUnstyled && "relative overflow-hidden rounded-cl-md border shadow-lg",
-        !isUnstyled && (defaultContainerStyles[type] ?? defaultContainerStyles.default),
-        mergedClasses.container,
+                !isUnstyled && (defaultContainerStyles[variant] ?? defaultContainerStyles.default),
+        mergedClasses.root,
+        className,
       )}
       style={style}
-      onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
+      onMouseEnter={pauseOnHover ? () => setHovered(true) : undefined}
+      onMouseLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false);
+      }}
       data-toast-id={id}
-      data-toast-type={type}
+      data-variant={variant}
     >
-      <div className={cn(!isUnstyled && "flex items-start gap-3 p-4", mergedClasses.content)}>
+      <div className={mergedClasses.body || undefined}>
         {(icon || defaultIcon) && (
-          <span className={cn(!isUnstyled && "text-white", mergedClasses.icon)}>
+          <span className={cn(mergedClasses.icon)}>
             {icon ?? defaultIcon}
           </span>
         )}
@@ -172,13 +173,13 @@ const Toast = memo(forwardRef<HTMLDivElement, ToastProps>(function Toast({
         ) : (
           <div className="flex-1 min-w-0">
             {message && (
-              <p className={cn(!isUnstyled && "font-medium text-sm", mergedClasses.message)}>
+              <p className={cn(mergedClasses.title)}>
                 {message}
               </p>
             )}
             {description && (
               <p
-                className={cn(!isUnstyled && "text-sm mt-1 opacity-80", mergedClasses.description)}
+                className={cn(mergedClasses.description)}
               >
                 {description}
               </p>
@@ -192,8 +193,7 @@ const Toast = memo(forwardRef<HTMLDivElement, ToastProps>(function Toast({
             type="button"
             onClick={handleClose}
             className={cn(
-              !isUnstyled && "cursor-pointer shrink-0 p-1 rounded hover:bg-white/20 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80",
-              mergedClasses.closeButton,
+                            mergedClasses.closeTrigger,
             )}
             aria-label={closeAriaLabel}
           >
@@ -203,11 +203,10 @@ const Toast = memo(forwardRef<HTMLDivElement, ToastProps>(function Toast({
       </div>
 
       {showProgress && hasFiniteDuration && (
-        <div className={cn(!isUnstyled && "absolute bottom-0 left-0 right-0 h-1 bg-white/20")}>
+        <div className={mergedClasses.track || undefined}>
           <div
             className={cn(
-              !isUnstyled && "h-full bg-white/40",
-              mergedClasses.progress,
+                            mergedClasses.range,
             )}
             style={progressAnimationStyle}
           />

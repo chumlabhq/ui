@@ -1,20 +1,22 @@
 import { forwardRef, useMemo, type CSSProperties } from "react";
-import type { DotLoaderProps, DotLoaderClasses } from "./utils/types";
+import type { DotLoaderProps, DotLoaderClasses } from "./utils/types.js";
 import {
   DEFAULT_DOT_LOADER_CLASSES,
   UNSTYLED_DOT_LOADER_CLASSES,
-} from "./utils/constants";
-import { cn } from "../../utils/cn";
-import { useReducedMotion } from "../../utils/useReducedMotion";
+} from "./utils/constants.js";
+import { cn } from "../../utils/scopedCn.js";
+import { mergeSlot } from "../../utils/mergeSlot.js";
+import { useReducedMotion } from "../../utils/useReducedMotion.js";
 
+import { motionSafeClasses } from "../../utils/classLayers.js";
 const DotLoader = forwardRef<HTMLDivElement, DotLoaderProps>(
   (
     {
-      dotSize = 8,
+      size = 8,
       gap = 4,
       count = 3,
-      speed = 1.4,
-      reduceMotion,
+      animationDuration = 1400,
+      reduceMotion = "auto",
       classes: classesProp,
       unstyled = false,
       className = "",
@@ -23,16 +25,21 @@ const DotLoader = forwardRef<HTMLDivElement, DotLoaderProps>(
     },
     ref,
   ) => {
-    const prefersReducedMotion = useReducedMotion(reduceMotion);
+    const prefersReducedMotion = useReducedMotion(reduceMotion, unstyled);
     const dots = Array.from({ length: count });
 
-    const baseClasses = unstyled
+    const baseClassesRaw = unstyled
       ? UNSTYLED_DOT_LOADER_CLASSES
       : DEFAULT_DOT_LOADER_CLASSES;
+
+    const baseClasses = motionSafeClasses(
+      baseClassesRaw,
+      useReducedMotion(reduceMotion),
+    );
     const mergedClasses: Required<DotLoaderClasses> = useMemo(
       () => ({
-        root: classesProp?.root ?? baseClasses.root,
-        dot: classesProp?.dot ?? baseClasses.dot,
+        root: mergeSlot(baseClasses.root, classesProp?.root),
+        range: mergeSlot(baseClasses.range, classesProp?.range),
       }),
       [classesProp, baseClasses],
     );
@@ -58,14 +65,14 @@ const DotLoader = forwardRef<HTMLDivElement, DotLoaderProps>(
         {dots.map((_, i) => (
           <span
             key={i}
-            className={mergedClasses.dot || undefined}
+            className={mergedClasses.range || undefined}
             style={{
-              width: `${dotSize}px`,
-              height: `${dotSize}px`,
+              width: `${size}px`,
+              height: `${size}px`,
               borderRadius: "50%",
               backgroundColor: "currentColor",
-              animation: prefersReducedMotion ? "none" : `dot-loader-bounce ${speed}s ease-in-out infinite`,
-              animationDelay: prefersReducedMotion ? undefined : `${(i * speed) / (count + 1)}s`,
+              animation: prefersReducedMotion ? "none" : `dot-loader-bounce ${animationDuration}ms ease-in-out infinite`,
+              animationDelay: prefersReducedMotion ? undefined : `${(i * animationDuration) / (count + 1)}ms`,
             }}
           />
         ))}

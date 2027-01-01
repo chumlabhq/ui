@@ -6,11 +6,13 @@
   "properties": {
     "children": {
       "type": "object",
-      "description": "React.ReactNode — The trigger element that the tooltip is attached to."
+      "description": "React.ReactNode — The trigger element that the tooltip is attached to.",
+      "x-tsType": "ReactNode"
     },
     "content": {
       "type": "object",
-      "description": "React.ReactNode — Content displayed inside the tooltip."
+      "description": "React.ReactNode — Content displayed inside the tooltip.",
+      "x-tsType": "ReactNode"
     },
     "side": {
       "type": "string",
@@ -71,10 +73,10 @@
       "description": "Delay in milliseconds before hiding the tooltip.",
       "default": 100
     },
-    "disableHoverableContent": {
+    "hoverableContent": {
       "type": "boolean",
-      "description": "When true, the tooltip content is not hoverable (closes on mouse leave of trigger).",
-      "default": false
+      "description": "Keeps the tooltip open while the pointer moves onto it (WCAG 1.4.13). `false` closes it as soon as the pointer leaves the trigger.",
+      "default": true
     },
     "open": {
       "type": "boolean",
@@ -87,7 +89,8 @@
     },
     "onOpenChange": {
       "type": "object",
-      "description": "(open: boolean) => void — Callback when the open state changes."
+      "description": "(open: boolean) => void — Callback when the open state changes.",
+      "x-tsType": "((open: boolean) => void) | undefined"
     },
     "showArrow": {
       "type": "boolean",
@@ -127,7 +130,7 @@
     "zIndex": {
       "type": "number",
       "description": "Z-index for the tooltip.",
-      "default": 9999
+      "default": 11000
     },
     "portal": {
       "type": "boolean",
@@ -136,7 +139,8 @@
     },
     "portalContainer": {
       "type": "object",
-      "description": "HTMLElement | null — Custom container element for the tooltip portal."
+      "description": "HTMLElement | null — Custom container element for the tooltip portal. Read only when `portal` is true; with `portal={false}` it chooses nothing.",
+      "x-tsType": "undefined"
     },
     "asChild": {
       "type": "boolean",
@@ -152,6 +156,27 @@
       "type": "string",
       "description": "CSS class for the trigger wrapper element."
     },
+    "style": {
+      "type": "object",
+      "description": "Inline styles for the trigger wrapper element, with `className`.",
+      "x-tsType": "CSSProperties | undefined"
+    },
+    "id": {
+      "type": "string",
+      "description": "Id of the element that takes focus: the child it wraps, or the wrapper around plain text. Wins over the child's own."
+    },
+    "aria-label": {
+      "type": "string",
+      "description": "Accessible name of the element that takes focus: the child it wraps, or the wrapper around plain text. Wins over the child's own."
+    },
+    "aria-labelledby": {
+      "type": "string",
+      "description": "Ids of the elements that name the element that takes focus: the child it wraps, or the wrapper around plain text. Wins over the child's own."
+    },
+    "aria-describedby": {
+      "type": "string",
+      "description": "Ids of the elements that describe the element that takes focus: the child it wraps, or the wrapper around plain text; joined after the child's own and before the tooltip's id while it is open."
+    },
     "classes": {
       "type": "object",
       "description": "CSS class overrides for sub-elements.",
@@ -164,11 +189,9 @@
         },
         "arrow": {
           "type": "string"
-        },
-        "baseArrow": {
-          "type": "string"
         }
-      }
+      },
+      "x-tsType": "TooltipClasses | undefined"
     },
     "unstyled": {
       "type": "boolean",
@@ -177,15 +200,18 @@
     },
     "contentStyle": {
       "type": "object",
-      "description": "Inline styles applied to the tooltip content element."
+      "description": "Inline styles applied to the tooltip content element.",
+      "x-tsType": "CSSProperties | undefined"
     },
     "arrowStyle": {
       "type": "object",
-      "description": "Inline styles applied to the tooltip arrow element."
+      "description": "Inline styles applied to the tooltip arrow element.",
+      "x-tsType": "CSSProperties | undefined"
     },
     "baseArrowStyle": {
       "type": "object",
-      "description": "Inline styles applied to the base arrow element."
+      "description": "Inline styles applied to the base arrow element.",
+      "x-tsType": "CSSProperties | undefined"
     }
   },
   "required": [

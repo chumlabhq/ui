@@ -8,31 +8,38 @@ import {
   useState,
   useCallback,
 } from "react";
-import { createPortal } from "react-dom";
+import { useLayer } from "../../utils/layers.js";
 import type { CSSProperties, ReactNode } from "react";
 import type {
   SearchableDropdownProps,
   SearchableDropdownClasses,
-} from "./utils/types";
-import { useDropdown } from "./utils/useDropdown";
-import { ChevronDownIcon, CheckIcon, SearchIcon } from "./utils/icons";
+} from "./utils/types.js";
+import { useDropdown } from "./utils/useDropdown.js";
+import { ChevronDownIcon, SearchIcon } from "./utils/icons.js";
 import {
-  computeDropdownCoords,
   scrollOptionIntoView,
   isBrowser,
-} from "./utils/helpers";
-import type { DropdownCoords } from "./utils/helpers";
-import SearchableDropdownShimmer from "./components/SearchableDropdownShimmer";
-import { SearchableDropdownOption as SearchableDropdownOptionComponent } from "./components/SearchableDropdownOption";
-import { cn } from "../../utils/cn";
+} from "./utils/helpers.js";
+import SearchableDropdownShimmer from "./components/SearchableDropdownShimmer.js";
+import { SearchableDropdownOption as SearchableDropdownOptionComponent } from "./components/SearchableDropdownOption.js";
+import { cn } from "../../utils/scopedCn.js";
+import { TEXT_DIRECTION_FROM_CONTENT, returnFocusAfterOutsidePress } from "../../utils/isBrowser.js";
+import { mergeSlot } from "../../utils/mergeSlot.js";
 import {
   DEFAULT_SEARCHABLEDROPDOWN_CLASSES,
   UNSTYLED_SEARCHABLEDROPDOWN_CLASSES,
-} from "./utils/constants";
-import { SR_ONLY_STYLE } from "../../utils/srOnlyStyle";
-import { mergeRefs } from "../../utils/mergeRefs";
-import { useStablePositionAfterOpen } from "../../utils/useStablePositionAfterOpen";
+} from "./utils/constants.js";
+import { SR_ONLY_STYLE } from "../../utils/srOnlyStyle.js";
+import { FormValue, SuccessStatus, ErrorAlert } from "../../utils/FormValue.js";
+import { mergeRefs, setRef } from "../../utils/mergeRefs.js";
+import { useAnchoredPosition } from "../../utils/useAnchoredPosition.js";
 
+import { motionSafeClasses } from "../../utils/classLayers.js";
+import { useReducedMotion } from "../../utils/useReducedMotion.js";
+import { comboboxNameProps } from "../../utils/comboboxName.js";
+import { useAccessibleNameWarning } from "../../utils/useAccessibleNameWarning.js";
+import { useControlledSwitchWarning } from "../../utils/useControlledSwitchWarning.js";
+import MenuSurface from "../../utils/menu/MenuSurface.js";
 const DefaultClearIcon = () => (
   <svg
     viewBox="0 0 20 20"
@@ -71,10 +78,12 @@ interface SearchableDropdownContentProps {
   searchInputAriaLabel: string;
   searchQuery: string;
   onSearchQueryChange: (query: string) => void;
-  SearchIconComponent: React.ComponentType<{ className?: string }>;
+  searchIcon?: ReactNode;
   searchInputRef: React.RefObject<HTMLInputElement | null>;
   onSearchInputKeyDown: (event: React.KeyboardEvent) => void;
   onSearchInputKeyDownCapture?: (event: React.KeyboardEvent) => void;
+  /** The loading or empty message, beside the listbox rather than inside it. */
+  status?: ReactNode;
   children: ReactNode;
 }
 
@@ -99,132 +108,19 @@ const SearchableDropdownContent = memo(function SearchableDropdownContent({
   searchInputAriaLabel,
   searchQuery,
   onSearchQueryChange,
-  SearchIconComponent,
+  searchIcon,
   searchInputRef,
   onSearchInputKeyDown,
   onSearchInputKeyDownCapture,
+  status,
   children,
 }: SearchableDropdownContentProps) {
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const [coords, setCoords] = useState<DropdownCoords | null>(null);
-  const isPositionStable = useStablePositionAfterOpen(isOpen);
-  const rafIdRef = useRef<number | null>(null);
-
-  const updatePosition = useCallback(() => {
-    if (!triggerElement || !dropdownRef.current) return;
-    setCoords(
-      computeDropdownCoords(
-        triggerElement,
-        dropdownRef.current,
-        preferredPosition,
-        gap,
-        forcePosition,
-      ),
-    );
-  }, [triggerElement, preferredPosition, gap, forcePosition]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    if (rafIdRef.current !== null) {
-      cancelAnimationFrame(rafIdRef.current);
-    }
-    rafIdRef.current = requestAnimationFrame(updatePosition);
-  }, [isOpen, updatePosition]);
-
-  useEffect(() => {
-    if (!isOpen || !isBrowser) return;
-    const handleResize = () => {
-      if (rafIdRef.current !== null) {
-        cancelAnimationFrame(rafIdRef.current);
-      }
-      rafIdRef.current = requestAnimationFrame(updatePosition);
-    };
-    window.addEventListener("resize", handleResize);
-    return () => {
-      window.removeEventListener("resize", handleResize);
-      if (rafIdRef.current !== null) {
-        cancelAnimationFrame(rafIdRef.current);
-      }
-    };
-  }, [isOpen, updatePosition]);
-
-  useEffect(() => {
-    if (!isOpen || !isBrowser) return;
-    const handleScroll = () => {
-      if (rafIdRef.current !== null) {
-        cancelAnimationFrame(rafIdRef.current);
-      }
-      rafIdRef.current = requestAnimationFrame(updatePosition);
-    };
-    window.addEventListener("scroll", handleScroll, true);
-    return () => {
-      window.removeEventListener("scroll", handleScroll, true);
-      if (rafIdRef.current !== null) {
-        cancelAnimationFrame(rafIdRef.current);
-      }
-    };
-  }, [isOpen, updatePosition]);
-
-  useEffect(() => {
-    if (!isOpen || !isBrowser || !triggerElement) return;
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => {
-      if (rafIdRef.current !== null) {
-        cancelAnimationFrame(rafIdRef.current);
-      }
-      rafIdRef.current = requestAnimationFrame(updatePosition);
-    });
-    observer.observe(triggerElement);
-    return () => {
-      observer.disconnect();
-      if (rafIdRef.current !== null) {
-        cancelAnimationFrame(rafIdRef.current);
-      }
-    };
-  }, [isOpen, triggerElement, updatePosition]);
-
-  useEffect(() => {
-    if (!isOpen || !isBrowser) return;
-    if (typeof ResizeObserver === "undefined") return;
-    const el = dropdownRef.current;
-    if (!el) return;
-    const observer = new ResizeObserver(() => {
-      if (rafIdRef.current !== null) {
-        cancelAnimationFrame(rafIdRef.current);
-      }
-      rafIdRef.current = requestAnimationFrame(updatePosition);
-    });
-    observer.observe(el);
-    return () => {
-      observer.disconnect();
-      if (rafIdRef.current !== null) {
-        cancelAnimationFrame(rafIdRef.current);
-      }
-    };
-  }, [isOpen, updatePosition]);
-
-  useEffect(() => {
-    if (!isOpen || !isBrowser) return;
-    const vv = window.visualViewport;
-    if (!vv || typeof vv.addEventListener !== "function") return;
-    const handleViewportChange = () => {
-      if (rafIdRef.current !== null) {
-        cancelAnimationFrame(rafIdRef.current);
-      }
-      rafIdRef.current = requestAnimationFrame(updatePosition);
-    };
-    vv.addEventListener("resize", handleViewportChange);
-    vv.addEventListener("scroll", handleViewportChange);
-    return () => {
-      if (typeof vv.removeEventListener === "function") {
-        vv.removeEventListener("resize", handleViewportChange);
-        vv.removeEventListener("scroll", handleViewportChange);
-      }
-      if (rafIdRef.current !== null) {
-        cancelAnimationFrame(rafIdRef.current);
-      }
-    };
-  }, [isOpen, updatePosition]);
+  const coords = useAnchoredPosition(triggerElement, dropdownRef, isOpen, {
+    side: preferredPosition,
+    gap,
+    forceSide: forcePosition,
+  });
 
   useEffect(() => {
     if (!isOpen || focusedIndex < 0) return;
@@ -236,41 +132,40 @@ const SearchableDropdownContent = memo(function SearchableDropdownContent({
     }
   }, [isOpen, focusedIndex, dropdownId]);
 
+  const openSinceMount = useRef(isOpen);
   useEffect(() => {
-    if (isOpen && showSearch && searchInputRef.current) {
+    if (!isOpen) openSinceMount.current = false;
+    else if (showSearch && !openSinceMount.current && searchInputRef.current) {
       searchInputRef.current.focus({ preventScroll: true });
     }
   }, [isOpen, showSearch, searchInputRef]);
 
-  if (!isBrowser) return null;
-  if (!isOpen && !keepMounted) return null;
-
-  const dropdownStyle: CSSProperties = {
-    position: "fixed",
-    zIndex,
-    margin: 0,
-    ...(coords && isPositionStable
-      ? { top: coords.top, left: coords.left, minWidth: coords.width }
-      : { visibility: "hidden" as const, top: 0, left: 0 }),
-    ...(!isOpen && keepMounted ? { display: "none" } : {}),
-  };
-
-  return createPortal(
-    <div
+  return (
+    <MenuSurface
       ref={mergeRefs(dropdownRef, contentRef)}
-      id={listboxId}
-      role="listbox"
+      trigger={triggerElement}
+      isOpen={isOpen}
+      side={preferredPosition}
+      forceSide={forcePosition}
+      gap={gap}
+      zIndex={zIndex}
+      portalContainer={portalContainer}
+      keepMounted={keepMounted}
+      matchTriggerWidth={false}
+      // The panel is announced even though it is no longer the listbox: it is
+      // portalled to the body, and the search field inside it would otherwise
+      // sit in a subtree that tells a screen-reader user nothing about what it
+      // belongs to (portal-semantics.contract).
+      role="group"
       aria-label={ariaLabel}
-      aria-busy={loading || undefined}
       className={classes.content || undefined}
-      style={dropdownStyle}
       data-state={isOpen ? "open" : "closed"}
-      data-position={coords?.position ?? preferredPosition}
+      data-position={coords?.side ?? preferredPosition}
       data-dropdown-id={dropdownId}
     >
       {showSearch && (
-        <div className={classes.searchInput || undefined}>
-          <SearchIconComponent className={classes.searchIcon} />
+        <div className={classes.searchControl || undefined}>
+          {searchIcon ?? <SearchIcon className={cn(classes.searchIcon) || undefined} />}
           <input
             ref={searchInputRef}
             type="text"
@@ -279,16 +174,41 @@ const SearchableDropdownContent = memo(function SearchableDropdownContent({
             onKeyDown={onSearchInputKeyDown}
             onKeyDownCapture={onSearchInputKeyDownCapture}
             placeholder={searchPlaceholder}
-            className={classes.searchInputElement || undefined}
+            className={cn(classes.searchInput, TEXT_DIRECTION_FROM_CONTENT)}
             aria-label={searchInputAriaLabel}
             aria-autocomplete="list"
             aria-controls={listboxId}
+            // The active-descendant relationship follows the focus. Opening
+            // the menu moves focus here, so `aria-activedescendant` on the
+            // trigger described the arrow-key highlight to an element nobody
+            // was on: the navigation happened and was announced to nobody.
+            //
+            // The `combobox` role stays on the trigger. Exactly one element may
+            // hold it, the trigger is what owns and announces the value, and a
+            // textbox supports `aria-activedescendant` and `aria-autocomplete`
+            // on its own — so the relationship moves without the role.
+            aria-activedescendant={
+              focusedIndex >= 0
+                ? `${dropdownId}-option-${focusedIndex}`
+                : undefined
+            }
           />
         </div>
       )}
-      <div className={classes.optionList || undefined}>{children}</div>
-    </div>,
-    portalContainer ?? document.body,
+      {status}
+      {/* The search field and the "no results" message are siblings of the
+          listbox, not children of it: a listbox owns options and groups, and a
+          textbox inside one is announced as part of the list. */}
+      <div
+        id={listboxId}
+        role="listbox"
+        aria-label={ariaLabel}
+        aria-busy={loading || undefined}
+        className={classes.list || undefined}
+      >
+        {children}
+      </div>
+    </MenuSurface>
   );
 });
 
@@ -302,13 +222,13 @@ const SearchableDropdownContent = memo(function SearchableDropdownContent({
  * AI Usage Guidelines:
  * - Use for selecting a single value with search/filter capability
  * - Minimum: `<SearchableDropdown options={[...]} onValueChange={handler} />`
- * - Use `onSearch` for async search, `onLoadInitialOptions` for prefetch
+ * - Use `searchOptions` for async search, `loadInitialOptions` for prefetch
  * - Pair `value` with `onValueChange` for controlled mode
  *
  * Behavior:
  * - Built-in search input with local filtering or async search
  * - Portal-rendered popup (never clipped by overflow ancestors)
- * - Auto-flips position (disable with `forceDropdownPosition`)
+ * - Auto-flips position (disable with `forceDropdownSide`)
  * - Full keyboard navigation with type-ahead
  *
  * Reference:
@@ -316,7 +236,7 @@ const SearchableDropdownContent = memo(function SearchableDropdownContent({
  * - src/pages/demo/SearchableDropdownDemo.tsx — live demo
  */
 const SearchableDropdown = forwardRef<
-  HTMLDivElement,
+  HTMLButtonElement,
   SearchableDropdownProps
 >((props, forwardedRef) => {
   const {
@@ -342,20 +262,20 @@ const SearchableDropdown = forwardRef<
     showSearch = true,
     searchPlaceholder = "Search...",
     searchInputAriaLabel = "Search options",
-    noResultsContent = "No results found",
+    emptyContent = "No results found",
     showChevron = true,
     showSelectedIcon = true,
     selectedIcon,
     fullWidth = false,
     loading: externalLoading = false,
-    onSearch,
-    searchDebounceMs = 300,
+    searchOptions,
+    searchDebounce = 300,
     initialOptions = [],
-    onLoadInitialOptions,
+    loadInitialOptions,
     loadInitialOnOpen = false,
     onLoadError,
     shimmerCount = 5,
-    loadingText = "Loading...",
+    loadingContent = "Loading...",
     unstyled = false,
     classes: classesProp,
     className,
@@ -363,49 +283,52 @@ const SearchableDropdown = forwardRef<
     keepMounted = false,
     portalContainer,
     lockScroll = false,
-    dropdownPosition = "bottom",
-    forceDropdownPosition = false,
-    dropdownZIndex = 50,
-    dropdownGap = 4,
+    dropdownSide = "bottom",
+    forceDropdownSide = false,
+    dropdownZIndex: dropdownZIndexProp,
+    dropdownOffset = 4,
     typeaheadTimeout = 500,
     "aria-label": ariaLabel,
+    "aria-labelledby": ariaLabelledBy,
+    "aria-describedby": ariaDescribedBy,
     onBlur,
     onFocus,
     onKeyDown: onKeyDownProp,
     renderTrigger,
-    ChevronIcon = ChevronDownIcon,
-    CheckIcon: CheckIconProp = CheckIcon,
-    ClearIcon: ClearIconProp = DefaultClearIcon,
-    SearchIcon: SearchIconProp = SearchIcon,
+    chevronIcon,
+    clearIcon,
+    searchIcon,
   } = props;
 
-  const baseClasses = unstyled ? UNSTYLED_SEARCHABLEDROPDOWN_CLASSES : DEFAULT_SEARCHABLEDROPDOWN_CLASSES;
+  const dropdownZIndex = useLayer(dropdownZIndexProp);
+
+  const prefersReducedMotion = useReducedMotion();
+
+  const baseClassesRaw = unstyled ? UNSTYLED_SEARCHABLEDROPDOWN_CLASSES : DEFAULT_SEARCHABLEDROPDOWN_CLASSES;
+
+  const baseClasses = motionSafeClasses(baseClassesRaw, prefersReducedMotion);
 
   const mergedClasses: Required<SearchableDropdownClasses> = useMemo(
     () => ({
-      root: classesProp?.root ?? baseClasses.root,
-      wrapper: classesProp?.wrapper ?? baseClasses.wrapper,
-      trigger: classesProp?.trigger ?? baseClasses.trigger,
-      triggerText: classesProp?.triggerText ?? baseClasses.triggerText,
-      content: classesProp?.content ?? baseClasses.content,
-      optionList: classesProp?.optionList ?? baseClasses.optionList,
-      option: classesProp?.option ?? baseClasses.option,
-      optionSelected: classesProp?.optionSelected ?? baseClasses.optionSelected,
-      optionFocused: classesProp?.optionFocused ?? baseClasses.optionFocused,
-      optionDisabled: classesProp?.optionDisabled ?? baseClasses.optionDisabled,
-      chevron: classesProp?.chevron ?? baseClasses.chevron,
-      checkIcon: classesProp?.checkIcon ?? baseClasses.checkIcon,
-      clearIcon: classesProp?.clearIcon ?? baseClasses.clearIcon,
-      noResults: classesProp?.noResults ?? baseClasses.noResults,
-      label: classesProp?.label ?? baseClasses.label,
-      error: classesProp?.error ?? baseClasses.error,
-      description: classesProp?.description ?? baseClasses.description,
-      success: classesProp?.success ?? baseClasses.success,
-      searchInput: classesProp?.searchInput ?? baseClasses.searchInput,
-      searchInputElement: classesProp?.searchInputElement ?? baseClasses.searchInputElement,
-      searchIcon: classesProp?.searchIcon ?? baseClasses.searchIcon,
-      shimmer: classesProp?.shimmer ?? baseClasses.shimmer,
-      shimmerItem: classesProp?.shimmerItem ?? baseClasses.shimmerItem,
+      root: mergeSlot(baseClasses.root, classesProp?.root),
+      control: mergeSlot(baseClasses.control, classesProp?.control),
+      trigger: mergeSlot(baseClasses.trigger, classesProp?.trigger),
+      value: mergeSlot(baseClasses.value, classesProp?.value),
+      content: mergeSlot(baseClasses.content, classesProp?.content),
+      list: mergeSlot(baseClasses.list, classesProp?.list),
+      item: mergeSlot(baseClasses.item, classesProp?.item),
+      icon: mergeSlot(baseClasses.icon, classesProp?.icon),
+      itemIndicator: mergeSlot(baseClasses.itemIndicator, classesProp?.itemIndicator),
+      clearTrigger: mergeSlot(baseClasses.clearTrigger, classesProp?.clearTrigger),
+      empty: mergeSlot(baseClasses.empty, classesProp?.empty),
+      label: mergeSlot(baseClasses.label, classesProp?.label),
+      message: mergeSlot(baseClasses.message, classesProp?.message),
+      description: mergeSlot(baseClasses.description, classesProp?.description),
+      searchControl: mergeSlot(baseClasses.searchControl, classesProp?.searchControl),
+      searchInput: mergeSlot(baseClasses.searchInput, classesProp?.searchInput),
+      searchIcon: mergeSlot(baseClasses.searchIcon, classesProp?.searchIcon),
+      loading: mergeSlot(baseClasses.loading, classesProp?.loading),
+      loadingItem: mergeSlot(baseClasses.loadingItem, classesProp?.loadingItem),
     }),
     [classesProp, baseClasses],
   );
@@ -413,9 +336,14 @@ const SearchableDropdown = forwardRef<
   const generatedId = useId();
   const dropdownId = id || generatedId;
   const listboxId = `${dropdownId}-listbox`;
-  const triggerId = `${dropdownId}-trigger`;
+  const triggerId = id ?? `${dropdownId}-trigger`;
   const labelId = `${dropdownId}-label`;
+  const valueId = `${dropdownId}-value`;
+
+  useAccessibleNameWarning("SearchableDropdown", { label, "aria-label": ariaLabel, "aria-labelledby": ariaLabelledBy });
   const errorId = `${dropdownId}-error`;
+  const successId = `${dropdownId}-success`;
+  const descriptionId = `${dropdownId}-description`;
   const statusId = `${dropdownId}-status`;
 
   const [triggerNode, setTriggerNode] = useState<HTMLElement | null>(null);
@@ -438,6 +366,7 @@ const SearchableDropdown = forwardRef<
     handleClear,
     handleOptionSelect,
     handleKeyDown,
+    resetValue,
   } = useDropdown({
     options,
     value,
@@ -449,10 +378,10 @@ const SearchableDropdown = forwardRef<
     disabled,
     clearable,
     showSearch,
-    onSearch,
-    searchDebounceMs,
+    searchOptions,
+    searchDebounce,
     initialOptions,
-    onLoadInitialOptions,
+    loadInitialOptions,
     loadInitialOnOpen,
     onLoadError,
     typeaheadTimeout,
@@ -462,6 +391,7 @@ const SearchableDropdown = forwardRef<
 
   const loading = externalLoading || isSearching || isLoadingInitial;
   const currentValue = value !== undefined ? value : internalValue;
+  useControlledSwitchWarning(value !== undefined, "SearchableDropdown");
 
   const activeDescendantId =
     isOpen && focusedIndex >= 0
@@ -469,7 +399,7 @@ const SearchableDropdown = forwardRef<
       : undefined;
 
   const statusMessage = loading
-    ? loadingText
+    ? loadingContent
     : isOpen
       ? `${displayOptions.length} option${displayOptions.length === 1 ? "" : "s"} available`
       : selectedOption
@@ -488,6 +418,7 @@ const SearchableDropdown = forwardRef<
       );
       if (portalDropdown) return;
       handleClose();
+      returnFocusAfterOutsidePress(triggerNode, event);
     };
 
     document.addEventListener("mousedown", handleClickOutside);
@@ -504,6 +435,7 @@ const SearchableDropdown = forwardRef<
 
     const handleDocumentKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" && event.key !== "Tab") return;
+      if (event.key === "Tab") triggerNode?.focus();
       handleClose();
       if (event.key === "Escape") {
         event.preventDefault();
@@ -516,7 +448,7 @@ const SearchableDropdown = forwardRef<
     return () => {
       document.removeEventListener("keydown", handleDocumentKeyDown, true);
     };
-  }, [isOpen, handleClose, shouldRestoreFocusRef]);
+  }, [isOpen, handleClose, shouldRestoreFocusRef, triggerNode]);
 
   useEffect(() => {
     if (!isOpen && shouldRestoreFocusRef.current) {
@@ -525,13 +457,11 @@ const SearchableDropdown = forwardRef<
     }
   }, [isOpen, shouldRestoreFocusRef, triggerNode]);
 
-  // Scroll lock when dropdown is open — uses event prevention (works on any scrollable ancestor)
   const dropdownContentRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (!lockScroll || !isOpen || !isBrowser) return;
 
     const preventScroll = (e: Event) => {
-      // Allow scroll inside the dropdown content itself
       if (dropdownContentRef.current?.contains(e.target as Node)) return;
       e.preventDefault();
     };
@@ -589,15 +519,17 @@ const SearchableDropdown = forwardRef<
   const mergedTriggerRef = useCallback(
     (node: HTMLButtonElement | null) => {
       setTriggerNode(node);
+      setRef(forwardedRef, node);
     },
-    [],
+    [forwardedRef],
   );
 
   const renderTriggerRefCallback = useCallback(
     (node: HTMLElement | null) => {
       setTriggerNode(node);
+      setRef(forwardedRef, node as HTMLButtonElement | null);
     },
-    [],
+    [forwardedRef],
   );
 
   const triggerProps = {
@@ -606,12 +538,12 @@ const SearchableDropdown = forwardRef<
     role: "combobox" as const,
     "aria-expanded": isOpen,
     "aria-haspopup": "listbox" as const,
-    "aria-controls": listboxId,
-    "aria-activedescendant": activeDescendantId,
+    "aria-controls": isOpen ? listboxId : undefined,
+    "aria-activedescendant": showSearch ? undefined : activeDescendantId,
     "aria-invalid": (error || undefined) as boolean | undefined,
-    "aria-describedby": error && errorMessage ? errorId : undefined,
+    "aria-describedby": [ariaDescribedBy, description && descriptionId, error && errorMessage ? errorId : undefined, success && !error && successMessage ? successId : undefined].filter(Boolean).join(" ") || undefined,
     "aria-required": (required || undefined) as boolean | undefined,
-    "aria-labelledby": label ? labelId : undefined,
+    ...comboboxNameProps({ valueId, labelId, hasLabel: !!label, ariaLabel, ariaLabelledBy, hasValueElement: !renderTrigger }),
     disabled,
     onClick: handleToggle,
     onKeyDown: handleKeyDownWithPassthrough,
@@ -619,20 +551,20 @@ const SearchableDropdown = forwardRef<
     onBlur,
     "data-disabled": (disabled || undefined) as true | undefined,
     "data-error": (error || undefined) as true | undefined,
+    "data-valid": ((!error && success) || undefined) as true | undefined,
     "data-open": (isOpen || undefined) as true | undefined,
     "data-placeholder": (!selectedOption || undefined) as true | undefined,
   };
 
   return (
     <div
-      ref={forwardedRef}
       className={rootClassName}
       style={hasRootStyle ? rootStyle : undefined}
       data-disabled={disabled || undefined}
       data-error={error || undefined}
       data-open={isOpen || undefined}
       data-full-width={fullWidth || undefined}
-      data-success={success || undefined}
+      data-valid={(!error && success) || undefined}
     >
       {label && (
         <label
@@ -646,26 +578,22 @@ const SearchableDropdown = forwardRef<
       )}
 
       {description && (
-        <div className={mergedClasses.description || undefined}>{description}</div>
+        <div id={descriptionId} className={mergedClasses.description || undefined}>{description}</div>
       )}
 
-      <div className={mergedClasses.wrapper || undefined}>
+      <div className={mergedClasses.control || undefined}>
         {renderTrigger ? (
-          renderTrigger({
-            ...triggerProps,
-            ref: renderTriggerRefCallback,
-            isOpen,
-            selectedOption,
-            placeholder,
-          })
+          renderTrigger(
+            { ...triggerProps, ref: renderTriggerRefCallback },
+            { isOpen, selectedOption, placeholder },
+          )
         ) : (
           <button
             ref={mergedTriggerRef}
             {...triggerProps}
-            type="button"
             className={mergedClasses.trigger || undefined}
           >
-            <span className={mergedClasses.triggerText || undefined}>
+            <span id={valueId} className={mergedClasses.value || undefined}>
               {selectedOption
                 ? selectedOption.selectedContent ||
                   selectedOption.content ||
@@ -673,10 +601,19 @@ const SearchableDropdown = forwardRef<
                 : placeholder}
             </span>
             {showChevron && (
-              <ChevronIcon
-                className={mergedClasses.chevron || undefined}
-                style={isOpen ? { transform: "rotate(180deg)" } : undefined}
-              />
+              chevronIcon ? (
+                <span
+                  className={mergedClasses.icon || undefined}
+                  style={isOpen ? { transform: "rotate(180deg)" } : undefined}
+                >
+                  {chevronIcon}
+                </span>
+              ) : (
+                <ChevronDownIcon
+                  className={cn(mergedClasses.icon) || undefined}
+                  style={isOpen ? { transform: "rotate(180deg)" } : undefined}
+                />
+              )
             )}
           </button>
         )}
@@ -684,16 +621,15 @@ const SearchableDropdown = forwardRef<
         {clearable && selectedOption && (
           <button
             type="button"
-            tabIndex={-1}
             aria-label="Clear selection"
-            className={mergedClasses.clearIcon || undefined}
+            className={mergedClasses.clearTrigger || undefined}
             onClick={(e) => {
               e.stopPropagation();
               handleClear(e);
               triggerNode?.focus({ preventScroll: true });
             }}
           >
-            <ClearIconProp />
+            {clearIcon ?? <DefaultClearIcon />}
           </button>
         )}
 
@@ -701,10 +637,10 @@ const SearchableDropdown = forwardRef<
           triggerElement={triggerNode}
           isOpen={isOpen}
           keepMounted={keepMounted}
-          position={dropdownPosition}
-          forcePosition={forceDropdownPosition}
+          position={dropdownSide}
+          forcePosition={forceDropdownSide}
           zIndex={dropdownZIndex}
-          gap={dropdownGap}
+          gap={dropdownOffset}
           portalContainer={portalContainer}
           classes={mergedClasses}
           contentRef={dropdownContentRef}
@@ -718,48 +654,51 @@ const SearchableDropdown = forwardRef<
           searchInputAriaLabel={searchInputAriaLabel}
           searchQuery={searchQuery}
           onSearchQueryChange={setSearchQuery}
-          SearchIconComponent={SearchIconProp}
+          searchIcon={searchIcon}
           searchInputRef={searchInputRef}
           onSearchInputKeyDown={handleSearchInputKeyDown}
           onSearchInputKeyDownCapture={handleSearchInputKeyDownCapture}
-        >
-          {loading ? (
-            <SearchableDropdownShimmer
-              count={shimmerCount}
-              className={mergedClasses.shimmer}
-              itemClassName={mergedClasses.shimmerItem}
-            />
-          ) : displayOptions.length === 0 ? (
-            <div role="status" className={mergedClasses.noResults || undefined}>
-              {noResultsContent}
-            </div>
-          ) : (
-            displayOptions.map((option, index) => (
-              <SearchableDropdownOptionComponent
-                key={option.value}
-                option={option}
-                isSelected={option.value === currentValue}
-                isFocused={index === focusedIndex}
-                dropdownId={dropdownId}
-                index={index}
-                classes={mergedClasses}
-                showSelectedIcon={showSelectedIcon}
-                selectedIcon={selectedIcon}
-                CheckIconComponent={CheckIconProp}
-                onSelect={handleOptionSelect}
-                onHover={setFocusedIndex}
+          status={
+            loading ? (
+              <SearchableDropdownShimmer
+                count={shimmerCount}
+                className={mergedClasses.loading}
+                itemClassName={mergedClasses.loadingItem}
               />
-            ))
-          )}
+            ) : displayOptions.length === 0 ? (
+              <div role="status" className={mergedClasses.empty || undefined}>
+                {emptyContent}
+              </div>
+            ) : null
+          }
+        >
+          {loading
+            ? null
+            : displayOptions.map((option, index) => (
+                <SearchableDropdownOptionComponent
+                  key={option.value}
+                  option={option}
+                  isSelected={option.value === currentValue}
+                  isFocused={index === focusedIndex}
+                  dropdownId={dropdownId}
+                  index={index}
+                  classes={mergedClasses}
+                  showSelectedIcon={showSelectedIcon}
+                  selectedIcon={selectedIcon}
+                  onSelect={handleOptionSelect}
+                  onHover={setFocusedIndex}
+                />
+              ))}
         </SearchableDropdownContent>
       </div>
 
       {name && (
-        <input
-          type="hidden"
-          name={name}
-          value={selectedOption ? (currentValue ?? "") : ""}
-          aria-hidden="true"
+        <FormValue
+          entries={[[name, selectedOption ? (currentValue ?? "") : ""]]}
+          required={required}
+          disabled={disabled}
+          onReset={resetValue}
+          focusTarget={triggerNode}
         />
       )}
 
@@ -773,19 +712,9 @@ const SearchableDropdown = forwardRef<
         {statusMessage}
       </div>
 
-      {error && errorMessage && (
-        <div
-          id={errorId}
-          role="alert"
-          className={mergedClasses.error || undefined}
-        >
-          {errorMessage}
-        </div>
-      )}
+      <ErrorAlert id={errorId} className={mergedClasses.message || undefined} message={error && errorMessage} />
 
-      {success && successMessage && !error && (
-        <div className={mergedClasses.success || undefined}>{successMessage}</div>
-      )}
+      <SuccessStatus id={successId} className={mergedClasses.message || undefined} message={success && !error && successMessage} />
     </div>
   );
 });

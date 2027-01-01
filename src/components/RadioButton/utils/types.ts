@@ -12,17 +12,9 @@ export interface RadioButtonClasses {
   /** Description text below the label. */
   description?: string;
   /** The radio indicator circle. */
-  radio?: string;
-  /** Applied when the radio is checked. */
-  checked?: string;
-  /** Applied when the radio is unchecked. */
-  unchecked?: string;
+  control?: string;
   /** The inner dot/icon inside the indicator. */
-  icon?: string;
-  /** Error message element. */
-  error?: string;
-  /** Success message element. */
-  success?: string;
+  itemIndicator?: string;
 }
 
 /** CSS class overrides for radio group sub-elements. */
@@ -34,9 +26,7 @@ export interface RadioGroupClasses {
   /** Group description text. */
   description?: string;
   /** Error message element. */
-  error?: string;
-  /** Success message element. */
-  success?: string;
+  message?: string;
 }
 
 /**
@@ -93,7 +83,7 @@ export interface RadioGroupProps extends Omit<HTMLAttributes<HTMLDivElement>, "d
   label?: ReactNode;
   /** Helper text for the group. */
   description?: ReactNode;
-  /** Field name for form submission. */
+  /** Field name for form submission. Defaults to a generated name; pass one if the group is submitted in a form. */
   name?: string;
   /** Required field indicator. */
   required?: boolean;

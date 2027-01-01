@@ -10,8 +10,8 @@ import type {
 /** Animation type applied to leading/trailing icons. */
 export type IconAnimation =
   | "none"
-  | "slideRight"
-  | "slideLeft"
+  | "slideEnd"
+  | "slideStart"
   | "slideUp"
   | "slideDown"
   | "bounce"
@@ -52,19 +52,22 @@ export interface ButtonClasses {
   /** Root button/anchor/span element. */
   root?: string;
   /** Inner content wrapper. */
-  content?: string;
+  itemText?: string;
   /** Leading icon wrapper. */
-  startIcon?: string;
-  /** Trailing icon wrapper. */
-  endIcon?: string;
+  icon?: string;
   /** Loader/spinner wrapper. */
-  loader?: string;
+  loading?: string;
 }
 
 interface ButtonSharedProps {
   /** Button content. */
   children?: ReactNode;
-  /** Size variant. Emits `data-size` on the root element. Default: `"md"`. */
+  /**
+   * Size variant: padding, type size, gap, icon box and loader together, at 28,
+   * 40 and 52px tall. Unset paints `md`, which is the button as it has always
+   * been. Also emits `data-size` on the root for CSS to hang off — a hook
+   * beside the sizing, not the sizing itself, which is what it used to be.
+   */
   size?: ButtonSize;
   /** Disables interaction and applies disabled styling. */
   disabled?: boolean;
@@ -75,10 +78,10 @@ interface ButtonSharedProps {
   /** Shows a loading spinner and disables interaction. */
   loading?: boolean;
   /** Text displayed alongside the loading spinner. */
-  loadingText?: ReactNode;
-  /** Which side of the label the loader appears on. */
-  loaderPosition?: "left" | "right";
-  /** Pixel size of the loading spinner. */
+  loadingContent?: ReactNode;
+  /** Which end of the label the loader appears at: `start` before it, `end` after it. */
+  loaderPosition?: "start" | "end";
+  /** Pixel size of the loading spinner. Follows the button's icon column when omitted: 12 at `sm`, 16 at `md`, 20 at `lg` (`BUTTON_LOADER_SIZE`). */
   loaderSize?: number;
   /** Custom loader element replacing the default spinner. */
   loader?: ReactNode;

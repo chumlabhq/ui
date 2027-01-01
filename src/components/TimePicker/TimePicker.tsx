@@ -8,66 +8,30 @@ import {
   useCallback,
   useMemo,
 } from "react";
-import type { ReactNode, CSSProperties } from "react";
-import { createPortal } from "react-dom";
-import type { TimePickerProps, TimePickerClasses, TimeValue, ClockFaceClasses } from "./utils/types";
+import type { ReactNode } from "react";
+import { useLayer } from "../../utils/layers.js";
+import { mergeRefs } from "../../utils/mergeRefs.js";
+import type { TimePickerProps, TimePickerClasses, TimeValue, ClockFaceClasses } from "./utils/types.js";
 import {
   DEFAULT_TIMEPICKER_CLASSES,
   UNSTYLED_TIMEPICKER_CLASSES,
-} from "./utils/constants";
-import { useTimePicker } from "./useTimePicker";
-import { useControllableState } from "../../utils/useControllableState";
-import { useReducedMotion } from "../../utils/useReducedMotion";
-import { useStablePositionAfterOpen } from "../../utils/useStablePositionAfterOpen";
-import { ChevronDownIcon, CheckIcon as CheckIconDefault, ClearIcon as ClearIconDefault } from "./icons";
-import { ClockFace } from "./ClockFace";
-import { formatTimeValue, parseTimeInput, getDefaultTimeValue, clampMinuteStep } from "./utils";
-import { isBrowser } from "../../utils/isBrowser";
+} from "./utils/constants.js";
+import { useTimePickerState } from "./useTimePicker.js";
+import { useControllableState } from "../../utils/useControllableState.js";
+import { FormValue, SuccessStatus, ErrorAlert } from "../../utils/FormValue.js";
+import { useReducedMotion } from "../../utils/useReducedMotion.js";
+import { useAnchoredPosition } from "../../utils/useAnchoredPosition.js";
+import { ChevronDownIcon, CheckIcon as CheckIconDefault, ClearIcon as ClearIconDefault } from "./icons.js";
+import { useClockFace } from "./useClockFace.js";
+import { formatTimeValue, parseTimeInput, getDefaultTimeValue, clampMinuteStep, isMinutesInRange, timeValueToMinutes } from "./utils.js";
+import { isBrowser, pointerMoved, returnFocusAfterOutsidePress } from "../../utils/isBrowser.js";
 
-interface DropdownCoords {
-  top: number;
-  left: number;
-  width: number;
-  position: "top" | "bottom";
-}
-
-function computeDropdownCoords(
-  triggerEl: HTMLElement,
-  dropdownEl: HTMLElement,
-  preferredPosition: "top" | "bottom",
-  gap: number,
-  forcePosition = false,
-): DropdownCoords {
-  const rect = triggerEl.getBoundingClientRect();
-  const dropdownHeight = dropdownEl.getBoundingClientRect().height;
-  const viewportHeight = isBrowser ? (window.visualViewport?.height ?? window.innerHeight) : 768;
-  const viewportWidth = isBrowser ? (window.visualViewport?.width ?? window.innerWidth) : 1024;
-
-  let position = preferredPosition;
-  if (!forcePosition) {
-    if (position === "bottom" && rect.bottom + gap + dropdownHeight > viewportHeight) {
-      if (rect.top - gap - dropdownHeight > 0) {
-        position = "top";
-      }
-    } else if (position === "top" && rect.top - gap - dropdownHeight < 0) {
-      if (rect.bottom + gap + dropdownHeight <= viewportHeight) {
-        position = "bottom";
-      }
-    }
-  }
-
-  const top = position === "top"
-    ? rect.top - dropdownHeight - gap
-    : rect.bottom + gap;
-
-  let left = rect.left;
-  const dropdownWidth = rect.width;
-  if (left + dropdownWidth > viewportWidth) {
-    left = Math.max(0, viewportWidth - dropdownWidth);
-  }
-
-  return { top, left, width: rect.width, position };
-}
+import { cn } from "../../utils/scopedCn.js";
+import { mergeSlot } from "../../utils/mergeSlot.js";
+import { useAccessibleNameWarning } from "../../utils/useAccessibleNameWarning.js";
+import { motionSafeClasses } from "../../utils/classLayers.js";
+import MenuSurface from "../../utils/menu/MenuSurface.js";
+import { SR_ONLY_STYLE } from "../../utils/srOnlyStyle.js";
 
 const TimeOption = memo(function TimeOption({
   time,
@@ -90,8 +54,6 @@ const TimeOption = memo(function TimeOption({
   index: number;
   classes: {
     option: string;
-    optionSelected: string;
-    optionFocused: string;
     selectedIcon: string;
   };
   showSelectedIcon: boolean;
@@ -101,13 +63,7 @@ const TimeOption = memo(function TimeOption({
   onHover: (index: number) => void;
   optionTextClass: string;
 }) {
-  const combinedClassName = [
-    classes.option,
-    isSelected && classes.optionSelected,
-    isFocused && classes.optionFocused,
-  ]
-    .filter(Boolean)
-    .join(" ");
+  const combinedClassName = [classes.option].filter(Boolean).join(" ");
 
   return (
     <div
@@ -117,12 +73,12 @@ const TimeOption = memo(function TimeOption({
       aria-label={time}
       className={combinedClassName}
       data-selected={isSelected || undefined}
-      data-focused={isFocused || undefined}
+      data-highlighted={isFocused || undefined}
       onMouseDown={(e) => {
         e.preventDefault();
         onSelect(time);
       }}
-      onMouseEnter={() => onHover(index)}
+      onMouseMove={() => { if (pointerMoved()) onHover(index); }}
     >
       <span className={optionTextClass}>
         {renderOptionContent ? renderOptionContent(time, isSelected) : time}
@@ -138,14 +94,14 @@ const TimeOption = memo(function TimeOption({
  * Component: TimePicker
  *
  * Purpose:
- * A time input with dropdown list or analog clock variant. Supports 12/24-hour formats,
+ * A time input with a dropdown list or an analog clock face. Supports 12/24-hour formats,
  * min/max constraints, smart parsing, clearable, portal-based positioning, and full keyboard navigation.
  *
  * AI Usage Guidelines:
  * - Use `<TimePicker />` for any time selection need
  * - Minimum: `value` + `onValueChange` for controlled, or no props for uncontrolled
- * - Use `variant="clock"` for analog clock face; default is dropdown list
- * - Use `forceDropdownPosition` to lock dropdown direction without auto-flipping
+ * - Use `mode="clock"` for an analog clock face; default is the dropdown list
+ * - Use `forceDropdownSide` to lock dropdown direction without auto-flipping
  *
  * Behavior:
  * - Dropdown: filterable list with keyboard navigation (Arrow, Enter, Escape)
@@ -156,7 +112,7 @@ const TimeOption = memo(function TimeOption({
  * - TIMEPICKER.ai.md (this directory) — full AI knowledge doc
  * - src/pages/demo/TimePickerDemo.tsx — live demo
  */
-const TimePicker = forwardRef<HTMLDivElement, TimePickerProps>(
+const TimePicker = forwardRef<HTMLInputElement, TimePickerProps>(
   (
     {
       value: valueProp,
@@ -185,17 +141,17 @@ const TimePicker = forwardRef<HTMLDivElement, TimePickerProps>(
       selectedIcon,
       renderOptionContent,
       fullWidth = false,
-      variant = "dropdown",
-      clearable = false,
+      mode = "dropdown",
+      clearable = true,
       onClear,
       open: openProp,
       defaultOpen = false,
       onOpenChange,
       lockScroll = false,
-      dropdownPosition = "bottom",
-      forceDropdownPosition = false,
-      dropdownZIndex = 50,
-      dropdownGap = 4,
+      dropdownSide = "bottom",
+      forceDropdownSide = false,
+      dropdownZIndex: dropdownZIndexProp,
+      dropdownOffset = 4,
       keepMounted = false,
       portalContainer,
       classes: classesProp,
@@ -206,105 +162,100 @@ const TimePicker = forwardRef<HTMLDivElement, TimePickerProps>(
       onCancel,
       onConfirm,
       cancelText,
-      okText,
-      // Remaining HTML attributes (data-testid, aria-*, event handlers, etc.)
-      ...restProps
+      confirmText,
+      "aria-label": ariaLabel,
+      "aria-labelledby": ariaLabelledBy,
+      "aria-describedby": ariaDescribedBy,
+        ...restProps
     },
     ref,
   ) => {
-    // ── Class merging (matches library pattern: classes ?? base) ────────
-    const baseClasses = unstyled
+    const dropdownZIndex = useLayer(dropdownZIndexProp);
+
+    const prefersReducedMotionForClasses = useReducedMotion(reduceMotion);
+
+    const baseClassesRaw = unstyled
       ? UNSTYLED_TIMEPICKER_CLASSES
       : DEFAULT_TIMEPICKER_CLASSES;
+    const baseClasses = motionSafeClasses(baseClassesRaw, prefersReducedMotionForClasses);
 
     const mergedClasses = useMemo<Required<TimePickerClasses>>(() => ({
-      root: classesProp?.root ?? baseClasses.root,
-      label: classesProp?.label ?? baseClasses.label,
-      wrapper: classesProp?.wrapper ?? baseClasses.wrapper,
-      trigger: classesProp?.trigger ?? baseClasses.trigger,
-      input: classesProp?.input ?? baseClasses.input,
-      endIcon: classesProp?.endIcon ?? baseClasses.endIcon,
-      clearIcon: classesProp?.clearIcon ?? baseClasses.clearIcon,
-      dropdown: classesProp?.dropdown ?? baseClasses.dropdown,
-      optionList: classesProp?.optionList ?? baseClasses.optionList,
-      option: classesProp?.option ?? baseClasses.option,
-      optionSelected: classesProp?.optionSelected ?? baseClasses.optionSelected,
-      optionFocused: classesProp?.optionFocused ?? baseClasses.optionFocused,
-      selectedIcon: classesProp?.selectedIcon ?? baseClasses.selectedIcon,
-      noResults: classesProp?.noResults ?? baseClasses.noResults,
-      error: classesProp?.error ?? baseClasses.error,
-      description: classesProp?.description ?? baseClasses.description,
-      success: classesProp?.success ?? baseClasses.success,
-      clockContainer: classesProp?.clockContainer ?? baseClasses.clockContainer,
-      clockDisplay: classesProp?.clockDisplay ?? baseClasses.clockDisplay,
-      clockDisplayHours: classesProp?.clockDisplayHours ?? baseClasses.clockDisplayHours,
-      clockDisplayMinutes: classesProp?.clockDisplayMinutes ?? baseClasses.clockDisplayMinutes,
-      clockDisplayActive: classesProp?.clockDisplayActive ?? baseClasses.clockDisplayActive,
-      clockDisplaySeparator: classesProp?.clockDisplaySeparator ?? baseClasses.clockDisplaySeparator,
-      clockFace: classesProp?.clockFace ?? baseClasses.clockFace,
-      clockHand: classesProp?.clockHand ?? baseClasses.clockHand,
-      clockHandLine: classesProp?.clockHandLine ?? baseClasses.clockHandLine,
-      clockHandDot: classesProp?.clockHandDot ?? baseClasses.clockHandDot,
-      clockNumber: classesProp?.clockNumber ?? baseClasses.clockNumber,
-      clockNumberSelected: classesProp?.clockNumberSelected ?? baseClasses.clockNumberSelected,
-      clockNumberInner: classesProp?.clockNumberInner ?? baseClasses.clockNumberInner,
-      clockNumberDisabled: classesProp?.clockNumberDisabled ?? baseClasses.clockNumberDisabled,
-      clockCenter: classesProp?.clockCenter ?? baseClasses.clockCenter,
-      clockActions: classesProp?.clockActions ?? baseClasses.clockActions,
-      clockCancelButton: classesProp?.clockCancelButton ?? baseClasses.clockCancelButton,
-      clockOkButton: classesProp?.clockOkButton ?? baseClasses.clockOkButton,
-      clockPeriodToggle: classesProp?.clockPeriodToggle ?? baseClasses.clockPeriodToggle,
-      clockPeriodButton: classesProp?.clockPeriodButton ?? baseClasses.clockPeriodButton,
-      clockPeriodActive: classesProp?.clockPeriodActive ?? baseClasses.clockPeriodActive,
+      root: mergeSlot(baseClasses.root, classesProp?.root),
+      label: mergeSlot(baseClasses.label, classesProp?.label),
+      control: mergeSlot(baseClasses.control, classesProp?.control),
+      trigger: mergeSlot(baseClasses.trigger, classesProp?.trigger),
+      input: mergeSlot(baseClasses.input, classesProp?.input),
+      icon: mergeSlot(baseClasses.icon, classesProp?.icon),
+      clearTrigger: mergeSlot(baseClasses.clearTrigger, classesProp?.clearTrigger),
+      content: mergeSlot(baseClasses.content, classesProp?.content),
+      list: mergeSlot(baseClasses.list, classesProp?.list),
+      item: mergeSlot(baseClasses.item, classesProp?.item),
+      itemIndicator: mergeSlot(baseClasses.itemIndicator, classesProp?.itemIndicator),
+      empty: mergeSlot(baseClasses.empty, classesProp?.empty),
+      message: mergeSlot(baseClasses.message, classesProp?.message),
+      description: mergeSlot(baseClasses.description, classesProp?.description),
+      clockContent: mergeSlot(baseClasses.clockContent, classesProp?.clockContent),
+      clockDisplay: mergeSlot(baseClasses.clockDisplay, classesProp?.clockDisplay),
+      clockHours: mergeSlot(baseClasses.clockHours, classesProp?.clockHours),
+      clockMinutes: mergeSlot(baseClasses.clockMinutes, classesProp?.clockMinutes),
+      clockSeparator: mergeSlot(baseClasses.clockSeparator, classesProp?.clockSeparator),
+      clockFace: mergeSlot(baseClasses.clockFace, classesProp?.clockFace),
+      clockHand: mergeSlot(baseClasses.clockHand, classesProp?.clockHand),
+      clockHandLine: mergeSlot(baseClasses.clockHandLine, classesProp?.clockHandLine),
+      clockHandDot: mergeSlot(baseClasses.clockHandDot, classesProp?.clockHandDot),
+      clockNumber: mergeSlot(baseClasses.clockNumber, classesProp?.clockNumber),
+      clockCenter: mergeSlot(baseClasses.clockCenter, classesProp?.clockCenter),
+      footer: mergeSlot(baseClasses.footer, classesProp?.footer),
+      cancelTrigger: mergeSlot(baseClasses.cancelTrigger, classesProp?.cancelTrigger),
+      confirmTrigger: mergeSlot(baseClasses.confirmTrigger, classesProp?.confirmTrigger),
+      row: mergeSlot(baseClasses.row, classesProp?.row),
+      periodTrigger: mergeSlot(baseClasses.periodTrigger, classesProp?.periodTrigger),
     }), [classesProp, baseClasses]);
 
-    // Clock classes sub-object
+    // Fetched at mount when the clock mode is asked for, and null until it
+    // resolves — see `useClockFace`.
+    const ClockFace = useClockFace(mode === "clock");
+
     const clockClasses = useMemo<Required<ClockFaceClasses>>(() => ({
-      clockContainer: mergedClasses.clockContainer,
+      clockContent: mergedClasses.clockContent,
       clockDisplay: mergedClasses.clockDisplay,
-      clockDisplayHours: mergedClasses.clockDisplayHours,
-      clockDisplayMinutes: mergedClasses.clockDisplayMinutes,
-      clockDisplayActive: mergedClasses.clockDisplayActive,
-      clockDisplaySeparator: mergedClasses.clockDisplaySeparator,
+      clockHours: mergedClasses.clockHours,
+      clockMinutes: mergedClasses.clockMinutes,
+      clockSeparator: mergedClasses.clockSeparator,
       clockFace: mergedClasses.clockFace,
       clockHand: mergedClasses.clockHand,
       clockHandLine: mergedClasses.clockHandLine,
       clockHandDot: mergedClasses.clockHandDot,
       clockNumber: mergedClasses.clockNumber,
-      clockNumberSelected: mergedClasses.clockNumberSelected,
-      clockNumberInner: mergedClasses.clockNumberInner,
-      clockNumberDisabled: mergedClasses.clockNumberDisabled,
       clockCenter: mergedClasses.clockCenter,
-      clockActions: mergedClasses.clockActions,
-      clockCancelButton: mergedClasses.clockCancelButton,
-      clockOkButton: mergedClasses.clockOkButton,
-      clockPeriodToggle: mergedClasses.clockPeriodToggle,
-      clockPeriodButton: mergedClasses.clockPeriodButton,
-      clockPeriodActive: mergedClasses.clockPeriodActive,
+      footer: mergedClasses.footer,
+      cancelTrigger: mergedClasses.cancelTrigger,
+      confirmTrigger: mergedClasses.confirmTrigger,
+      row: mergedClasses.row,
+      periodTrigger: mergedClasses.periodTrigger,
     }), [mergedClasses]);
 
-    // Option classes sub-object for TimeOption
     const optionClasses = useMemo(() => ({
-      option: mergedClasses.option,
-      optionSelected: mergedClasses.optionSelected,
-      optionFocused: mergedClasses.optionFocused,
-      selectedIcon: mergedClasses.selectedIcon,
-    }), [mergedClasses.option, mergedClasses.optionSelected, mergedClasses.optionFocused, mergedClasses.selectedIcon]);
+      option: mergedClasses.item,
+      selectedIcon: mergedClasses.itemIndicator,
+    }), [mergedClasses.item, mergedClasses.itemIndicator]);
 
     const prefersReducedMotion = useReducedMotion(reduceMotion);
 
-    // Controllable value state (supports both controlled and uncontrolled)
-    const [value, setValueState] = useControllableState<string | null>({
+    const [value, setValueState, resetValue] = useControllableState<string | null>({
       value: valueProp,
       defaultValue: defaultValue ?? null,
     });
 
+    const [rangeError, setRangeError] = useState(false);
     const handleValueChange = useCallback(
       (time: string | null, timeValue: TimeValue | null) => {
+        setRangeError(false);
+        if (time === value) return;
         setValueState(time);
         onValueChange?.(time, timeValue);
       },
-      [setValueState, onValueChange],
+      [value, setValueState, onValueChange],
     );
 
     const [isOpen, setIsOpen] = useControllableState<boolean>({
@@ -316,13 +267,24 @@ const TimePicker = forwardRef<HTMLDivElement, TimePickerProps>(
     const generatedId = useId();
     const dropdownId = id || name || generatedId;
     const listboxId = `${dropdownId}-listbox`;
+
+    // The one combobox in the package that is an `<input>`, which is why the
+    // axe sweep never faulted it: `button-name` does not apply, and the
+    // placeholder is a name axe accepts and a screen reader announces as a
+    // hint. ACCESSIBILITY.md records that gap; this is the warning it needed.
+    useAccessibleNameWarning("TimePicker", {
+      label,
+      "aria-label": ariaLabel,
+      "aria-labelledby": ariaLabelledBy,
+    });
     const clockPopupId = `${dropdownId}-clock`;
-    const triggerId = `${dropdownId}-trigger`;
+    const triggerId = id ?? `${dropdownId}-trigger`;
     const errorId = `${dropdownId}-error`;
     const descriptionId = `${dropdownId}-description`;
     const successId = `${dropdownId}-success`;
 
     const describedByParts = [
+      ariaDescribedBy,
       description ? descriptionId : null,
       error && errorMessage ? errorId : null,
       success && successMessage && !error ? successId : null,
@@ -332,9 +294,11 @@ const TimePicker = forwardRef<HTMLDivElement, TimePickerProps>(
     const containerRef = useRef<HTMLDivElement>(null);
     const dropdownContentRef = useRef<HTMLDivElement | null>(null);
     const inputRef = useRef<HTMLInputElement>(null);
+    const mergedInputRef = useMemo(() => mergeRefs(inputRef, ref), [ref]);
     // Tracks whether a mousedown on the trigger is in progress so the
     // blur handler can skip its close — the click handler will handle it.
     const isTriggerMouseDownRef = useRef(false);
+    const resetsRef = useRef(0);
 
     const safeMinuteStep = clampMinuteStep(minuteStep);
     const optionTextClass = unstyled ? "" : "flex-1";
@@ -354,7 +318,8 @@ const TimePicker = forwardRef<HTMLDivElement, TimePickerProps>(
       handleOptionSelect: hookHandleOptionSelect,
       handleKeyDown: hookHandleKeyDown,
       handleBlur,
-    } = useTimePicker({
+      discardTyped,
+    } = useTimePickerState({
       value,
       format,
       minuteStep: safeMinuteStep,
@@ -382,6 +347,7 @@ const TimePicker = forwardRef<HTMLDivElement, TimePickerProps>(
     }, [hookHandleOpen, setIsOpen]);
 
     const handleInputChange = useCallback((newValue: string) => {
+      setRangeError(false);
       hookHandleInputChange(newValue);
       if (!isOpen) {
         setIsOpen(true);
@@ -401,6 +367,13 @@ const TimePicker = forwardRef<HTMLDivElement, TimePickerProps>(
       inputRef.current?.focus({ preventScroll: true });
     }, [handleValueChange, onClear]);
 
+    const refuseOutOfRange = useCallback(() => {
+      const typed = parseTimeInput(inputValue, format);
+      const refused = !!typed && !isMinutesInRange(timeValueToMinutes(typed, format), format, minTime, maxTime);
+      if (refused) setRangeError(true);
+      return refused;
+    }, [inputValue, format, minTime, maxTime]);
+
     const handleKeyDown = useCallback((event: React.KeyboardEvent) => {
       if (disabled) return;
 
@@ -411,11 +384,12 @@ const TimePicker = forwardRef<HTMLDivElement, TimePickerProps>(
             handleOptionSelect(displayOptions[focusedIndex]);
             return;
           }
-          hookHandleKeyDown(event);
+          if (refuseOutOfRange()) event.preventDefault();
+          else hookHandleKeyDown(event);
           handleClose();
           return;
         case "Tab":
-          hookHandleKeyDown(event);
+          if (!refuseOutOfRange()) hookHandleKeyDown(event);
           handleClose();
           return;
         case "Escape":
@@ -428,22 +402,29 @@ const TimePicker = forwardRef<HTMLDivElement, TimePickerProps>(
           event.preventDefault();
           if (!isOpen) {
             handleOpen();
-            setFocusedIndex(0);
+            if (mode === "dropdown") setFocusedIndex(0);
+            return;
+          }
+          break;
+        case "ArrowUp":
+          if (!isOpen && mode === "dropdown") {
+            event.preventDefault();
+            handleOpen();
+            setFocusedIndex(displayOptions.length - 1);
             return;
           }
           break;
       }
 
-      hookHandleKeyDown(event);
-    }, [disabled, isOpen, focusedIndex, displayOptions, hookHandleKeyDown, handleOptionSelect, handleClose, handleOpen, setFocusedIndex]);
+      if (mode === "dropdown") hookHandleKeyDown(event);
+    }, [disabled, isOpen, focusedIndex, displayOptions, hookHandleKeyDown, handleOptionSelect, handleClose, handleOpen, setFocusedIndex, refuseOutOfRange, mode]);
 
+    const openSinceMount = useRef(isOpen);
     useEffect(() => {
-      if (isOpen) {
-        inputRef.current?.focus({ preventScroll: true });
-      }
+      if (!isOpen) openSinceMount.current = false;
+      else if (!openSinceMount.current) inputRef.current?.focus({ preventScroll: true });
     }, [isOpen]);
 
-    // Scroll focused option into view
     useEffect(() => {
       if (!isOpen || focusedIndex < 0 || !isBrowser) return;
       const optionEl = document.getElementById(`${dropdownId}-option-${focusedIndex}`);
@@ -458,6 +439,7 @@ const TimePicker = forwardRef<HTMLDivElement, TimePickerProps>(
         if (containerRef.current?.contains(target)) return;
         if (dropdownContentRef.current?.contains(target)) return;
         handleClose();
+        returnFocusAfterOutsidePress(inputRef.current, event);
       };
 
       document.addEventListener("mousedown", handleClickOutside);
@@ -496,7 +478,8 @@ const TimePicker = forwardRef<HTMLDivElement, TimePickerProps>(
       };
     }, [lockScroll, isOpen]);
 
-    const handleInputBlur = () => {
+    const handleInputBlur = (event: React.FocusEvent<HTMLInputElement>) => {
+      const resets = resetsRef.current;
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
           // If the blur was caused by clicking the trigger (chevron, etc.),
@@ -508,9 +491,9 @@ const TimePicker = forwardRef<HTMLDivElement, TimePickerProps>(
           const active = document.activeElement;
           if (containerRef.current?.contains(active)) return;
           if (dropdownContentRef.current?.contains(active)) return;
-          handleBlur();
+          if (resetsRef.current === resets && !refuseOutOfRange()) handleBlur();
           handleClose();
-          onBlur?.();
+          onBlur?.(event);
         });
       });
     };
@@ -548,81 +531,60 @@ const TimePicker = forwardRef<HTMLDivElement, TimePickerProps>(
       onCancel?.();
     }, [handleClose, onCancel]);
 
-    // ─── Portal dropdown positioning (matches Dropdown/DatePicker pattern) ──
     const triggerElRef = useRef<HTMLDivElement>(null);
-    const [dropdownCoords, setDropdownCoords] = useState<DropdownCoords | null>(null);
-    const isPositionStable = useStablePositionAfterOpen(isOpen);
-    const rafIdRef = useRef<number | null>(null);
+    const dropdownCoords = useAnchoredPosition(
+      triggerElRef,
+      dropdownContentRef,
+      isOpen,
+      { side: dropdownSide, gap: dropdownOffset, forceSide: forceDropdownSide },
+    );
 
-    const updateDropdownPosition = useCallback(() => {
-      if (!triggerElRef.current || !dropdownContentRef.current) return;
-      setDropdownCoords(
-        computeDropdownCoords(triggerElRef.current, dropdownContentRef.current, dropdownPosition, dropdownGap, forceDropdownPosition),
-      );
-    }, [dropdownPosition, dropdownGap, forceDropdownPosition]);
-
-    // Update position on open (double-RAF to ensure portal is painted)
-    useEffect(() => {
-      if (!isOpen || !isBrowser) return;
-      if (rafIdRef.current !== null) cancelAnimationFrame(rafIdRef.current);
-      rafIdRef.current = requestAnimationFrame(() => {
-        rafIdRef.current = requestAnimationFrame(updateDropdownPosition);
-      });
-    }, [isOpen, updateDropdownPosition]);
-
-    // Reposition on scroll/resize
-    useEffect(() => {
-      if (!isOpen || !isBrowser) return;
-      const handleReposition = () => {
-        if (rafIdRef.current !== null) cancelAnimationFrame(rafIdRef.current);
-        rafIdRef.current = requestAnimationFrame(updateDropdownPosition);
-      };
-      window.addEventListener("scroll", handleReposition, true);
-      window.addEventListener("resize", handleReposition);
-      return () => {
-        window.removeEventListener("scroll", handleReposition, true);
-        window.removeEventListener("resize", handleReposition);
-        if (rafIdRef.current !== null) cancelAnimationFrame(rafIdRef.current);
-      };
-    }, [isOpen, updateDropdownPosition]);
-
-    const portalDropdownStyle: CSSProperties = {
-      position: "fixed",
-      zIndex: dropdownZIndex,
-      margin: 0,
-      ...(dropdownCoords && isPositionStable
-        ? {
-            top: dropdownCoords.top,
-            left: dropdownCoords.left,
-            // Clock variant sizes itself; dropdown variant matches trigger width
-            ...(variant === "dropdown" ? { width: dropdownCoords.width } : {}),
-          }
-        : { visibility: "hidden" as const, top: 0, left: 0 }),
-      ...(!isOpen && keepMounted ? { display: "none" } : {}),
-    };
-
-    const portalTarget = (portalContainer ?? (isBrowser ? document.body : null));
-
-    const shouldRenderDropdown = variant === "dropdown"
+    const shouldRenderDropdown = mode === "dropdown"
       ? (isOpen || keepMounted)
-      : isOpen; // Clock variant always remounts to reset selectionMode
+      : isOpen; // Clock mode always remounts to reset selectionMode
 
-    const dropdownPortal = shouldRenderDropdown && portalTarget ? createPortal(
-      variant === "dropdown" ? (
-        <div
-          ref={dropdownContentRef}
-          id={listboxId}
-          role="listbox"
-          aria-label={typeof label === "string" ? label : "Time options"}
-          className={mergedClasses.dropdown}
-          style={portalDropdownStyle}
-          data-position={dropdownCoords?.position ?? dropdownPosition}
-        >
-          <div className={mergedClasses.optionList}>
+    const dropdownPortal = shouldRenderDropdown ? (
+      <MenuSurface
+        ref={dropdownContentRef}
+        trigger={triggerElRef}
+        isOpen={isOpen}
+        side={dropdownSide}
+        forceSide={forceDropdownSide}
+        gap={dropdownOffset}
+        zIndex={dropdownZIndex}
+        portalContainer={portalContainer}
+        // Clock mode remounts on every open to reset its selection mode,
+        // so `keepMounted` is the dropdown mode's alone.
+        keepMounted={mode === "dropdown" ? keepMounted : false}
+        matchTriggerWidth={mode === "dropdown"}
+        {...(mode === "dropdown"
+          ? {
+              className: mergedClasses.content,
+              "data-position": dropdownCoords?.side ?? dropdownSide,
+            }
+          : {
+              id: clockPopupId,
+              role: "dialog",
+              "aria-label": typeof label === "string" ? label : "Select time",
+            })}
+      >
+        {mode === "dropdown" ? (
+          <>
+            {/* Beside the listbox, not inside it: a listbox owns options, and
+                "no matching times" is a status message. It had no role at all,
+                so a filter that emptied the list said nothing to anyone. */}
             {displayOptions.length === 0 ? (
-              <div className={mergedClasses.noResults}>No matching times</div>
-            ) : (
-              displayOptions.map((time, index) => (
+              <div role="status" className={mergedClasses.empty}>
+                No matching times
+              </div>
+            ) : null}
+            <div
+              id={listboxId}
+              role="listbox"
+              aria-label={typeof label === "string" ? label : "Time options"}
+              className={mergedClasses.list}
+            >
+              {displayOptions.map((time, index) => (
                 <TimeOption
                   key={time}
                   time={time}
@@ -638,19 +600,12 @@ const TimePicker = forwardRef<HTMLDivElement, TimePickerProps>(
                   onHover={setFocusedIndex}
                   optionTextClass={optionTextClass}
                 />
-              ))
-            )}
-          </div>
-        </div>
-      ) : (
-        <div
-          ref={dropdownContentRef}
-          id={clockPopupId}
-          role="dialog"
-          aria-modal="true"
-          aria-label={typeof label === "string" ? label : "Select time"}
-          style={portalDropdownStyle}
-        >
+              ))}
+            </div>
+          </>
+        ) : ClockFace ? (
+          // Module-cached identity — see `useLazyComponent`.
+          // eslint-disable-next-line react-hooks/static-components
           <ClockFace
             value={clockValue}
             format={format}
@@ -664,31 +619,41 @@ const TimePicker = forwardRef<HTMLDivElement, TimePickerProps>(
             minTime={minTime}
             maxTime={maxTime}
             cancelText={cancelText}
-            okText={okText}
+            confirmText={confirmText}
           />
-        </div>
-      ),
-      portalTarget,
+        ) : null}
+      </MenuSurface>
     ) : null;
 
     const showClearButton = clearable && value && !disabled;
 
     return (
       <div
-        ref={ref}
         {...restProps}
         className={[mergedClasses.root, className, fullWidth ? "w-full" : ""]
           .filter(Boolean)
           .join(" ")}
         style={style}
         data-disabled={disabled || undefined}
-        data-error={error || undefined}
+        data-error={error || rangeError || undefined}
         data-open={isOpen || undefined}
         data-loading={loading || undefined}
-        data-success={success || undefined}
+        aria-busy={loading || undefined}
+        data-valid={(!error && success) || undefined}
       >
         {name ? (
-          <input type="hidden" name={name} value={value ?? ""} readOnly tabIndex={-1} aria-hidden />
+          <FormValue
+            entries={[[name, value ?? ""]]}
+            required={required}
+            disabled={disabled}
+            onReset={() => {
+              if (!resetValue()) return;
+              resetsRef.current += 1;
+              discardTyped();
+              setRangeError(false);
+            }}
+            focusTarget={inputRef}
+          />
         ) : null}
         {label && (
           <label htmlFor={triggerId} className={mergedClasses.label}>
@@ -702,7 +667,8 @@ const TimePicker = forwardRef<HTMLDivElement, TimePickerProps>(
 
         <div
           ref={containerRef}
-          className={[wrapperLayoutClass, mergedClasses.wrapper, loading ? "opacity-50 pointer-events-none" : ""].filter(Boolean).join(" ")}
+          className={[wrapperLayoutClass, mergedClasses.control].filter(Boolean).join(" ")}
+          data-loading={loading || undefined}
         >
           <div
             ref={triggerElRef}
@@ -711,34 +677,36 @@ const TimePicker = forwardRef<HTMLDivElement, TimePickerProps>(
             className={mergedClasses.trigger}
             style={fullWidth && !unstyled ? { width: "100%" } : undefined}
             data-disabled={disabled || undefined}
-            data-error={error || undefined}
+            data-error={error || rangeError || undefined}
+            data-valid={(!error && success) || undefined}
             data-open={isOpen || undefined}
           >
             <input
-              ref={inputRef}
+              ref={mergedInputRef}
               id={triggerId}
               type="text"
               role="combobox"
               aria-expanded={isOpen}
-              aria-haspopup={variant === "dropdown" ? "listbox" : "dialog"}
+              aria-haspopup={mode === "dropdown" ? "listbox" : "dialog"}
               aria-controls={
                 isOpen
-                  ? variant === "dropdown"
+                  ? mode === "dropdown"
                     ? listboxId
                     : clockPopupId
                   : undefined
               }
               aria-activedescendant={
-                variant === "dropdown" &&
+                mode === "dropdown" &&
                 isOpen &&
                 focusedIndex >= 0 &&
                 displayOptions[focusedIndex]
                   ? `${dropdownId}-option-${focusedIndex}`
                   : undefined
               }
-              aria-autocomplete={variant === "dropdown" ? "list" : "none"}
-              aria-label={!label ? restProps["aria-label"] : undefined}
-              aria-invalid={error || undefined}
+              aria-autocomplete={mode === "dropdown" ? "list" : "none"}
+              aria-label={!label ? ariaLabel : undefined}
+              aria-labelledby={ariaLabelledBy}
+              aria-invalid={error || rangeError || undefined}
               aria-describedby={describedBy}
               aria-required={required || undefined}
               value={inputValue}
@@ -764,28 +732,36 @@ const TimePicker = forwardRef<HTMLDivElement, TimePickerProps>(
             {showClearButton && (
               <button
                 type="button"
-                className={mergedClasses.clearIcon}
+                className={mergedClasses.clearTrigger}
                 onClick={handleClear}
                 aria-label="Clear time"
-                tabIndex={-1}
+                // SC 2.1.1: this was tabIndex={-1}, so clearing could only be done
+                // with a pointer — and for a single select there is no other way
+                // back to an empty value.
               >
-                <ClearIconDefault className={mergedClasses.clearIcon ? "" : "w-4 h-4"} />
+                {/* The icon is sized unless the consumer styles the trigger. This read
+                    `mergedClasses.clearTrigger`, whose library default is never empty, so
+                    the icon was never sized and the button rendered 0×0: the ADR 002
+                    codemod (a3354b7a) moved the test from the old, empty-by-default
+                    `clearIcon` slot onto the button's. */}
+                <ClearIconDefault className={classesProp?.clearTrigger ? "" : "w-4 h-4"} />
               </button>
             )}
             {showEndIcon &&
               (endIcon ? (
-                <span className={mergedClasses.endIcon} aria-hidden>
+                <span className={mergedClasses.icon} aria-hidden>
                   {endIcon}
                 </span>
               ) : (
                 <ChevronDownIcon
-                  className={[
-                    mergedClasses.endIcon,
-                    !prefersReducedMotion ? "transition-transform duration-200" : "",
-                    !prefersReducedMotion && isOpen ? "rotate-180" : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" ")}
+                  className={cn(
+                    mergedClasses.icon,
+                    // The transition lives in the endIcon default; drop it here
+                    // rather than re-adding it, so `classes.endIcon` and
+                    // `unstyled` both reach it.
+                    prefersReducedMotion && "transition-none",
+                    !prefersReducedMotion && isOpen && "rotate-180",
+                  )}
                 />
               ))}
           </div>
@@ -793,14 +769,9 @@ const TimePicker = forwardRef<HTMLDivElement, TimePickerProps>(
           {dropdownPortal}
         </div>
 
-        {error && errorMessage && (
-          <div id={errorId} role="alert" className={mergedClasses.error}>
-            {errorMessage}
-          </div>
-        )}
-        {success && successMessage && !error && (
-          <div id={successId} className={mergedClasses.success || undefined}>{successMessage}</div>
-        )}
+        {loading && <span role="status" style={SR_ONLY_STYLE}>Loading</span>}
+        <ErrorAlert id={errorId} className={mergedClasses.message} message={error && errorMessage} />
+        <SuccessStatus id={successId} className={mergedClasses.message || undefined} message={success && !error && successMessage} />
       </div>
     );
   },

@@ -15,7 +15,8 @@
     },
     "onOpenChange": {
       "type": "object",
-      "description": "(open: boolean) => void — Callback when the drawer's open state changes."
+      "description": "(open: boolean) => void — Callback when the drawer's open state changes.",
+      "x-tsType": "((open: boolean) => void) | undefined"
     },
     "zIndex": {
       "type": "number",
@@ -24,37 +25,44 @@
     },
     "children": {
       "type": "object",
-      "description": "React.ReactNode — Drawer content (DrawerHeader, DrawerBody, DrawerFooter)."
+      "description": "React.ReactNode — Drawer content (DrawerHeader, DrawerBody, DrawerFooter).",
+      "x-tsType": "ReactNode"
     },
-    "direction": {
+    "side": {
       "type": "string",
       "enum": [
-        "left",
-        "right",
+        "start",
+        "end",
         "top",
         "bottom"
       ],
-      "description": "Direction from which the drawer slides in."
+      "description": "The edge the drawer slides in from.",
+      "default": "start"
     },
     "size": {
       "type": "string",
-      "description": "CSS size value for the drawer panel (width for left/right, height for top/bottom)."
+      "description": "CSS size value for the drawer panel (width for start/end, height for top/bottom).",
+      "default": "300px"
     },
     "overlayColor": {
       "type": "string",
-      "description": "Background color of the overlay."
+      "description": "Background color of the overlay.",
+      "default": "black"
     },
     "overlayOpacity": {
       "type": "number",
-      "description": "Opacity of the overlay (0-1)."
+      "description": "How strongly overlayColor tints the page (0-1), applied as the background's alpha; the overlay element stays opaque so overlayBlur is not diluted.",
+      "default": 0.32
     },
     "overlayBlur": {
       "type": "number",
-      "description": "Backdrop blur in pixels for the overlay."
+      "description": "Backdrop blur in pixels for the overlay.",
+      "default": 0
     },
-    "duration": {
+    "animationDuration": {
       "type": "number",
-      "description": "Animation duration in milliseconds."
+      "description": "Open and close animation length, in milliseconds.",
+      "default": 300
     },
     "lockScroll": {
       "type": "boolean",
@@ -68,7 +76,7 @@
     },
     "closeOnEscape": {
       "type": "boolean",
-      "description": "Closes the drawer when the Escape key is pressed.",
+      "description": "Enables closing via the Escape key.",
       "default": true
     },
     "classes": {
@@ -81,10 +89,11 @@
         "overlay": {
           "type": "string"
         },
-        "panel": {
+        "content": {
           "type": "string"
         }
-      }
+      },
+      "x-tsType": "DrawerClasses | undefined"
     },
     "unstyled": {
       "type": "boolean",
@@ -101,7 +110,8 @@
           "const": "auto"
         }
       ],
-      "description": "Controls motion preferences. 'auto' respects OS setting."
+      "description": "Controls motion preferences. 'auto' respects OS setting.",
+      "default": "auto"
     },
     "trapFocus": {
       "type": "boolean",
@@ -115,15 +125,19 @@
     },
     "portalContainer": {
       "type": "object",
-      "description": "HTMLElement | null — Portal container for the drawer."
+      "description": "HTMLElement | null — Portal container for the drawer.",
+      "x-tsType": "HTMLElement | null | undefined",
+      "x-defaultSource": "document.body"
     },
     "initialFocus": {
       "type": "object",
-      "description": "RefObject<HTMLElement> — Element to receive focus when the drawer opens."
+      "description": "RefObject<HTMLElement> — Element to receive focus when the drawer opens.",
+      "x-tsType": "RefObject<HTMLElement | null> | undefined"
     },
     "onTransitionEnd": {
       "type": "object",
-      "description": "(open: boolean) => void — Called when the open/close transition completes."
+      "description": "(open: boolean) => void — Called when the open/close transition completes.",
+      "x-tsType": "((open: boolean) => void) | undefined"
     },
     "keepMounted": {
       "type": "boolean",
@@ -142,7 +156,8 @@
     },
     "swipeThreshold": {
       "type": "number",
-      "description": "Minimum swipe distance in pixels to trigger close."
+      "description": "How far a swipe has to travel to close the drawer, as a fraction of the panel's size along the swipe (0.4 is 40% of its height for a top or bottom sheet, of its width for a side drawer). A fast enough fling closes it at any distance.",
+      "default": 0.4
     },
     "snapPoints": {
       "type": "array",
@@ -151,18 +166,58 @@
       },
       "description": "Array of snap point positions (0-1) for the drawer panel."
     },
-    "activeSnapPointIndex": {
+    "snapPointIndex": {
       "type": "number",
-      "description": "Controlled active snap point index."
+      "description": "Controlled index into `snapPoints`. Pairs with `defaultSnapPointIndex` and `onSnapPointIndexChange`."
     },
     "defaultSnapPointIndex": {
       "type": "number",
-      "description": "Initial snap point index for uncontrolled usage."
+      "description": "Initial snap point index for uncontrolled usage.",
+      "default": 0
     },
     "onSnapPointIndexChange": {
       "type": "object",
-      "description": "(index: number) => void — Called when the active snap point changes."
+      "description": "(index: number) => void — Called when the active snap point changes.",
+      "x-tsType": "((index: number) => void) | undefined"
     }
   },
-  "required": []
+  "required": [],
+  "subComponents": {
+    "DrawerHeader": {
+      "type": "object",
+      "properties": {
+        "children": {
+          "type": "ReactNode",
+          "description": "Content rendered inside this element."
+        }
+      }
+    },
+    "DrawerBody": {
+      "type": "object",
+      "properties": {
+        "children": {
+          "type": "ReactNode",
+          "description": "Content rendered inside this element."
+        }
+      }
+    },
+    "DrawerFooter": {
+      "type": "object",
+      "properties": {
+        "children": {
+          "type": "ReactNode",
+          "description": "Content rendered inside this element."
+        }
+      }
+    },
+    "DrawerCloseButton": {
+      "type": "object",
+      "properties": {
+        "children": {
+          "type": "ReactNode",
+          "description": "Content rendered inside this element."
+        }
+      }
+    }
+  }
 }

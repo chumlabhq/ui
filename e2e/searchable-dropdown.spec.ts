@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./_test";
 
 function getSectionByHeading(page: import("@playwright/test").Page, headingName: string) {
   return page
@@ -16,17 +16,32 @@ async function getListboxForTrigger(
   return page.locator(`[id="${listboxId}"]`);
 }
 
-async function getSearchInputForTrigger(
+/**
+ * The portalled panel, which is the listbox's parent.
+ *
+ * `aria-controls` names the listbox, and the listbox owns options and nothing
+ * else — the search field and the "no results" message are its siblings inside
+ * the panel.
+ */
+async function getPanelForTrigger(
   page: import("@playwright/test").Page,
   trigger: import("@playwright/test").Locator
 ) {
   const listbox = await getListboxForTrigger(page, trigger);
-  return listbox.getByRole("textbox", { name: "Search options" });
+  return listbox.locator("xpath=..");
+}
+
+async function getSearchInputForTrigger(
+  page: import("@playwright/test").Page,
+  trigger: import("@playwright/test").Locator
+) {
+  const panel = await getPanelForTrigger(page, trigger);
+  return panel.getByRole("textbox", { name: "Search options" });
 }
 
 test.describe("SearchableDropdown Component - Cross-Browser Tests", () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto("/demo/searchable-dropdown");
+    await page.goto("/searchable-dropdown");
     await page.waitForLoadState("domcontentloaded");
     await page.getByRole("combobox").first().waitFor({ state: "visible" });
   });
@@ -111,8 +126,8 @@ test.describe("SearchableDropdown Component - Cross-Browser Tests", () => {
       const searchInput = await getSearchInputForTrigger(page, trigger);
       await searchInput.fill("xyz");
 
-      const listbox = await getListboxForTrigger(page, trigger);
-      await expect(listbox.getByText("No results found", { exact: true })).toBeVisible();
+      const panel = await getPanelForTrigger(page, trigger);
+      await expect(panel.getByText("No results found", { exact: true })).toBeVisible();
     });
 
     test("should clear search when dropdown reopens", async ({ page }) => {
@@ -286,7 +301,12 @@ test.describe("SearchableDropdown Component - Cross-Browser Tests", () => {
 
       await expect(trigger).toHaveAttribute("aria-haspopup", "listbox");
       await expect(trigger).toHaveAttribute("aria-expanded", "false");
-      await expect(trigger).toHaveAttribute("aria-controls");
+      // Closed, there is no listbox for aria-controls to name (L14).
+      await expect(trigger).not.toHaveAttribute("aria-controls");
+      await trigger.click();
+      const controls = await trigger.getAttribute("aria-controls");
+      expect(controls).toBeTruthy();
+      await expect(page.locator(`[id="${controls}"]`)).toHaveAttribute("role", "listbox");
     });
 
     test("should update aria-expanded when opened", async ({ page }) => {

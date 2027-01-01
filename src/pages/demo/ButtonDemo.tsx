@@ -1,18 +1,20 @@
-import { useState } from "react";
-import { Button, ButtonGroup } from "../../components/Button";
-import { useTheme } from "./ThemeContext";
+import {
+  useState } from "react";
+import { Button,
+  ButtonGroup } from "../../components/Button/index.js";
+import { useTheme } from "./ThemeContext.js";
 import {
   DocsHero,
   Section,
   DemoWrapper,
-  PropsTable,
-  PropRow,
   DocControlledPattern,
   DocEdgeCases,
   DocDoDont,
-} from "./components";
-
-// ─── Icons ───────────────────────────────────────────────────────────────────
+  ComponentDocs,
+  ComponentAnatomy,
+  CopyPasteBlock,
+  SetupNote,
+} from "./components/index.js";
 
 const SearchIcon = ({ className = "" }: { className?: string }) => (
   <svg
@@ -169,34 +171,38 @@ const ExternalLinkIcon = ({ className = "" }: { className?: string }) => (
   </svg>
 );
 
-// ─── Themed Classes ──────────────────────────────────────────────────────────
-
+// No `text-sm` and no padding: those are `size`'s to set, and a className
+// carrying them wins — correctly, and invisibly. With `text-sm` in here the
+// Sizes section rendered three different paddings at one type size.
 const base =
-  "cursor-pointer text-sm font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none";
+  "cursor-pointer font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none";
 
-const getClasses = (_dark: boolean) => ({
-  primary: `${base} px-4 py-2.5 rounded-cl-lg shadow-md bg-cl-accent text-white hover:bg-cl-accent/90 active:bg-cl-accent/80 shadow-accent/25 hover:shadow-lg hover:shadow-accent/30 focus-visible:ring-cl-accent dark:bg-cl-accent dark:text-white dark:hover:bg-cl-accent/90 dark:active:bg-cl-accent/80 dark:shadow-accent/20 dark:hover:shadow-accent/30 dark:focus-visible:ring-cl-accent dark:focus-visible:ring-offset-cl-bg`,
-  secondary: `${base} px-4 py-2.5 rounded-cl-lg bg-cl-bg-hover text-cl-text hover:bg-cl-bg-hover active:bg-cl-bg-hover ring-1 ring-inset ring-border-soft shadow-sm shadow-black/[0.04] hover:shadow focus-visible:ring-border-active dark:bg-cl-text/8 dark:text-cl-text dark:hover:bg-cl-text/[0.14] dark:active:bg-cl-text/6 dark:ring-1 dark:ring-inset dark:ring-cl-text/[0.1] dark:focus-visible:ring-border-active dark:focus-visible:ring-offset-cl-bg`,
-  outline: `${base} px-4 py-2.5 rounded-cl-lg border border-cl-border text-cl-text hover:bg-cl-bg-hover active:bg-cl-bg-hover shadow-sm shadow-black/[0.03] hover:border-cl-border-input focus-visible:ring-border-active dark:border dark:border-cl-text/15 dark:text-cl-text dark:hover:bg-cl-text/6 dark:active:bg-cl-text/4 dark:focus-visible:ring-border-active dark:focus-visible:ring-offset-cl-bg`,
-  ghost: `${base} px-4 py-2.5 rounded-cl-lg text-cl-text-secondary hover:bg-cl-bg-hover active:bg-cl-bg-hover focus-visible:ring-border-active dark:text-cl-text-secondary dark:hover:bg-cl-text/8 dark:active:bg-cl-text/4 dark:focus-visible:ring-border-active dark:focus-visible:ring-offset-cl-bg`,
-  danger: `${base} px-4 py-2.5 rounded-cl-lg shadow-md bg-cl-error text-cl-bg hover:bg-cl-error/30 active:bg-cl-error shadow-danger/20 hover:shadow-lg hover:shadow-danger/25 focus-visible:ring-cl-error dark:bg-cl-error dark:text-cl-bg dark:hover:bg-cl-error/30 dark:active:bg-cl-error dark:shadow-danger/20 dark:hover:shadow-danger/30 dark:focus-visible:ring-cl-error dark:focus-visible:ring-offset-cl-bg`,
-  success: `${base} px-4 py-2.5 rounded-cl-lg shadow-md bg-cl-success text-cl-bg hover:bg-cl-success/30 active:bg-cl-success shadow-success/20 hover:shadow-lg hover:shadow-success/25 focus-visible:ring-cl-success dark:bg-cl-success dark:text-cl-bg dark:hover:bg-cl-success/30 dark:active:bg-cl-success dark:shadow-success/20 dark:hover:shadow-success/30 dark:focus-visible:ring-cl-success dark:focus-visible:ring-offset-cl-bg`,
-  link: `cursor-pointer text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 underline-offset-4 text-cl-accent hover:text-cl-accent hover:underline focus-visible:ring-cl-accent dark:text-cl-accent dark:hover:text-cl-accent dark:hover:underline dark:focus-visible:ring-cl-accent dark:focus-visible:ring-offset-cl-bg`,
-  text: `cursor-pointer text-sm font-medium transition-colors text-cl-text-tertiary hover:text-cl-text dark:text-cl-text-tertiary dark:hover:text-cl-text`,
-  iconOnly: `${base} p-2.5 rounded-cl-lg text-cl-text-tertiary hover:text-cl-text hover:bg-cl-bg-hover active:bg-cl-bg-hover shadow-sm shadow-black/[0.03] ring-1 ring-inset ring-border-soft hover:ring-border-soft focus-visible:ring-border-active dark:text-cl-text-tertiary dark:hover:text-cl-text dark:hover:bg-cl-text/8 dark:active:bg-cl-text/4 dark:focus-visible:ring-border-active dark:focus-visible:ring-offset-cl-bg`,
+const getClasses = () => ({
+  primary: `${base} rounded-cl-lg shadow-md bg-cl-accent text-cl-on-accent hover:bg-cl-accent/90 active:bg-cl-accent/80 shadow-accent/25 hover:shadow-lg hover:shadow-accent/30 focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg`,
+  secondary: `${base} rounded-cl-lg bg-cl-bg-hover text-cl-text hover:bg-cl-text/[0.14] active:bg-cl-bg-hover ring-1 ring-inset ring-border-soft shadow-sm shadow-black/[0.04] hover:shadow focus-visible:ring-border-active focus-visible:ring-offset-cl-bg`,
+  outline: `${base} rounded-cl-lg border border-cl-border-strong text-cl-text hover:bg-cl-bg-hover active:bg-cl-text/4 shadow-sm shadow-black/[0.03] hover:border-cl-border-input focus-visible:ring-border-active focus-visible:ring-offset-cl-bg`,
+  ghost: `${base} px-4 py-2.5 rounded-cl-lg text-cl-text-secondary hover:bg-cl-bg-hover active:bg-cl-text/4 focus-visible:ring-border-active focus-visible:ring-offset-cl-bg`,
+  danger: `${base} px-4 py-2.5 rounded-cl-lg shadow-md bg-cl-error text-cl-bg hover:bg-cl-error/30 active:bg-cl-error shadow-danger/20 hover:shadow-lg hover:shadow-danger/25 focus-visible:ring-cl-error focus-visible:ring-offset-cl-bg`,
+  success: `${base} px-4 py-2.5 rounded-cl-lg shadow-md bg-cl-success text-cl-bg hover:bg-cl-success/30 active:bg-cl-success shadow-success/20 hover:shadow-lg hover:shadow-success/25 focus-visible:ring-cl-success focus-visible:ring-offset-cl-bg`,
+  link: `cursor-pointer text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 underline-offset-4 text-cl-accent hover:text-cl-accent hover:underline focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg`,
+  text: `cursor-pointer text-sm font-medium transition-colors text-cl-text-tertiary hover:text-cl-text`,
+  iconOnly: `${base} p-2.5 rounded-cl-lg text-cl-text-tertiary hover:text-cl-text hover:bg-cl-bg-hover active:bg-cl-text/4 shadow-sm shadow-black/[0.03] ring-1 ring-inset ring-border-soft hover:ring-border-soft focus-visible:ring-border-active focus-visible:ring-offset-cl-bg`,
  card: `rounded-cl-lg p-5 bg-cl-bg-elevated`,
  kbd: `px-2 py-1 rounded-cl-md text-[11px] font-mono min-w-[2.5rem] text-center font-medium bg-cl-bg-elevated border border-cl-border text-cl-text-secondary`,
   label: `text-xs font-medium text-cl-text-tertiary`,
  note: `mt-3 p-3 rounded-cl-md text-xs bg-cl-bg-elevated border border-cl-border text-cl-accent`,
 });
 
-// ─── Demo ────────────────────────────────────────────────────────────────────
-
 const ButtonDemo = () => {
   const { isDarkMode: dark } = useTheme();
-  const c = getClasses(dark);
+  const c = getClasses();
   const [loading, setLoading] = useState(false);
   const [activeGroup, setActiveGroup] = useState<string | null>(null);
+  // The caption below claims span buttons support Enter/Space. Without an
+  // onClick there was nothing to observe, so the claim went unverified.
+  const [spanActivations, setSpanActivations] = useState(0);
+  const [polymorphicClick, setPolymorphicClick] = useState("not fired yet");
+  const [formSubmit, setFormSubmit] = useState("not fired yet");
 
   const simulateLoading = () => {
     setLoading(true);
@@ -210,6 +216,10 @@ const ButtonDemo = () => {
         description="A flexible, accessible button component supporting icons, loading states, animations, tooltips, polymorphic rendering (button, link, span), and extensive customization via the classes system."
         code={`import { Button, ButtonGroup } from "@chumlab/ui/button";`}
       />
+
+      <SetupNote />
+
+      <ComponentAnatomy name="Button" />
 
       {/* ─── Basic Usage ─────────────────────────────────────────────────── */}
       <Section
@@ -299,7 +309,7 @@ const ButtonDemo = () => {
             aria-label="Delete"
           />
           <Button
-            className={`${c.iconOnly} bg-cl-accent hover:bg-cl-accent/90 dark:bg-cl-accent dark:hover:bg-cl-accent/90 text-white`}
+            className={`${c.iconOnly} bg-cl-accent hover:bg-cl-accent/90 text-cl-on-accent`}
             startIcon={<CheckIcon />}
             aria-label="Confirm"
           />
@@ -320,11 +330,14 @@ const ButtonDemo = () => {
             <DemoWrapper isDarkMode={dark} layout="inline">
               <Button
                 className={c.primary}
-                onClick={() => alert("Button clicked!")}
+                onClick={(e) => setPolymorphicClick(JSON.stringify(e.currentTarget.tagName))}
               >
                 Button Element
               </Button>
             </DemoWrapper>
+            <div className="mt-2 rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary" data-demo-action>
+              onClick: {polymorphicClick}
+            </div>
           </div>
           <div>
             <p className={`text-xs font-medium mb-2 ${c.label}`}>
@@ -333,7 +346,7 @@ const ButtonDemo = () => {
             <DemoWrapper isDarkMode={dark} layout="inline">
               <Button
                 as="a"
-                href="https://example.com"
+                href="https://chumlab.com"
                 target="_blank"
                 rel="noreferrer"
                 className={c.link}
@@ -342,18 +355,18 @@ const ButtonDemo = () => {
               </Button>
               <Button
                 as="a"
-                href="https://example.com"
+                href="https://chumlab.com"
                 target="_blank"
                 rel="noreferrer"
                 className={c.link}
                 endIcon={<ExternalLinkIcon />}
-                iconAnimation="slideRight"
+                iconAnimation="slideEnd"
               >
                 External Link
               </Button>
               <Button
                 as="a"
-                href="https://example.com"
+                href="https://chumlab.com"
                 target="_blank"
                 rel="noreferrer"
                 className={c.primary}
@@ -367,17 +380,25 @@ const ButtonDemo = () => {
               as=&quot;span&quot; (keyboard accessible)
             </p>
             <DemoWrapper isDarkMode={dark} layout="inline">
-              <Button as="span" className={c.text}>
+              <Button
+                as="span"
+                className={c.text}
+                onClick={() => setSpanActivations((n) => n + 1)}
+              >
                 Text Button
               </Button>
               <Button
                 as="span"
                 className={c.text}
                 endIcon={<ArrowRightIcon />}
-                iconAnimation="slideRight"
+                iconAnimation="slideEnd"
+                onClick={() => setSpanActivations((n) => n + 1)}
               >
                 Learn More
               </Button>
+              <span className={c.label} data-span-activations={spanActivations}>
+                Activated {spanActivations}x
+              </span>
             </DemoWrapper>
           </div>
         </div>
@@ -393,14 +414,14 @@ const ButtonDemo = () => {
           <Button
             className={c.primary}
             endIcon={<ArrowRightIcon />}
-            iconAnimation="slideRight"
+            iconAnimation="slideEnd"
           >
             Slide Right
           </Button>
           <Button
             className={c.secondary}
             startIcon={<ArrowRightIcon />}
-            iconAnimation="slideLeft"
+            iconAnimation="slideStart"
             animateIcon="leading"
           >
             Slide Left
@@ -466,7 +487,7 @@ const ButtonDemo = () => {
             className={c.primary}
             startIcon={<SparkleIcon />}
             endIcon={<SparkleIcon />}
-            iconAnimation="slideRight"
+            iconAnimation="slideEnd"
             animateIcon="both"
           >
             Both Slide
@@ -493,7 +514,7 @@ const ButtonDemo = () => {
           <Button
             className={c.primary}
             endIcon={<ArrowRightIcon />}
-            iconAnimation="slideRight"
+            iconAnimation="slideEnd"
             animateOnHover={false}
           >
             Always Sliding
@@ -530,7 +551,7 @@ const ButtonDemo = () => {
             <Button
               className={c.primary}
               endIcon={<ArrowRightIcon />}
-              iconAnimation="slideRight"
+              iconAnimation="slideEnd"
             >
               Default (auto)
             </Button>
@@ -540,7 +561,7 @@ const ButtonDemo = () => {
             <Button
               className={c.primary}
               endIcon={<ArrowRightIcon />}
-              iconAnimation="slideRight"
+              iconAnimation="slideEnd"
               reduceMotion={true}
             >
               No Animation
@@ -553,7 +574,7 @@ const ButtonDemo = () => {
       {/* ─── Loading States ─────────────────────────────────────────────── */}
       <Section
         title="Loading States"
-        description="Use loading to show a spinner. Customize with loadingText, loaderPosition, and loaderSize."
+        description="Use loading to show a spinner. Customize with loadingContent, loaderPosition, and loaderSize."
         isDarkMode={dark}
       >
         <div className="space-y-4">
@@ -575,17 +596,17 @@ const ButtonDemo = () => {
               loaderPosition=&quot;left&quot;
             </p>
             <DemoWrapper isDarkMode={dark} layout="inline">
-              <Button className={c.primary} loading loaderPosition="left">
+              <Button className={c.primary} loading loaderPosition="start">
                 Processing
               </Button>
             </DemoWrapper>
           </div>
           <div>
             <p className={`text-xs font-medium mb-2 ${c.label}`}>
-              With loadingText
+              With loadingContent
             </p>
             <DemoWrapper isDarkMode={dark} layout="inline">
-              <Button className={c.outline} loading loadingText="Submitting...">
+              <Button className={c.outline} loading loadingContent="Submitting...">
                 Submit
               </Button>
             </DemoWrapper>
@@ -668,7 +689,7 @@ const ButtonDemo = () => {
           <Button
             className={c.primary}
             loading={loading}
-            loadingText="Processing..."
+            loadingContent="Processing..."
             onClick={simulateLoading}
           >
             Click to Load
@@ -682,7 +703,7 @@ const ButtonDemo = () => {
       {/* ─── Sizes ─────────────────────────────────────────────────────── */}
       <Section
         title="Sizes"
-        description='Use size="sm", "md" (default), or "lg" to control button dimensions via the data-size attribute.'
+        description='size="sm" | "md" | "lg" sets padding, type, gap, icon box and loader together — 28, 40 and 52px tall. It also emits data-size, so CSS can hang off it.'
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
@@ -697,13 +718,25 @@ const ButtonDemo = () => {
           </Button>
         </DemoWrapper>
         <DemoWrapper isDarkMode={dark} layout="inline">
-          <Button className={c.outline} size="sm" startIcon={<PlusIcon />}>
+          <Button
+            className={c.outline}
+            size="sm"
+            startIcon={<PlusIcon />}
+          >
             Small
           </Button>
-          <Button className={c.outline} size="md" startIcon={<PlusIcon />}>
+          <Button
+            className={c.outline}
+            size="md"
+            startIcon={<PlusIcon />}
+          >
             Medium
           </Button>
-          <Button className={c.outline} size="lg" startIcon={<PlusIcon />}>
+          <Button
+            className={c.outline}
+            size="lg"
+            startIcon={<PlusIcon />}
+          >
             Large
           </Button>
         </DemoWrapper>
@@ -753,7 +786,6 @@ const ButtonDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ─── Classes System ─────────────────────────────────────────────── */}
       <Section
         title="Classes System"
         description="Use the classes prop to override internal element styling. Slots: root, content, startIcon, endIcon, loader."
@@ -763,7 +795,7 @@ const ButtonDemo = () => {
           <Button
             className={c.primary}
             classes={{
-              content: "inline-flex items-center justify-center gap-4",
+              itemText: "inline-flex items-center justify-center gap-4",
             }}
             startIcon={<SearchIcon />}
           >
@@ -772,7 +804,7 @@ const ButtonDemo = () => {
           <Button
             className={c.secondary}
             classes={{
-              content: "inline-flex items-center justify-center gap-1",
+              itemText: "inline-flex items-center justify-center gap-1",
             }}
             endIcon={<ArrowRightIcon />}
           >
@@ -781,7 +813,7 @@ const ButtonDemo = () => {
           <Button
             className={c.outline}
             classes={{
-              content:
+              itemText:
                 "flex flex-row-reverse items-center justify-center gap-2",
             }}
             startIcon={<CheckIcon />}
@@ -799,12 +831,12 @@ const ButtonDemo = () => {
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
           <Button className={c.primary} asChild>
-            <a href="https://example.com" target="_blank" rel="noreferrer">
+            <a href="https://chumlab.com" target="_blank" rel="noreferrer">
               Link as Button
             </a>
           </Button>
           <Button className={c.primary} asChild disabled>
-            <a href="https://example.com" target="_blank" rel="noreferrer">
+            <a href="https://chumlab.com" target="_blank" rel="noreferrer">
               Disabled asChild
             </a>
           </Button>
@@ -899,7 +931,7 @@ const ButtonDemo = () => {
                 {["Left", "Middle", "Right"].map((label, i) => (
                   <Button
                     key={label}
-                    className={`${c.outline} ${i === 0 ? "rounded-r-none border-r-0" : i === 2 ? "rounded-l-none" : "rounded-none border-r-0"} ${activeGroup === label.toLowerCase() ? (dark ? "bg-cl-text/10" : "bg-cl-accent/10") : ""}`}
+                    className={`${c.outline} ${i === 0 ? "rounded-e-none border-e-0" : i === 2 ? "rounded-s-none" : "rounded-none border-e-0"} ${activeGroup === label.toLowerCase() ? ("bg-cl-accent/10") : ""}`}
                     onClick={() => {
                       setActiveGroup(label.toLowerCase());
                       setTimeout(() => setActiveGroup(null), 500);
@@ -956,7 +988,7 @@ const ButtonDemo = () => {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              alert("Form submitted!");
+              setFormSubmit(JSON.stringify([...new FormData(e.currentTarget).entries()]));
             }}
             className="flex flex-wrap items-center gap-3"
           >
@@ -968,343 +1000,31 @@ const ButtonDemo = () => {
             </Button>
             <Button className={c.ghost}>Button (default type=button)</Button>
           </form>
+          <div className="mt-3 rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary" data-demo-action>
+            onSubmit: {formSubmit}
+          </div>
         </DemoWrapper>
       </Section>
 
-      {/* ─── Props Tables ───────────────────────────────────────────────── */}
-      <Section title="Button Props" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="children"
-              type="ReactNode"
-              description="Button content"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="as"
-              type='"button"|"a"|"span"'
-              defaultVal='"button"'
-              description="Rendered HTML element"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="asChild"
-              type="boolean"
-              defaultVal="false"
-              description="Merge props onto child element"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="size"
-              type='"sm"|"md"|"lg"'
-              description="Size variant — emits data-size on the root element"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="disabled"
-              type="boolean"
-              defaultVal="false"
-              description="Disable the button"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="loading"
-              type="boolean"
-              defaultVal="false"
-              description="Show loading state"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="loadingText"
-              type="ReactNode"
-              description="Replace children during loading"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="loaderPosition"
-              type='"left"|"right"'
-              defaultVal='"right"'
-              description="Loader placement"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="loaderSize"
-              type="number"
-              defaultVal="16"
-              description="Default loader size in px"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="loader"
-              type="ReactNode"
-              description="Custom loader element"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="startIcon"
-              type="ReactNode"
-              description="Leading icon"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="endIcon"
-              type="ReactNode"
-              description="Trailing icon"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="iconAnimation"
-              type="IconAnimation"
-              defaultVal='"none"'
-              description="Icon animation effect"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="animateOnHover"
-              type="boolean"
-              defaultVal="true"
-              description="Animate only on hover (false = continuous)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="animateIcon"
-              type='"leading"|"trailing"|"both"'
-              defaultVal='"trailing"'
-              description="Which icon(s) to animate"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="reduceMotion"
-              type='boolean|"auto"'
-              defaultVal='"auto"'
-              description="Disable animations (auto respects OS)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="fullWidth"
-              type="boolean"
-              defaultVal="false"
-              description="Span full container width"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="classes"
-              type="ButtonClasses"
-              description="Slot class overrides: root, content, startIcon, endIcon, loader"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="unstyled"
-              type="boolean"
-              defaultVal="false"
-              description="Strip all default classes"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="tooltip"
-              type="ReactNode"
-              description="Tooltip content"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="tooltipProps"
-              type="ButtonTooltipProps"
-              description="Tooltip configuration"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="href"
-              type="string"
-              description='Link URL (when as="a")'
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="target"
-              type="string"
-              description='Link target (when as="a")'
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="rel"
-              type="string"
-              description='Link rel (when as="a")'
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="type"
-              type='"button"|"submit"|"reset"'
-              defaultVal='"button"'
-              description="Button type attribute"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      <Section title="ButtonGroup Props" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="children"
-              type="ReactNode"
-              defaultVal="required"
-              description="Button components to render"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="className"
-              type="string"
-              description="CSS class for the group container"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="orientation"
-              type='"horizontal"|"vertical"'
-              defaultVal='"horizontal"'
-              description="Group orientation for aria-orientation"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      <Section title="ButtonClasses" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="root"
-              type="string"
-              description="Root button/anchor/span element"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="content"
-              type="string"
-              description="Inner content wrapper span"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="startIcon"
-              type="string"
-              description="Leading icon wrapper"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="endIcon"
-              type="string"
-              description="Trailing icon wrapper"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="loader"
-              type="string"
-              description="Loader wrapper"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      {/* ─── Data Attributes ──────────────────────────────────────────── */}
+      {/* ─── Long labels ─────────────────────────────────────────────────── */}
       <Section
-        title="Data Attributes"
-        description="Use these for CSS-based state styling."
+        title="Long labels"
+        description="The label wraps inside the button, which grows taller rather than wider than its container."
         isDarkMode={dark}
       >
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="data-loading"
-              type="button element"
-              description="Present when loading=true"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-disabled"
-              type="button element"
-              description="Present when disabled or loading"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-full-width"
-              type="button element"
-              description="Present when fullWidth=true"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="aria-busy"
-              type="button element"
-              description="Set when loading"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="aria-disabled"
-              type="button element"
-              description="Set when disabled or loading"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
+        <DemoWrapper isDarkMode={dark} layout="block">
+          <div className="w-full max-w-[16rem] space-y-3">
+            <Button className="border border-cl-border bg-cl-bg-elevated text-cl-text">
+              Download the full quarterly report as a PDF (12 MB)
+            </Button>
+          </div>
+        </DemoWrapper>
       </Section>
+
+      {/* ─── Reference — generated from the schema and the .ai.md ──────── */}
+      <ComponentDocs name="Button" />
 
       {/* ─── Accessibility ────────────────────────────────────────────── */}
-      <Section
-        title="Accessibility"
-        description="Built-in accessibility features."
-        isDarkMode={dark}
-      >
-        <div className={c.card}>
-          <div
-            className={`space-y-2 text-sm text-cl-text-secondary`}
-          >
-            {[
-              'Default type="button" prevents accidental form submission',
-              "aria-busy set when loading",
-              "aria-disabled set when disabled or loading",
-              'Span buttons (as="span") include role="button" and Enter/Space keyboard support',
-              "Focus-visible ring for keyboard navigation",
-              'Loader has aria-hidden="true" (decorative)',
-              'ButtonGroup uses role="group" with aria-orientation',
-              "Icon-only buttons need `aria-label` or `aria-labelledby` from the app",
-              "prefers-reduced-motion respected via reduceMotion prop",
-              "Disabled anchor links remove href and set tabIndex=-1",
-            ].map((text) => (
-              <p key={text} className="flex items-start gap-2">
-                <span
-                  className={`mt-0.5 shrink-0 text-cl-success`}
-                >
-                  &#10003;
-                </span>
-                <span>{text}</span>
-              </p>
-            ))}
-          </div>
-        </div>
-        <div className={`${c.card} mt-3`}>
-          <p
-            className={`text-xs font-semibold mb-3 text-cl-text-secondary`}
-          >
-            Keyboard Reference
-          </p>
-          <div
-            className={`space-y-2 text-sm text-cl-text-secondary`}
-          >
-            {[
-              ["Tab", "Move focus to/from button"],
-              [
-                "Enter / Space",
-                "Activate button (also works for span buttons)",
-              ],
-            ].map(([key, desc]) => (
-              <div key={key} className="flex items-center gap-3">
-                <kbd className={c.kbd}>{key}</kbd>
-                <span>{desc}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </Section>
 
       <DocControlledPattern
         isDarkMode={dark}
@@ -1315,7 +1035,7 @@ const ButtonDemo = () => {
         items={[
           "`asChild` requires exactly one valid element child—merge event handlers carefully.",
           "Anchor buttons (`as=\"a\"`) need `href` for keyboard and SR expectations.",
-          "Loading state should pair with `loadingText` or visible content so progress is clear.",
+          "Loading state should pair with `loadingContent` or visible content so progress is clear.",
         ]}
       />
       <DocDoDont
@@ -1331,6 +1051,8 @@ const ButtonDemo = () => {
           "Do not omit focus styles in custom themes.",
         ]}
       />
+
+      <CopyPasteBlock name="Button" />
     </div>
   );
 };

@@ -1,14 +1,12 @@
 import { useState, useCallback, useMemo, useRef, useEffect } from "react";
+import { useMenuNavigation } from "../../../utils/menu/useMenuNavigation.js";
 import type {
   MultiSelectOption,
   UseMultiSelectDropdownProps,
   UseMultiSelectDropdownReturn,
-} from "./types";
-import { useControllableState } from "../../../utils/useControllableState";
+} from "./types.js";
+import { useControllableState } from "../../../utils/useControllableState.js";
 
-function getFirstEnabledIndex(opts: MultiSelectOption[]): number {
-  return opts.findIndex((o) => !o.disabled);
-}
 
 export function useMultiSelectDropdown({
   options = [],
@@ -16,14 +14,15 @@ export function useMultiSelectDropdown({
   defaultValue: defaultValueProp,
   disabled = false,
   onValueChange,
-  onLoadOptions,
+  loadOptions,
   loadOnOpen = false,
   onLoadError,
+  typeaheadTimeout = 500,
   open: openProp,
   defaultOpen = false,
   onOpenChange,
 }: UseMultiSelectDropdownProps): UseMultiSelectDropdownReturn {
-  const [value, setValue] = useControllableState<string[]>({
+  const [value, setValue, resetValue] = useControllableState<string[]>({
     value: valueProp,
     defaultValue: defaultValueProp ?? [],
   });
@@ -34,10 +33,12 @@ export function useMultiSelectDropdown({
     onChange: onOpenChange,
   });
 
-  const [focusedIndex, setFocusedIndex] = useState(-1);
   const [isLoadingOptions, setIsLoadingOptions] = useState(false);
   const [loadedOptions, setLoadedOptions] = useState<MultiSelectOption[]>([]);
-  const hasLoadedRef = useRef(false);
+  // State, not a ref: `shouldLoad` is computed during render and a ref cannot
+  // be read there. Dropdown already tracked this as state.
+  const [hasLoaded, setHasLoaded] = useState(false);
+  const isLoadingRef = useRef(false);
   const mountedRef = useRef(true);
   const shouldRestoreFocusRef = useRef(false);
 
@@ -48,60 +49,87 @@ export function useMultiSelectDropdown({
     };
   }, []);
 
-  useEffect(() => {
-    hasLoadedRef.current = false;
-  }, [onLoadOptions, loadOnOpen]);
+  // Reset when the loader config changes, adjusted during render rather than
+  // from an effect. Same shape as SearchableDropdown's `prevLoadConfig`.
+  const [prevLoadConfig, setPrevLoadConfig] = useState({ loadOptions, loadOnOpen });
+  if (
+    prevLoadConfig.loadOptions !== loadOptions ||
+    prevLoadConfig.loadOnOpen !== loadOnOpen
+  ) {
+    setPrevLoadConfig({ loadOptions, loadOnOpen });
+    if (hasLoaded) setHasLoaded(false);
+  }
 
   const displayOptions = useMemo(() => {
-    if (onLoadOptions && loadedOptions.length > 0) {
+    if (loadOptions && loadedOptions.length > 0) {
       return loadedOptions;
     }
     return options;
-  }, [options, loadedOptions, onLoadOptions]);
+  }, [options, loadedOptions, loadOptions]);
 
   const selectedOptions = useMemo(
     () => displayOptions.filter((option) => value.includes(option.value)),
     [displayOptions, value],
   );
 
-  const loadOptions = useCallback(() => {
-    if (!loadOnOpen || !onLoadOptions || hasLoadedRef.current || isLoadingOptions) {
-      return;
-    }
+  /**
+   * Whether the menu should be fetching right now.
+   *
+   * Derived from `isOpen` rather than called from the open handlers, so
+   * `defaultOpen` and a controlled `open` fetch too. Matches Dropdown and the
+   * two searchable dropdowns; all four resolve this the same way now.
+   */
+  const shouldLoad = isOpen && loadOnOpen && !!loadOptions && !hasLoaded;
 
-    setIsLoadingOptions(true);
-    onLoadOptions()
+  // Adjusted during render rather than from the effect, which would be a
+  // cascading render.
+  const [prevShouldLoad, setPrevShouldLoad] = useState(false);
+  if (prevShouldLoad !== shouldLoad) {
+    setPrevShouldLoad(shouldLoad);
+    if (shouldLoad) setIsLoadingOptions(true);
+  }
+
+  useEffect(() => {
+    if (!shouldLoad || !loadOptions) return;
+
+    let cancelled = false;
+    isLoadingRef.current = true;
+    loadOptions()
       .then((results) => {
-        if (!mountedRef.current) return;
+        if (cancelled) return;
         setLoadedOptions(results);
-        hasLoadedRef.current = true;
+        setHasLoaded(true);
       })
-      .catch((err) => {
-        if (!mountedRef.current) return;
+      .catch((err: unknown) => {
+        if (cancelled) return;
         onLoadError?.(err);
       })
       .finally(() => {
-        if (mountedRef.current) setIsLoadingOptions(false);
+        isLoadingRef.current = false;
+        // Unconditional. A successful load sets `hasLoaded`, which flips
+        // `shouldLoad` and re-runs this effect — cancelling the very fetch
+        // whose completion it is. Guarding this on `cancelled` left the
+        // spinner up forever on the happy path. A newer fetch turns it back
+        // on during render, so clearing it here cannot mask one.
+        setIsLoadingOptions(false);
       });
-  }, [loadOnOpen, onLoadOptions, isLoadingOptions, onLoadError]);
 
+    return () => {
+      cancelled = true;
+    };
+  }, [shouldLoad, loadOptions, onLoadError]);
+
+  // The active index is not reset here: `useMenuNavigation` clears it whenever
+  // the surface closes, so doing it again from the toggle would be a second
+  // owner of the same state.
   const handleToggle = useCallback(() => {
     if (disabled) return;
-    setIsOpen((prev: boolean) => {
-      if (prev) {
-        setFocusedIndex(-1);
-        return false;
-      }
-      setFocusedIndex(-1);
-      loadOptions();
-      return true;
-    });
-  }, [disabled, setIsOpen, loadOptions]);
+    setIsOpen((prev: boolean) => !prev);
+  }, [disabled, setIsOpen]);
 
   const handleClose = useCallback(() => {
     shouldRestoreFocusRef.current = true;
     setIsOpen(false);
-    setFocusedIndex(-1);
   }, [setIsOpen]);
 
   const handleOptionToggle = useCallback(
@@ -122,6 +150,11 @@ export function useMultiSelectDropdown({
     [value, displayOptions, onValueChange, setValue],
   );
 
+  const clearValue = useCallback(() => {
+    setValue([]);
+    onValueChange?.([], []);
+  }, [onValueChange, setValue]);
+
   const handleRemoveOption = useCallback(
     (optionValue: string) => {
       const newValues = value.filter((v) => v !== optionValue);
@@ -134,86 +167,38 @@ export function useMultiSelectDropdown({
     [value, displayOptions, onValueChange, setValue],
   );
 
+  /**
+   * The shared keyboard model. This component's list is exactly the shape the
+   * primitive describes — wrap at the ends, skip disabled, Enter and Space
+   * commit, Home and End to the enabled extremes — so there is nothing left
+   * here but the two things that are its own: refusing keys while disabled, and
+   * what "commit" means for a multi-select.
+   */
+  const {
+    activeIndex: focusedIndex,
+    setActiveIndex: setFocusedIndex,
+    onKeyDown: onMenuKeyDown,
+  } = useMenuNavigation<MultiSelectOption>({
+    items: displayOptions,
+    isOpen,
+    isDisabled: (option) => !!option.disabled,
+    onSelect: handleOptionToggle,
+    typeahead: { getLabel: (option) => option.label, timeout: typeaheadTimeout },
+    onOpen: handleToggle,
+    onClose: (reason) => {
+      // Tab is already closing the surface through blur; calling handleClose
+      // would additionally set the restore-focus flag and pull focus back to
+      // the trigger the user is tabbing away from.
+      if (reason === "escape") handleClose();
+    },
+  });
+
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent) => {
       if (disabled) return;
-
-      switch (event.key) {
-        case "Enter":
-        case " ":
-          event.preventDefault();
-          if (isOpen && focusedIndex >= 0 && displayOptions[focusedIndex]) {
-            handleOptionToggle(displayOptions[focusedIndex]);
-          } else if (!isOpen) {
-            handleToggle();
-          }
-          break;
-        case "Escape":
-          if (isOpen) {
-            event.preventDefault();
-            handleClose();
-          }
-          break;
-        case "ArrowDown":
-          event.preventDefault();
-          if (!isOpen) {
-            setIsOpen(true);
-            loadOptions();
-            const first = getFirstEnabledIndex(displayOptions);
-            if (first !== -1) setFocusedIndex(first);
-          } else {
-            setFocusedIndex((prev) => {
-              const nextIndex = prev < displayOptions.length - 1 ? prev + 1 : 0;
-              for (let i = nextIndex; i < displayOptions.length; i++) {
-                if (!displayOptions[i].disabled) return i;
-              }
-              for (let i = 0; i < nextIndex; i++) {
-                if (!displayOptions[i].disabled) return i;
-              }
-              return prev;
-            });
-          }
-          break;
-        case "ArrowUp":
-          event.preventDefault();
-          if (isOpen) {
-            setFocusedIndex((prev) => {
-              const nextIndex = prev > 0 ? prev - 1 : displayOptions.length - 1;
-              for (let i = nextIndex; i >= 0; i--) {
-                if (!displayOptions[i].disabled) return i;
-              }
-              for (let i = displayOptions.length - 1; i > nextIndex; i--) {
-                if (!displayOptions[i].disabled) return i;
-              }
-              return prev;
-            });
-          }
-          break;
-        case "Home":
-          event.preventDefault();
-          if (isOpen) {
-            const firstEnabledIndex = displayOptions.findIndex(
-              (option) => !option.disabled,
-            );
-            if (firstEnabledIndex !== -1) {
-              setFocusedIndex(firstEnabledIndex);
-            }
-          }
-          break;
-        case "End":
-          event.preventDefault();
-          if (isOpen) {
-            for (let i = displayOptions.length - 1; i >= 0; i--) {
-              if (!displayOptions[i].disabled) {
-                setFocusedIndex(i);
-                break;
-              }
-            }
-          }
-          break;
-      }
+      onMenuKeyDown(event);
     },
-    [disabled, isOpen, focusedIndex, displayOptions, handleToggle, handleClose, handleOptionToggle, loadOptions, setIsOpen],
+    [disabled, onMenuKeyDown],
   );
 
   return {
@@ -229,6 +214,8 @@ export function useMultiSelectDropdown({
     handleClose,
     handleOptionToggle,
     handleRemoveOption,
+    clearValue,
     handleKeyDown,
+    resetValue,
   };
 }

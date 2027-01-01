@@ -51,14 +51,14 @@ export default function Example() {
 | `value` + `defaultValue` | Never combine. Use one or the other. |
 | `value` requires `onValueChange` | Controlled mode — both needed together. |
 | `clearable` | Only shows clear button when phone input has content and not disabled/readOnly. |
-| `enablePasteDetection` | Must be `true` for `onPasteDetected` to fire. |
+| `pasteDetection` | Must be `true` for `onPasteDetect` to fire. |
 | `copyFormat` | Only affects Ctrl+C behavior. Does not change display format. |
 | `validateOnBlur` | When `true` (default), shows validation error on blur. Set `false` to disable. |
 | `validationMessage` | Overrides the built-in "Please enter a valid phone number" message. |
 | `validate` | Authoritative custom validator. Receives the full `PhoneNumberData` (incl. built-in `isValid` and E.164 `fullNumber`); its verdict overrides the built-in for both the emitted `isValid` and the blur error. Return `boolean` or `{ valid, message }`. Compose via `data.isValid && myCheck(data)`. For real number validation, use the opt-in `createLibphonenumberValidator(opts?)` from `@chumlab/ui/phone-validators` — `opts.mode` (`"isValid"` default \| `"isPossible"`), `opts.mobileOnly` (default `false`; when `true`, rejects CONFIRMED fixed-line numbers like `+91 1234567890` — accepts `MOBILE` and `FIXED_LINE_OR_MOBILE`, so US and other regions that can't disambiguate still pass, which is what SMS/OTP flows want), `opts.message`. Backed by the `/max` metadata. |
 | `formatPatterns` | Merged over the built-in patterns: a matching key overrides that pattern, new keys are added. Keyed by pattern name. |
 | `lengthRules` | Merged over the built-in rules: a matching country key overrides that country's min/max, new keys are added. Keyed by country code (uppercase). |
-| `forceDropdownPosition` | Only meaningful with `dropdownPosition`. Disables auto-flip. |
+| `forceDropdownSide` | Only meaningful with `dropdownSide`. Disables auto-flip. |
 | `lockScroll` | Prevents body scroll while country dropdown is open. Default: `false`. |
 | `renderCountryOption` | Replaces default country option rendering in the dropdown list. |
 | `renderSelectedCountry` | Replaces default selected country rendering in the trigger. |
@@ -71,13 +71,27 @@ export default function Example() {
 **Root (`data-slot="root"`):**
 - `data-disabled` — when `disabled={true}`
 - `data-error` — when `error={true}` or validation fails
-- `data-success` — when `success={true}` (without error)
+- `data-valid` — when `success={true}` (without error)
 - `data-readonly` — when `readOnly={true}`
 - `data-full-width` — when `fullWidth={true}`
 - `data-loading` — when `loading={true}`
 
+**Wrapper (`data-slot="wrapper"`, the `role="group"` holding the country select and the number):**
+- `data-disabled` — when `disabled`; the group dims
+- `data-loading` — when `loading`: the group dims and takes no pointer input, the number input is disabled, and a spinner shows after it
+- `data-reduce-motion` — on that spinner, while reduced motion is in force
+
 **Input (`data-slot="input"`):**
-- `data-disabled`, `data-error`, `data-success`, `data-readonly` — mirrors root
+- `data-disabled`, `data-error`, `data-valid`, `data-readonly` — mirrors root
+- `data-readonly` paints a dashed border, so a number that can be read but not changed does not look like one waiting for input
+
+**Country select** (the embedded `SearchableDropdown`; its own docs describe each):
+- trigger: `data-open`, `data-placeholder`
+- surface: `data-state="open" | "closed"`, `data-position`, `data-side`, `data-dropdown-id`
+- options: `data-selected`, `data-highlighted`, `data-value`
+- `data-code` — on each flag, the country it shows
+
+**Messages:** `data-invalid` on the error message
 
 **Other slots:** `data-slot="label"`, `data-slot="wrapper"`, `data-slot="error"`, `data-slot="success"`
 
@@ -95,7 +109,7 @@ DOM nesting: `root > label + description + wrapper(group) > SearchableDropdown +
 | `defaultValue` | object | — | PhoneNumberValue - Default phone value for uncontrolled usage. |
 | `onValueChange` | object | — | (data: PhoneNumberData) => void - Fires when the phone number changes, providing full validation data. |
 | `onCountryChange` | object | — | (country: CountryOption) => void - Fires when the selected country changes. |
-| `defaultCountry` | string | — | ISO country code for the default selected country. |
+| `defaultCountry` | string | `"us"` | ISO country code for the default selected country. |
 | `countries` | array | — | Custom list of country options to display. |
 | `preferredCountries` | array | — | ISO country codes to show at the top of the country list. |
 | `id` | string | — | HTML id attribute. |
@@ -118,12 +132,13 @@ DOM nesting: `root > label + description + wrapper(group) > SearchableDropdown +
 | `validationMessage` | object | — | React.ReactNode - Custom validation message shown on blur validation. |
 | `validate` | object | — | (data: PhoneNumberData) => boolean \| { valid: boolean; message?: string } - Authoritative custom validator. Overrides the built-in length check for both the emitted isValid and the blur error. For real number validation, use createLibphonenumberValidator() from @chumlab/ui/phone-validators. |
 | `autoComplete` | string | — | Native input autocomplete. Defaults to "off" so browser autofill can't corrupt the national-number field; pass e.g. "tel-national" to opt in. |
-| `enablePasteDetection` | boolean | `false` | Enables automatic detection and parsing of pasted phone numbers. |
+| `pasteDetection` | boolean | `false` | Enables automatic detection and parsing of pasted phone numbers. |
 | `copyFormat` | `"e164"` \| `"international"` \| `"national"` | `"e164"` | Format used when copying the phone number. |
-| `onPasteDetected` | object | — | (data: PasteDetectedData) => void - Fires when a phone number paste is detected. |
+| `onPasteDetect` | object | — | (data: PasteDetectedData) => void - Fires when a pasted number is recognised, with what it was understood to be. |
 | `countryDropdownPlaceholder` | string | `"Country"` | Placeholder text for the country dropdown. |
 | `countrySearchPlaceholder` | string | `"Search countries..."` | Placeholder text for the country search input. |
 | `countryDropdownAriaLabel` | string | `"Select country"` | Accessible label for the country dropdown. |
+| `numberAriaLabel` | string | `"Number"` | Accessible name of the number input. The group carries the field's name (`label`, `aria-label` or `aria-labelledby`); this names the part, so no label is announced twice. |
 | `selectedIcon` | object | — | React.ReactNode - Custom icon for the selected country indicator. |
 | `flagSize` | number | `22` | Pixel width of the flag rendered in the trigger and dropdown options. Height auto-scales at the 22:17 aspect ratio. Defaults to 22. |
 | `renderCountryOption` | object | — | (props: CountryOptionRenderProps) => ReactNode - Custom render function for country options. |
@@ -134,10 +149,10 @@ DOM nesting: `root > label + description + wrapper(group) > SearchableDropdown +
 | `style` | object | — | Inline styles for the root element. |
 | `classes` | object | — | CSS class overrides for sub-elements. |
 | `unstyled` | boolean | `false` | Removes all default styling. |
-| `dropdownPosition` | `"top"` \| `"bottom"` | — | Vertical placement of the country dropdown relative to the trigger. |
-| `forceDropdownPosition` | boolean | — | Locks the country dropdown to the specified position without auto-flipping. |
+| `dropdownSide` | `"top"` \| `"bottom"` | — | Vertical placement of the country dropdown relative to the trigger. |
+| `forceDropdownSide` | boolean | — | Locks the country dropdown to the specified position without auto-flipping. |
 | `dropdownZIndex` | number | — | Z-index of the country dropdown popup. |
-| `dropdownGap` | number | — | Gap in pixels between trigger and country dropdown popup. |
+| `dropdownOffset` | number | — | Gap in pixels between trigger and country dropdown popup. |
 | `portalContainer` | object | — | HTMLElement \| null - Portal target for the country dropdown. |
 | `lockScroll` | boolean | — | Locks body scroll while the country dropdown is open. |
 
@@ -165,10 +180,23 @@ console.log(inputRef.current?.value);
 
 ## Styling Guide
 
+> **A plain utility replaces the library's for that property, in every state.**
+> `classes={{ slot: "text-red-500" }}` drops the library's `hover:text-…` and
+> `data-[state=…]:text-…` on that slot as well — otherwise they would sit beside
+> your class and win in their own state, leaving your override in the DOM and
+> inert. Pass your own variant to keep one: `"text-red-500 hover:text-red-400"`.
+> A variant YOU pass is never dropped.
+
 ### How class merging works
 
 1. **Default** (no `classes`, no `unstyled`) — uses `DEFAULT_INTERNATIONAL_PHONE_INPUT_CLASSES`
-2. **Partial override** (`classes` without `unstyled`) — **replaces** per slot, not additive
+2. **Partial override** (`classes` without `unstyled`) — your classes compose with that slot's defaults; slots you don't name keep theirs.
+
+**A plain utility of yours wins over every default in its group on that slot, states included.**
+`classes={{ control: "bg-green-500" }}` paints green in every state, where a default
+`data-[state=checked]:` background would otherwise keep winning. To restyle one state only,
+pass that state's own variant (`data-[state=checked]:bg-green-500`). Defaults in other groups stay.
+
 3. **Unstyled** (`unstyled={true}`) — all slots empty, you provide everything via `classes`
 
 ### Slot → visual mapping
@@ -177,22 +205,22 @@ console.log(inputRef.current?.value);
 root
 ├── label
 ├── description
-└── wrapper (role="group")
-    ├── countrySelect (SearchableDropdown root)
-    │   ├── countrySelectTrigger
-    │   ├── countrySelectDropdown (portal)
-    │   │   ├── countrySelectSearchInput
-    │   │   │   ├── countrySelectSearchIcon
-    │   │   │   └── countrySelectSearchInputElement
-    │   │   └── countrySelectOptionList
-    │   │       └── countrySelectOption / countrySelectOptionSelected
-    │   │           └── countrySelectCheckIcon
-    │   └── countrySelectChevron
-    │   └── countrySelectNoResults
+└── control (role="group")
+    ├── countrySelect (SearchableDropdown, nested classes)
+    │   ├── countrySelect.trigger
+    │   ├── countrySelect.icon
+    │   └── countrySelect.content (portal)
+    │       ├── countrySelect.searchControl
+    │       │   ├── countrySelect.searchIcon
+    │       │   └── countrySelect.searchInput
+    │       ├── countrySelect.list
+    │       │   └── countrySelect.item [data-selected]
+    │       │       └── countrySelect.itemIndicator
+    │       └── countrySelect.empty
     ├── input
     └── clearButton (when clearable)
-├── error
-└── success
+├── message
+└── message
 ```
 
 | "I want to change..." | Slot to use | Notes |
@@ -200,16 +228,16 @@ root
 | Root container | `root` | Layout wrapper |
 | Label styling | `label` | |
 | Helper text | `description` | Below label |
-| Input + dropdown row | `wrapper` | `flex` container |
+| Input + dropdown row | `control` | `flex` container |
 | Phone text input | `input` | The `<input type="tel">` |
-| Country trigger button | `countrySelectTrigger` | Flag + dial code + chevron |
-| Country dropdown panel | `countrySelectDropdown` | Portal-rendered |
-| Country option row | `countrySelectOption` | Each country in list |
-| Selected country highlight | `countrySelectOptionSelected` | Additional class on selected |
-| Check icon | `countrySelectCheckIcon` | Selected indicator |
-| Search input | `countrySelectSearchInputElement` | In dropdown |
-| Error message | `error` | Below wrapper |
-| Success message | `success` | Below wrapper |
+| Country trigger button | `countrySelect.trigger` | Flag + dial code + chevron |
+| Country dropdown panel | `countrySelect.content` | Portal-rendered |
+| Country option row | `countrySelect.item` | Each country in list |
+| Selected country highlight | | Additional class on selected |
+| Check icon | `countrySelect.itemIndicator` | Selected indicator |
+| Search input | `countrySelect.searchInput` | In dropdown |
+| Error message | `message` | Below wrapper |
+| Success message | `message` | Below wrapper |
 
 ### Dark mode
 
@@ -234,21 +262,24 @@ Defaults use Tailwind `dark:` prefix, activated by `<html class="dark">`. When o
   classes={{
     root: "flex flex-col gap-1",
     label: "text-sm font-medium text-gray-700 dark:text-gray-200",
-    wrapper: "flex gap-2 items-stretch",
+    control: "flex gap-2 items-stretch",
     input: "flex-1 h-10 px-3 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm outline-none focus:ring-2 focus:ring-indigo-500",
-    countrySelectTrigger: "flex items-center gap-2 h-10 px-3 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 min-w-[120px]",
-    countrySelectDropdown: "w-72 border rounded-md shadow-lg bg-white dark:bg-gray-800",
-    countrySelectOption: "flex items-center justify-between px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700",
-    countrySelectOptionSelected: "bg-indigo-50 dark:bg-indigo-900/20",
-    countrySelectOptionList: "max-h-60 overflow-y-auto",
-    countrySelectSearchInput: "flex items-center gap-2 px-3 py-2 border-b",
-    countrySelectSearchInputElement: "flex-1 bg-transparent outline-none text-sm",
-    countrySelectChevron: "w-4 h-4 shrink-0",
-    countrySelectCheckIcon: "w-4 h-4 text-indigo-600",
-    countrySelectSearchIcon: "w-4 h-4 text-gray-400",
-    countrySelectNoResults: "px-3 py-4 text-sm text-center text-gray-500",
-    error: "text-xs mt-1 text-red-500",
-    success: "text-xs mt-1 text-green-600",
+    // The country picker is a SearchableDropdown, and its slots are that
+    // component's own — nested here rather than flattened into eleven
+    // `countrySelect*` keys.
+    countrySelect: {
+      trigger: "flex items-center gap-2 h-10 px-3 rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 min-w-[120px]",
+      content: "w-72 border rounded-md shadow-lg bg-white dark:bg-gray-800",
+      list: "max-h-60 overflow-y-auto",
+      item: "flex items-center justify-between px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-700 data-selected:bg-indigo-50 dark:data-selected:bg-indigo-900/20",
+      itemIndicator: "w-4 h-4 text-indigo-600",
+      searchControl: "flex items-center gap-2 px-3 py-2 border-b",
+      searchInput: "flex-1 bg-transparent outline-none text-sm",
+      searchIcon: "w-4 h-4 text-gray-400",
+      empty: "px-3 py-4 text-sm text-center text-gray-500",
+      icon: "w-4 h-4 shrink-0",
+    },
+    message: "text-xs mt-1 text-red-500",
     description: "text-xs mt-1 text-gray-400",
   }}
 />
@@ -275,8 +306,8 @@ const [phone, setPhone] = useState<PhoneNumberData>();
 
 ```tsx
 <InternationalPhoneInput
-  enablePasteDetection
-  onPasteDetected={(data) => console.log(data.detectedCountry?.name)}
+  pasteDetection
+  onPasteDetect={(data) => console.log(data.detectedCountry?.name)}
   copyFormat="e164"
 />
 ```
@@ -295,8 +326,8 @@ const euCountries = [
 
 ```tsx
 <InternationalPhoneInput
-  dropdownPosition="bottom"
-  forceDropdownPosition
+  dropdownSide="bottom"
+  forceDropdownSide
   lockScroll
 />
 ```
@@ -310,6 +341,27 @@ const euCountries = [
   <button type="submit">Submit</button>
 </form>
 ```
+
+---
+
+## Forms
+
+- **Submitted value.** With `name`, it submits two entries: `{name}_country`, the ISO country code, and `{name}`, the dial code followed by the digits (`+442071234567`; just the dial code when no number is typed).
+- **Reset.** A form reset — a `type="reset"` button or `form.reset()` — restores an uncontrolled country and number to `defaultValue` (or the default country and no number), and the submitted value with it. Like a native input it fires no change callback: `onValueChange` is not called. A controlled InternationalPhoneInput is left alone: it keeps the `value` you pass and calls nothing, as a controlled React `<input>` does. Reset your own state in the form's `onReset` if you want the field cleared.
+- **Required.** `required` is enforced by the number field itself: empty, it blocks the form's submit and the browser focuses it. The field shows an error state only when you pass `error` and `errorMessage`.
+- **Disabled and `form`.** A disabled InternationalPhoneInput submits nothing, as a disabled native control doesn't. `form` reaches the submitted values as well as the number field.
+
+## Keyboard Interactions
+
+The number itself is a native `<input>`. The country selector is a listbox with its own keys.
+
+| Key | Behaviour |
+|-----|-----------|
+| `Tab` | Moves between the country trigger and the number field. |
+| `Enter`, `Space` | Opens the country list, and picks the focused country. |
+| `ArrowDown`, `ArrowUp` | Moves through countries. |
+| `Escape` | Closes the country list. |
+| Printable characters | Filters the country list by name or dial code. |
 
 ---
 
@@ -333,15 +385,15 @@ const euCountries = [
 
 | Problem | Cause | Fix |
 |---------|-------|-----|
-| Styles look wrong after overriding one class | `classes` replaces per slot, not merges | Provide the full class string for each slot you override |
+| Styles look wrong after overriding one class | Your class composes with the slot's defaults; only a utility in the same group replaces a default | Pass the utility that conflicts (a plain one overrides every state too), or use `unstyled` to start from nothing |
 | Validation error shows on every blur | `validateOnBlur` defaults to `true` | Set `validateOnBlur={false}` if you want manual validation only |
-| Paste detection doesn't work | `enablePasteDetection` not set | Add `enablePasteDetection` prop |
+| Paste detection doesn't work | `pasteDetection` not set | Add `pasteDetection` prop |
 | Country doesn't auto-detect on paste | Number missing `+` prefix | Paste detection requires international format with dial code |
 | Want browser autofill to fill the number | `autoComplete` defaults to `"off"` to protect the split field | Pass `autoComplete="tel-national"` to opt back in |
 | Copy gives unexpected format | `copyFormat` defaults to `"e164"` | Set `copyFormat="international"` or `"national"` |
 | Controlled value not updating | Missing `onValueChange` | Always pair `value` with `onValueChange` |
 | Custom format patterns ignored | Wrong key structure | Use `{ pattern: (digits) => string, countries: ["xx"] }` |
-| Country dropdown opens in wrong direction | Auto-flip chose different position | Use `forceDropdownPosition={true}` to lock direction |
+| Country dropdown opens in wrong direction | Auto-flip chose different position | Use `forceDropdownSide={true}` to lock direction |
 
 ---
 
@@ -356,7 +408,7 @@ const euCountries = [
 | With label | `title="With Label"` | Label + required |
 | Error / success | `title="Validation States"` | Error and success styling |
 | i18n validation | `title="Validation Message (i18n)"` | Custom messages |
-| Paste detection | `title="Copy & Paste Detection"` | enablePasteDetection + callbacks |
+| Paste detection | `title="Copy & Paste Detection"` | pasteDetection + callbacks |
 | Copy formats | `title="Copy Format Variants"` | E.164, international, national |
 | Disabled / read-only | `title="Disabled State"`, `title="Read-Only State"` | State demos |
 | Custom countries | `title="Custom Countries List"` | Subset of countries |
@@ -366,7 +418,7 @@ const euCountries = [
 | Selected icons | `title="Custom Selected Icon"` | Star, circle, dot icons |
 | Form integration | `title="Form Semantics"` | name prop + hidden inputs |
 | Ref forwarding | `title="Ref Forwarding"` | Focus, select, getValue |
-| Force position | `title="Dropdown Position"` | dropdownPosition + forceDropdownPosition |
+| Force position | `title="Dropdown Position"` | dropdownSide + forceDropdownSide |
 | Scroll lock | `title="Scroll Lock"` | lockScroll prop |
 | Checkout form | `title="Checkout Form"` | Real-world form example |
 | Combined | `title="Combined: All Features"` | Kitchen-sink demo |

@@ -1,53 +1,56 @@
-import { useState } from "react";
+import type { CountryFlagGroupClasses } from "../../components/CountryFlag/index.js";
+import {
+  useState } from "react";
 import {
   CountryFlag,
   CountryFlagGroup,
   CountryFlagShimmer,
   CountryFlagGroupShimmer,
-} from "../../components/CountryFlag";
+  } from "../../components/CountryFlag/index.js";
 import {
   DocsHero,
   Section,
   DemoWrapper,
-  PropsTable,
-  PropRow,
   DocControlledPattern,
   DocEdgeCases,
   DocDoDont,
-} from "./components";
-import { useTheme } from "./ThemeContext";
+  ComponentDocs,
+  ComponentAnatomy,
+  CopyPasteBlock,
+  SetupNote,
+} from "./components/index.js";
+import { useTheme } from "./ThemeContext.js";
 
-// ─── Themed Classes ──────────────────────────────────────────────────────────
-
-const getClasses = (_dark: boolean) => ({
+const getClasses = () => ({
  card: `rounded-cl-lg p-5 bg-cl-bg-elevated`,
  kbd: `px-2 py-1 rounded-cl-md text-[11px] font-mono min-w-[2.5rem] text-center font-medium bg-cl-bg-elevated border border-cl-border text-cl-text-secondary`,
   label: `text-xs font-medium text-cl-text-tertiary`,
  note: `mt-3 p-3 rounded-cl-md text-xs bg-cl-bg-elevated border border-cl-border text-cl-accent`,
-  btn: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-bg-elevated text-cl-text hover:bg-cl-bg-elevated`,
-  // Flag styling
+  btn: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover cursor-pointer`,
   flag: "rounded-[3px]",
   flagLg: "rounded",
   flagGroup: {
     root: "flex items-center -space-x-1.5",
-    item: `rounded-[3px] outline outline-[1.5px] outline-white dark:outline dark:outline-[1.5px] dark:outline-bg-base`,
-    count: `shrink-0 flex items-center justify-center rounded-[3px] text-[11px] font-semibold select-none bg-cl-bg-hover text-cl-text-tertiary outline outline-[1.5px] outline-white dark:bg-cl-bg-elevated/90 dark:text-cl-text-secondary dark:outline dark:outline-[1.5px] dark:outline-bg-base`,
-  },
+    item: `rounded-[3px] outline outline-[1.5px] outline-cl-bg`,
+    count: `shrink-0 flex items-center justify-center rounded-[3px] text-[11px] font-semibold select-none bg-cl-bg-hover text-cl-text-secondary outline outline-[1.5px] outline-cl-bg`,
+  } satisfies CountryFlagGroupClasses,
   flagGroupDark: {
     root: "flex items-center -space-x-1.5",
     item: "rounded-[3px] outline outline-[1.5px] outline-gray-800",
     count:
       "shrink-0 flex items-center justify-center rounded-[3px] text-[11px] font-semibold select-none bg-cl-bg-elevated text-cl-text-secondary outline outline-[1.5px] outline-gray-800",
-  },
-  fallback: `inline-flex items-center justify-center rounded-[3px] text-[10px] font-bold tracking-wide bg-cl-bg-hover text-cl-text-tertiary dark:bg-cl-bg-elevated dark:text-cl-text-tertiary`,
+  } satisfies CountryFlagGroupClasses,
+  fallback: `inline-flex items-center justify-center rounded-[3px] text-[10px] font-bold tracking-wide bg-cl-bg-hover text-cl-text-tertiary`,
 });
-
-// ─── Demo ────────────────────────────────────────────────────────────────────
 
 const CountryFlagDemo = () => {
   const { isDarkMode: dark } = useTheme();
-  const c = getClasses(dark);
+  const c = getClasses();
   const [isLoading, setIsLoading] = useState(true);
+  // Re-mounts the two flags below so the fade-in plays again. Without it the
+  // section showed three motionless boxes: the transition had already finished
+  // and the other two cases are motion turned OFF.
+  const [motionRun, setMotionRun] = useState(0);
 
   return (
     <div className="space-y-10">
@@ -57,21 +60,23 @@ const CountryFlagDemo = () => {
         code={`import { CountryFlag, CountryFlagGroup } from "@chumlab/ui/country-flag";`}
       />
 
-      {/* ─── Basic Usage ────────────────────────────────────────────────── */}
+      <SetupNote />
+
+      <ComponentAnatomy name="CountryFlag" />
+
       <Section
         title="Basic Usage"
         description="Render a flag by passing a two-letter ISO country code."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
-          {/* Basic usage — just pass a country code */}
+          {}
           {["us", "gb", "jp", "de", "fr", "in", "br", "ca"].map((code) => (
             <CountryFlag key={code} code={code} size={48} />
           ))}
         </DemoWrapper>
       </Section>
 
-      {/* ─── Sizes ──────────────────────────────────────────────────────── */}
       <Section
         title="Sizes"
         description="Presets: xs, sm, md, lg, xl, 2xl, or any custom pixel number."
@@ -293,7 +298,7 @@ const CountryFlagDemo = () => {
               max=3 with surplus count
             </p>
             <DemoWrapper isDarkMode={dark} layout="block">
-              <CountryFlagGroup size={48} max={3} classes={c.flagGroup}>
+              <CountryFlagGroup size={48} maxVisible={3} classes={c.flagGroup}>
                 <CountryFlag code="us" className="rounded-[3px]" />
                 <CountryFlag code="gb" className="rounded-[3px]" />
                 <CountryFlag code="jp" className="rounded-[3px]" />
@@ -309,7 +314,7 @@ const CountryFlagDemo = () => {
             <DemoWrapper isDarkMode={dark} layout="block">
               <CountryFlagGroup
                 size={48}
-                max={2}
+                maxVisible={2}
                 showCountTooltip
                 classes={c.flagGroup}
               >
@@ -354,11 +359,11 @@ const CountryFlagDemo = () => {
             <DemoWrapper isDarkMode={dark} layout="block">
               <CountryFlagGroup
                 size={48}
-                max={2}
+                maxVisible={2}
                 classes={c.flagGroup}
                 renderSurplus={(count) => (
                   <span
-                    className={`ml-2 text-xs font-medium text-cl-text-secondary`}
+                    className={`ms-2 text-xs font-medium text-cl-text-secondary`}
                   >
                     and {count} more
                   </span>
@@ -380,7 +385,7 @@ const CountryFlagDemo = () => {
                 size={56}
                 classes={{
                   ...c.flagGroup,
-                  item: `rounded outline outline-[1.5px] outline-white dark:outline dark:outline-[1.5px] dark:outline-bg-base`,
+                  item: `rounded outline outline-[1.5px] outline-cl-bg`,
                   count: `${c.flagGroup.count} text-xs rounded`,
                 }}
               >
@@ -409,7 +414,6 @@ const CountryFlagDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ─── Classes System ─────────────────────────────────────────────── */}
       <Section
         title="Classes System"
         description="Override internal elements with the classes prop. Slots: root, image, fallback."
@@ -443,22 +447,39 @@ const CountryFlagDemo = () => {
       {/* ─── Reduce Motion ──────────────────────────────────────────────── */}
       <Section
         title="Reduce Motion"
-        description="Disable fade-in transition and shimmer pulse."
+        description="Both halves, side by side: the fade-in and the shimmer pulse, each with reduceMotion off and on. Replay re-mounts the flags, since a fade-in you have already missed looks exactly like one that never ran."
         isDarkMode={dark}
       >
+        <button
+          type="button"
+          onClick={() => setMotionRun((n) => n + 1)}
+          className={`mb-3 px-2.5 py-1 rounded-md border text-[12px] cursor-pointer ${c.label} border-cl-border hover:border-cl-border-input`}
+        >
+          Replay fade-in
+        </button>
         <DemoWrapper isDarkMode={dark} layout="inline">
           <div className="text-center">
-            <CountryFlag code="us" size={48} className={c.flag} />
+            <CountryFlag
+              key={`auto-${motionRun}`}
+              code="us"
+              size={48}
+              className={c.flag}
+            />
             <p className={`text-xs mt-2 ${c.label}`}>default (auto)</p>
           </div>
           <div className="text-center">
             <CountryFlag
+              key={`reduced-${motionRun}`}
               code="gb"
               size={48}
               reduceMotion={true}
               className={c.flag}
             />
             <p className={`text-xs mt-2 ${c.label}`}>no transition</p>
+          </div>
+          <div className="text-center">
+            <CountryFlagShimmer size={48} className="rounded-[3px]" />
+            <p className={`text-xs mt-2 ${c.label}`}>pulse (default)</p>
           </div>
           <div className="text-center">
             <CountryFlagShimmer
@@ -504,214 +525,10 @@ const CountryFlagDemo = () => {
         </div>
       </Section>
 
-      {/* ─── Props Tables ───────────────────────────────────────────────── */}
-      <Section title="CountryFlag Props" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="code"
-              type="string"
-              defaultVal="required"
-              description="Two-letter ISO country code"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="size"
-              type="CountryFlagSize | number"
-              defaultVal='"md"'
-              description="Flag width (height from aspect ratio)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="aspectRatio"
-              type="number"
-              defaultVal="0.75"
-              description="Height / width ratio"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="alt"
-              type="string"
-              description='Alt text (defaults to "CODE flag")'
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="fallback"
-              type="ReactNode"
-              description="Content when image fails"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="loading"
-              type="boolean"
-              defaultVal="false"
-              description="Show shimmer placeholder"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="tooltip"
-              type="ReactNode | TooltipConfig"
-              description="Tooltip content or config"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="basePath"
-              type="string"
-              defaultVal='"/flags"'
-              description="Base path for SVG files"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="classes"
-              type="CountryFlagClasses"
-              description="Slot overrides: root, image, fallback"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="unstyled"
-              type="boolean"
-              defaultVal="false"
-              description="Strip all default classes"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="reduceMotion"
-              type='boolean | "auto"'
-              defaultVal='"auto"'
-              description="Disable fade-in animation"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onLoad"
-              type="(e) => void"
-              description="Image load callback"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onError"
-              type="(e) => void"
-              description="Image error callback"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      <Section title="CountryFlagGroup Props" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="children"
-              type="ReactNode"
-              defaultVal="required"
-              description="CountryFlag components"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="max"
-              type="number"
-              description="Max visible flags"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="size"
-              type="CountryFlagSize | number"
-              defaultVal='"md"'
-              description="Size for surplus badge"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="showCountTooltip"
-              type="boolean"
-              defaultVal="false"
-              description="Auto tooltip from hidden flag names"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="surplusTooltipContent"
-              type="ReactNode"
-              description="Explicit surplus tooltip"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="renderSurplus"
-              type="(count) => ReactNode"
-              description="Custom surplus renderer"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="classes"
-              type="CountryFlagGroupClasses"
-              description="Slot overrides: root, item, count"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      <Section title="Data Attributes" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="data-loading"
-              type="root span"
-              description="Present while image is loading"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-error"
-              type="root span"
-              description="Present when image failed"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-code"
-              type="root span"
-              description="Normalized country code"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="role"
-              type="root span, group, shimmer"
-              description='role="img" / "group" / "status"'
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
+      {/* ─── Reference — generated from the schema and the .ai.md ──────── */}
+      <ComponentDocs name="CountryFlag" />
 
       {/* ─── Accessibility ────────────────────────────────────────────── */}
-      <Section
-        title="Accessibility"
-        description="Built-in accessibility features."
-        isDarkMode={dark}
-      >
-        <div className={c.card}>
-          <div
-            className={`space-y-2 text-sm text-cl-text-secondary`}
-          >
-            {[
-              'Flags use role="img" with auto-generated aria-label from code',
-              'Inner <img> has alt="" and aria-hidden (decorative)',
-              'Images default to loading="lazy" and decoding="async"',
-              'Group uses role="group" with auto-generated aria-label',
-              'Surplus count has aria-label: "N more flag(s) not shown"',
-              'Shimmer uses role="status" with descriptive aria-label',
-              "prefers-reduced-motion respected via reduceMotion prop",
-              "Cached images skip fade-in via img.complete check",
-            ].map((text) => (
-              <p key={text} className="flex items-start gap-2">
-                <span
-                  className={`mt-0.5 shrink-0 text-cl-success`}
-                >
-                  &#10003;
-                </span>
-                <span>{text}</span>
-              </p>
-            ))}
-          </div>
-        </div>
-      </Section>
 
       <DocControlledPattern
         isDarkMode={dark}
@@ -738,6 +555,8 @@ const CountryFlagDemo = () => {
           "Do not rely on color alone for state—pair with labels where needed.",
         ]}
       />
+
+      <CopyPasteBlock name="CountryFlag" />
     </div>
   );
 };

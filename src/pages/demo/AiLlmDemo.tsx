@@ -1,4 +1,4 @@
-import { Section, CodeBlock } from "./components";
+import { Section, CodeBlock } from "./components/index.js";
 
 const AiLlmDemo = () => {
   return (
@@ -16,7 +16,7 @@ const AiLlmDemo = () => {
           AI &amp; LLM.
         </h1>
         <p className="text-[15.5px] text-fg-secondary leading-[1.6] max-w-2xl">
-          Patterns for building AI playgrounds, streaming UIs, and chat
+          Patterns for building chat surfaces, streaming UIs, and
           surfaces with Chumlab UI. Plus: what makes our component APIs
           friendly to LLM-assisted code generation.
         </p>
@@ -26,7 +26,7 @@ const AiLlmDemo = () => {
         title="LLM-friendly APIs"
         description="The properties that make Chumlab UI components reliable for AI tooling to emit."
       >
-        <ul className="space-y-2 text-[14px] text-fg-secondary leading-[1.6] max-w-2xl list-disc pl-5 marker:text-accent">
+        <ul className="space-y-2 text-[14px] text-fg-secondary leading-[1.6] max-w-2xl list-disc ps-5 marker:text-accent">
           <li>
             <span className="text-fg font-medium">Strict TypeScript types</span>{" "}
             — every prop, every variant, every event handler. LLMs
@@ -46,20 +46,20 @@ const AiLlmDemo = () => {
             guess about precedence.
           </li>
           <li>
-            <span className="text-fg font-medium">Composable primitives</span>{" "}
-            — <code className="font-mono text-[12px] text-accent">Dropdown.Trigger</code>,
-            {" "}<code className="font-mono text-[12px] text-accent">Dropdown.Content</code>,
-            {" "}<code className="font-mono text-[12px] text-accent">Dropdown.Item</code>.
-            Smaller surface, fewer props, less for an LLM to guess at.
+            <span className="text-fg font-medium">Flat, predictable exports</span>{" "}
+              — <code className="font-mono text-[12px] text-accent">ModalHeader</code>,
+              {" "}<code className="font-mono text-[12px] text-accent">DrawerBody</code>,
+              {" "}<code className="font-mono text-[12px] text-accent">AccordionItem</code>.
+              One import shape, no dot-notation for an LLM to guess at.
           </li>
         </ul>
       </Section>
 
       <Section
         title="Streaming UIs"
-        description="The primitives we reach for when building chat or playground experiences."
+        description="The primitives we reach for when building chat and streaming experiences."
       >
-        <ul className="space-y-2 text-[14px] text-fg-secondary leading-[1.6] max-w-2xl list-disc pl-5 marker:text-accent">
+        <ul className="space-y-2 text-[14px] text-fg-secondary leading-[1.6] max-w-2xl list-disc ps-5 marker:text-accent">
           <li>
             <span className="text-fg font-medium">Toast</span> — surfacing
             non-blocking status (model switched, tokens left, request rate
@@ -93,16 +93,32 @@ const AiLlmDemo = () => {
   return (
     <p className="text-[14px] leading-[1.6] text-fg whitespace-pre-wrap">
       {content}
-      <span className="inline-block w-[2px] h-[14px] bg-accent animate-cursor ml-0.5" />
+      <span className="inline-block w-[2px] h-[14px] bg-accent animate-cursor ms-0.5" />
     </p>
   );
 }`}
         />
         <p className="mt-4 text-[14px] text-fg-secondary leading-[1.6] max-w-2xl">
-          The cursor uses our built-in{" "}
+          The{" "}
           <code className="font-mono text-[12px] text-accent">animate-cursor</code>{" "}
-          keyframe — same one driving the homepage&rsquo;s typed rotator.
+          class above is this site&rsquo;s, not the package&rsquo;s —{" "}
+          <code className="font-mono text-[12px] text-accent">
+            @chumlab/ui/styles.css
+          </code>{" "}
+          carries component styling only, so paste the keyframe into your own
+          stylesheet or the bar will not blink:
         </p>
+        <CodeBlock
+          code={`@keyframes cursor-blink {
+  0%, 50% { opacity: 1; }
+  50.01%, 100% { opacity: 0; }
+}
+.animate-cursor { animation: cursor-blink 0.9s steps(1) infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-cursor { animation: none; }
+}`}
+        />
       </Section>
 
       <Section

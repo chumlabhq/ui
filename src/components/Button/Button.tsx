@@ -6,19 +6,24 @@ import type {
   ButtonAsAnchorProps,
   ButtonAsSpanProps,
   ButtonAsChildProps,
-} from "./utils/types";
+} from "./utils/types.js";
 import {
   DEFAULT_BUTTON_CLASSES,
   UNSTYLED_BUTTON_CLASSES,
   HOVER_ANIMATION_MAP,
   CONTINUOUS_ANIMATION_MAP,
-} from "./utils/constants";
-import { CircularLoader } from "../Loader";
-import { Tooltip } from "../Tooltip";
-import { Slot } from "../../utils/Slot";
-import { cn } from "../../utils/cn";
-import { useReducedMotion } from "../../utils/useReducedMotion";
+  BUTTON_SIZE_CLASSES,
+  BUTTON_LOADER_SIZE,
+  DEFAULT_BUTTON_SIZE,
+} from "./utils/constants.js";
+import { CircularLoader } from "../Loader/index.js";
+import { Tooltip } from "../Tooltip/index.js";
+import { Slot } from "../../utils/Slot.js";
+import { cn } from "../../utils/scopedCn.js";
+import { mergeSlot } from "../../utils/mergeSlot.js";
+import { useReducedMotion } from "../../utils/useReducedMotion.js";
 
+import { motionSafeClasses, structuralOnly } from "../../utils/classLayers.js";
 /**
  * Component: Button
  *
@@ -49,9 +54,9 @@ const Button = forwardRef<HTMLElement, ButtonProps>((props, ref) => {
     startIcon,
     endIcon,
     loading = false,
-    loadingText,
-    loaderPosition = "right",
-    loaderSize = 16,
+    loadingContent,
+    loaderPosition = "end",
+    loaderSize,
     loader,
     fullWidth = false,
     asChild = false,
@@ -64,31 +69,52 @@ const Button = forwardRef<HTMLElement, ButtonProps>((props, ref) => {
     reduceMotion = "auto",
     tooltip,
     tooltipProps,
+    as: asProp,
     ...rest
   } = props;
 
-  const as =
-    "asChild" in props && props.asChild ? undefined : (props.as ?? "button");
+  const as = "asChild" in props && props.asChild ? undefined : (asProp ?? "button");
   const disabled = "disabled" in rest ? (rest.disabled ?? false) : false;
   const isDisabled = disabled || loading;
 
   const effectiveReduceMotion = useReducedMotion(reduceMotion);
 
-  // ─── Merged classes system ──────────────────────────────────────────
-  const baseClasses = unstyled ? UNSTYLED_BUTTON_CLASSES : DEFAULT_BUTTON_CLASSES;
+  const prefersReducedMotionForClasses = useReducedMotion(reduceMotion);
+
+  const baseClassesRaw = unstyled ? UNSTYLED_BUTTON_CLASSES : DEFAULT_BUTTON_CLASSES;
+  const baseClasses = motionSafeClasses(baseClassesRaw, prefersReducedMotionForClasses);
+  // Resolved even when `size` is absent, so an unset prop paints `md` — which
+  // is the button as it was. `data-size` below stays absent in that case: the
+  // attribute reports what the consumer asked for, not what was rendered.
+  const sizeClassesRaw = BUTTON_SIZE_CLASSES[size ?? DEFAULT_BUTTON_SIZE];
+  const sizeClasses = unstyled ? structuralOnly(sizeClassesRaw) : sizeClassesRaw;
   const mergedClasses: Required<ButtonClasses> = useMemo(
     () => ({
-      root: classesProp?.root ?? baseClasses.root,
-      content: classesProp?.content ?? baseClasses.content,
-      startIcon: classesProp?.startIcon ?? baseClasses.startIcon,
-      endIcon: classesProp?.endIcon ?? baseClasses.endIcon,
-      loader: classesProp?.loader ?? baseClasses.loader,
+      // Size BEFORE the consumer's classes, in the same tailwind-merge groups:
+      // `px-6` loses to their `px-8`, `text-base` to their `text-lg`. Written
+      // as `data-[size=lg]:px-6` it would have survived their class and won at
+      // paint time, which is how `border-none` beat a consumer's `border`.
+      root: mergeSlot(cn(baseClasses.root, sizeClasses.root), classesProp?.root),
+      itemText: mergeSlot(cn(baseClasses.itemText, sizeClasses.itemText), classesProp?.itemText),
+      icon: mergeSlot(cn(baseClasses.icon, sizeClasses.icon), classesProp?.icon),
+      loading: mergeSlot(baseClasses.loading, classesProp?.loading),
     }),
-    [classesProp, baseClasses],
+    [classesProp, baseClasses, sizeClasses],
   );
+  const resolvedLoaderSize = loaderSize ?? BUTTON_LOADER_SIZE[size ?? DEFAULT_BUTTON_SIZE];
 
+  // The loader takes the button's own text colour, not the accent it paints
+  // standalone. On a primary button the two were the same value — the spinner
+  // measured rgb(91,155,255) on a rgb(91,155,255) background, 1.00:1 — so the
+  // two captions that exist to demonstrate `loaderPosition` were the only two
+  // with no visible loader. A caller passing `loader` keeps whatever it paints.
   const loaderElement = loader ?? (
-    <CircularLoader size={loaderSize} thickness={2} aria-hidden="true" />
+    <CircularLoader
+      size={resolvedLoaderSize}
+      thickness={2}
+      classes={{ root: "text-current" }}
+      aria-hidden="true"
+    />
   );
 
   const loadingAnnouncement = loading ? (
@@ -111,11 +137,13 @@ const Button = forwardRef<HTMLElement, ButtonProps>((props, ref) => {
     </span>
   ) : null;
 
-  const displayContent = loading && loadingText ? loadingText : children;
+  const displayContent = loading && loadingContent ? loadingContent : children;
 
-  const effectiveAnimation = effectiveReduceMotion ? "none" : iconAnimation;
+  const effectiveAnimation = effectiveReduceMotion || unstyled ? "none" : iconAnimation;
 
   const animationClasses = useMemo(() => {
+    // No motionSafeClasses here: `effectiveAnimation` above is already forced to
+    // "none" under reduced motion, so the map never reaches the DOM.
     const map = animateOnHover ? HOVER_ANIMATION_MAP : CONTINUOUS_ANIMATION_MAP;
     const classes = effectiveAnimation !== "none" ? map[effectiveAnimation] : "";
     return {
@@ -131,24 +159,24 @@ const Button = forwardRef<HTMLElement, ButtonProps>((props, ref) => {
   }, [effectiveAnimation, animateOnHover, animateIcon]);
 
   const content = (
-    <span className={mergedClasses.content || undefined}>
+    <span className={mergedClasses.itemText || undefined}>
       {loadingAnnouncement}
-      {loaderPosition === "left" && loading && (
-        <span className={mergedClasses.loader || undefined}>{loaderElement}</span>
+      {loaderPosition === "start" && loading && (
+        <span className={mergedClasses.loading || undefined}>{loaderElement}</span>
       )}
       {startIcon && (
-        <span aria-hidden="true" className={cn(mergedClasses.startIcon, animationClasses.leading) || undefined}>
+        <span aria-hidden="true" className={cn(mergedClasses.icon, animationClasses.leading) || undefined}>
           {startIcon}
         </span>
       )}
       {displayContent}
       {endIcon && (
-        <span aria-hidden="true" className={cn(mergedClasses.endIcon, animationClasses.trailing) || undefined}>
+        <span aria-hidden="true" className={cn(mergedClasses.icon, animationClasses.trailing) || undefined}>
           {endIcon}
         </span>
       )}
-      {loaderPosition === "right" && loading && (
-        <span className={mergedClasses.loader || undefined}>{loaderElement}</span>
+      {loaderPosition === "end" && loading && (
+        <span className={mergedClasses.loading || undefined}>{loaderElement}</span>
       )}
     </span>
   );
@@ -169,7 +197,6 @@ const Button = forwardRef<HTMLElement, ButtonProps>((props, ref) => {
     "data-size": size || undefined,
   };
 
-  // Stable disabled click handler — shared across all paths
   const handleDisabledClick = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -195,7 +222,6 @@ const Button = forwardRef<HTMLElement, ButtonProps>((props, ref) => {
     );
   };
 
-  // ─── asChild ────────────────────────────────────────────────────────
   if (asChild && children) {
     const { onClick: childOnClick, ...childRest } = rest as ButtonAsChildProps;
 
@@ -217,7 +243,6 @@ const Button = forwardRef<HTMLElement, ButtonProps>((props, ref) => {
     );
   }
 
-  // ─── as="a" ─────────────────────────────────────────────────────────
   if (as === "a") {
     const {
       href,
@@ -247,7 +272,6 @@ const Button = forwardRef<HTMLElement, ButtonProps>((props, ref) => {
     );
   }
 
-  // ─── as="span" ──────────────────────────────────────────────────────
   if (as === "span") {
     const {
       onClick,
@@ -256,7 +280,7 @@ const Button = forwardRef<HTMLElement, ButtonProps>((props, ref) => {
       ...spanRest
     } = rest as ButtonAsSpanProps & { disabled?: boolean };
 
-    if (import.meta.env.DEV) {
+    if (process.env.NODE_ENV !== "production") {
       const hasAriaLabel =
         "aria-label" in (rest as Record<string, unknown>) ||
         "aria-labelledby" in (rest as Record<string, unknown>);
@@ -293,7 +317,6 @@ const Button = forwardRef<HTMLElement, ButtonProps>((props, ref) => {
     );
   }
 
-  // ─── as="button" (default) ──────────────────────────────────────────
   const {
     type: buttonType,
     onClick,

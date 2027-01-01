@@ -1,8 +1,15 @@
+import { beforeEach } from "vitest";
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import SearchableDropdown from '../SearchableDropdown';
-import type { SearchableDropdownOption } from '../utils/types';
+import SearchableDropdown from "../SearchableDropdown.js";
+import type { SearchableDropdownOption } from "../utils/types.js";
+
+import { setReducedMotion } from "../../../test/matchMedia.js";
+
+// The stub answers nothing by default, so every file that renders a
+// motion-aware component states the preference it is testing under.
+beforeEach(() => setReducedMotion(false));
 
 async function waitForDropdownOpen() {
   await waitFor(() => {
@@ -59,7 +66,9 @@ describe('SearchableDropdown - Basic Rendering', () => {
 
     const label = screen.getByText('Favorite Fruit');
     expect(label).toBeInTheDocument();
-    expect(label).toHaveAttribute('for', 'fruit-dropdown-trigger');
+    // The consumer's id is the trigger's own (A2e routing).
+    expect(label).toHaveAttribute('for', 'fruit-dropdown');
+    expect(screen.getByRole('combobox')).toHaveAttribute('id', 'fruit-dropdown');
   });
 
   it('should render required indicator', () => {
@@ -305,7 +314,7 @@ describe('SearchableDropdown - Search Functionality', () => {
   it('should show no results message when no options match', async () => {
     const user = userEvent.setup();
 
-    render(<SearchableDropdown options={fruitOptions} noResultsContent="Nothing found" />);
+    render(<SearchableDropdown options={fruitOptions} emptyContent="Nothing found" />);
 
     await user.click(screen.getByRole('combobox'));
     await waitForDropdownOpen();
@@ -356,7 +365,7 @@ describe('SearchableDropdown - Search Functionality', () => {
 });
 
 describe('SearchableDropdown - Async Search', () => {
-  it('should call onSearch with debounced query', async () => {
+  it('should call searchOptions with debounced query', async () => {
     const user = userEvent.setup();
     const handleSearch = vi.fn().mockResolvedValue([
       { value: 'result1', label: 'Result 1' },
@@ -364,8 +373,8 @@ describe('SearchableDropdown - Async Search', () => {
 
     render(
       <SearchableDropdown
-        onSearch={handleSearch}
-        searchDebounceMs={100}
+        searchOptions={handleSearch}
+        searchDebounce={100}
       />
     );
 
@@ -488,7 +497,7 @@ describe('SearchableDropdown - Keyboard Navigation', () => {
     await waitFor(() => {
       const options = screen.getAllByRole('option', { hidden: true });
       const firstOption = options[0];
-      expect(firstOption).toHaveAttribute('data-focused', 'true');
+      expect(firstOption).toHaveAttribute('data-highlighted', 'true');
     });
   });
 
@@ -507,7 +516,7 @@ describe('SearchableDropdown - Keyboard Navigation', () => {
     await waitFor(() => {
       const options = screen.getAllByRole('option', { hidden: true });
       const lastOption = options[options.length - 1];
-      expect(lastOption).toHaveAttribute('data-focused', 'true');
+      expect(lastOption).toHaveAttribute('data-highlighted', 'true');
     });
   });
 
@@ -699,7 +708,7 @@ describe('SearchableDropdown - Empty State', () => {
     render(
       <SearchableDropdown
         options={[]}
-        noResultsContent="Nothing here"
+        emptyContent="Nothing here"
       />
     );
 
@@ -812,7 +821,9 @@ describe('SearchableDropdown - Form Integration', () => {
     screen.getByRole('combobox').focus();
 
     await waitFor(() => {
-      expect(handleFocus).toHaveBeenCalled();
+      expect(handleFocus).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'focus', target: screen.getByRole('combobox') }),
+      );
     });
   });
 
@@ -834,7 +845,7 @@ describe('SearchableDropdown - Form Integration', () => {
     await user.click(screen.getByText('Other'));
 
     await waitFor(() => {
-      expect(handleBlur).toHaveBeenCalled();
+      expect(handleBlur).toHaveBeenCalledWith(expect.objectContaining({ type: 'blur' }));
     });
   });
 });
@@ -935,7 +946,7 @@ describe('SearchableDropdown - Custom Trigger', () => {
       <SearchableDropdown
         options={fruitOptions}
         value="apple"
-        renderTrigger={({ ref, isOpen, selectedOption, ...rest }) => (
+        renderTrigger={({ ref, ...rest }, { isOpen, selectedOption }) => (
           <button ref={ref as React.RefCallback<HTMLButtonElement>} {...rest}>
             {selectedOption?.label || 'None'} - {isOpen ? 'Open' : 'Closed'}
           </button>
@@ -972,7 +983,7 @@ describe('SearchableDropdown - Custom Icons', () => {
     render(
       <SearchableDropdown
         options={fruitOptions}
-        ChevronIcon={() => <span data-testid="custom-chevron">V</span>}
+        chevronIcon={<span data-testid="custom-chevron">V</span>}
       />
     );
 
@@ -1001,7 +1012,7 @@ describe('SearchableDropdown - Custom Icons', () => {
       <SearchableDropdown
         options={fruitOptions}
         value="apple"
-        CheckIcon={() => <span data-testid="custom-check">OK</span>}
+        selectedIcon={<span data-testid="custom-check">OK</span>}
       />
     );
 
@@ -1036,15 +1047,15 @@ describe('SearchableDropdown - Position & Portal', () => {
     render(
       <SearchableDropdown
         options={fruitOptions}
-        dropdownPosition="top"
+        dropdownSide="top"
       />
     );
 
     await user.click(screen.getByRole('combobox'));
     await waitForDropdownOpen();
 
-    const listbox = screen.getByRole('listbox', { hidden: true });
-    expect(listbox).toHaveAttribute('data-position');
+    const panel = document.querySelector('[data-dropdown-id]');
+    expect(panel).toHaveAttribute('data-position');
   });
 
   it('should set custom z-index', async () => {
@@ -1060,8 +1071,9 @@ describe('SearchableDropdown - Position & Portal', () => {
     await user.click(screen.getByRole('combobox'));
     await waitForDropdownOpen();
 
-    const listbox = screen.getByRole('listbox', { hidden: true });
-    expect(listbox.style.zIndex).toBe('999');
+    // The panel carries the positioning; the listbox inside it carries options.
+    const panel = document.querySelector<HTMLElement>('[data-dropdown-id]')!;
+    expect(panel.style.zIndex).toBe('999');
   });
 
   it('should keep mounted when keepMounted is true', async () => {
@@ -1079,9 +1091,9 @@ describe('SearchableDropdown - Position & Portal', () => {
 
     await user.click(screen.getByRole('combobox'));
 
-    const listbox = screen.getByRole('listbox', { hidden: true });
-    expect(listbox).toBeInTheDocument();
-    expect(listbox.style.display).toBe('none');
+    const panel = document.querySelector<HTMLElement>('[data-dropdown-id]')!;
+    expect(panel).toBeInTheDocument();
+    expect(panel.style.display).toBe('none');
   });
 });
 
@@ -1200,5 +1212,14 @@ describe('SearchableDropdown - Edge Cases', () => {
 
     unmount();
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+  });
+});
+
+describe("SearchableDropdown search field takes its text direction from its text", () => {
+  it("lays out the placeholder and typed text by their first strong character", async () => {
+    render(<SearchableDropdown options={fruitOptions} defaultOpen />);
+    expect(screen.getByPlaceholderText("Search...").className.split(" ")).toEqual(
+      expect.arrayContaining(["[unicode-bidi:plaintext]", "placeholder:[unicode-bidi:plaintext]"]),
+    );
   });
 });

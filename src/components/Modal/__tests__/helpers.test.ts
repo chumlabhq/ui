@@ -1,8 +1,5 @@
 import { describe, it, expect, afterEach } from "vitest";
-import { pushModal, popModal, isTopModal } from "../utils/helpers";
-
-// ─── pushModal / popModal / isTopModal ───────────────────────────────────────
-// The modal stack is a module-level singleton so we manage state carefully.
+import { pushModal, popModal, isTopModal } from "../utils/helpers.js";
 
 describe("Modal stack management", () => {
   // Clean up after each test by popping any IDs we push.

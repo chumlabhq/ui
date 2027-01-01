@@ -1,47 +1,54 @@
-import { useState } from "react";
-import { Tooltip } from "../../components/Tooltip";
-import { Button } from "../../components/Button";
-import { useTheme } from "./ThemeContext";
+import {
+  useState } from "react";
+import { Tooltip } from "../../components/Tooltip/index.js";
+import { Button } from "../../components/Button/index.js";
+import { useTheme } from "./ThemeContext.js";
 import {
   DocsHero,
   Section,
   DemoWrapper,
-  PropsTable,
-  PropRow,
   DocControlledPattern,
   DocEdgeCases,
   DocDoDont,
-} from "./components";
+  ComponentDocs,
+  ComponentAnatomy,
+  CopyPasteBlock,
+  SetupNote,
+} from "./components/index.js";
+import { PhoneFrame } from "./components/PhoneFrame.js";
 
-// ─── Themed Classes ──────────────────────────────────────────────────────────
-
-const getClasses = (_dark: boolean) => ({
+const getClasses = () => ({
  card: `rounded-cl-lg p-5 bg-cl-bg-elevated`,
  kbd: `px-2 py-1 rounded-cl-md text-[11px] font-mono min-w-[2.5rem] text-center font-medium bg-cl-bg-elevated border border-cl-border text-cl-text-secondary`,
   label: `text-xs font-medium text-cl-text-tertiary`,
-  btn: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-bg-elevated text-cl-text hover:bg-cl-bg-elevated`,
+  btn: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover cursor-pointer`,
   btnPrimary: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-text text-cl-bg hover:opacity-90`,
  note: `mt-3 p-3 rounded-cl-md text-xs bg-cl-bg-elevated border border-cl-border text-cl-accent`,
- trigger: `cursor-pointer px-4 py-2 rounded-cl-md font-medium text-sm transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 bg-cl-bg-hover text-cl-text hover:bg-cl-bg-hover border border-cl-border focus-visible:ring-border-active dark:bg-cl-bg-elevated dark:text-cl-text dark:hover:bg-cl-text/10 dark:focus-visible:ring-border-active dark:focus-visible:ring-offset-cl-bg`,
+ trigger: `cursor-pointer px-4 py-2 rounded-cl-md font-medium text-sm transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 bg-cl-bg-hover text-cl-text hover:bg-cl-text/[0.14] border border-cl-border focus-visible:ring-border-active focus-visible:ring-offset-cl-bg`,
+  // A trigger on the light shadow frame, light in both themes: the light theme's
+  // own text, border and hover values, fixed, so it reads on white whatever the page is.
+  frameTrigger: `cursor-pointer px-4 py-2 rounded-cl-md font-medium text-sm transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#2563eb] focus-visible:ring-offset-white bg-white text-[#0f1218] border border-[rgba(15,18,24,0.1)] hover:bg-[rgba(15,18,24,0.04)]`,
 });
-
-// ─── Demo ────────────────────────────────────────────────────────────────────
 
 const TooltipDemo = () => {
   const { isDarkMode: dark } = useTheme();
-  const c = getClasses(dark);
+  const c = getClasses();
 
   const [controlled, setControlled] = useState(false);
 
-  const contentClassNameDark = "rounded-cl-md bg-cl-bg shadow-xl px-3 py-2 text-sm text-white";
-  const contentClassNameSuccess = "rounded-cl-md bg-cl-success shadow-lg px-3 py-2 text-sm text-white font-medium";
-  const contentClassNameWarning = "rounded-cl-md bg-cl-warning shadow-lg px-3 py-2 text-sm text-white font-medium";
-  const contentClassNameError = "rounded-cl-md bg-cl-error shadow-lg px-3 py-2 text-sm text-white font-medium";
+  // Dark in both themes on purpose, so a fixed colour: `bg-cl-bg` is the page
+  // colour and turns white in light, which put this white text on white.
+  const contentClassNameDark = "rounded-cl-md bg-[#0a0d12] shadow-xl px-3 py-2 text-sm text-white";
+  // Text that clears 4.5:1 on each fill in both themes. The light theme's success
+  // and error fills are dark and its warning fill is light; the dark theme's three
+  // are all bright. `cl-on-accent` is the text the library puts on a saturated
+  // fill: white in light, near-black in dark. The warning fill is light in both
+  // themes, so its text is `cl-on-warning`, which stays dark in both.
+  const contentClassNameSuccess = "rounded-cl-md bg-cl-success shadow-lg px-3 py-2 text-sm text-cl-on-accent font-medium";
+  const contentClassNameWarning = "rounded-cl-md bg-cl-warning shadow-lg px-3 py-2 text-sm text-cl-on-warning font-medium";
+  const contentClassNameError = "rounded-cl-md bg-cl-error shadow-lg px-3 py-2 text-sm text-cl-on-accent font-medium";
   const contentClassNameGradient = "rounded-cl-md shadow-xl px-4 py-2.5 text-sm text-white font-medium";
 
-  const gradientPurple = { background: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)" };
-  const gradientGreen = { background: "linear-gradient(135deg, #11998e 0%, #38ef7d 100%)" };
-  const gradientPink = { background: "linear-gradient(135deg, #f093fb 0%, #f5576c 100%)" };
   const gradientBlue = { background: "linear-gradient(135deg, #0c3483 0%, #a2b6df 100%)" };
 
   const shadowBlueGlow = "0 4px 20px rgba(59, 130, 246, 0.5)";
@@ -52,9 +59,9 @@ const TooltipDemo = () => {
   const richContentProTip = (
     <div className="space-y-2">
       <div className={`font-semibold text-cl-text`}>Pro Tip</div>
-      <p className={dark ? "text-cl-text-secondary" : "text-cl-text-secondary"}>
+      <p className={"text-cl-text-secondary"}>
         Tooltips can contain <strong>rich HTML</strong> content including{" "}
-        <span className={dark ? "text-cl-accent" : "text-cl-accent"}>colored text</span>,{" "}
+        <span className={"text-cl-accent"}>colored text</span>,{" "}
         <em>italics</em>, and more.
       </p>
     </div>
@@ -78,7 +85,10 @@ const TooltipDemo = () => {
         code={`import { Tooltip } from "@chumlab/ui/tooltip";`}
       />
 
-      {/* ─── Basic Tooltip ────────────────────────────────────────────── */}
+      <SetupNote />
+
+      <ComponentAnatomy name="Tooltip" />
+
       <Section
         title="Basic Usage"
         description="Works out-of-the-box with built-in styles and dark mode. Wrap any element to show a tooltip on hover."
@@ -87,18 +97,17 @@ const TooltipDemo = () => {
         <DemoWrapper isDarkMode={dark} layout="inline">
           {/* Basic usage — wrap any element to show a tooltip on hover */}
           <Tooltip content="Save your changes">
-            <button className={c.trigger}>Hover me</button>
+            <Button className={c.trigger}>Hover me</Button>
           </Tooltip>
           <Tooltip content="Edit profile settings" side="bottom">
-            <button className={c.trigger}>Bottom tooltip</button>
+            <Button className={c.trigger}>Bottom tooltip</Button>
           </Tooltip>
           <Tooltip content="This action cannot be undone" side="right">
-            <button className={c.trigger}>Right tooltip</button>
+            <Button className={c.trigger}>Right tooltip</Button>
           </Tooltip>
         </DemoWrapper>
       </Section>
 
-      {/* ─── Positions ────────────────────────────────────────────────── */}
       <Section
         title="Positions"
         description="Use the side prop to control tooltip placement: top, right, bottom, or left."
@@ -106,21 +115,20 @@ const TooltipDemo = () => {
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
           <Tooltip content="Top tooltip" side="top">
-            <button className={c.trigger}>Top</button>
+            <Button className={c.trigger}>Top</Button>
           </Tooltip>
           <Tooltip content="Right tooltip" side="right">
-            <button className={c.trigger}>Right</button>
+            <Button className={c.trigger}>Right</Button>
           </Tooltip>
           <Tooltip content="Bottom tooltip" side="bottom">
-            <button className={c.trigger}>Bottom</button>
+            <Button className={c.trigger}>Bottom</Button>
           </Tooltip>
           <Tooltip content="Left tooltip" side="left">
-            <button className={c.trigger}>Left</button>
+            <Button className={c.trigger}>Left</Button>
           </Tooltip>
         </DemoWrapper>
       </Section>
 
-      {/* ─── Alignment ────────────────────────────────────────────────── */}
       <Section
         title="Alignment"
         description="Use align prop to control tooltip alignment along the side axis: start, center, or end."
@@ -128,18 +136,17 @@ const TooltipDemo = () => {
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
           <Tooltip content="Start aligned tooltip" side="bottom" align="start">
-            <button className={c.trigger}>Start</button>
+            <Button className={c.trigger}>Start</Button>
           </Tooltip>
           <Tooltip content="Center aligned tooltip" side="bottom" align="center">
-            <button className={c.trigger}>Center</button>
+            <Button className={c.trigger}>Center</Button>
           </Tooltip>
           <Tooltip content="End aligned tooltip" side="bottom" align="end">
-            <button className={c.trigger}>End</button>
+            <Button className={c.trigger}>End</Button>
           </Tooltip>
         </DemoWrapper>
       </Section>
 
-      {/* ─── Offsets ──────────────────────────────────────────────────── */}
       <Section
         title="Offsets"
         description="Use sideOffset and alignOffset to fine-tune tooltip positioning."
@@ -147,21 +154,20 @@ const TooltipDemo = () => {
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
           <Tooltip content="Default offset (6px)" side="top">
-            <button className={c.trigger}>Default</button>
+            <Button className={c.trigger}>Default</Button>
           </Tooltip>
           <Tooltip content="Large offset (16px)" side="top" sideOffset={16}>
-            <button className={c.trigger}>Large Offset</button>
+            <Button className={c.trigger}>Large Offset</Button>
           </Tooltip>
           <Tooltip content="No offset (0px)" side="top" sideOffset={0}>
-            <button className={c.trigger}>No Offset</button>
+            <Button className={c.trigger}>No Offset</Button>
           </Tooltip>
           <Tooltip content="Align offset (20px)" side="bottom" align="start" alignOffset={20}>
-            <button className={c.trigger}>Align Offset</button>
+            <Button className={c.trigger}>Align Offset</Button>
           </Tooltip>
         </DemoWrapper>
       </Section>
 
-      {/* ─── Arrow ────────────────────────────────────────────────────── */}
       <Section
         title="Arrow"
         description="Toggle the arrow visibility with showArrow prop."
@@ -169,15 +175,14 @@ const TooltipDemo = () => {
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
           <Tooltip content="Arrow visible on this tooltip" showArrow={true}>
-            <button className={c.trigger}>With Arrow</button>
+            <Button className={c.trigger}>With Arrow</Button>
           </Tooltip>
           <Tooltip content="No arrow on this tooltip" showArrow={false}>
-            <button className={c.trigger}>No Arrow</button>
+            <Button className={c.trigger}>No Arrow</Button>
           </Tooltip>
         </DemoWrapper>
       </Section>
 
-      {/* ─── Delay Duration ───────────────────────────────────────────── */}
       <Section
         title="Delay Duration"
         description="Control how long to wait before showing the tooltip with delayDuration (in milliseconds)."
@@ -185,21 +190,20 @@ const TooltipDemo = () => {
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
           <Tooltip content="Instant appearance (0ms)" delayDuration={0}>
-            <button className={c.trigger}>Instant</button>
+            <Button className={c.trigger}>Instant</Button>
           </Tooltip>
           <Tooltip content="Fast appearance (100ms)" delayDuration={100}>
-            <button className={c.trigger}>Fast (100ms)</button>
+            <Button className={c.trigger}>Fast (100ms)</Button>
           </Tooltip>
           <Tooltip content="Default (200ms)" delayDuration={200}>
-            <button className={c.trigger}>Default (200ms)</button>
+            <Button className={c.trigger}>Default (200ms)</Button>
           </Tooltip>
           <Tooltip content="Slow appearance (1000ms)" delayDuration={1000}>
-            <button className={c.trigger}>Slow (1s)</button>
+            <Button className={c.trigger}>Slow (1s)</Button>
           </Tooltip>
         </DemoWrapper>
       </Section>
 
-      {/* ─── Max Width ────────────────────────────────────────────────── */}
       <Section
         title="Max Width"
         description="Control tooltip width with maxWidth prop (number for pixels or string for CSS value)."
@@ -210,21 +214,20 @@ const TooltipDemo = () => {
             content="This is a tooltip with a very narrow max width that will wrap text quickly"
             maxWidth={150}
           >
-            <button className={c.trigger}>Narrow (150px)</button>
+            <Button className={c.trigger}>Narrow (150px)</Button>
           </Tooltip>
           <Tooltip content="Default max width (300px)" maxWidth={300}>
-            <button className={c.trigger}>Default (300px)</button>
+            <Button className={c.trigger}>Default (300px)</Button>
           </Tooltip>
           <Tooltip
             content="This tooltip has a wider max width so more content can fit on a single line without wrapping"
             maxWidth={400}
           >
-            <button className={c.trigger}>Wide (400px)</button>
+            <Button className={c.trigger}>Wide (400px)</Button>
           </Tooltip>
         </DemoWrapper>
       </Section>
 
-      {/* ─── Text Wrapping ────────────────────────────────────────────── */}
       <Section
         title="Text Wrapping (Word Wrap)"
         description="Control how text wraps using wordWrap prop: 'break-word' (default), 'normal', or 'nowrap'."
@@ -236,21 +239,21 @@ const TooltipDemo = () => {
             maxWidth={200}
             wordWrap="break-word"
           >
-            <button className={c.trigger}>Break Word (default)</button>
+            <Button className={c.trigger}>Break Word (default)</Button>
           </Tooltip>
           <Tooltip
             content="This is a tooltip with normal word wrapping that respects word boundaries"
             maxWidth={200}
             wordWrap="normal"
           >
-            <button className={c.trigger}>Normal Wrap</button>
+            <Button className={c.trigger}>Normal Wrap</Button>
           </Tooltip>
           <Tooltip
             content="This tooltip content will not wrap and may overflow"
             maxWidth={400}
             wordWrap="nowrap"
           >
-            <button className={c.trigger}>No Wrap</button>
+            <Button className={c.trigger}>No Wrap</Button>
           </Tooltip>
         </DemoWrapper>
         <div className={c.note}>
@@ -260,7 +263,6 @@ const TooltipDemo = () => {
         </div>
       </Section>
 
-      {/* ─── Controlled State ─────────────────────────────────────────── */}
       <Section
         title="Controlled State"
         description="Use open and onOpenChange props for controlled tooltip state."
@@ -280,7 +282,7 @@ const TooltipDemo = () => {
             {controlled ? "Open" : "Closed"}
           </span>
           <button
-            className={`ml-auto ${c.btn}`}
+            className={`ms-auto ${c.btn} cursor-pointer`}
             onClick={() => setControlled(!controlled)}
           >
             Toggle: {controlled ? "Open" : "Closed"}
@@ -292,7 +294,7 @@ const TooltipDemo = () => {
             open={controlled}
             onOpenChange={setControlled}
           >
-            <button className={c.trigger}>Controlled</button>
+            <Button className={c.trigger}>Controlled</Button>
           </Tooltip>
         </DemoWrapper>
       </Section>
@@ -300,7 +302,7 @@ const TooltipDemo = () => {
       {/* ─── asChild Mode ─────────────────────────────────────────────── */}
       <Section
         title="asChild Mode"
-        description="Use asChild to clone tooltip handlers onto the child element instead of wrapping it in a span. This avoids double tab-stops for interactive elements."
+        description="The way to put a tooltip on an interactive element: make the button, link or focusable component the only child and set asChild. The handlers and the description go onto that element, so it keeps one tab stop and a screen reader reads the tooltip when it takes focus. Without asChild, a focusable element nested inside another one does not get the description."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
@@ -308,7 +310,7 @@ const TooltipDemo = () => {
             <Button className={c.trigger}>asChild Button</Button>
           </Tooltip>
           <Tooltip content="Default mode wraps in a span">
-            <button className={c.trigger}>Default (wrapped)</button>
+            <Button className={c.trigger}>Default (wrapped)</Button>
           </Tooltip>
         </DemoWrapper>
         <div className={c.note}>
@@ -326,10 +328,10 @@ const TooltipDemo = () => {
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
           <Tooltip content="This won't show" disabled>
-            <button className={c.trigger}>Disabled Tooltip</button>
+            <Button className={c.trigger}>Disabled Tooltip</Button>
           </Tooltip>
           <Tooltip content="This tooltip is enabled" disabled={false}>
-            <button className={c.trigger}>Enabled Tooltip</button>
+            <Button className={c.trigger}>Enabled Tooltip</Button>
           </Tooltip>
         </DemoWrapper>
       </Section>
@@ -337,15 +339,15 @@ const TooltipDemo = () => {
       {/* ─── Hoverable Content ────────────────────────────────────────── */}
       <Section
         title="Hoverable Content"
-        description="By default, moving mouse to tooltip keeps it open. Use disableHoverableContent to disable."
+        description="By default, moving mouse to tooltip keeps it open. Set hoverableContent={false} to close it as soon as the pointer leaves the trigger."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
-          <Tooltip content="Move mouse to tooltip - it stays open" disableHoverableContent={false}>
-            <button className={c.trigger}>Hoverable (default)</button>
+          <Tooltip content="Move mouse to tooltip - it stays open" hoverableContent>
+            <Button className={c.trigger}>Hoverable (default)</Button>
           </Tooltip>
-          <Tooltip content="Tooltip closes when leaving trigger" disableHoverableContent={true}>
-            <button className={c.trigger}>Not Hoverable</button>
+          <Tooltip content="Tooltip closes when leaving trigger" hoverableContent={false}>
+            <Button className={c.trigger}>Not Hoverable</Button>
           </Tooltip>
         </DemoWrapper>
       </Section>
@@ -358,10 +360,10 @@ const TooltipDemo = () => {
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
           <Tooltip content={richContentProTip} maxWidth={280}>
-            <button className={c.trigger}>Rich Content</button>
+            <Button className={c.trigger}>Rich Content</Button>
           </Tooltip>
           <Tooltip content={richContentStatus}>
-            <button className={c.trigger}>Status Tooltip</button>
+            <Button className={c.trigger}>Status Tooltip</Button>
           </Tooltip>
         </DemoWrapper>
       </Section>
@@ -375,27 +377,27 @@ const TooltipDemo = () => {
         <DemoWrapper isDarkMode={dark} layout="inline">
           <Tooltip
             content="Dark theme tooltip"
-            classes={{ content: contentClassNameDark, arrow: "fill-fg" }}
+            classes={{ content: contentClassNameDark, arrow: "fill-[#0a0d12]" }}
           >
-            <button className={c.trigger}>Dark</button>
+            <Button className={c.trigger}>Dark</Button>
           </Tooltip>
           <Tooltip
             content="Success styled tooltip"
             classes={{ content: contentClassNameSuccess, arrow: "fill-cl-success" }}
           >
-            <button className={c.trigger}>Success</button>
+            <Button className={c.trigger}>Success</Button>
           </Tooltip>
           <Tooltip
             content="Warning styled tooltip"
             classes={{ content: contentClassNameWarning, arrow: "fill-cl-warning" }}
           >
-            <button className={c.trigger}>Warning</button>
+            <Button className={c.trigger}>Warning</Button>
           </Tooltip>
           <Tooltip
             content="Error styled tooltip"
             classes={{ content: contentClassNameError, arrow: "fill-cl-error" }}
           >
-            <button className={c.trigger}>Error</button>
+            <Button className={c.trigger}>Error</Button>
           </Tooltip>
         </DemoWrapper>
       </Section>
@@ -403,91 +405,71 @@ const TooltipDemo = () => {
       {/* ─── Shadow Presets ───────────────────────────────────────────── */}
       <Section
         title="Shadow Presets"
-        description="Use shadow prop with presets: none, sm, md, lg (default), xl, 2xl."
+        description="Use shadow prop with presets: none, sm, md, lg (default), xl, 2xl. Shadows read on light surfaces, so these sit on a light frame in both themes."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
-          <Tooltip content="No shadow" shadow="none">
-            <button className={c.trigger}>None</button>
-          </Tooltip>
-          <Tooltip content="Small shadow" shadow="sm">
-            <button className={c.trigger}>Small</button>
-          </Tooltip>
-          <Tooltip content="Medium shadow" shadow="md">
-            <button className={c.trigger}>Medium</button>
-          </Tooltip>
-          <Tooltip content="Large shadow (default)" shadow="lg">
-            <button className={c.trigger}>Large</button>
-          </Tooltip>
-          <Tooltip content="Extra large shadow" shadow="xl">
-            <button className={c.trigger}>XL</button>
-          </Tooltip>
-          <Tooltip content="2XL shadow" shadow="2xl">
-            <button className={c.trigger}>2XL</button>
-          </Tooltip>
+          <div className="flex flex-wrap gap-3 rounded-cl-lg bg-white px-6 pt-14 pb-6">
+            <Tooltip content="No shadow" shadow="none">
+              <Button className={c.frameTrigger}>None</Button>
+            </Tooltip>
+            <Tooltip content="Small shadow" shadow="sm">
+              <Button className={c.frameTrigger}>Small</Button>
+            </Tooltip>
+            <Tooltip content="Medium shadow" shadow="md">
+              <Button className={c.frameTrigger}>Medium</Button>
+            </Tooltip>
+            <Tooltip content="Large shadow (default)" shadow="lg">
+              <Button className={c.frameTrigger}>Large</Button>
+            </Tooltip>
+            <Tooltip content="Extra large shadow" shadow="xl">
+              <Button className={c.frameTrigger}>XL</Button>
+            </Tooltip>
+            <Tooltip content="2XL shadow" shadow="2xl">
+              <Button className={c.frameTrigger}>2XL</Button>
+            </Tooltip>
+          </div>
         </DemoWrapper>
       </Section>
 
       {/* ─── Custom Shadows ───────────────────────────────────────────── */}
       <Section
         title="Custom Shadows"
-        description="Pass a custom CSS box-shadow string to the shadow prop."
+        description="Pass a custom CSS box-shadow string to the shadow prop. Shadows read on light surfaces, so these sit on a light frame in both themes."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
-          <Tooltip content="Custom blue glow shadow" shadow={shadowBlueGlow}>
-            <button className={c.trigger}>Blue Glow</button>
-          </Tooltip>
-          <Tooltip content="Custom purple glow shadow" shadow={shadowPurpleGlow}>
-            <button className={c.trigger}>Purple Glow</button>
-          </Tooltip>
-          <Tooltip content="Soft elevated shadow" shadow={shadowSoftElevated}>
-            <button className={c.trigger}>Soft Elevated</button>
-          </Tooltip>
-          <Tooltip content="Sharp drop shadow" shadow={shadowSharpDrop}>
-            <button className={c.trigger}>Sharp Drop</button>
-          </Tooltip>
+          <div className="flex flex-wrap gap-3 rounded-cl-lg bg-white px-6 pt-14 pb-6">
+            <Tooltip content="Custom blue glow shadow" shadow={shadowBlueGlow}>
+              <Button className={c.frameTrigger}>Blue Glow</Button>
+            </Tooltip>
+            <Tooltip content="Custom purple glow shadow" shadow={shadowPurpleGlow}>
+              <Button className={c.frameTrigger}>Purple Glow</Button>
+            </Tooltip>
+            <Tooltip content="Soft elevated shadow" shadow={shadowSoftElevated}>
+              <Button className={c.frameTrigger}>Soft Elevated</Button>
+            </Tooltip>
+            <Tooltip content="Sharp drop shadow" shadow={shadowSharpDrop}>
+              <Button className={c.frameTrigger}>Sharp Drop</Button>
+            </Tooltip>
+          </div>
         </DemoWrapper>
       </Section>
 
       {/* ─── Gradient Backgrounds ─────────────────────────────────────── */}
       <Section
         title="Gradient Backgrounds"
-        description="Use contentStyle for gradient backgrounds and arrowColor to match the arrow."
+        description="contentStyle carries the gradient. Turn the arrow off with it: the arrow is a flat fill, so arrowColor can only take one of the gradient's stops and would match at one end and not along the seam. A gradient surface and an arrow do not compose."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
-          <Tooltip
-            content="Purple gradient with arrow"
-            classes={{ content: contentClassNameGradient }}
-            contentStyle={gradientPurple}
-            arrowColor="#764ba2"
-          >
-            <button className={c.trigger}>Purple Gradient</button>
-          </Tooltip>
-          <Tooltip
-            content="Ocean breeze gradient"
-            classes={{ content: contentClassNameGradient }}
-            contentStyle={gradientGreen}
-            arrowColor="#38ef7d"
-          >
-            <button className={c.trigger}>Green Gradient</button>
-          </Tooltip>
-          <Tooltip
-            content="Sunset gradient tooltip"
-            classes={{ content: contentClassNameGradient }}
-            contentStyle={gradientPink}
-            arrowColor="#f5576c"
-          >
-            <button className={c.trigger}>Pink Gradient</button>
-          </Tooltip>
           <Tooltip
             content="Without arrow"
             classes={{ content: contentClassNameGradient }}
             contentStyle={gradientBlue}
             showArrow={false}
           >
-            <button className={c.trigger}>No Arrow</button>
+            <Button className={c.trigger}>No Arrow</Button>
           </Tooltip>
         </DemoWrapper>
       </Section>
@@ -501,30 +483,30 @@ const TooltipDemo = () => {
         <DemoWrapper isDarkMode={dark} layout="inline">
           <Tooltip
             content="Indigo arrow"
-            arrowColor={dark ? "#818cf8" : "#4f46e5"}
-            classes={{ content: `rounded-cl-md px-3 py-2 text-sm text-white bg-cl-accent dark:bg-cl-accent` }}
+            arrowColor={"var(--cl-accent)"}
+            classes={{ content: `rounded-cl-md px-3 py-2 text-sm text-cl-on-accent bg-cl-accent` }}
           >
-            <button className={c.trigger}>Indigo</button>
+            <Button className={c.trigger}>Indigo</Button>
           </Tooltip>
           <Tooltip
             content="Emerald arrow"
-            arrowColor={dark ? "#34d399" : "#059669"}
-            classes={{ content: `rounded-cl-md px-3 py-2 text-sm text-cl-bg bg-cl-success dark:bg-cl-success` }}
+            arrowColor={"var(--cl-success)"}
+            classes={{ content: `rounded-cl-md px-3 py-2 text-sm text-cl-bg bg-cl-success` }}
           >
-            <button className={c.trigger}>Emerald</button>
+            <Button className={c.trigger}>Emerald</Button>
           </Tooltip>
           <Tooltip
             content="Rose arrow"
-            arrowColor={dark ? "#fb7185" : "#e11d48"}
-            classes={{ content: `rounded-cl-md px-3 py-2 text-sm text-white bg-cl-accent dark:bg-cl-accent` }}
+            arrowColor={"var(--cl-error)"}
+            classes={{ content: `rounded-cl-md px-3 py-2 text-sm text-cl-on-accent bg-cl-accent` }}
           >
-            <button className={c.trigger}>Rose</button>
+            <Button className={c.trigger}>Rose</Button>
           </Tooltip>
           <Tooltip
             content="Default content, colored arrow only"
-            arrowColor={dark ? "#818cf8" : "#4f46e5"}
+            arrowColor={"var(--cl-accent)"}
           >
-            <button className={c.trigger}>Arrow Only</button>
+            <Button className={c.trigger}>Arrow Only</Button>
           </Tooltip>
         </DemoWrapper>
       </Section>
@@ -537,13 +519,13 @@ const TooltipDemo = () => {
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
           <Tooltip content="Default z-index (9999)" zIndex={9999}>
-            <button className={c.trigger}>Default</button>
+            <Button className={c.trigger}>Default</Button>
           </Tooltip>
           <Tooltip content="Lower z-index (100)" zIndex={100}>
-            <button className={c.trigger}>z-index: 100</button>
+            <Button className={c.trigger}>z-index: 100</Button>
           </Tooltip>
           <Tooltip content="Higher z-index (99999)" zIndex={99999}>
-            <button className={c.trigger}>z-index: 99999</button>
+            <Button className={c.trigger}>z-index: 99999</Button>
           </Tooltip>
         </DemoWrapper>
       </Section>
@@ -556,11 +538,11 @@ const TooltipDemo = () => {
       >
         <DemoWrapper isDarkMode={dark}>
           <div className="flex flex-col gap-4 w-full">
- <div className={`p-4 rounded-cl-lg bg-cl-bg-hover border border-cl-border dark:bg-cl-bg-elevated dark:border dark:border-cl-border`}>
+ <div className={`p-4 rounded-cl-lg bg-cl-bg-hover border border-cl-border`}>
               <p className={`text-sm mb-3 text-cl-text-secondary`}>
                 Tooltip only appears when text is truncated:
               </p>
- <div className={`w-full max-w-[220px] p-3 rounded-cl-md shadow-sm bg-white border border-cl-border dark:bg-cl-bg-elevated dark:border dark:border-cl-border`}>
+ <div className={`w-full max-w-[220px] p-3 rounded-cl-md shadow-sm bg-cl-bg-panel border border-cl-border`}>
                 <Tooltip
                   truncate
                   truncateWidth={196}
@@ -570,11 +552,11 @@ const TooltipDemo = () => {
                 </Tooltip>
               </div>
             </div>
- <div className={`p-4 rounded-cl-lg bg-cl-bg-hover border border-cl-border dark:bg-cl-bg-elevated dark:border dark:border-cl-border`}>
+ <div className={`p-4 rounded-cl-lg bg-cl-bg-hover border border-cl-border`}>
               <p className={`text-sm mb-3 text-cl-text-secondary`}>
                 Short text - no tooltip needed:
               </p>
- <div className={`w-full max-w-[220px] p-3 rounded-cl-md shadow-sm bg-white border border-cl-border dark:bg-cl-bg-elevated dark:border dark:border-cl-border`}>
+ <div className={`w-full max-w-[220px] p-3 rounded-cl-md shadow-sm bg-cl-bg-panel border border-cl-border`}>
                 <Tooltip
                   truncate
                   truncateWidth={196}
@@ -595,7 +577,7 @@ const TooltipDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
-          <div className={`w-full rounded-cl-lg border overflow-hidden border-cl-border dark:border dark:border-cl-border`}>
+          <div className={`w-full rounded-cl-lg border overflow-hidden border-cl-border`}>
             <div className={`grid grid-cols-1 sm:grid-cols-3 gap-px bg-cl-bg-elevated`}>
               <div className={`px-4 py-3 text-xs font-semibold uppercase tracking-wider bg-cl-bg-elevated text-cl-text-tertiary`}>
                 Title
@@ -679,7 +661,7 @@ const TooltipDemo = () => {
           <div className="flex items-center gap-6 flex-wrap">
             {[4, 6, 10].map((size) => (
               <Tooltip key={size} content={`Arrow size: ${size}px`} arrowSize={size}>
-                <button className={c.trigger}>{size}px arrow</button>
+                <Button className={c.trigger}>{size}px arrow</Button>
               </Tooltip>
             ))}
           </div>
@@ -695,7 +677,7 @@ const TooltipDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <div className="space-y-4">
             <Tooltip content="This trigger is display: block" triggerDisplay="block">
-              <div className={`w-full px-4 py-3 rounded text-sm text-center bg-cl-bg-hover text-cl-text dark:bg-cl-bg-elevated dark:text-cl-bg`}>
+              <div className={`w-full px-4 py-3 rounded text-sm text-center bg-cl-bg-elevated border border-cl-border text-cl-text`}>
                 Block display — stretches full width
               </div>
             </Tooltip>
@@ -710,7 +692,6 @@ const TooltipDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ─── Data Attributes ──────────────────────────────────────────── */}
       <Section
         title="Data Attributes"
         description="The Tooltip trigger wrapper applies data attributes for CSS-based styling."
@@ -718,335 +699,40 @@ const TooltipDemo = () => {
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
           <Tooltip content="Inspect me to see aria-describedby">
-            <button className={c.trigger}>Inspect trigger</button>
+            <Button className={c.trigger}>Inspect trigger</Button>
           </Tooltip>
         </DemoWrapper>
       </Section>
 
-      <Section title="Props" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="children"
-              type="ReactNode"
-              description="Trigger element or text content for truncate mode"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="content"
-              type="ReactNode"
-              description="Tooltip content (supports text or HTML)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="side"
-              type={`"top"|"right"|"bottom"|"left"`}
-              defaultVal='"top"'
-              description="Preferred side for tooltip placement"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="align"
-              type={`"start"|"center"|"end"`}
-              defaultVal='"center"'
-              description="Alignment along the side axis"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="sideOffset"
-              type="number"
-              defaultVal="6"
-              description="Distance from trigger element (px)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="alignOffset"
-              type="number"
-              defaultVal="0"
-              description="Offset from alignment edge (px)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="maxWidth"
-              type="string | number"
-              defaultVal="300"
-              description="Maximum width of tooltip"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="wordWrap"
-              type={`"normal"|"break-word"|"nowrap"`}
-              defaultVal='"break-word"'
-              description="Text wrapping behavior within tooltip"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="delayDuration"
-              type="number"
-              defaultVal="200"
-              description="Delay before showing (ms)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="hideDelayDuration"
-              type="number"
-              defaultVal="100"
-              description="Delay before hiding tooltip (ms)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="disableHoverableContent"
-              type="boolean"
-              defaultVal="false"
-              description="Disable hovering over tooltip content"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="open"
-              type="boolean"
-              description="Controlled open state"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="defaultOpen"
-              type="boolean"
-              defaultVal="false"
-              description="Initial open state (uncontrolled)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onOpenChange"
-              type="(open: boolean) => void"
-              description="Callback when open state changes"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="showArrow"
-              type="boolean"
-              defaultVal="true"
-              description="Show tooltip arrow"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="arrowSize"
-              type="number"
-              defaultVal="6"
-              description="Size of the tooltip arrow in pixels"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="arrowColor"
-              type="string"
-              description="Arrow fill color (useful for gradients)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="disabled"
-              type="boolean"
-              defaultVal="false"
-              description="Disable the tooltip"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="truncate"
-              type="boolean"
-              defaultVal="false"
-              description="Enable auto-truncation mode"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="truncateWidth"
-              type="number | string"
-              description="Max width for truncation (number = px, string = CSS)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="shadow"
-              type='preset | string'
-              defaultVal='"lg"'
-              description="Shadow preset or custom box-shadow CSS"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="zIndex"
-              type="number"
-              defaultVal="9999"
-              description="Z-index for stacking control"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="portal"
-              type="boolean"
-              defaultVal="true"
-              description="Whether to render tooltip in a portal"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="portalContainer"
-              type="HTMLElement | null"
-              defaultVal="document.body"
-              description="Custom container element for the tooltip portal"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="asChild"
-              type="boolean"
-              defaultVal="false"
-              description="Clone handlers onto child instead of wrapping in a span"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="triggerDisplay"
-              type='CSSProperties["display"]'
-              defaultVal='"inline-flex"'
-              description="CSS display value for the trigger wrapper"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="className"
-              type="string"
-              description="CSS class for outer wrapper (in truncate mode)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="classes"
-              type="TooltipClasses"
-              description="Slot class overrides (4 slots)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="unstyled"
-              type="boolean"
-              defaultVal="false"
-              description="Remove all default classes"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="contentStyle"
-              type="CSSProperties"
-              description="Inline styles for tooltip content (useful for gradients)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="arrowStyle"
-              type="CSSProperties"
-              description="Inline styles for the arrow element"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="baseArrowStyle"
-              type="CSSProperties"
-              description="Base inline styles for the arrow"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      <Section title="TooltipClasses Slots" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="trigger"
-              type="string"
-              description="Trigger wrapper element"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="content"
-              type="string"
-              description="Tooltip content container"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="arrow"
-              type="string"
-              description="Arrow SVG element"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="baseArrow"
-              type="string"
-              description="Base arrow container"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      {/* ─── Data Attributes Reference ────────────────────────────────── */}
+      {/* ─── Uncontrolled ────────────────────────────────────────────────── */}
       <Section
-        title="Data Attributes"
-        description="Use for CSS-based state styling."
+        title="Uncontrolled"
+        description="defaultOpen shows the tooltip on first render; after that it opens on hover and focus and closes on its own, with no state in the page."
         isDarkMode={dark}
       >
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="aria-describedby"
-              type="trigger"
-              description="Links trigger to tooltip content when open"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
+        <DemoWrapper isDarkMode={dark} layout="inline">
+          <div className="pt-10">
+            <Tooltip content="Saved to your library" defaultOpen>
+              <Button className="border border-cl-border bg-cl-bg-elevated text-cl-text">Save</Button>
+            </Tooltip>
+          </div>
+        </DemoWrapper>
       </Section>
+
+      {/* ─── At phone width ──────────────────────────────────────────────── */}
+      <Section
+        title="At phone width"
+        codeless="the same component at phone width, in a frame; its code is in the sections above"
+      >
+        <PhoneFrame
+          route="/preview/Tooltip/phone"
+          lookFor="The tooltip opens above its trigger and stays inside the screen."
+        />
+      </Section>
+
+      <ComponentDocs name="Tooltip" />
 
       {/* ─── Accessibility ────────────────────────────────────────────── */}
-      <Section
-        title="Accessibility"
-        description="Built-in accessibility features."
-        isDarkMode={dark}
-      >
-        <div className={c.card}>
-          <div
-            className={`space-y-2 text-sm text-cl-text-secondary`}
-          >
-            {[
-              'Tooltip has role="tooltip" for proper semantics',
-              "Trigger has aria-describedby pointing to tooltip when open",
-              "Unique tooltip ID generated via useId() for proper ARIA association",
-              'Arrow has aria-hidden="true" as it is decorative',
-              "Trigger is focusable via tabIndex={0}",
-              "Opens on focus and hover for keyboard and mouse users",
-              "Keep tooltip content concise and supplementary",
-              "Avoid interactive elements inside tooltips",
-              "Use appropriate delay to prevent accidental triggers",
-              "Test with screen readers to ensure proper announcements",
-            ].map((text) => (
-              <p key={text} className="flex items-start gap-2">
-                <span
-                  className={`mt-0.5 shrink-0 text-cl-success`}
-                >
-                  &#10003;
-                </span>
-                <span>{text}</span>
-              </p>
-            ))}
-          </div>
-        </div>
-        <div className={`${c.card} mt-3`}>
-          <p
-            className={`text-xs font-semibold mb-3 text-cl-text-secondary`}
-          >
-            Keyboard Reference
-          </p>
-          <div
-            className={`space-y-2 text-sm text-cl-text-secondary`}
-          >
-            {[
-              ["Tab", "Focus trigger element to show tooltip"],
-              ["Escape", "Close tooltip when open"],
-              ["Tab", "Move focus away to close tooltip"],
-            ].map(([key, desc], i) => (
-              <div key={`${key}-${i}`} className="flex items-center gap-3">
-                <kbd className={c.kbd}>{key}</kbd>
-                <span>{desc}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </Section>
 
       <DocControlledPattern
         isDarkMode={dark}
@@ -1074,47 +760,8 @@ const TooltipDemo = () => {
         ]}
       />
 
-      <Section title="Data Attributes" description="Use for CSS-based state styling." isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow name="data-state" type="trigger" description="'open' or 'closed' — inherited via asChild" isDarkMode={dark} />
-          </PropsTable>
-        </div>
-      </Section>
+      <CopyPasteBlock name="Tooltip" />
 
-      <Section title="Accessibility" description="Built-in accessibility features." isDarkMode={dark}>
-        <div className={c.card}>
-          <div className={`space-y-2 text-sm text-cl-text-secondary`}>
-            {[
-              "aria-describedby on the trigger references the tooltip content",
-              "role=\"tooltip\" on the tooltip element",
-              "Triggered on hover and focus for mouse and keyboard users",
-              "Touch long-press support for mobile devices",
-              "Escape key dismisses the tooltip",
-              "disableHoverableContent prevents tooltip from staying open on content hover",
-            ].map((text) => (
-              <p key={text} className="flex items-start gap-2">
-                <span className={`mt-0.5 shrink-0 text-cl-success`}>&#10003;</span>
-                <span>{text}</span>
-              </p>
-            ))}
-          </div>
-        </div>
-        <div className={`${c.card} mt-3`}>
-          <p className={`text-xs font-semibold mb-3 text-cl-text-secondary`}>Keyboard Reference</p>
-          <div className={`space-y-2 text-sm text-cl-text-secondary`}>
-            {[
-              ["Tab", "Trigger tooltip via focus"],
-              ["Escape", "Dismiss the tooltip"],
-            ].map(([key, desc]) => (
-              <div key={key} className="flex items-center gap-3">
-                <kbd className={c.kbd}>{key}</kbd>
-                <span>{desc}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </Section>
     </div>
   );
 };

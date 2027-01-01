@@ -1,9 +1,22 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MultiSelectDropdown, MultiSelectDropdownShimmer, SelectedChip } from "../index";
-import type { MultiSelectOption, MultiSelectDropdownClasses } from "../utils/types";
-import { DEFAULT_MULTISELECTDROPDOWN_CLASSES } from "../utils/constants";
+import { MultiSelectDropdown } from "../index.js";
+// By path, not through the entry: `SelectedChip` is internal — it needs
+// `Required<MultiSelectDropdownClasses>` and the parent's `onRemove`, so it
+// is not a name the package offers. Testing it is still right; importing it
+// the way a consumer cannot is what was wrong.
+import { SelectedChip } from "../components/SelectedChip.js";
+// internal now: imported from its module rather than the public barrel
+import MultiSelectDropdownShimmer from "../components/MultiSelectDropdownShimmer.js";
+import type { MultiSelectOption, MultiSelectDropdownClasses } from "../utils/types.js";
+import { DEFAULT_MULTISELECTDROPDOWN_CLASSES } from "../utils/constants.js";
+
+import { setReducedMotion } from "../../../test/matchMedia.js";
+
+// The stub answers nothing by default, so every file that renders a
+// motion-aware component states the preference it is testing under.
+beforeEach(() => setReducedMotion(false));
 
 const options: MultiSelectOption[] = [
   { value: "apple", label: "Apple" },
@@ -150,7 +163,6 @@ describe("MultiSelectDropdown", () => {
 
       // "Apple" appears both as a chip and in the listbox; find options in the portaled dropdown
       const allApples = screen.getAllByText("Apple");
-      // Click the one in the dropdown list (last occurrence)
       await user.click(allApples[allApples.length - 1]);
 
       expect(onValueChange).toHaveBeenCalledWith([], []);
@@ -193,12 +205,12 @@ describe("MultiSelectDropdown", () => {
       );
     });
 
-    it("shows '+N' when more items selected than maxDisplayedChips", () => {
+    it("shows '+N' when more items selected than maxVisible", () => {
       render(
         <MultiSelectDropdown
           options={options}
           defaultValue={["apple", "banana", "cherry", "date"]}
-          maxDisplayedChips={2}
+          maxVisible={2}
         />
       );
 
@@ -347,11 +359,15 @@ describe("MultiSelectDropdown", () => {
       });
     });
 
-    it("renders pulse animation elements inside each item", () => {
-      const { container } = render(<MultiSelectDropdownShimmer count={1} />);
-      const pulseElements = container.querySelectorAll(".animate-pulse");
-      // Each item has 2 pulse divs (checkbox placeholder + text placeholder)
-      expect(pulseElements).toHaveLength(2);
+    it("renders two skeleton shapes inside each item, styled from the parent", () => {
+      // ADR 002: the shapes' styling moved to MultiSelectDropdown's
+      // `loadingItemControl` / `loadingBar` keys, so the shimmer no longer hardcodes
+      // it — the classes arrive as props from the parent's bag.
+      const { container } = render(
+        <MultiSelectDropdownShimmer count={1} itemControlClassName="probe-control" barClassName="probe-bar" />,
+      );
+      expect(container.querySelectorAll(".probe-control")).toHaveLength(1);
+      expect(container.querySelectorAll(".probe-bar")).toHaveLength(1);
     });
 
     it("marks all items as aria-hidden", () => {
@@ -393,32 +409,6 @@ describe("MultiSelectDropdown", () => {
       await user.keyboard(" ");
 
       expect(onRemove).toHaveBeenCalledWith("apple");
-    });
-
-    it("calls stopPropagation on keyboard events", () => {
-      const onRemove = vi.fn();
-      const parentKeyDown = vi.fn();
-      render(
-        <div onKeyDown={parentKeyDown}>
-          <SelectedChip option={chipOption} classes={classes} onRemove={onRemove} />
-        </div>
-      );
-
-      const removeButton = screen.getByRole("button", { name: "Remove Apple" });
-      removeButton.focus();
-
-      // Fire a native KeyboardEvent so we can check stopPropagation
-      const enterEvent = new KeyboardEvent("keydown", {
-        key: "Enter",
-        bubbles: true,
-        cancelable: true,
-      });
-      removeButton.dispatchEvent(enterEvent);
-
-      // onRemove is called via React synthetic events, but stopPropagation
-      // should prevent the parent handler from being called for Enter/Space
-      // Since dispatchEvent bypasses React, let's verify via userEvent approach
-      // that the parent doesn't receive it
     });
 
     it("displays selectedContent when available", () => {
@@ -514,7 +504,6 @@ describe("MultiSelectDropdown", () => {
       const trigger = screen.getByRole("combobox");
       trigger.focus();
 
-      // Navigate to some later option
       await user.keyboard("{ArrowDown}");
       await user.keyboard("{ArrowDown}");
       await user.keyboard("{ArrowDown}");
@@ -556,9 +545,7 @@ describe("MultiSelectDropdown", () => {
       const trigger = screen.getByRole("combobox");
       trigger.focus();
 
-      // Focus first option
       await user.keyboard("{ArrowDown}");
-      // Select it with Enter
       await user.keyboard("{Enter}");
 
       expect(onValueChange).toHaveBeenCalledWith(
@@ -642,7 +629,6 @@ describe("MultiSelectDropdown", () => {
       render(
         <MultiSelectDropdown options={options} loading defaultOpen />
       );
-      // Shimmer renders presentation items
       const shimmerItems = document.querySelectorAll('[role="presentation"]');
       expect(shimmerItems.length).toBeGreaterThan(0);
     });
@@ -674,31 +660,31 @@ describe("MultiSelectDropdown", () => {
           options={options}
           loading
           defaultOpen
-          loadingText="Fetching..."
+          loadingContent="Fetching..."
         />
       );
       expect(screen.getByText("Fetching...")).toBeInTheDocument();
     });
 
-    it("loads options via onLoadOptions when loadOnOpen is true", async () => {
+    it("loads options via loadOptions when loadOnOpen is true", async () => {
       const asyncOptions: MultiSelectOption[] = [
         { value: "loaded1", label: "Loaded 1" },
         { value: "loaded2", label: "Loaded 2" },
       ];
-      const onLoadOptions = vi.fn().mockResolvedValue(asyncOptions);
+      const loadOptions = vi.fn().mockResolvedValue(asyncOptions);
       const user = userEvent.setup();
 
       render(
         <MultiSelectDropdown
           options={[]}
           loadOnOpen
-          onLoadOptions={onLoadOptions}
+          loadOptions={loadOptions}
         />
       );
 
       await user.click(screen.getByRole("combobox"));
 
-      expect(onLoadOptions).toHaveBeenCalled();
+      expect(loadOptions).toHaveBeenCalled();
 
       await waitFor(() => {
         expect(screen.getByText("Loaded 1")).toBeInTheDocument();
@@ -706,9 +692,9 @@ describe("MultiSelectDropdown", () => {
       expect(screen.getByText("Loaded 2")).toBeInTheDocument();
     });
 
-    it("calls onLoadError when onLoadOptions rejects", async () => {
+    it("calls onLoadError when loadOptions rejects", async () => {
       const error = new Error("Network error");
-      const onLoadOptions = vi.fn().mockRejectedValue(error);
+      const loadOptions = vi.fn().mockRejectedValue(error);
       const onLoadError = vi.fn();
       const user = userEvent.setup();
 
@@ -716,7 +702,7 @@ describe("MultiSelectDropdown", () => {
         <MultiSelectDropdown
           options={[]}
           loadOnOpen
-          onLoadOptions={onLoadOptions}
+          loadOptions={loadOptions}
           onLoadError={onLoadError}
         />
       );
@@ -730,7 +716,7 @@ describe("MultiSelectDropdown", () => {
   });
 
   describe("Form submission", () => {
-    it("renders hidden input with name and selected values", () => {
+    it("renders one hidden input per selected value", () => {
       render(
         <MultiSelectDropdown
           options={options}
@@ -739,11 +725,10 @@ describe("MultiSelectDropdown", () => {
         />
       );
 
-      const hiddenInput = document.querySelector(
-        'input[type="hidden"][name="fruits"]'
-      ) as HTMLInputElement;
-      expect(hiddenInput).toBeInTheDocument();
-      expect(hiddenInput.value).toBe("apple,cherry");
+      const hiddenInputs = document.querySelectorAll<HTMLInputElement>(
+        'input[aria-hidden="true"][name="fruits"]'
+      );
+      expect([...hiddenInputs].map((input) => input.value)).toEqual(["apple", "cherry"]);
     });
 
     it("does not render hidden input when name is not provided", () => {
@@ -754,7 +739,7 @@ describe("MultiSelectDropdown", () => {
         />
       );
 
-      const hiddenInput = document.querySelector('input[type="hidden"]');
+      const hiddenInput = document.querySelector('input[aria-hidden="true"]');
       expect(hiddenInput).not.toBeInTheDocument();
     });
 
@@ -771,10 +756,10 @@ describe("MultiSelectDropdown", () => {
       await user.click(screen.getByRole("combobox"));
       await user.click(screen.getByText("Banana"));
 
-      const hiddenInput = document.querySelector(
-        'input[type="hidden"][name="fruits"]'
-      ) as HTMLInputElement;
-      expect(hiddenInput.value).toBe("apple,banana");
+      const hiddenInputs = document.querySelectorAll<HTMLInputElement>(
+        'input[aria-hidden="true"][name="fruits"]'
+      );
+      expect([...hiddenInputs].map((input) => input.value)).toEqual(["apple", "banana"]);
     });
   });
 
@@ -796,7 +781,6 @@ describe("MultiSelectDropdown", () => {
       await user.click(screen.getByRole("combobox"));
       await user.click(screen.getByText("Banana"));
 
-      // onValueChange should not have been called for the disabled option
       expect(onValueChange).not.toHaveBeenCalled();
     });
   });
@@ -829,7 +813,7 @@ describe("MultiSelectDropdown", () => {
       render(
         <MultiSelectDropdown
           options={[]}
-          noResultsContent="Nothing here"
+          emptyContent="Nothing here"
         />
       );
 
@@ -916,7 +900,7 @@ describe("MultiSelectDropdown", () => {
   describe("renderTrigger prop", () => {
     it("renders custom trigger via renderTrigger and passes correct props", () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const renderTrigger = vi.fn(({ ref, onClick, isOpen, selectedOptions, placeholder }: any) => (
+      const renderTrigger = vi.fn(({ ref, onClick }: any, { isOpen, selectedOptions, placeholder }: any) => (
         <button
           ref={ref}
           onClick={onClick}
@@ -957,7 +941,7 @@ describe("MultiSelectDropdown", () => {
 
     it("passes selectedOptions to renderTrigger when values are selected", () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const renderTrigger = vi.fn(({ selectedOptions }: any) => (
+      const renderTrigger = vi.fn((_triggerProps: any, { selectedOptions }: any) => (
         <button data-testid="custom-trigger">
           {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
           {selectedOptions.map((o: any) => o.label).join(", ")}
@@ -1028,5 +1012,34 @@ describe("MultiSelectDropdown", () => {
 
       expect(onRemove).toHaveBeenCalledWith("apple");
     });
+  });
+});
+
+describe("MultiSelectDropdown focus callbacks", () => {
+  it("forwards the trigger's native focus and blur events", async () => {
+    const user = userEvent.setup();
+    const onFocus = vi.fn();
+    const onBlur = vi.fn();
+    render(
+      <>
+        <MultiSelectDropdown options={options} onFocus={onFocus} onBlur={onBlur} />
+        <button>Outside</button>
+      </>,
+    );
+    const trigger = screen.getByRole("combobox");
+    await user.click(trigger);
+    await user.click(screen.getByRole("button", { name: "Outside" }));
+    expect(onFocus).toHaveBeenCalledWith(expect.objectContaining({ type: "focus", target: trigger }));
+    expect(onBlur).toHaveBeenCalledWith(expect.objectContaining({ type: "blur", target: trigger }));
+  });
+});
+
+describe("placeholder state", () => {
+  // Documented on the trigger since before S3, and never emitted.
+  it("marks the trigger data-placeholder while nothing is selected, and not after", () => {
+    const { rerender } = render(<MultiSelectDropdown options={[{ value: "a", label: "Apple" }]} value={[]} onValueChange={() => {}} />);
+    expect(screen.getByRole("combobox")).toHaveAttribute("data-placeholder", "true");
+    rerender(<MultiSelectDropdown options={[{ value: "a", label: "Apple" }]} value={["a"]} onValueChange={() => {}} />);
+    expect(screen.getByRole("combobox")).not.toHaveAttribute("data-placeholder");
   });
 });

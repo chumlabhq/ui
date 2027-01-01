@@ -6,24 +6,24 @@ import {
   useState,
   type KeyboardEvent,
 } from "react";
-import { useSearchParams } from "react-router-dom";
-import { useDocumentTitle } from "../hooks/useDocumentTitle";
-import { useJsonLd, useCanonical } from "../hooks/useJsonLd";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
+import { useJsonLd, useCanonical } from "../hooks/useJsonLd.js";
 import {
   FAQ_DATA,
   FAQ_CATEGORIES,
   faqAnchor,
   type FaqCategory,
-} from "./faqData";
-import { SiteHeader } from "../components/SiteHeader";
-import { SiteFooter } from "../components/SiteFooter";
-import { Pagination } from "../components/Pagination";
-import Reveal from "../components/Reveal/Reveal";
-import { trackEvent } from "../lib/analytics";
+} from "./faqData.js";
+import { SiteHeader } from "../components/SiteHeader.js";
+import { SiteFooter } from "../components/SiteFooter.js";
+import { Pagination } from "../components/Pagination/index.js";
+import Reveal from "../components/Reveal/Reveal.js";
+import { trackEvent } from "../lib/analytics.js";
 
 const PAGE_TITLE = "Frequently Asked Questions";
 const PAGE_DESCRIPTION =
-  "Answers to the most common questions about Chumlab. Installation, components, accessibility, theming, SSR, TypeScript, testing, and the AI Playground. Production-grade React components, MIT licensed.";
+  "Answers to the most common questions about Chumlab. Installation, components, accessibility, theming, SSR, TypeScript, and testing. Production-grade React components, MIT licensed.";
 const PAGE_URL = "https://chumlab.com/faq";
 const FAQS_PER_PAGE = 10;
 
@@ -75,7 +75,6 @@ function trackFaqExpand(question: string, category: FaqCategory) {
   }
 }
 
-// Slug ↔ display-name bridge for the URL `?cat=` param.
 function categorySlug(cat: FaqCategory): string {
   return cat.toLowerCase().replace(/\s+/g, "-");
 }
@@ -110,7 +109,8 @@ const Faq = () => {
   useJsonLd("faq-page-jsonld", faqJsonLd);
   useJsonLd("faq-breadcrumb-jsonld", FAQ_BREADCRUMB_JSON_LD);
 
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
 
   const [searchQuery, setSearchQuery] = useState(() => params.get("q") ?? "");
   const [activeCategory, setActiveCategory] = useState<FaqCategory | null>(() =>
@@ -129,7 +129,15 @@ const Faq = () => {
     if (activeCategory) next.set("cat", categorySlug(activeCategory));
     if (currentPage > 1) next.set("page", String(currentPage));
     if (next.toString() !== params.toString()) {
-      setParams(next, { replace: true });
+      // Navigate rather than setSearchParams, which rewrites the URL without a
+      // fragment: the deep-link effect sets the page the linked question is on,
+      // that counts as a filter change, and the rewrite dropped the `#slug`
+      // from the address bar. The question still opened, but the URL no longer
+      // said which one — so reloading a shared link landed on a plain page.
+      navigate(
+        { search: next.toString(), hash: window.location.hash },
+        { replace: true },
+      );
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchQuery, activeCategory, currentPage]);
@@ -155,7 +163,6 @@ const Faq = () => {
     1,
     Math.ceil(filteredFaqs.length / FAQS_PER_PAGE),
   );
-  // Clamp currentPage if filters shrink the list past the current page.
   useEffect(() => {
     if (currentPage > totalPages) setCurrentPage(totalPages);
   }, [currentPage, totalPages]);
@@ -185,15 +192,21 @@ const Faq = () => {
     return () => window.clearTimeout(t);
   }, []);
 
-  // Smooth-scroll to the top of the FAQ list on page change. Skip the
-  // initial mount so we don't hijack the hash deep-link's scroll target.
+  // Smooth-scroll to the top of the FAQ list on page change, and close whatever
+  // was open — but only when the READER turned the page.
+  //
+  // This used to skip on a "first render" ref instead, which the deep-link
+  // effect ran straight into: it sets the page so the linked question is on the
+  // visible one, that counted as a page change, and the effect closed the
+  // question the link had just opened. StrictMode's double-invoke defeated the
+  // ref as well, so even a question already on page 1 came back closed. The
+  // page change now carries its own intent rather than being inferred from when
+  // it happened.
   const listRef = useRef<HTMLDivElement>(null);
-  const isFirstPageRender = useRef(true);
+  const readerTurnedPage = useRef(false);
   useEffect(() => {
-    if (isFirstPageRender.current) {
-      isFirstPageRender.current = false;
-      return;
-    }
+    if (!readerTurnedPage.current) return;
+    readerTurnedPage.current = false;
     setOpenId(null);
     if (listRef.current) {
       const y =
@@ -227,9 +240,6 @@ const Faq = () => {
     }
   };
 
-  // (Bottom CTA entry animations now flow through the shared <Reveal>
-  // component below.)
-
   return (
     <div className="relative min-h-screen bg-bg-base text-fg">
       <SiteHeader />
@@ -257,7 +267,7 @@ const Faq = () => {
               accessibility, licensing. If your question isn&rsquo;t here,{" "}
               <a
                 href="mailto:hello@chumlab.com?subject=Question%20about%20Chumlab&body=Hi%20Chumlab%20team%2C%0A%0A"
-                className="text-fg hover:text-accent transition-colors underline-offset-4 hover:underline"
+                className="text-fg hover:text-accent transition-colors underline underline-offset-4"
                 data-track-event="email_click"
                 data-track-location="faq_intro"
                 data-track-target="hello"
@@ -358,11 +368,10 @@ const Faq = () => {
           </Reveal>
         </section>
 
-        {/* Accordion list — paginated, FAQS_PER_PAGE per page. First 5
-            items stagger 50ms apart so the last visible item lands at
-            450ms; items 6+ render plain (the original 1300ms group delay
-            left them invisible past the point a fast scroller had moved
-            past). */}
+        {/* Accordion list — paginated, FAQS_PER_PAGE per page. No reveal on
+            the rows: they are what the page is for, so they paint with it.
+            The staggered version left every row below the fold invisible on
+            landing and served a crawler markup the reader could not see. */}
         <section
           ref={listRef}
           className="max-w-[1280px] mx-auto px-5 sm:px-8 pb-12"
@@ -378,7 +387,7 @@ const Faq = () => {
                   us at{" "}
                   <a
                     href="mailto:hello@chumlab.com?subject=Question%20about%20Chumlab&body=Hi%20Chumlab%20team%2C%0A%0A"
-                    className="text-fg hover:text-accent transition-colors underline-offset-4 hover:underline"
+                    className="text-fg hover:text-accent transition-colors underline underline-offset-4"
                     data-track-event="email_click"
                     data-track-location="faq_empty_state"
                     data-track-target="hello"
@@ -394,40 +403,8 @@ const Faq = () => {
               {paginatedFaqs.map((faq, i) => {
                 const slug = faqAnchor(faq.question);
                 const absoluteIndex = (currentPage - 1) * FAQS_PER_PAGE + i;
-                // Items 6+ render plain — at the original 1300ms group
-                // delay they would have stayed hidden past the moment a
-                // fast scroller already scanned past them.
-                if (i >= 5) {
-                  return (
-                    <li
-                      key={slug}
-                      className="border-b border-border-faint group"
-                    >
-                      <FaqRow
-                        ref={(el) => {
-                          buttonRefs.current[i] = el;
-                        }}
-                        index={absoluteIndex}
-                        question={faq.question}
-                        answer={faq.answer}
-                        isOpen={openId === slug}
-                        onToggle={() => toggle(slug, faq.category, faq.question)}
-                        onKeyNav={(e) => handleKey(e, i, paginatedFaqs.length)}
-                        answerId={`faq-answer-${slug}`}
-                        rowId={`faq-row-${slug}`}
-                      />
-                    </li>
-                  );
-                }
                 return (
-                  <Reveal
-                    key={slug}
-                    as="li"
-                    delay={130 + i * 30}
-                    translateY={12}
-                    duration={200}
-                    className="border-b border-border-faint group"
-                  >
+                  <li key={slug} className="border-b border-border-faint group">
                     <FaqRow
                       ref={(el) => {
                         buttonRefs.current[i] = el;
@@ -441,7 +418,7 @@ const Faq = () => {
                       answerId={`faq-answer-${slug}`}
                       rowId={`faq-row-${slug}`}
                     />
-                  </Reveal>
+                  </li>
                 );
               })}
             </ul>
@@ -454,22 +431,21 @@ const Faq = () => {
               <Pagination
                 value={currentPage}
                 totalPages={totalPages}
-                onValueChange={setCurrentPage}
+                onValueChange={(page) => {
+                  readerTurnedPage.current = true;
+                  setCurrentPage(page);
+                }}
                 classes={{
                   root: "",
-                  nav: "flex items-center gap-2",
-                  pageButtons: "flex items-center gap-1",
-                  pageButton:
+                  row: "flex items-center gap-2",
+                  list: "flex items-center gap-1",
+                  item:
                     "w-9 h-9 text-sm font-medium text-fg-tertiary hover:text-accent transition-colors flex items-center justify-center cursor-pointer",
-                  activePageButton:
-                    "w-9 h-9 text-sm font-medium bg-fg text-bg-base flex items-center justify-center cursor-pointer rounded-md",
-                  navButton:
+                  navTrigger:
                     "w-9 h-9 text-fg-tertiary hover:text-accent transition-colors flex items-center justify-center cursor-pointer",
                   ellipsis:
                     "w-9 h-9 flex items-center justify-center text-fg-muted",
-                  selector: "",
-                  selectorButton: "",
-                  selectorOption: "",
+                  rowsPerPage: { root: "", trigger: "", item: "" },
                 }}
               />
             </div>
@@ -618,7 +594,7 @@ const FaqRow = forwardRef<HTMLButtonElement, FaqRowProps>(function FaqRow(
         aria-controls={answerId}
         onClick={onToggle}
         onKeyDown={onKeyNav}
-        className="w-full flex items-start justify-between gap-3 sm:gap-6 py-5 sm:py-6 text-left transition-colors duration-200 hover:bg-fg/[0.015] focus-visible:outline-none focus-visible:bg-accent/[0.04] -mx-4 sm:-mx-5 px-4 sm:px-5 rounded-md cursor-pointer"
+        className="w-[calc(100%+1.5rem)] flex items-start justify-between gap-3 sm:gap-6 py-5 sm:py-6 -mx-3 px-3 text-left transition-colors duration-200 hover:bg-fg/[0.015] focus-visible:outline-none focus-visible:bg-accent/[0.04] rounded-md cursor-pointer"
         data-track-event="faq_question_toggle"
         data-track-location="faq_page"
         data-track-question={question}
@@ -664,9 +640,11 @@ const FaqRow = forwardRef<HTMLButtonElement, FaqRowProps>(function FaqRow(
         </span>
       </button>
 
+      {/* No `role="region"`: the trigger's aria-expanded/aria-controls is the
+          disclosure pattern, and 59 named landmarks on one page is the
+          pollution the APG warns about rather than an aid. */}
       <div
         id={answerId}
-        role="region"
         className="grid transition-[grid-template-rows] duration-300 ease-out"
         style={{ gridTemplateRows: isOpen ? "1fr" : "0fr" }}
       >

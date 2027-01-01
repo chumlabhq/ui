@@ -6,9 +6,9 @@
   "properties": {
     "id": {
       "type": "string",
-      "description": "Unique identifier for the toast."
+      "description": "Unique identifier for the toast, rendered as its root's id."
     },
-    "type": {
+    "variant": {
       "type": "string",
       "enum": [
         "success",
@@ -16,20 +16,23 @@
         "error",
         "info"
       ],
-      "description": "Visual type/severity of the toast.",
+      "description": "Which status this is, choosing the colour and the status glyph.",
       "default": "info"
     },
     "message": {
       "type": "object",
-      "description": "React.ReactNode — Primary message content."
+      "description": "React.ReactNode — Primary message content.",
+      "x-tsType": "ReactNode"
     },
     "description": {
       "type": "object",
-      "description": "React.ReactNode — Secondary description text."
+      "description": "React.ReactNode — Secondary description text.",
+      "x-tsType": "ReactNode"
     },
     "content": {
       "type": "object",
-      "description": "React.ReactNode — Custom content that replaces message and description."
+      "description": "React.ReactNode — Custom content that replaces message and description.",
+      "x-tsType": "ReactNode"
     },
     "duration": {
       "type": "number",
@@ -47,7 +50,8 @@
     },
     "icon": {
       "type": "object",
-      "description": "React.ReactNode — Custom icon replacing the default type icon."
+      "description": "React.ReactNode — Custom icon replacing the variant's default icon.",
+      "x-tsType": "ReactNode"
     },
     "showCloseButton": {
       "type": "boolean",
@@ -56,7 +60,8 @@
     },
     "onDismiss": {
       "type": "object",
-      "description": "() => void — Fires when the toast is dismissed."
+      "description": "(id: string) => void — Fires with the toast's `id` when it is dismissed: its close button, Escape, or its duration running out.",
+      "x-tsType": "((id: string) => void) | undefined"
     },
     "role": {
       "type": "string",
@@ -68,11 +73,12 @@
     },
     "style": {
       "type": "object",
-      "description": "Inline styles applied to the toast element."
+      "description": "Inline styles applied to the toast element.",
+      "x-tsType": "CSSProperties | undefined"
     },
     "pauseOnHover": {
       "type": "boolean",
-      "description": "Whether to pause the auto-dismiss timer on hover.",
+      "description": "Whether to pause the auto-dismiss timer on hover. Focus inside the toast pauses it whatever this is set to.",
       "default": true
     },
     "closeAriaLabel": {
@@ -80,45 +86,113 @@
       "description": "Accessible label for the close button.",
       "default": "Close notification"
     },
+    "aria-label": {
+      "type": "string",
+      "description": "Accessible name of the toast's status region."
+    },
+    "aria-labelledby": {
+      "type": "string",
+      "description": "Ids of the elements that name the toast's status region."
+    },
+    "aria-describedby": {
+      "type": "string",
+      "description": "Ids of the elements that describe the toast's status region."
+    },
     "classes": {
       "type": "object",
       "description": "CSS class overrides for sub-elements.",
       "properties": {
-        "container": {
+        "root": {
           "type": "string"
         },
-        "content": {
-          "type": "string"
-        },
-        "message": {
+        "title": {
           "type": "string"
         },
         "description": {
           "type": "string"
         },
-        "progress": {
+        "range": {
           "type": "string"
         },
-        "closeButton": {
+        "closeTrigger": {
           "type": "string"
         },
         "icon": {
           "type": "string"
         }
-      }
+      },
+      "x-tsType": "ToastClasses | undefined"
     },
     "unstyled": {
       "type": "boolean",
       "description": "When true, removes all default styling.",
       "default": false
-    },
-    "onRemove": {
-      "type": "object",
-      "description": "(id: string) => void — Internal callback to remove the toast from the provider."
     }
   },
   "required": [
-    "id",
-    "onRemove"
-  ]
+    "id"
+  ],
+  "subComponents": {
+    "ToastProvider": {
+      "type": "object",
+      "properties": {
+        "children": {
+          "type": "ReactNode",
+          "description": "Content rendered inside this element."
+        },
+        "position": {
+          "type": "ToastPosition | undefined",
+          "description": "Toast position on screen. Default: `\"bottom-end\"`.",
+          "default": "bottom-end"
+        },
+        "maxToasts": {
+          "type": "number | undefined",
+          "description": "How many toasts may be visible at once. Older ones leave as new ones arrive.",
+          "default": 5
+        },
+        "containerClassName": {
+          "type": "string | undefined",
+          "description": "Additional classes for the toast container."
+        },
+        "defaultDuration": {
+          "type": "number | undefined",
+          "description": "How long a toast stays up, in milliseconds, when it does not set its own.",
+          "default": 5000
+        },
+        "animationDuration": {
+          "type": "number | undefined",
+          "description": "Enter and exit transition duration in milliseconds.",
+          "default": 500
+        },
+        "gap": {
+          "type": "number | undefined",
+          "description": "Space between stacked toasts, in pixels.",
+          "default": 12
+        },
+        "zIndex": {
+          "type": "number | undefined",
+          "description": "Stacking order for the toast container.",
+          "x-defaultSource": "LAYERS.toast"
+        },
+        "closeOnEscape": {
+          "type": "boolean | undefined",
+          "description": "Dismisses the newest toast when Escape is pressed, unless something above it — an open dialog, drawer or menu — has already handled the key. On by default.",
+          "default": true
+        },
+        "containerAriaLabel": {
+          "type": "string | undefined",
+          "description": "Accessible name for the toast region.",
+          "default": "Notifications"
+        },
+        "classes": {
+          "type": "ToastClasses | undefined",
+          "description": "Class overrides for this component's slots."
+        },
+        "unstyled": {
+          "type": "boolean | undefined",
+          "description": "Drops the decorative default classes and keeps the structural ones, along with focus, keyboard and ARIA wiring."
+        }
+      }
+    }
+  }
 }

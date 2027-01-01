@@ -9,17 +9,19 @@ import {
   type KeyboardEvent,
   type CSSProperties,
 } from "react";
-import type { ResizablePanelProps } from "./utils/types";
+import type { ResizablePanelProps } from "./utils/types.js";
 import {
   DEFAULT_RESIZABLEPANEL_CLASSES,
   UNSTYLED_RESIZABLEPANEL_CLASSES,
-} from "./utils/constants";
-import { cn } from "../../utils/cn";
-import { useControllableState } from "../../utils/useControllableState";
-import { useReducedMotion } from "../../utils/useReducedMotion";
-import { useIsomorphicLayoutEffect } from "../../utils/useIsomorphicLayoutEffect";
-import { isBrowser } from "../../utils/isBrowser";
+} from "./utils/constants.js";
+import { cn } from "../../utils/scopedCn.js";
+import { mergeSlot } from "../../utils/mergeSlot.js";
+import { useControllableState } from "../../utils/useControllableState.js";
+import { useReducedMotion } from "../../utils/useReducedMotion.js";
+import { useIsomorphicLayoutEffect } from "../../utils/useIsomorphicLayoutEffect.js";
+import { isBrowser, isRtl } from "../../utils/isBrowser.js";
 
+import { motionSafeClasses } from "../../utils/classLayers.js";
 /**
  * Component: ResizablePanel
  *
@@ -38,10 +40,10 @@ const ResizablePanel = forwardRef<HTMLDivElement, ResizablePanelProps>(
       onResizeEnd,
       minValue = 200,
       maxValue = 800,
-      resizeDirection = "right",
+      resizeDirection = "end",
       step = 10,
       disabled = false,
-      reduceMotion,
+      reduceMotion = "auto",
       unstyled = false,
       "aria-label": ariaLabel = "Resize panel",
       classes: classesProp,
@@ -49,6 +51,8 @@ const ResizablePanel = forwardRef<HTMLDivElement, ResizablePanelProps>(
       className,
       style,
       id: idProp,
+      "aria-labelledby": ariaLabelledBy,
+      "aria-describedby": ariaDescribedBy,
       ...rest
     } = props;
 
@@ -57,14 +61,16 @@ const ResizablePanel = forwardRef<HTMLDivElement, ResizablePanelProps>(
     const isVertical =
       resizeDirection === "top" || resizeDirection === "bottom";
 
-    const baseClasses = unstyled ? UNSTYLED_RESIZABLEPANEL_CLASSES : DEFAULT_RESIZABLEPANEL_CLASSES;
+    const baseClassesRaw = unstyled ? UNSTYLED_RESIZABLEPANEL_CLASSES : DEFAULT_RESIZABLEPANEL_CLASSES;
+
+    const baseClasses = motionSafeClasses(baseClassesRaw, prefersReducedMotion);
     const mergedClasses = useMemo(() => ({
-      root: classesProp?.root ?? baseClasses.root,
-      handle: classesProp?.handle ?? baseClasses.handle,
+      root: mergeSlot(baseClasses.root, classesProp?.root),
+      handle: mergeSlot(baseClasses.handle, classesProp?.handle),
     }), [classesProp, baseClasses]);
 
     const generatedId = useId();
-    const panelId = idProp ?? generatedId;
+    const panelId = generatedId;
 
     const clampedDefault = Math.max(minValue, Math.min(maxValue, defaultValue));
 
@@ -87,9 +93,11 @@ const ResizablePanel = forwardRef<HTMLDivElement, ResizablePanelProps>(
     const startPosRef = useRef(0);
     const startSizeRef = useRef(0);
     const startDirectionRef = useRef(resizeDirection);
+    const startRtlRef = useRef(false);
     const sizeRef = useRef(size);
     const minValueRef = useRef(minValue);
     const maxValueRef = useRef(maxValue);
+    const dragStartedRef = useRef(false);
     const onResizeStartRef = useRef(onResizeStart);
     const onResizeEndRef = useRef(onResizeEnd);
     const setSizeRef = useRef(setSize);
@@ -134,6 +142,7 @@ const ResizablePanel = forwardRef<HTMLDivElement, ResizablePanelProps>(
       restoreBodyStyles();
       releasePointerCapture();
       setSizeRef.current(startSizeRef.current);
+      if (dragStartedRef.current) onResizeEndRef.current?.(startSizeRef.current);
     }, [restoreBodyStyles, releasePointerCapture]);
 
     const finishResize = useCallback(() => {
@@ -142,7 +151,7 @@ const ResizablePanel = forwardRef<HTMLDivElement, ResizablePanelProps>(
       setIsResizing(false);
       restoreBodyStyles();
       releasePointerCapture();
-      onResizeEndRef.current?.(sizeRef.current);
+      if (dragStartedRef.current) onResizeEndRef.current?.(sizeRef.current);
     }, [restoreBodyStyles, releasePointerCapture]);
 
     useEffect(() => {
@@ -156,9 +165,14 @@ const ResizablePanel = forwardRef<HTMLDivElement, ResizablePanelProps>(
         const isVert = dir === "top" || dir === "bottom";
         const delta = isVert
           ? e.clientY - startPosRef.current
-          : e.clientX - startPosRef.current;
+          : (e.clientX - startPosRef.current) * (startRtlRef.current ? -1 : 1);
+        if (!dragStartedRef.current) {
+          if (delta === 0) return;
+          dragStartedRef.current = true;
+          onResizeStartRef.current?.(startSizeRef.current);
+        }
         const newSize =
-          dir === "right" || dir === "bottom"
+          dir === "end" || dir === "bottom"
             ? startSizeRef.current + delta
             : startSizeRef.current - delta;
         setSizeRef.current(clamp(newSize));
@@ -206,6 +220,7 @@ const ResizablePanel = forwardRef<HTMLDivElement, ResizablePanelProps>(
         isResizingRef.current = true;
         setIsResizing(true);
         startDirectionRef.current = resizeDirection;
+        startRtlRef.current = isRtl(e.currentTarget);
         startPosRef.current = isVertical ? e.clientY : e.clientX;
         startSizeRef.current = sizeRef.current;
         if (isBrowser) {
@@ -217,7 +232,7 @@ const ResizablePanel = forwardRef<HTMLDivElement, ResizablePanelProps>(
         captureTargetRef.current = e.currentTarget;
         pointerIdRef.current = e.pointerId;
         e.currentTarget.setPointerCapture(e.pointerId);
-        onResizeStartRef.current?.(sizeRef.current);
+        dragStartedRef.current = false;
       },
       [disabled, resizeDirection, isVertical],
     );
@@ -232,19 +247,14 @@ const ResizablePanel = forwardRef<HTMLDivElement, ResizablePanelProps>(
 
         switch (e.key) {
           case "ArrowRight":
-            if (isVertical) return;
-            e.preventDefault();
-            newSize = clamp(
-              sizeRef.current +
-                (resizeDirection === "right" ? resolvedStep : -resolvedStep),
-            );
-            break;
           case "ArrowLeft":
             if (isVertical) return;
             e.preventDefault();
             newSize = clamp(
               sizeRef.current +
-                (resizeDirection === "right" ? -resolvedStep : resolvedStep),
+                ((resizeDirection === "end") === ((e.key === "ArrowRight") !== isRtl(e.currentTarget))
+                  ? resolvedStep
+                  : -resolvedStep),
             );
             break;
           case "ArrowDown":
@@ -290,9 +300,8 @@ const ResizablePanel = forwardRef<HTMLDivElement, ResizablePanelProps>(
     return (
       <div
         {...rest}
-        ref={ref}
         id={panelId}
-        className={cn("relative", mergedClasses.root, className)}
+        className={cn(mergedClasses.root, className)}
         style={
           {
             ...style,
@@ -308,31 +317,34 @@ const ResizablePanel = forwardRef<HTMLDivElement, ResizablePanelProps>(
       >
         {children}
         <div
+          ref={ref}
           role="separator"
-          tabIndex={disabled ? -1 : 0}
+          id={idProp}
+          tabIndex={disabled ? undefined : 0}
           aria-orientation={isVertical ? "horizontal" : "vertical"}
           aria-valuenow={roundedSize}
           aria-valuemin={minValue}
           aria-valuemax={maxValue}
           aria-valuetext={`${roundedSize} pixels`}
           aria-label={ariaLabel}
+          aria-labelledby={ariaLabelledBy}
+          aria-describedby={ariaDescribedBy}
           aria-disabled={disabled || undefined}
           aria-controls={panelId}
           onPointerDown={handlePointerDown}
           onKeyDown={handleSeparatorKeyDown}
           className={cn(
-            "absolute touch-none select-none motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent",
             isVertical
               ? cn(
-                  "left-0 w-full h-2",
+                  "start-0 w-full h-2",
                   resizeDirection === "bottom" ? "-bottom-1" : "-top-1",
                 )
               : cn(
                   "top-0 h-full w-2",
-                  resizeDirection === "right" ? "-right-1" : "-left-1",
+                  resizeDirection === "end" ? "-end-1" : "-start-1",
                 ),
             disabled
-              ? "cursor-default opacity-0"
+              ? "cursor-default"
               : isVertical
                 ? "cursor-row-resize"
                 : "cursor-col-resize",

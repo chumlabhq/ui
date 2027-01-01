@@ -1,26 +1,22 @@
-import type { AvatarSize, AvatarStatus, AvatarClasses } from "./types";
+import type { AvatarSize, AvatarStatus, AvatarClasses , AvatarShimmerClasses} from "./types.js";
+import { structuralOnly } from "../../../utils/classLayers.js";
 
+export const AVATAR_ACTION = "cursor-pointer";
 export const DEFAULT_SIZE: AvatarSize = "md";
 export const DEFAULT_SHAPE = "circle" as const;
 export const DEFAULT_SPACING = -8;
 
 export const DEFAULT_AVATAR_CLASSES: Required<AvatarClasses> = {
   root: "shrink-0 flex items-center justify-center font-medium select-none",
-  inner: "absolute inset-0 overflow-hidden flex items-center justify-center",
+  loading: { root: "shrink-0 bg-cl-bg-skeleton animate-pulse" },
+  control: "absolute inset-0 overflow-hidden flex items-center justify-center",
   image: "w-full h-full object-cover",
-  initials: "",
   fallback: "",
   status: "absolute block rounded-full",
 };
 
-export const UNSTYLED_AVATAR_CLASSES: Required<AvatarClasses> = {
-  root: "",
-  inner: "",
-  image: "",
-  initials: "",
-  fallback: "",
-  status: "",
-};
+export const UNSTYLED_AVATAR_CLASSES: Required<AvatarClasses> =
+  structuralOnly(DEFAULT_AVATAR_CLASSES);
 
 export const SIZE_MAP: Record<Exclude<AvatarSize, number>, number> = {
   xs: 24,
@@ -119,19 +115,35 @@ export const DEFAULT_DARK_BORDER_COLORS = [
   "#38bdf8",
 ];
 
+/**
+ * The light-mode text colour for each generated avatar, paired by index with
+ * `DEFAULT_BACKGROUND_COLORS`.
+ *
+ * Nine of the twelve pairs used to fail AA against their own background — from
+ * 2.64:1 (yellow) to 3.95:1 (red) — while all twelve dark pairs passed at 5.28
+ * and up. Initials are TEXT, so 4.5 is the floor, and each failing entry was
+ * stepped down the Tailwind ramp to the first shade that clears it: cyan 4.79,
+ * emerald 4.84, yellow 6.15 (700 was still 4.42), red 5.30, pink 5.14, teal
+ * 4.86, orange 4.52, lime 4.60, sky 5.17.
+ *
+ * The fixture sweep could not have found this and did not: `autoColor` picks
+ * the index from a hash of the NAME, so the handful of names in the fixtures
+ * only ever landed on a few entries. It took a demo page rendering many names
+ * and `e2e/demo-contrast.spec.ts` pointed at it.
+ */
 export const DEFAULT_TEXT_COLORS = [
   "#4f46e5",
   "#7c3aed",
-  "#0891b2",
-  "#059669",
-  "#ca8a04",
-  "#dc2626",
-  "#db2777",
+  "#0e7490",
+  "#047857",
+  "#854d0e",
+  "#b91c1c",
+  "#be185d",
   "#4f46e5",
-  "#0d9488",
-  "#ea580c",
-  "#65a30d",
-  "#0284c7",
+  "#0f766e",
+  "#c2410c",
+  "#4d7c0f",
+  "#0369a1",
 ];
 
 export const DEFAULT_DARK_TEXT_COLORS = [
@@ -148,3 +160,23 @@ export const DEFAULT_DARK_TEXT_COLORS = [
   "#bef264",
   "#7dd3fc",
 ];
+
+/** AvatarShimmer's own defaults, for the standalone render path. */
+export const DEFAULT_AVATAR_SHIMMER_CLASSES: Required<AvatarShimmerClasses> = {
+  root: "shrink-0 bg-cl-bg-skeleton animate-pulse",
+};
+
+export const UNSTYLED_AVATAR_SHIMMER_CLASSES: Required<AvatarShimmerClasses> =
+  structuralOnly(DEFAULT_AVATAR_SHIMMER_CLASSES);
+
+/**
+ * `AvatarGroupShimmer`'s internal parts. It exposes no `classes` bag, so these
+ * are not a public slot map — they live here because a class string at a call
+ * site is a class string wherever it is, and the group shimmer needs two
+ * elements per placeholder: the ring must not inherit the fill's pulse.
+ */
+export const AVATAR_GROUP_SHIMMER_CLASSES = {
+  root: "flex items-center",
+  item: "shrink-0",
+  fill: "w-full h-full bg-cl-bg-skeleton",
+} as const;

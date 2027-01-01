@@ -1,16 +1,23 @@
 import React, { forwardRef, useMemo } from "react";
-import type { AvatarGroupProps } from "../utils/types";
-import { AvatarGroupCount } from "./AvatarGroupCount";
-import { Slot } from "../../../utils/Slot";
+import type { AvatarGroupProps } from "../utils/types.js";
+import { AvatarGroupCount } from "./AvatarGroupCount.js";
+import { Slot } from "../../../utils/Slot.js";
 import {
   DEFAULT_SIZE,
   DEFAULT_SPACING,
   DEFAULT_SHAPE,
-} from "../utils/constants";
-import { AvatarGroupContext } from "../utils/context";
-import { cn } from "../../../utils/cn";
+} from "../utils/constants.js";
+import { AvatarGroupContext } from "../utils/context.js";
+import { cn } from "../../../utils/scopedCn.js";
 
-const variantClassNames = {
+const flattenChildren = (nodes: React.ReactNode): React.ReactNode[] =>
+  React.Children.map(nodes, (child) =>
+    React.isValidElement<{ children?: React.ReactNode }>(child) && child.type === React.Fragment
+      ? flattenChildren(child.props.children)
+      : child,
+  ) ?? [];
+
+const layoutClassNames = {
   stack: "flex items-center",
   grid: "flex flex-wrap items-center gap-2",
   inline: "inline-flex items-center",
@@ -20,19 +27,22 @@ export const AvatarGroup = forwardRef<HTMLDivElement, AvatarGroupProps>(
   (
     {
       children,
-      max,
+      maxVisible,
       size = DEFAULT_SIZE,
       shape,
       bordered,
       spacing,
-      ringColor = "white",
+      // The ring separates overlapping avatars from the page behind them, so
+      // it is the page colour — `white` is a light-theme value that draws a
+      // halo in dark.
+      ringColor = "var(--cl-bg)",
       showTooltip = false,
       total,
-      variant = "stack",
+      layout = "stack",
       reverseOrder = false,
       renderSurplus,
       onAvatarClick,
-      dir = "ltr",
+      dir,
       classes = {},
       asChild = false,
       className,
@@ -45,13 +55,13 @@ export const AvatarGroup = forwardRef<HTMLDivElement, AvatarGroupProps>(
     const effectiveShape = shape ?? DEFAULT_SHAPE;
 
     const effectiveMax =
-      max != null && Number.isFinite(max) && max > 0
-        ? Math.floor(max)
+      maxVisible != null && Number.isFinite(maxVisible) && maxVisible > 0
+        ? Math.floor(maxVisible)
         : undefined;
 
     const { visibleChildren, remainingChildren, remainingCount, totalCount } =
       useMemo(() => {
-        const childArray = React.Children.toArray(children || []);
+        const childArray = flattenChildren(children);
         const orderedArray = reverseOrder
           ? [...childArray].reverse()
           : childArray;
@@ -101,8 +111,9 @@ export const AvatarGroup = forwardRef<HTMLDivElement, AvatarGroupProps>(
         shape: effectiveShape,
         bordered,
         ringColor,
+        spacing: effectiveSpacing,
       }),
-      [size, effectiveShape, bordered, ringColor],
+      [size, effectiveShape, bordered, ringColor, effectiveSpacing],
     );
 
     const itemClassName = classes.item ?? "shrink-0";
@@ -111,7 +122,7 @@ export const AvatarGroup = forwardRef<HTMLDivElement, AvatarGroupProps>(
       <AvatarGroupContext.Provider value={contextValue}>
         <Comp
           ref={ref}
-          className={cn(variantClassNames[variant], classes.root, className) || undefined}
+          className={cn(layoutClassNames[layout], classes.root, className) || undefined}
           style={style}
           dir={dir}
           role="group"
@@ -167,20 +178,39 @@ export const AvatarGroup = forwardRef<HTMLDivElement, AvatarGroupProps>(
             );
           })}
           {remainingCount > 0 &&
+            // Only the default surplus joins the stack. `renderSurplus` hands
+            // the slot to the caller, whose element is not necessarily an
+            // avatar at all — the overlap wrapper dragged a plain "and 2 more"
+            // caption under the last avatar and overrode the margin it set for
+            // itself.
             (renderSurplus ? (
               renderSurplus(remainingCount)
             ) : (
-              <AvatarGroupCount
-                count={remainingCount}
-                size={size}
-                shape={shape}
-                bordered={bordered}
-                tooltip={tooltipContent}
+              // The same wrapper the avatars get, so the surplus overlaps on
+              // the same negative margin instead of sitting after the stack as
+              // a caption. zIndex 0 puts it under the last avatar, continuing
+              // the descending order rather than restarting it.
+              <div
+                className={itemClassName || undefined}
                 style={{
-                  marginInlineStart: effectiveSpacing < 0 ? 4 : effectiveSpacing,
+                  marginInlineStart:
+                    visibleChildren.length === 0 ? 0 : effectiveSpacing,
                   zIndex: 0,
+                  position: "relative",
                 }}
-              />
+              >
+                <AvatarGroupCount
+                  // `classes.surplus` is in the public type and was read
+                  // nowhere: a consumer could pass it, the type accepted it,
+                  // and it painted nothing.
+                  className={classes.surplus}
+                  count={remainingCount}
+                  size={size}
+                  shape={effectiveShape}
+                  bordered={bordered}
+                  tooltip={tooltipContent}
+                />
+              </div>
             ))}
         </Comp>
       </AvatarGroupContext.Provider>

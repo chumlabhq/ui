@@ -1,56 +1,54 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { renderHook } from "@testing-library/react";
 import {
-  getDirectionStyles,
+  getSideStyles,
   getClosingDelta,
   getTransformString,
-  isHorizontalDirection,
+  isHorizontalSide,
   getTouchAction,
   pushDrawer,
   popDrawer,
   isTopDrawer,
   usePrefersReducedMotion,
-} from "../utils/helpers";
+} from "../utils/helpers.js";
 
-// ─── getDirectionStyles ──────────────────────────────────────────────────────
-
-describe("getDirectionStyles", () => {
+describe("getSideStyles", () => {
   const size = "400px";
   const fraction = 1; // fully open → closedPercent = 0
   const duration = 300;
 
-  it("returns correct styles for 'left' direction", () => {
-    const styles = getDirectionStyles("left", size, fraction, duration);
+  it("returns correct styles for 'start' direction", () => {
+    const styles = getSideStyles("start", size, fraction, duration);
     expect(styles.top).toBe(0);
-    expect(styles.left).toBe(0);
+    expect(styles.insetInlineStart).toBe(0);
     expect(styles.height).toBe("100vh");
     expect(styles.width).toBe(size);
     expect(String(styles.transform)).toContain("translateX");
     expect(String(styles.transition)).toContain("300ms");
   });
 
-  it("returns correct styles for 'right' direction", () => {
-    const styles = getDirectionStyles("right", size, fraction, duration);
+  it("returns correct styles for 'end' direction", () => {
+    const styles = getSideStyles("end", size, fraction, duration);
     expect(styles.top).toBe(0);
-    expect(styles.right).toBe(0);
+    expect(styles.insetInlineEnd).toBe(0);
     expect(styles.height).toBe("100vh");
     expect(styles.width).toBe(size);
     expect(String(styles.transform)).toContain("translateX");
   });
 
   it("returns correct styles for 'top' direction", () => {
-    const styles = getDirectionStyles("top", size, fraction, duration);
+    const styles = getSideStyles("top", size, fraction, duration);
     expect(styles.top).toBe(0);
-    expect(styles.left).toBe(0);
+    expect(styles.insetInlineStart).toBe(0);
     expect(styles.width).toBe("100vw");
     expect(styles.height).toBe(size);
     expect(String(styles.transform)).toContain("translateY");
   });
 
   it("returns correct styles for 'bottom' direction", () => {
-    const styles = getDirectionStyles("bottom", size, fraction, duration);
+    const styles = getSideStyles("bottom", size, fraction, duration);
     expect(styles.bottom).toBe(0);
-    expect(styles.left).toBe(0);
+    expect(styles.insetInlineStart).toBe(0);
     expect(styles.width).toBe("100vw");
     expect(styles.height).toBe(size);
     expect(String(styles.transform)).toContain("translateY");
@@ -58,44 +56,48 @@ describe("getDirectionStyles", () => {
 
   it("reflects fraction in the transform value", () => {
     // fraction = 0 → closedPercent = 100 (fully closed)
-    const closedStyles = getDirectionStyles("right", size, 0, duration);
+    const closedStyles = getSideStyles("end", size, 0, duration);
     expect(String(closedStyles.transform)).toContain("100%");
 
     // fraction = 1 → closedPercent = 0 (fully open)
-    const openStyles = getDirectionStyles("right", size, 1, duration);
+    const openStyles = getSideStyles("end", size, 1, duration);
     expect(String(openStyles.transform)).toContain("0%");
   });
 });
 
-// ─── getClosingDelta ─────────────────────────────────────────────────────────
-
 describe("getClosingDelta", () => {
   it("returns deltaY for 'bottom'", () => {
-    expect(getClosingDelta("bottom", 10, 50)).toBe(50);
+    expect(getClosingDelta("bottom", 10, 50, false)).toBe(50);
   });
 
   it("returns -deltaY for 'top'", () => {
-    expect(getClosingDelta("top", 10, 50)).toBe(-50);
+    expect(getClosingDelta("top", 10, 50, false)).toBe(-50);
   });
 
-  it("returns -deltaX for 'left'", () => {
-    expect(getClosingDelta("left", 30, 0)).toBe(-30);
+  it("returns -deltaX for 'start' left to right", () => {
+    expect(getClosingDelta("start", 30, 0, false)).toBe(-30);
   });
 
-  it("returns deltaX for 'right'", () => {
-    expect(getClosingDelta("right", 30, 0)).toBe(30);
+  it("returns deltaX for 'end' left to right", () => {
+    expect(getClosingDelta("end", 30, 0, false)).toBe(30);
+  });
+
+  it("closes a 'start' drawer on a rightward drag right to left, where start is the right edge", () => {
+    expect(getClosingDelta("start", 30, 0, true)).toBe(30);
+  });
+
+  it("closes an 'end' drawer on a leftward drag right to left", () => {
+    expect(getClosingDelta("end", -30, 0, true)).toBe(30);
   });
 });
 
-// ─── getTransformString ──────────────────────────────────────────────────────
-
 describe("getTransformString", () => {
-  it("returns translateX with negative percent for 'left'", () => {
-    expect(getTransformString("left", 80)).toBe("translateX(-80%)");
+  it("returns translateX toward the inline start for 'start', signed by the page direction", () => {
+    expect(getTransformString("start", 80)).toBe("translateX(calc(var(--cl-inline-sign, 1) * -80%))");
   });
 
-  it("returns translateX with positive percent for 'right'", () => {
-    expect(getTransformString("right", 80)).toBe("translateX(80%)");
+  it("returns translateX toward the inline end for 'end', signed by the page direction", () => {
+    expect(getTransformString("end", 80)).toBe("translateX(calc(var(--cl-inline-sign, 1) * 80%))");
   });
 
   it("returns translateY with negative percent for 'top'", () => {
@@ -107,46 +109,41 @@ describe("getTransformString", () => {
   });
 
   it("handles 0% (fully open state)", () => {
-    expect(getTransformString("right", 0)).toBe("translateX(0%)");
+    expect(getTransformString("end", 0)).toBe("translateX(calc(var(--cl-inline-sign, 1) * 0%))");
   });
 });
 
-// ─── isHorizontalDirection ───────────────────────────────────────────────────
-
-describe("isHorizontalDirection", () => {
-  it("returns true for 'left'", () => {
-    expect(isHorizontalDirection("left")).toBe(true);
+describe("isHorizontalSide", () => {
+  it("returns true for 'start'", () => {
+    expect(isHorizontalSide("start")).toBe(true);
   });
 
-  it("returns true for 'right'", () => {
-    expect(isHorizontalDirection("right")).toBe(true);
+  it("returns true for 'end'", () => {
+    expect(isHorizontalSide("end")).toBe(true);
   });
 
   it("returns false for 'top'", () => {
-    expect(isHorizontalDirection("top")).toBe(false);
+    expect(isHorizontalSide("top")).toBe(false);
   });
 
   it("returns false for 'bottom'", () => {
-    expect(isHorizontalDirection("bottom")).toBe(false);
+    expect(isHorizontalSide("bottom")).toBe(false);
   });
 });
-
-// ─── getTouchAction ──────────────────────────────────────────────────────────
 
 describe("getTouchAction", () => {
-  it("returns 'pan-y' for horizontal drawers (left/right)", () => {
-    expect(getTouchAction("left")).toBe("pan-y");
-    expect(getTouchAction("right")).toBe("pan-y");
+  it("returns 'pan-y' for horizontal drawers (start/end)", () => {
+    expect(getTouchAction("start")).toBe("pan-y");
+    expect(getTouchAction("end")).toBe("pan-y");
   });
 
-  it("returns 'pan-x' for vertical drawers (top/bottom)", () => {
-    expect(getTouchAction("top")).toBe("pan-x");
-    expect(getTouchAction("bottom")).toBe("pan-x");
+  // A sheet's content scrolls along the axis it dismisses on, so the panel
+  // leaves touch to the browser and the drag starts from the handle or header.
+  it("returns 'auto' for vertical drawers (top/bottom)", () => {
+    expect(getTouchAction("top")).toBe("auto");
+    expect(getTouchAction("bottom")).toBe("auto");
   });
 });
-
-// ─── pushDrawer / popDrawer / isTopDrawer ────────────────────────────────────
-// The drawer stack is a module-level singleton so we manage state carefully.
 
 describe("Drawer stack management", () => {
   // Clean up after each test by popping any IDs we push.
@@ -202,9 +199,6 @@ describe("Drawer stack management", () => {
     expect(isTopDrawer("drawer-a")).toBe(true);
   });
 });
-
-// ─── usePrefersReducedMotion ─────────────────────────────────────────────────
-// Covers lines 9-21: subscribeReducedMotion + getReducedMotionSnapshot
 
 describe("usePrefersReducedMotion", () => {
   it("returns false when window.matchMedia reports no reduced-motion preference", () => {

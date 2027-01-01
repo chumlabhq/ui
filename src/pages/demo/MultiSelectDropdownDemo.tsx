@@ -1,21 +1,40 @@
-import { useState, useCallback } from "react";
-import { MultiSelectDropdown } from "../../components/MultiSelectDropdown";
-import type { MultiSelectOption } from "../../components/MultiSelectDropdown";
-import { useTheme } from "./ThemeContext";
+import type { MultiSelectDropdownClasses } from "../../components/MultiSelectDropdown/index.js";
+import {
+  useState,
+  useCallback } from "react";
+import { MultiSelectDropdown } from "../../components/MultiSelectDropdown/index.js";
+import { CountryFlag } from "../../components/CountryFlag/index.js";
+import type { MultiSelectOption } from "../../components/MultiSelectDropdown/index.js";
+import { Button } from "../../components/Button/index.js";
+import { useTheme } from "./ThemeContext.js";
 import {
   DocsHero,
   Section,
   DemoWrapper,
   DemoLabel,
-  PropsTable,
-  PropRow,
   DocControlledPattern,
   DocEdgeCases,
   DocDoDont,
-} from "./components";
-import { fetchCountries, type Country } from "./lib/countries";
+  ComponentDocs,
+  ComponentAnatomy,
+  CopyPasteBlock,
+  SetupNote,
+} from "./components/index.js";
+import { FormDemo } from "./components/FormDemo.js";
+import { COUNTRIES, type Country } from "./lib/countryCatalog.js";
+import { PhoneFrame } from "./components/PhoneFrame.js";
+import { NextLoadControl } from "./components/FakeLoader.js";
+import { useFakeLoader } from "./components/useFakeLoader.js";
 
-// ─── Static Data ────────────────────────────────────────────────────────────
+/**
+ * The async examples' data source: a static country list, filtered here and
+ * resolved after LATENCY_MS so the loading state shows. It replaced calls to
+ * this site's own API, which no copied example could reach.
+ */
+const LATENCY_MS = 400;
+const withLatency = (value: Country[]): Promise<Country[]> =>
+  new Promise((resolve) => setTimeout(() => resolve(value), LATENCY_MS));
+const fetchCountries = (): Promise<Country[]> => withLatency(COUNTRIES);
 
 const staticOptions: MultiSelectOption[] = [
   { value: "apple", label: "Apple" },
@@ -32,19 +51,83 @@ const countryOptions: MultiSelectOption[] = [
   {
     value: "us",
     label: "United States",
-    content: <span>🇺🇸 United States</span>,
+    content: (
+      <span className="flex items-center gap-2">
+        <CountryFlag code="US" size="md" className="rounded-cl-sm" />
+        United States
+      </span>
+    ),
   },
   {
     value: "gb",
     label: "United Kingdom",
-    content: <span>🇬🇧 United Kingdom</span>,
+    content: (
+      <span className="flex items-center gap-2">
+        <CountryFlag code="GB" size="md" className="rounded-cl-sm" />
+        United Kingdom
+      </span>
+    ),
   },
-  { value: "ca", label: "Canada", content: <span>🇨🇦 Canada</span> },
-  { value: "au", label: "Australia", content: <span>🇦🇺 Australia</span> },
-  { value: "de", label: "Germany", content: <span>🇩🇪 Germany</span> },
-  { value: "fr", label: "France", content: <span>🇫🇷 France</span> },
-  { value: "jp", label: "Japan", content: <span>🇯🇵 Japan</span> },
-  { value: "in", label: "India", content: <span>🇮🇳 India</span> },
+  {
+    value: "ca",
+    label: "Canada",
+    content: (
+      <span className="flex items-center gap-2">
+        <CountryFlag code="CA" size="md" className="rounded-cl-sm" />
+        Canada
+      </span>
+    ),
+  },
+  {
+    value: "au",
+    label: "Australia",
+    content: (
+      <span className="flex items-center gap-2">
+        <CountryFlag code="AU" size="md" className="rounded-cl-sm" />
+        Australia
+      </span>
+    ),
+  },
+  {
+    value: "de",
+    label: "Germany",
+    content: (
+      <span className="flex items-center gap-2">
+        <CountryFlag code="DE" size="md" className="rounded-cl-sm" />
+        Germany
+      </span>
+    ),
+  },
+  {
+    value: "fr",
+    label: "France",
+    content: (
+      <span className="flex items-center gap-2">
+        <CountryFlag code="FR" size="md" className="rounded-cl-sm" />
+        France
+      </span>
+    ),
+  },
+  {
+    value: "jp",
+    label: "Japan",
+    content: (
+      <span className="flex items-center gap-2">
+        <CountryFlag code="JP" size="md" className="rounded-cl-sm" />
+        Japan
+      </span>
+    ),
+  },
+  {
+    value: "in",
+    label: "India",
+    content: (
+      <span className="flex items-center gap-2">
+        <CountryFlag code="IN" size="md" className="rounded-cl-sm" />
+        India
+      </span>
+    ),
+  },
 ];
 
 const statusOptions: MultiSelectOption[] = [
@@ -106,8 +189,6 @@ const disabledItemOptions: MultiSelectOption[] = [
   { value: "option5", label: "Available Option 3" },
 ];
 
-// ─── Icons ──────────────────────────────────────────────────────────────────
-
 const CustomChevronIcon = ({
   className,
   style,
@@ -132,59 +213,42 @@ const CustomChevronIcon = ({
   </svg>
 );
 
-// ─── Themed Classes ─────────────────────────────────────────────────────────
-
-const getClasses = (dark: boolean) => ({
+const getClasses = () => ({
   dropdown: {
-    wrapper: "relative",
- trigger: `flex items-center justify-between gap-2 w-full px-3 py-2 text-left rounded-cl-md transition-colors min-h-[42px] border border-cl-border-input bg-white text-cl-text hover:border-cl-border-input focus:outline-none focus:ring-2 focus:ring-cl-accent focus:border-transparent dark:border dark:border-cl-border dark:bg-cl-bg-elevated dark:text-white dark:hover:border-cl-border dark:focus:outline-none dark:focus:ring-2 dark:focus:ring-cl-accent`,
-    triggerText: "flex-1 flex items-center gap-1 min-w-0 overflow-hidden",
- content: `rounded-cl-md shadow-lg overflow-hidden bg-white border border-cl-border dark:bg-cl-bg-elevated dark:border dark:border-cl-border`,
-    optionList: "max-h-60 overflow-y-auto",
-    option: `flex items-center gap-2 px-3 py-2 cursor-pointer transition-colors data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed text-cl-text hover:bg-black/5 dark:text-cl-text dark:hover:bg-white/10`,
-    optionSelected: dark ? "bg-cl-accent/50 font-medium" : "bg-cl-accent/10 font-medium",
-    optionFocused: dark ? "bg-white/10" : "bg-black/5",
-    optionDisabled: "opacity-50 cursor-not-allowed pointer-events-none",
-    chevron: `w-4 h-4 shrink-0 transition-transform duration-200 text-cl-text-secondary`,
-    checkbox: `w-4 h-4 shrink-0 border rounded flex items-center justify-center border-cl-border-input`,
-    checkboxChecked: "bg-cl-accent border-cl-border-input-focus text-white",
-    checkboxIcon: "w-full h-full",
-    noResults: `px-3 py-4 text-sm text-center text-cl-text-secondary`,
+    trigger: `flex items-center justify-between gap-2 w-full px-3 py-2 text-start rounded-cl-md transition-colors min-h-[42px] border border-cl-border-input bg-cl-bg-panel text-cl-text hover:border-cl-border-input-hover focus:outline-none focus:ring-2 focus:ring-cl-accent focus:border-transparent data-[error]:border-cl-error has-[[data-error]]:border-cl-error data-[valid]:border-cl-success has-[[data-valid]]:border-cl-success`,
+    content: `rounded-cl-md shadow-lg overflow-hidden bg-cl-bg-panel border border-cl-border`,
     label: `block text-sm font-medium mb-1 text-cl-text-secondary`,
-    error: `text-sm mt-1 text-cl-error`,
     description: `text-xs mb-1 text-cl-text-secondary`,
-    success: `text-sm mt-1 text-cl-success`,
-    chip: `inline-flex items-center gap-1 px-2 py-0.5 text-xs rounded-cl-md shrink-0 max-w-[100px] bg-cl-accent/10 text-cl-accent dark:bg-cl-text/10 dark:text-cl-text`,
-    chipRemove: `w-3 h-3 shrink-0 cursor-pointer hover:text-cl-accent dark:hover:text-cl-text-secondary`,
-    moreCount: `inline-flex items-center px-2 py-0.5 text-xs rounded-cl-md shrink-0 bg-cl-bg-hover text-cl-text-secondary dark:bg-cl-text/10 dark:text-cl-text-secondary`,
-    shimmerItem: `mx-2 my-1.5 h-4 rounded bg-cl-text/10 animate-pulse`,
-  },
+    chip: `inline-flex items-center gap-1 px-2 py-0.5 text-xs rounded-cl-md shrink-0 max-w-[100px] bg-cl-accent-surface text-cl-text`,
+    chipRemoveTrigger: `w-3 h-3 shrink-0 cursor-pointer hover:text-cl-accent`,
+  } satisfies MultiSelectDropdownClasses,
  card: `rounded-cl-lg p-5 bg-cl-bg-elevated`,
  kbd: `px-2 py-1 rounded-cl-md text-[11px] font-mono min-w-[2.5rem] text-center font-medium bg-cl-bg-elevated border border-cl-border text-cl-text-secondary`,
   label: `text-xs font-medium text-cl-text-tertiary`,
-  btn: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-bg-elevated text-cl-text hover:bg-cl-bg-elevated`,
+  btn: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover cursor-pointer`,
  note: `mt-3 p-3 rounded-cl-md text-xs bg-cl-bg-elevated border border-cl-border text-cl-accent`,
 });
 
-// ─── Demo ───────────────────────────────────────────────────────────────────
+/** What a good load of the toppings returns; declared here so its identity holds across renders. */
+const answerToppings = () => [
+  { value: "basil", label: "Basil" },
+  { value: "mushroom", label: "Mushroom" },
+  { value: "olive", label: "Olive" },
+  { value: "pepper", label: "Pepper" },
+];
 
 const MultiSelectDropdownDemo = () => {
+  const toppings = useFakeLoader(answerToppings, "Couldn't load the toppings. Open the list again to retry.");
   const { isDarkMode: dark } = useTheme();
-  const c = getClasses(dark);
+  const c = getClasses();
 
-  // Basic
   const [basicValue, setBasicValue] = useState<string[]>([]);
-  // Custom content
   const [countryValue, setCountryValue] = useState<string[]>([]);
-  // Status indicators
+  const [portalEl, setPortalEl] = useState<HTMLDivElement | null>(null);
   const [statusValue, setStatusValue] = useState<string[]>([]);
-  // Disabled items
   const [disabledItemValue, setDisabledItemValue] = useState<string[]>([]);
-  // Async
   const [asyncValue, setAsyncValue] = useState<string[]>([]);
-  // Label
   const [labelValue, setLabelValue] = useState<string[]>([]);
-  // Controlled open
   const [controlledOpen, setControlledOpen] = useState(false);
   const [controlledValue, setControlledValue] = useState<string[]>([]);
   // State Variations section — independent state per card so each card is
@@ -201,62 +265,42 @@ const MultiSelectDropdownDemo = () => {
     "banana",
     "cherry",
   ]);
-  // No chips
   const [noChipsValue, setNoChipsValue] = useState<string[]>([]);
-  // Disabled state
   const [disabledValue, setDisabledValue] = useState<string[]>([
     "apple",
     "banana",
   ]);
-  // Error
   const [errorValue, setErrorValue] = useState<string[]>([]);
-  // Description
   const [descriptionValue, setDescriptionValue] = useState<string[]>([]);
-  // Success
   const [successValue, setSuccessValue] = useState<string[]>([]);
-  // Form integration
   const [formIntegrationValue, setFormIntegrationValue] = useState<string[]>(
     [],
   );
-  // Chevron
+  const [formSubmit, setFormSubmit] = useState("not fired yet");
   const [noChevronValue, setNoChevronValue] = useState<string[]>([]);
-  // Full width
   const [fullWidthValue, setFullWidthValue] = useState<string[]>([]);
-  // Position
   const [posTopValue, setPosTopValue] = useState<string[]>([]);
   const [posBotValue, setPosBotValue] = useState<string[]>([]);
-  // Force position
   const [forceBotValue, setForceBotValue] = useState<string[]>([]);
   const [forceTopValue, setForceTopValue] = useState<string[]>([]);
   const [forceLockValue, setForceLockValue] = useState<string[]>([]);
-  // Keep mounted
   const [keepMountedValue, setKeepMountedValue] = useState<string[]>([]);
-  // Custom gap
   const [customGapValue, setCustomGapValue] = useState<string[]>([]);
-  // Z-index
   const [zIndexValue, setZIndexValue] = useState<string[]>([]);
-  // Focus / blur
   const [focusMessage, setFocusMessage] = useState("");
-  // Custom keydown
   const [customKeyDownValue, setCustomKeyDownValue] = useState<string[]>([]);
   const [keyDownMessage, setKeyDownMessage] = useState("");
-  // className, style, aria-label
   const [classNameDemoValue, setClassNameDemoValue] = useState<string[]>([]);
   const [classNameStyleValue, setClassNameStyleValue] = useState<string[]>([]);
   const [ariaLabelDemoValue, setAriaLabelDemoValue] = useState<string[]>([]);
-  // Themes
   const [darkThemeValue, setDarkThemeValue] = useState<string[]>([]);
   const [purpleThemeValue, setPurpleThemeValue] = useState<string[]>([]);
-  // Custom checkboxes
   const [greenCheckboxValue, setGreenCheckboxValue] = useState<string[]>([]);
   const [orangeCheckboxValue, setOrangeCheckboxValue] = useState<string[]>([]);
   const [customIconValue, setCustomIconValue] = useState<string[]>([]);
-  // Keyboard demo
   const [keyboardDemoValue, setKeyboardDemoValue] = useState<string[]>([]);
-  // Scroll lock
   const [scrollLockValue, setScrollLockValue] = useState<string[]>([]);
   const [scrollUnlockedValue, setScrollUnlockedValue] = useState<string[]>([]);
-  // Style variants
   const [variantDefaultValue, setVariantDefaultValue] = useState<string[]>([]);
   const [variantBorderlessValue, setVariantBorderlessValue] = useState<
     string[]
@@ -271,10 +315,11 @@ const MultiSelectDropdownDemo = () => {
       label: country.name,
       content: (
         <div className="flex items-center gap-2">
-          <img
-            src={`https://chumflagscdn.s3.ap-south-1.amazonaws.com/flags/${country.code.toLowerCase()}.svg`}
+          <CountryFlag
+            code={country.code}
+            size="md"
             alt={`${country.name} flag`}
-            className="w-5 h-4 object-cover rounded-cl-sm border border-cl-border"
+            className="rounded-cl-sm"
           />
           <div className="flex flex-col">
             <span className="text-sm">{country.name}</span>
@@ -310,6 +355,10 @@ const MultiSelectDropdownDemo = () => {
         code={`import { MultiSelectDropdown } from "@chumlab/ui/multi-select-dropdown";`}
       />
 
+      <SetupNote />
+
+      <ComponentAnatomy name="MultiSelectDropdown" />
+
       {/* ─── Basic Usage ─────────────────────────────────────────────────── */}
       <Section
         title="Basic Usage"
@@ -320,6 +369,7 @@ const MultiSelectDropdownDemo = () => {
           <div className="w-full sm:max-w-72">
             {/* Basic usage — works out-of-the-box with built-in styles */}
             <MultiSelectDropdown
+              label="Fruits"
               options={staticOptions}
               value={basicValue}
               onValueChange={(values) => setBasicValue(values)}
@@ -340,34 +390,37 @@ const MultiSelectDropdownDemo = () => {
             <div>
               <DemoLabel isDarkMode={dark}>Default (empty)</DemoLabel>
               <MultiSelectDropdown
+                label="Fruits"
                 options={staticOptions}
                 value={stateDefaultValue}
                 onValueChange={setStateDefaultValue}
                 placeholder="Select fruits..."
-                maxDisplayedChips={2}
+                maxVisible={2}
                 classes={c.dropdown}
               />
             </div>
             <div>
               <DemoLabel isDarkMode={dark}>Selected (with chips)</DemoLabel>
               <MultiSelectDropdown
+                label="Fruits"
                 options={staticOptions}
                 value={stateSelectedValue}
                 onValueChange={setStateSelectedValue}
                 placeholder="Select fruits..."
-                maxDisplayedChips={2}
+                maxVisible={2}
                 classes={c.dropdown}
               />
             </div>
             <div>
               <DemoLabel isDarkMode={dark}>Disabled</DemoLabel>
               <MultiSelectDropdown
+                label="Fruits"
                 options={staticOptions}
                 value={["apple", "banana"]}
                 onValueChange={() => {}}
                 disabled
                 placeholder="Select fruits..."
-                maxDisplayedChips={2}
+                maxVisible={2}
                 classes={{
                   ...c.dropdown,
                   trigger: `${c.dropdown.trigger} opacity-50 cursor-not-allowed`,
@@ -377,6 +430,7 @@ const MultiSelectDropdownDemo = () => {
             <div>
               <DemoLabel isDarkMode={dark}>Error state</DemoLabel>
               <MultiSelectDropdown
+                label="Fruits"
                 options={staticOptions}
                 value={stateErrorValue}
                 onValueChange={setStateErrorValue}
@@ -392,6 +446,7 @@ const MultiSelectDropdownDemo = () => {
             <div>
               <DemoLabel isDarkMode={dark}>Loading state</DemoLabel>
               <MultiSelectDropdown
+                label="Fruits"
                 options={[]}
                 value={[]}
                 onValueChange={() => {}}
@@ -404,6 +459,7 @@ const MultiSelectDropdownDemo = () => {
             <div>
               <DemoLabel isDarkMode={dark}>Count only (no chips)</DemoLabel>
               <MultiSelectDropdown
+                label="Fruits"
                 options={staticOptions}
                 value={stateNoChipsValue}
                 onValueChange={setStateNoChipsValue}
@@ -425,11 +481,12 @@ const MultiSelectDropdownDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full sm:max-w-72">
             <MultiSelectDropdown
+              label="Countries"
               options={countryOptions}
               value={countryValue}
               onValueChange={(values) => setCountryValue(values)}
               placeholder="Select countries..."
-              maxDisplayedChips={2}
+              maxVisible={2}
               classes={c.dropdown}
             />
           </div>
@@ -445,11 +502,12 @@ const MultiSelectDropdownDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full sm:max-w-72">
             <MultiSelectDropdown
+              label="Statuses"
               options={statusOptions}
               value={statusValue}
               onValueChange={(values) => setStatusValue(values)}
               placeholder="Select statuses..."
-              maxDisplayedChips={2}
+              maxVisible={2}
               classes={c.dropdown}
             />
           </div>
@@ -465,20 +523,21 @@ const MultiSelectDropdownDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full sm:max-w-80">
             <MultiSelectDropdown
+              label="Countries"
               value={asyncValue}
               onValueChange={(values) => setAsyncValue(values)}
               placeholder="Select countries..."
-              onLoadOptions={handleLoadOptions}
+              loadOptions={handleLoadOptions}
               loadOnOpen
               shimmerCount={5}
-              maxDisplayedChips={2}
+              maxVisible={2}
               classes={c.dropdown}
             />
           </div>
         </DemoWrapper>
         <div className={c.note}>
-          Options are fetched from the REST Countries API when the dropdown
-          opens.
+          Options come from a static country list, resolved after a simulated
+          400 ms delay when the dropdown opens.
         </div>
       </Section>
 
@@ -491,11 +550,12 @@ const MultiSelectDropdownDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full sm:max-w-72">
             <MultiSelectDropdown
+              label="Options"
               options={disabledItemOptions}
               value={disabledItemValue}
               onValueChange={(values) => setDisabledItemValue(values)}
               placeholder="Select options..."
-              maxDisplayedChips={2}
+              maxVisible={2}
               classes={c.dropdown}
             />
           </div>
@@ -517,7 +577,7 @@ const MultiSelectDropdownDemo = () => {
               value={labelValue}
               onValueChange={(values) => setLabelValue(values)}
               placeholder="Select fruits..."
-              maxDisplayedChips={2}
+              maxVisible={2}
               classes={c.dropdown}
             />
           </div>
@@ -534,33 +594,34 @@ const MultiSelectDropdownDemo = () => {
           <div className="flex items-end gap-4">
             <div className="w-full sm:max-w-72">
               <MultiSelectDropdown
+                label="Fruits"
                 options={staticOptions}
                 value={controlledValue}
                 onValueChange={setControlledValue}
                 open={controlledOpen}
                 onOpenChange={setControlledOpen}
                 placeholder="Controlled dropdown..."
-                maxDisplayedChips={2}
+                maxVisible={2}
                 classes={c.dropdown}
               />
             </div>
-            <button
+            <Button
               type="button"
               className={c.btn}
               onMouseDown={(e) => e.stopPropagation()}
               onClick={() => setControlledOpen((o) => !o)}
             >
               {controlledOpen ? "Close" : "Open"}
-            </button>
+            </Button>
             {controlledValue.length > 0 && (
-              <button
+              <Button
                 type="button"
                 className={c.btn}
                 onMouseDown={(e) => e.stopPropagation()}
                 onClick={() => setControlledValue([])}
               >
                 Clear
-              </button>
+              </Button>
             )}
           </div>
         </DemoWrapper>
@@ -575,6 +636,7 @@ const MultiSelectDropdownDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full sm:max-w-72">
             <MultiSelectDropdown
+              label="Fruits"
               options={staticOptions}
               value={noChipsValue}
               onValueChange={(values) => setNoChipsValue(values)}
@@ -595,12 +657,13 @@ const MultiSelectDropdownDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full sm:max-w-72">
             <MultiSelectDropdown
+              label="Fruits"
               options={staticOptions}
               value={disabledValue}
               onValueChange={(values) => setDisabledValue(values)}
               disabled
               placeholder="Select fruits..."
-              maxDisplayedChips={2}
+              maxVisible={2}
               classes={{
                 ...c.dropdown,
                 trigger: `${c.dropdown.trigger} opacity-50 cursor-not-allowed`,
@@ -619,7 +682,7 @@ const MultiSelectDropdownDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full sm:max-w-72">
             <MultiSelectDropdown
-              label="Required Field"
+              label="Fruits"
               options={staticOptions}
               value={errorValue}
               onValueChange={(values) => setErrorValue(values)}
@@ -627,7 +690,7 @@ const MultiSelectDropdownDemo = () => {
               error
               errorMessage="Please select at least one option"
               placeholder="Select fruits..."
-              maxDisplayedChips={2}
+              maxVisible={2}
               classes={{
                 ...c.dropdown,
                 trigger: `${c.dropdown.trigger} border border-cl-error focus:ring-cl-error`,
@@ -652,7 +715,7 @@ const MultiSelectDropdownDemo = () => {
               value={descriptionValue}
               onValueChange={(values) => setDescriptionValue(values)}
               placeholder="Select fruits..."
-              maxDisplayedChips={2}
+              maxVisible={2}
               classes={c.dropdown}
             />
           </div>
@@ -673,7 +736,7 @@ const MultiSelectDropdownDemo = () => {
               value={successValue}
               onValueChange={(values) => setSuccessValue(values)}
               placeholder="Select fruits..."
-              maxDisplayedChips={2}
+              maxVisible={2}
               success={successValue.length > 0}
               successMessage={`${successValue.length} fruit${successValue.length === 1 ? "" : "s"} selected`}
               classes={{
@@ -698,27 +761,29 @@ const MultiSelectDropdownDemo = () => {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              const fd = new FormData(e.currentTarget);
-              alert(`FormData: fruits = ${fd.get("fruits")}`);
+              setFormSubmit(JSON.stringify([...new FormData(e.currentTarget).entries()]));
             }}
             className="flex items-end gap-4"
           >
             <div className="w-full sm:max-w-72">
               <MultiSelectDropdown
                 name="fruits"
-                label="Fruits (in form)"
+                label="Fruits"
                 options={staticOptions}
                 value={formIntegrationValue}
                 onValueChange={setFormIntegrationValue}
                 placeholder="Select fruits..."
-                maxDisplayedChips={2}
+                maxVisible={2}
                 classes={c.dropdown}
               />
             </div>
-            <button type="submit" className={c.btn}>
+            <Button type="submit" className={c.btn}>
               Submit
-            </button>
+            </Button>
           </form>
+          <div className="mt-3 rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary" data-demo-action>
+            onSubmit: {formSubmit}
+          </div>
         </DemoWrapper>
       </Section>
 
@@ -731,12 +796,13 @@ const MultiSelectDropdownDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full sm:max-w-72">
             <MultiSelectDropdown
+              label="Fruits"
               options={staticOptions}
               value={noChevronValue}
               onValueChange={(values) => setNoChevronValue(values)}
               showChevron={false}
               placeholder="Select fruits..."
-              maxDisplayedChips={2}
+              maxVisible={2}
               classes={c.dropdown}
             />
           </div>
@@ -752,12 +818,13 @@ const MultiSelectDropdownDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full">
             <MultiSelectDropdown
+              label="Fruits"
               options={staticOptions}
               value={fullWidthValue}
               onValueChange={(values) => setFullWidthValue(values)}
               fullWidth
               placeholder="Select fruits..."
-              maxDisplayedChips={3}
+              maxVisible={3}
               classes={c.dropdown}
             />
           </div>
@@ -773,22 +840,24 @@ const MultiSelectDropdownDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full sm:max-w-72">
             <MultiSelectDropdown
+              label="Fruits"
               options={staticOptions}
               value={scrollUnlockedValue}
               onValueChange={setScrollUnlockedValue}
-              placeholder="Default (scrollable)"
-              maxDisplayedChips={2}
+              placeholder="Select fruits"
+              maxVisible={2}
               classes={c.dropdown}
             />
           </div>
           <div className="w-full sm:max-w-72">
             <MultiSelectDropdown
+              label="Fruits"
               options={staticOptions}
               value={scrollLockValue}
               onValueChange={setScrollLockValue}
-              placeholder="lockScroll enabled"
+              placeholder="Select fruits"
               lockScroll
-              maxDisplayedChips={2}
+              maxVisible={2}
               classes={c.dropdown}
             />
           </div>
@@ -803,85 +872,90 @@ const MultiSelectDropdownDemo = () => {
       >
         <DemoWrapper isDarkMode={dark} layout="flex-col">
           <div>
-            <p className={`mb-2 ${c.label}`}>Default (bordered)</p>
+            <p id="multi-select-dropdown-style-default" className={`mb-2 ${c.label}`}>Default (bordered)</p>
             <div className="w-full sm:max-w-72">
               <MultiSelectDropdown
+                aria-labelledby="multi-select-dropdown-style-default"
                 options={staticOptions}
                 value={variantDefaultValue}
                 onValueChange={setVariantDefaultValue}
                 placeholder="Select..."
-                maxDisplayedChips={2}
+                maxVisible={2}
                 classes={c.dropdown}
               />
             </div>
           </div>
           <div>
-            <p className={`mb-2 ${c.label}`}>Borderless</p>
+            <p id="multi-select-dropdown-style-borderless" className={`mb-2 ${c.label}`}>Borderless</p>
             <div className="w-full sm:max-w-72">
               <MultiSelectDropdown
+                aria-labelledby="multi-select-dropdown-style-borderless"
                 options={staticOptions}
                 value={variantBorderlessValue}
                 onValueChange={setVariantBorderlessValue}
                 placeholder="Select..."
-                maxDisplayedChips={2}
+                maxVisible={2}
                 classes={{
                   ...c.dropdown,
-                  trigger: `flex items-center gap-2 w-full px-3 py-2 text-sm rounded-cl-md transition-colors cursor-pointer min-h-[42px] bg-cl-bg-hover text-cl-text hover:bg-cl-bg-hover dark:bg-cl-bg-hover dark:text-cl-text dark:hover:bg-cl-bg-hover`,
-                  triggerText:
+                  trigger: `flex items-center gap-2 w-full px-3 py-2 text-sm rounded-cl-md border-0 transition-colors cursor-pointer min-h-[42px] bg-cl-bg-hover text-cl-text hover:bg-cl-bg-hover`,
+                  value:
                     "flex-1 flex items-center gap-1 min-w-0 overflow-hidden",
                 }}
               />
             </div>
           </div>
           <div>
-            <p className={`mb-2 ${c.label}`}>Bottom border only</p>
+            <p id="multi-select-dropdown-style-bottom-border" className={`mb-2 ${c.label}`}>Bottom border only</p>
             <div className="w-full sm:max-w-72">
               <MultiSelectDropdown
+                aria-labelledby="multi-select-dropdown-style-bottom-border"
                 options={staticOptions}
                 value={variantBottomValue}
                 onValueChange={setVariantBottomValue}
                 placeholder="Select..."
-                maxDisplayedChips={2}
+                maxVisible={2}
                 classes={{
                   ...c.dropdown,
-                  trigger: `flex items-center gap-2 w-full px-1 py-2 text-sm border-b-2 rounded-none transition-colors cursor-pointer min-h-[42px] border border-cl-border text-cl-text hover:border-cl-border-input-focus focus-within:border-cl-border-input-focus dark:border dark:border-cl-border dark:text-cl-text dark:hover:border-cl-border-input-focus dark:focus-within:border-cl-border-input-focus`,
-                  triggerText:
+                  trigger: `flex items-center gap-2 w-full px-1 py-2 text-sm border-0 border-b-2 rounded-none transition-colors cursor-pointer min-h-[42px] border-cl-border text-cl-text hover:border-cl-border-input-focus focus-within:border-cl-border-input-focus`,
+                  value:
                     "flex-1 flex items-center gap-1 min-w-0 overflow-hidden",
                 }}
               />
             </div>
           </div>
           <div>
-            <p className={`mb-2 ${c.label}`}>Ghost</p>
+            <p id="multi-select-dropdown-style-ghost" className={`mb-2 ${c.label}`}>Ghost</p>
             <div className="w-full sm:max-w-72">
               <MultiSelectDropdown
+                aria-labelledby="multi-select-dropdown-style-ghost"
                 options={staticOptions}
                 value={variantGhostValue}
                 onValueChange={setVariantGhostValue}
                 placeholder="Select..."
-                maxDisplayedChips={2}
+                maxVisible={2}
                 classes={{
                   ...c.dropdown,
-                  trigger: `flex items-center gap-2 w-full px-3 py-2 text-sm rounded-cl-md transition-colors cursor-pointer min-h-[42px] text-cl-text-secondary hover:bg-cl-bg-hover dark:text-cl-text-secondary dark:hover:bg-cl-text/60`,
-                  triggerText:
+                  trigger: `flex items-center gap-2 w-full px-3 py-2 text-sm rounded-cl-md border-0 bg-transparent transition-colors cursor-pointer min-h-[42px] text-cl-text-secondary hover:bg-cl-bg-hover`,
+                  value:
                     "flex-1 flex items-center gap-1 min-w-0 overflow-hidden",
                 }}
               />
             </div>
           </div>
           <div>
-            <p className={`mb-2 ${c.label}`}>Pill</p>
+            <p id="multi-select-dropdown-style-pill" className={`mb-2 ${c.label}`}>Pill</p>
             <div className="w-full sm:max-w-72">
               <MultiSelectDropdown
+                aria-labelledby="multi-select-dropdown-style-pill"
                 options={staticOptions}
                 value={variantPillValue}
                 onValueChange={setVariantPillValue}
                 placeholder="Select..."
-                maxDisplayedChips={2}
+                maxVisible={2}
                 classes={{
                   ...c.dropdown,
- trigger: `flex items-center gap-2 px-4 py-2 text-sm rounded-full transition-colors cursor-pointer min-h-[42px] border border-cl-border bg-white text-cl-text hover:border-cl-border-input shadow-sm dark:border dark:border-cl-border dark:bg-cl-bg-elevated dark:text-cl-text dark:hover:border-cl-border`,
-                  triggerText:
+ trigger: `flex items-center gap-2 px-4 py-2 text-sm rounded-full transition-colors cursor-pointer min-h-[42px] border border-cl-border bg-cl-bg-panel text-cl-text hover:border-cl-border-input-hover shadow-sm`,
+                  value:
                     "flex-1 flex items-center gap-1 min-w-0 overflow-hidden",
                 }}
               />
@@ -900,32 +974,34 @@ const MultiSelectDropdownDemo = () => {
           <div className="w-full space-y-8">
             <div>
               <DemoLabel isDarkMode={dark}>
-                dropdownPosition=&quot;bottom&quot; (default)
+                dropdownSide=&quot;bottom&quot; (default)
               </DemoLabel>
               <div className="w-full sm:max-w-72">
                 <MultiSelectDropdown
+                  label="Fruits"
                   options={staticOptions}
                   value={posBotValue}
                   onValueChange={setPosBotValue}
-                  dropdownPosition="bottom"
+                  dropdownSide="bottom"
                   placeholder="Opens below..."
-                  maxDisplayedChips={2}
+                  maxVisible={2}
                   classes={c.dropdown}
                 />
               </div>
             </div>
             <div>
               <DemoLabel isDarkMode={dark}>
-                dropdownPosition=&quot;top&quot;
+                dropdownSide=&quot;top&quot;
               </DemoLabel>
               <div className="w-full sm:max-w-72">
                 <MultiSelectDropdown
+                  label="Fruits"
                   options={staticOptions}
                   value={posTopValue}
                   onValueChange={setPosTopValue}
-                  dropdownPosition="top"
+                  dropdownSide="top"
                   placeholder="Opens above..."
-                  maxDisplayedChips={2}
+                  maxVisible={2}
                   classes={c.dropdown}
                 />
               </div>
@@ -943,15 +1019,16 @@ const MultiSelectDropdownDemo = () => {
           <div className="w-full space-y-8">
             <div>
               <DemoLabel isDarkMode={dark}>
-                forceDropdownPosition (forced bottom)
+                forceDropdownSide (forced bottom)
               </DemoLabel>
               <div className="w-full sm:max-w-64">
                 <MultiSelectDropdown
+                  label="Fruits"
                   options={staticOptions}
                   value={forceBotValue}
                   onValueChange={setForceBotValue}
-                  dropdownPosition="bottom"
-                  forceDropdownPosition
+                  dropdownSide="bottom"
+                  forceDropdownSide
                   placeholder="Always opens below..."
                   classes={c.dropdown}
                 />
@@ -959,15 +1036,16 @@ const MultiSelectDropdownDemo = () => {
             </div>
             <div>
               <DemoLabel isDarkMode={dark}>
-                forceDropdownPosition (forced top)
+                forceDropdownSide (forced top)
               </DemoLabel>
               <div className="w-full sm:max-w-64">
                 <MultiSelectDropdown
+                  label="Fruits"
                   options={staticOptions}
                   value={forceTopValue}
                   onValueChange={setForceTopValue}
-                  dropdownPosition="top"
-                  forceDropdownPosition
+                  dropdownSide="top"
+                  forceDropdownSide
                   placeholder="Always opens above..."
                   classes={c.dropdown}
                 />
@@ -976,24 +1054,25 @@ const MultiSelectDropdownDemo = () => {
           </div>
         </DemoWrapper>
         <div className={c.note}>
-          When forceDropdownPosition is true, the dropdown will always open in
+          When forceDropdownSide is true, the dropdown will always open in
           the specified direction regardless of available viewport space.
         </div>
         <DemoWrapper isDarkMode={dark} layout="flex-col">
           <div className="w-full space-y-8">
             <div>
               <DemoLabel isDarkMode={dark}>
-                forceDropdownPosition + lockScroll
+                forceDropdownSide + lockScroll
               </DemoLabel>
               <div className="w-full sm:max-w-64">
                 <MultiSelectDropdown
+                  label="Fruits"
                   options={staticOptions}
                   value={forceLockValue}
                   onValueChange={setForceLockValue}
-                  dropdownPosition="bottom"
-                  forceDropdownPosition
+                  dropdownSide="bottom"
+                  forceDropdownSide
                   lockScroll
-                  placeholder="Forced bottom + scroll locked"
+                  placeholder="Select fruits"
                   classes={c.dropdown}
                 />
               </div>
@@ -1001,7 +1080,7 @@ const MultiSelectDropdownDemo = () => {
           </div>
         </DemoWrapper>
         <div className={c.note}>
-          Combining forceDropdownPosition with lockScroll prevents the page from
+          Combining forceDropdownSide with lockScroll prevents the page from
           scrolling while the dropdown is open, ensuring the menu stays anchored
           in place.
         </div>
@@ -1014,15 +1093,28 @@ const MultiSelectDropdownDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
-          <div className="w-full sm:max-w-72">
-            <MultiSelectDropdown
-              options={staticOptions}
-              value={[]}
-              onValueChange={() => {}}
-              placeholder="Renders to document.body..."
-              portalContainer={null}
-              classes={c.dropdown}
-            />
+          <div className="flex flex-col gap-4">
+            <div className="w-full sm:max-w-72">
+              <MultiSelectDropdown
+                options={staticOptions}
+                value={[]}
+                onValueChange={() => {}}
+                placeholder="Select fruits"
+                portalContainer={portalEl}
+                classes={c.dropdown}
+                aria-label="Fruits"
+              />
+            </div>
+            <div
+              ref={setPortalEl}
+              className={`relative min-h-[60px] rounded-cl-md border-2 border-dashed p-3 border-cl-border-input bg-cl-bg-hover`}
+            >
+              <p
+                className={`text-xs text-cl-text-tertiary`}
+              >
+                Portal target container -- the dropdown renders here
+              </p>
+            </div>
           </div>
         </DemoWrapper>
       </Section>
@@ -1036,12 +1128,13 @@ const MultiSelectDropdownDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full sm:max-w-72">
             <MultiSelectDropdown
+              label="Fruits"
               options={staticOptions}
               value={keepMountedValue}
               onValueChange={setKeepMountedValue}
               keepMounted
               placeholder="Select fruits..."
-              maxDisplayedChips={2}
+              maxVisible={2}
               classes={c.dropdown}
             />
           </div>
@@ -1051,7 +1144,7 @@ const MultiSelectDropdownDemo = () => {
       {/* ─── Custom Dropdown Gap ─────────────────────────────────────────── */}
       <Section
         title="Custom Dropdown Gap"
-        description="Control the gap between the trigger and dropdown with dropdownGap (pixels). Default is 4."
+        description="Control the gap between the trigger and dropdown with dropdownOffset (pixels). Default is 4."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="flex-col">
@@ -1060,10 +1153,11 @@ const MultiSelectDropdownDemo = () => {
               <DemoLabel isDarkMode={dark}>No gap (0px)</DemoLabel>
               <div className="w-full sm:max-w-72">
                 <MultiSelectDropdown
+                  label="Fruits"
                   options={staticOptions}
                   value={[]}
                   onValueChange={() => {}}
-                  dropdownGap={0}
+                  dropdownOffset={0}
                   placeholder="No gap..."
                   classes={c.dropdown}
                 />
@@ -1073,12 +1167,13 @@ const MultiSelectDropdownDemo = () => {
               <DemoLabel isDarkMode={dark}>Large gap (16px)</DemoLabel>
               <div className="w-full sm:max-w-72">
                 <MultiSelectDropdown
+                  label="Fruits"
                   options={staticOptions}
                   value={customGapValue}
                   onValueChange={setCustomGapValue}
-                  dropdownGap={16}
+                  dropdownOffset={16}
                   placeholder="Large gap..."
-                  maxDisplayedChips={2}
+                  maxVisible={2}
                   classes={c.dropdown}
                 />
               </div>
@@ -1096,12 +1191,13 @@ const MultiSelectDropdownDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full sm:max-w-72">
             <MultiSelectDropdown
+              label="Fruits"
               options={staticOptions}
               value={zIndexValue}
               onValueChange={setZIndexValue}
               dropdownZIndex={9999}
               placeholder="Select (z-index: 9999)..."
-              maxDisplayedChips={2}
+              maxVisible={2}
               classes={c.dropdown}
             />
           </div>
@@ -1117,24 +1213,26 @@ const MultiSelectDropdownDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full sm:max-w-72">
             <MultiSelectDropdown
+              label="Fruits"
               options={staticOptions}
               value={[]}
               onValueChange={() => {}}
               placeholder="Focus or blur me..."
-              onFocus={() => setFocusMessage("Dropdown focused")}
-              onBlur={() => setFocusMessage("Dropdown blurred")}
-              maxDisplayedChips={2}
+              onFocus={(event) => setFocusMessage(`Dropdown focused: ${event.type} on <${event.target.tagName.toLowerCase()}>`)}
+              onBlur={(event) => setFocusMessage(`Dropdown blurred: ${event.type} on <${event.target.tagName.toLowerCase()}>`)}
+              maxVisible={2}
               classes={c.dropdown}
             />
           </div>
+          {focusMessage && (
+            <p
+              className={`w-full text-sm mt-2 text-cl-accent`}
+              data-demo-action
+            >
+              {focusMessage}
+            </p>
+          )}
         </DemoWrapper>
-        {focusMessage && (
-          <p
-            className={`text-sm mt-2 text-cl-accent`}
-          >
-            {focusMessage}
-          </p>
-        )}
       </Section>
 
       {/* ─── Custom KeyDown Handler ──────────────────────────────────────── */}
@@ -1146,11 +1244,12 @@ const MultiSelectDropdownDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full sm:max-w-72">
             <MultiSelectDropdown
+              label="Fruits"
               options={staticOptions}
               value={customKeyDownValue}
               onValueChange={setCustomKeyDownValue}
               placeholder="Try pressing 'x'..."
-              maxDisplayedChips={2}
+              maxVisible={2}
               onKeyDown={(e) => {
                 if (e.key === "x" || e.key === "X") {
                   e.preventDefault();
@@ -1161,14 +1260,14 @@ const MultiSelectDropdownDemo = () => {
               classes={c.dropdown}
             />
           </div>
+          {keyDownMessage && (
+            <p
+              className={`w-full text-sm mt-2 text-cl-success`}
+            >
+              {keyDownMessage}
+            </p>
+          )}
         </DemoWrapper>
-        {keyDownMessage && (
-          <p
-            className={`text-sm mt-2 text-cl-success`}
-          >
-            {keyDownMessage}
-          </p>
-        )}
       </Section>
 
       {/* ─── className, style & aria-label ───────────────────────────────── */}
@@ -1183,12 +1282,13 @@ const MultiSelectDropdownDemo = () => {
               <DemoLabel isDarkMode={dark}>className (root)</DemoLabel>
               <div className="w-full sm:max-w-72">
                 <MultiSelectDropdown
+                  aria-label="Fruits"
                   options={staticOptions}
                   value={classNameDemoValue}
                   onValueChange={setClassNameDemoValue}
                   placeholder="Select fruits..."
-                  className={dark ? "opacity-90" : "opacity-95"}
-                  maxDisplayedChips={2}
+                  className={"opacity-95"}
+                  maxVisible={2}
                   classes={c.dropdown}
                 />
               </div>
@@ -1197,12 +1297,13 @@ const MultiSelectDropdownDemo = () => {
               <DemoLabel isDarkMode={dark}>style (inline on root)</DemoLabel>
               <div className="w-full sm:max-w-72">
                 <MultiSelectDropdown
+                  aria-label="Fruits"
                   options={staticOptions}
                   value={classNameStyleValue}
                   onValueChange={setClassNameStyleValue}
                   placeholder="Select fruits..."
                   style={{ maxWidth: "320px", margin: "0 auto" }}
-                  maxDisplayedChips={2}
+                  maxVisible={2}
                   classes={c.dropdown}
                 />
               </div>
@@ -1218,7 +1319,7 @@ const MultiSelectDropdownDemo = () => {
                   onValueChange={setAriaLabelDemoValue}
                   placeholder="Select fruits..."
                   aria-label="Fruit options"
-                  maxDisplayedChips={2}
+                  maxVisible={2}
                   classes={c.dropdown}
                 />
               </div>
@@ -1236,30 +1337,28 @@ const MultiSelectDropdownDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full sm:max-w-72">
             <MultiSelectDropdown
+              aria-label="Fruits"
               options={staticOptions}
               value={darkThemeValue}
               onValueChange={(values) => setDarkThemeValue(values)}
               placeholder="Select fruits..."
-              maxDisplayedChips={2}
+              maxVisible={2}
               classes={{
                 ...c.dropdown,
                 trigger:
-                  "flex items-center justify-between gap-2 w-full px-3 py-2 text-left rounded-cl-md transition-colors border border-[#2a2f3a] bg-[#0a0d12] text-white hover:bg-[#11151c] focus:outline-none focus:ring-2 focus:ring-cl-accent min-h-[42px]",
+                  "flex items-center justify-between gap-2 w-full px-3 py-2 text-start rounded-cl-md transition-colors border border-[#2a2f3a] bg-[#0a0d12] text-white hover:bg-[#11151c] focus:outline-none focus:ring-2 focus:ring-cl-accent min-h-[42px]",
                 content:
                   "rounded-cl-md shadow-lg overflow-hidden bg-[#0a0d12] border border-[#2a2f3a]",
-                option:
+                item:
                   "flex items-center gap-2 px-3 py-2 cursor-pointer text-white hover:bg-white/[0.08] transition-colors data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed",
-                optionSelected: "bg-white/[0.12] font-medium",
-                optionFocused: "bg-white/[0.08]",
-                chevron:
+                icon:
                   "w-4 h-4 shrink-0 transition-transform duration-200 text-white/60",
-                checkbox:
+                itemControl:
                   "w-4 h-4 shrink-0 border border-white/30 rounded flex items-center justify-center",
-                checkboxChecked: "bg-cl-accent border-cl-accent text-white",
                 chip: "inline-flex items-center gap-1 px-2 py-0.5 text-xs bg-white/[0.10] text-white rounded-cl-md shrink-0 max-w-[100px]",
-                chipRemove:
+                chipRemoveTrigger:
                   "w-3 h-3 shrink-0 cursor-pointer text-white/70 hover:text-white",
-                moreCount:
+                count:
                   "inline-flex items-center px-2 py-0.5 text-xs bg-white/[0.10] text-white/80 rounded-cl-md shrink-0",
               }}
             />
@@ -1276,30 +1375,26 @@ const MultiSelectDropdownDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full sm:max-w-72">
             <MultiSelectDropdown
+              aria-label="Fruits"
               options={staticOptions}
               value={purpleThemeValue}
               onValueChange={(values) => setPurpleThemeValue(values)}
               placeholder="Select fruits..."
-              maxDisplayedChips={2}
+              maxVisible={2}
               classes={{
                 ...c.dropdown,
-                trigger: `flex items-center justify-between gap-2 w-full px-3 py-2 text-left border rounded-cl-md transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-cl-accent min-h-[42px] border-cl-border-input-focus bg-cl-accent/10 text-cl-accent hover:border-cl-border-input-focus dark:border dark:border-cl-border-input-focus dark:bg-cl-accent/60 dark:text-cl-accent dark:hover:border-cl-border-input-focus`,
-                triggerText:
+                trigger: `flex items-center justify-between gap-2 w-full px-3 py-2 text-start border rounded-cl-md transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-cl-accent min-h-[42px] border-cl-border-input-focus bg-cl-accent/10 text-cl-text hover:border-cl-border-input-focus`,
+                value:
                   "flex-1 flex items-center gap-1.5 flex-wrap min-w-0",
-                content: `rounded-cl-md shadow-lg overflow-hidden bg-[color-mix(in_oklab,var(--color-cl-accent)_10%,var(--color-cl-bg-elevated))] border border-cl-border-input-focus dark:bg-[color-mix(in_oklab,var(--color-cl-accent)_20%,var(--color-cl-bg-elevated))] dark:border dark:border-cl-border-input-focus`,
-                option: `flex items-center gap-2 px-3 py-2 cursor-pointer transition-colors data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed text-cl-accent hover:bg-cl-accent/10 dark:text-cl-accent dark:hover:bg-cl-accent/60`,
-                optionSelected: dark ? "bg-cl-accent/80" : "bg-cl-accent/10",
-                optionFocused: dark ? "bg-cl-accent/60" : "bg-cl-accent/10",
-                chevron: `w-4 h-4 shrink-0 transition-transform duration-200 text-cl-accent`,
-                checkbox: `w-4 h-4 shrink-0 border rounded flex items-center justify-center border-cl-border-input-focus dark:border dark:border-cl-border-input-focus`,
-                checkboxChecked: dark
-                  ? "bg-cl-accent border-cl-border-input-focus text-white"
-                  : "bg-cl-accent border-cl-border-input-focus text-white",
-                chip: `inline-flex items-center gap-1 px-2 py-0.5 text-xs rounded-cl-md shrink-0 max-w-[100px] bg-cl-accent/10 text-cl-accent dark:bg-cl-accent/60 dark:text-cl-accent`,
-                chipRemove: `w-3 h-3 shrink-0 cursor-pointer hover:text-cl-accent dark:hover:text-cl-accent`,
-                moreCount: `inline-flex items-center px-2 py-0.5 text-xs rounded-cl-md shrink-0 bg-cl-accent/10 text-cl-accent dark:bg-cl-accent/40 dark:text-cl-accent`,
+                content: `rounded-cl-md shadow-lg overflow-hidden bg-[color-mix(in_oklab,var(--color-cl-accent)_10%,var(--color-cl-bg-elevated))] border border-cl-border-input-focus`,
+                item: `flex items-center gap-2 px-3 py-2 cursor-pointer transition-colors data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed text-cl-accent-hover hover:bg-cl-accent/10`,
+                icon: `w-4 h-4 shrink-0 transition-transform duration-200 text-cl-accent`,
+                itemControl: `w-4 h-4 shrink-0 border rounded flex items-center justify-center border-cl-border-input-focus`,
+                chip: `inline-flex items-center gap-1 px-2 py-0.5 text-xs rounded-cl-md shrink-0 max-w-[100px] bg-cl-accent/10 text-cl-text`,
+                chipRemoveTrigger: `w-3 h-3 shrink-0 cursor-pointer hover:text-cl-accent`,
+                count: `inline-flex items-center px-2 py-0.5 text-xs rounded-cl-md shrink-0 bg-cl-accent/10 text-cl-text`,
                 label: `block text-sm font-medium mb-1 text-cl-accent`,
-                error: `text-sm mt-1 text-cl-accent`,
+                message: `text-sm mt-1 text-cl-accent`,
               }}
             />
           </div>
@@ -1315,15 +1410,15 @@ const MultiSelectDropdownDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full sm:max-w-72">
             <MultiSelectDropdown
+              aria-label="Fruits"
               options={staticOptions}
               value={greenCheckboxValue}
               onValueChange={(values) => setGreenCheckboxValue(values)}
               placeholder="Select fruits..."
-              maxDisplayedChips={2}
+              maxVisible={2}
               classes={{
                 ...c.dropdown,
-                checkbox: `w-4 h-4 shrink-0 border rounded-full flex items-center justify-center border-cl-border-input`,
-                checkboxChecked: "bg-cl-success border-cl-success text-white",
+                itemControl: `w-4 h-4 shrink-0 border rounded-full flex items-center justify-center border-cl-border-input`,
               }}
             />
           </div>
@@ -1339,16 +1434,16 @@ const MultiSelectDropdownDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full sm:max-w-72">
             <MultiSelectDropdown
+              aria-label="Fruits"
               options={staticOptions}
               value={orangeCheckboxValue}
               onValueChange={(values) => setOrangeCheckboxValue(values)}
               placeholder="Select fruits..."
-              maxDisplayedChips={2}
+              maxVisible={2}
               classes={{
                 ...c.dropdown,
-                checkbox:
+                itemControl:
                   "w-5 h-5 shrink-0 border-2 border-cl-warning rounded-cl-sm flex items-center justify-center",
-                checkboxChecked: "bg-cl-warning border-cl-warning text-white",
               }}
             />
           </div>
@@ -1364,11 +1459,12 @@ const MultiSelectDropdownDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full sm:max-w-72">
             <MultiSelectDropdown
+              aria-label="Fruits"
               options={staticOptions}
               value={customIconValue}
               onValueChange={(values) => setCustomIconValue(values)}
               placeholder="Select fruits..."
-              maxDisplayedChips={2}
+              maxVisible={2}
               checkboxIcon={
                 <svg
                   className="w-3 h-3"
@@ -1381,9 +1477,8 @@ const MultiSelectDropdownDemo = () => {
               }
               classes={{
                 ...c.dropdown,
-                checkbox:
+                itemControl:
                   "w-4 h-4 shrink-0 border border-cl-warning rounded flex items-center justify-center",
-                checkboxChecked: "bg-cl-warning border-cl-warning text-white",
               }}
             />
           </div>
@@ -1399,8 +1494,9 @@ const MultiSelectDropdownDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <div className="flex flex-wrap gap-8">
             <div className="w-full sm:max-w-72">
-              <DemoLabel isDarkMode={dark}>3 shimmer items</DemoLabel>
+              <DemoLabel id="multi-select-dropdown-shimmer-3" isDarkMode={dark}>3 shimmer items</DemoLabel>
               <MultiSelectDropdown
+                aria-labelledby="multi-select-dropdown-shimmer-3"
                 options={[]}
                 value={[]}
                 onValueChange={() => {}}
@@ -1411,8 +1507,9 @@ const MultiSelectDropdownDemo = () => {
               />
             </div>
             <div className="w-full sm:max-w-72">
-              <DemoLabel isDarkMode={dark}>8 shimmer items</DemoLabel>
+              <DemoLabel id="multi-select-dropdown-shimmer-8" isDarkMode={dark}>8 shimmer items</DemoLabel>
               <MultiSelectDropdown
+                aria-labelledby="multi-select-dropdown-shimmer-8"
                 options={[]}
                 value={[]}
                 onValueChange={() => {}}
@@ -1429,14 +1526,15 @@ const MultiSelectDropdownDemo = () => {
       {/* ─── Empty Options ───────────────────────────────────────────────── */}
       <Section
         title="Empty Options"
-        description="When no options are available, noResultsContent is shown."
+        description="When no options are available, emptyContent is shown."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
           <div className="flex flex-wrap gap-8">
             <div className="w-full sm:max-w-72">
-              <DemoLabel isDarkMode={dark}>Default noResultsContent</DemoLabel>
+              <DemoLabel id="multi-select-dropdown-empty-default" isDarkMode={dark}>Default emptyContent</DemoLabel>
               <MultiSelectDropdown
+                aria-labelledby="multi-select-dropdown-empty-default"
                 options={[]}
                 value={[]}
                 onValueChange={() => {}}
@@ -1445,13 +1543,14 @@ const MultiSelectDropdownDemo = () => {
               />
             </div>
             <div className="w-full sm:max-w-72">
-              <DemoLabel isDarkMode={dark}>Custom noResultsContent</DemoLabel>
+              <DemoLabel id="multi-select-dropdown-empty-custom" isDarkMode={dark}>Custom emptyContent</DemoLabel>
               <MultiSelectDropdown
+                aria-labelledby="multi-select-dropdown-empty-custom"
                 options={[]}
                 value={[]}
                 onValueChange={() => {}}
-                placeholder="Custom empty..."
-                noResultsContent={
+                placeholder="Select an item"
+                emptyContent={
                   <span className="flex flex-col items-center gap-1 py-2">
                     <span
                       className={`text-lg text-cl-text-tertiary`}
@@ -1487,8 +1586,8 @@ const MultiSelectDropdownDemo = () => {
               value={[]}
               onValueChange={() => {}}
               placeholder="Select fruits..."
-              maxDisplayedChips={3}
-              ChevronIcon={CustomChevronIcon}
+              maxVisible={3}
+              chevronIcon={<CustomChevronIcon className="w-4 h-4" />}
               classes={c.dropdown}
             />
           </div>
@@ -1501,13 +1600,14 @@ const MultiSelectDropdownDemo = () => {
 
       {/* ─── Keyboard Navigation ─────────────────────────────────────────── */}
       <Section
-        title="Keyboard Navigation"
+        title="Try it: Keyboard Navigation"
         description="Full keyboard support for accessible interaction."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full sm:max-w-64">
             <MultiSelectDropdown
+              label="Fruits"
               options={staticOptions}
               value={keyboardDemoValue}
               onValueChange={setKeyboardDemoValue}
@@ -1518,614 +1618,92 @@ const MultiSelectDropdownDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ─── Props ───────────────────────────────────────────────────────── */}
-      <Section title="MultiSelectDropdown Props" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="options"
-              type="MultiSelectOption[]"
-              defaultVal="[]"
-              description="Array of options to display"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="value"
-              type="string[]"
-              description="Selected values (required)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onValueChange"
-              type="(values, options) => void"
-              description="Change handler (required)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="id"
-              type="string"
-              defaultVal="auto-generated"
-              description="ID for ARIA and form association"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="name"
-              type="string"
-              description="Form field name -- hidden input with comma-separated values"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="placeholder"
-              type="ReactNode"
-              defaultVal='"Select options..."'
-              description="Placeholder when nothing selected"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="disabled"
-              type="boolean"
-              defaultVal="false"
-              description="Disable the dropdown"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="error"
-              type="boolean"
-              defaultVal="false"
-              description="Show error state"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="errorMessage"
-              type="ReactNode"
-              description="Error message to display"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="description"
-              type="ReactNode"
-              description="Helper text displayed below the label"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="success"
-              type="boolean"
-              defaultVal="false"
-              description="Show success state"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="successMessage"
-              type="ReactNode"
-              description="Success message to display"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="label"
-              type="ReactNode"
-              description="Label for the dropdown"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="required"
-              type="boolean"
-              defaultVal="false"
-              description="Whether field is required"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="showChevron"
-              type="boolean"
-              defaultVal="true"
-              description="Show dropdown chevron"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="fullWidth"
-              type="boolean"
-              defaultVal="false"
-              description="Take full container width"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="loading"
-              type="boolean"
-              defaultVal="false"
-              description="External loading state"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onLoadOptions"
-              type="() => Promise<Option[]>"
-              description="Async function to load options"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="loadOnOpen"
-              type="boolean"
-              defaultVal="false"
-              description="Load options when dropdown opens"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onLoadError"
-              type="(error: unknown) => void"
-              description="Callback when async loading fails"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="shimmerCount"
-              type="number"
-              defaultVal="5"
-              description="Number of shimmer items"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="maxDisplayedChips"
-              type="number"
-              defaultVal="3"
-              description="Max chips before showing +N"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="showSelectedChips"
-              type="boolean"
-              defaultVal="true"
-              description="Show chips or count only"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="clearable"
-              type="boolean"
-              defaultVal="false"
-              description="Show a clear button to deselect all values"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="checkboxIcon"
-              type="ReactNode"
-              defaultVal="CheckIcon"
-              description="Custom checkbox icon"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="unstyled"
-              type="boolean"
-              defaultVal="false"
-              description="Strip all default classes"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="lockScroll"
-              type="boolean"
-              defaultVal="false"
-              description="Lock body scroll while dropdown is open"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="open"
-              type="boolean"
-              description="Controlled open state"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="defaultOpen"
-              type="boolean"
-              defaultVal="false"
-              description="Initial open state (uncontrolled)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onOpenChange"
-              type="(open: boolean) => void"
-              description="Called when open state changes"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="classes"
-              type="MultiSelectDropdownClasses"
-              description="Class names for internal elements"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="className"
-              type="string"
-              description="Root class name"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="style"
-              type="CSSProperties"
-              description="Root inline styles"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="keepMounted"
-              type="boolean"
-              defaultVal="false"
-              description="Keep listbox in DOM when closed"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="portalContainer"
-              type="HTMLElement | null"
-              defaultVal="document.body"
-              description="Portal target"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="dropdownPosition"
-              type='"top" | "bottom"'
-              defaultVal='"bottom"'
-              description="Preferred list position"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="forceDropdownPosition"
-              type="boolean"
-              defaultVal="false"
-              description="When true, locks the dropdown to the specified dropdownPosition without auto-flipping"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="dropdownZIndex"
-              type="number"
-              defaultVal="50"
-              description="Listbox z-index"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="dropdownGap"
-              type="number"
-              defaultVal="4"
-              description="Gap between trigger and list (px)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="noResultsContent"
-              type="ReactNode"
-              defaultVal='"No options available"'
-              description="Custom empty state content"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="aria-label"
-              type="string"
-              description="Listbox aria-label override"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onBlur"
-              type="() => void"
-              description="Trigger blur callback"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onFocus"
-              type="() => void"
-              description="Trigger focus callback"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onKeyDown"
-              type="(e: KeyboardEvent) => void"
-              description="Custom keydown (preventDefault to override)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="ChevronIcon"
-              type="ComponentType"
-              defaultVal="ChevronDownIcon"
-              description="Custom chevron icon component"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="ClearIcon"
-              type="ComponentType"
-              description="Custom clear icon component"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="renderTrigger"
-              type="(props) => ReactNode"
-              description="Custom trigger renderer — receives ARIA props, isOpen, selectedOptions, and placeholder"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      <Section title="MultiSelectDropdownClasses Slots" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="root"
-              type="string"
-              description="Root container element"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="wrapper"
-              type="string"
-              description="Inner wrapper (relative positioned)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="trigger"
-              type="string"
-              description="Trigger button"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="triggerText"
-              type="string"
-              description="Text span inside trigger"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="content"
-              type="string"
-              description="Dropdown menu container"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="optionList"
-              type="string"
-              description="Options list wrapper"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="option"
-              type="string"
-              description="Base option styling"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="optionSelected"
-              type="string"
-              description="Additional class for selected options"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="optionFocused"
-              type="string"
-              description="Additional class for keyboard-focused options"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="optionDisabled"
-              type="string"
-              description="Additional class for disabled options"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="chevron"
-              type="string"
-              description="Chevron icon"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="checkbox"
-              type="string"
-              description="Base checkbox styling"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="checkboxChecked"
-              type="string"
-              description="Additional class for checked checkbox"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="checkboxIcon"
-              type="string"
-              description="Checkbox icon styling"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="chip"
-              type="string"
-              description="Selected chip styling"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="chipRemove"
-              type="string"
-              description="Chip remove button"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="moreCount"
-              type="string"
-              description='"+N more" badge'
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="noResults"
-              type="string"
-              description="No results message"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="label"
-              type="string"
-              description="Label element"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="error"
-              type="string"
-              description="Error message"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="description"
-              type="string"
-              description="Description/helper text"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="success"
-              type="string"
-              description="Success message"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="shimmer"
-              type="string"
-              description="Shimmer container"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="shimmerItem"
-              type="string"
-              description="Individual shimmer item"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      {/* ─── Data Attributes ─────────────────────────────────────────────── */}
+      {/* ─── In a form ───────────────────────────────────────────────────── */}
       <Section
-        title="Data Attributes"
-        description="Use for CSS-based state styling."
+        title="In a form"
+        description="A real form: the field with name and required, Submit and Reset, and the FormData the browser built, read back."
         isDarkMode={dark}
       >
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="data-open"
-              type="root, trigger"
-              description="Present when the dropdown is open"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-disabled"
-              type="root, trigger, option"
-              description="Present when disabled"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-error"
-              type="root, trigger"
-              description="Present when in error state"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-success"
-              type="root, trigger"
-              description="Present when in success state"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-full-width"
-              type="root"
-              description="Present when fullWidth is true"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-placeholder"
-              type="trigger"
-              description="Present when no option is selected"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-selected"
-              type="option"
-              description="Present on selected options"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-focused"
-              type="option"
-              description="Present on the keyboard-focused option"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-value"
-              type="option"
-              description="The option's value string"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-state"
-              type="content (portal)"
-              description='"open" or "closed"'
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-position"
-              type="content (portal)"
-              description='"top" or "bottom" (actual position)'
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
+        <DemoWrapper isDarkMode={dark}>
+          <FormDemo onEmpty="Submit with nothing selected: a required field needs one value, so the submit is blocked and focus moves to the trigger. It submits one entry per selected value, as a native multiple select does.">
+            <MultiSelectDropdown name="fruits" label="Fruits" required options={[{ value: "a", label: "Apple" }, { value: "b", label: "Banana" }, { value: "c", label: "Cherry" }]} />
+          </FormDemo>
+        </DemoWrapper>
       </Section>
+
+      {/* ─── When loading fails ──────────────────────────────────────────── */}
+      <Section
+        title="When loading fails"
+        description="A load that rejects reaches onLoadError, which sets error and errorMessage; the field announces the message. Opening the list again loads again. Make the next load fail, be slow (loadingContent shows) or return nothing (emptyContent shows); each applies to one load."
+        isDarkMode={dark}
+      >
+        <DemoWrapper isDarkMode={dark} layout="block">
+          <div className="w-full sm:max-w-sm space-y-4">
+            <MultiSelectDropdown
+              label="Toppings"
+              placeholder="Choose toppings"
+              loadOptions={toppings.load}
+              loadOnOpen
+              onLoadError={toppings.onLoadError}
+              error={toppings.error !== null}
+              errorMessage={toppings.error}
+              loadingContent="Loading toppings…"
+              emptyContent="No toppings to show."
+            />
+            <NextLoadControl loader={toppings} />
+          </div>
+        </DemoWrapper>
+      </Section>
+
+      {/* ─── Uncontrolled ────────────────────────────────────────────────── */}
+      <Section
+        title="Uncontrolled"
+        description="defaultValue sets the first selection and defaultOpen opens the list on first render; after that each keeps its own state, with none in the page."
+        isDarkMode={dark}
+      >
+        <DemoWrapper isDarkMode={dark} layout="block">
+          <div className="flex w-full flex-col gap-4 sm:flex-row">
+            <div className="w-full sm:max-w-xs">
+              <MultiSelectDropdown
+                label="Toppings"
+                options={[
+                  { value: "basil", label: "Basil" },
+                  { value: "olive", label: "Olive" },
+                  { value: "pepper", label: "Pepper" },
+                ]}
+                defaultValue={["olive", "basil"]}
+              />
+            </div>
+            <div className="w-full sm:max-w-xs">
+              <MultiSelectDropdown
+                label="Sauces"
+                options={[
+                  { value: "pesto", label: "Pesto" },
+                  { value: "tomato", label: "Tomato" },
+                  { value: "white", label: "White" },
+                ]}
+                defaultOpen
+              />
+            </div>
+          </div>
+        </DemoWrapper>
+      </Section>
+
+      {/* ─── Reference — generated from the schema and the .ai.md ──────── */}
+      {/* ─── At phone width ──────────────────────────────────────────────── */}
+      <Section
+        title="At phone width"
+        codeless="the same component at phone width, in a frame; its code is in the sections above"
+      >
+        <PhoneFrame
+          route="/preview/MultiSelectDropdown/phone"
+          lookFor="The chips fit the field, and the open list fits the screen's width."
+        />
+      </Section>
+
+      <ComponentDocs name="MultiSelectDropdown" />
 
       {/* ─── Accessibility ───────────────────────────────────────────────── */}
-      <Section
-        title="Accessibility"
-        description="Built-in accessibility features."
-        isDarkMode={dark}
-      >
-        <div className={c.card}>
-          <div
-            className={`space-y-2 text-sm text-cl-text-secondary`}
-          >
-            {[
-              'Trigger uses role="combobox" with aria-expanded, aria-haspopup="listbox", aria-controls, and aria-activedescendant',
-              'Listbox uses role="listbox" with aria-multiselectable="true" and role="option" items',
-              "Full keyboard navigation: Enter/Space (toggle option), ArrowDown/Up, Home, End, Escape, Tab",
-              "Focus automatically restores to trigger on close via Escape or Tab",
-              'aria-live="polite" status region announces loading and selection count',
-              "Disabled options have aria-disabled and are skipped by keyboard navigation",
-              'Error messages use role="alert" linked via aria-describedby',
-              "Associated label linked via htmlFor and aria-labelledby",
-              'Hidden <input type="hidden"> for native form participation when name is set',
-              'All decorative icons have aria-hidden="true"',
-              "Click-outside detection handles both mouse and touch events",
-              "Portal rendering prevents overflow clipping while maintaining ARIA relationships",
-              "onBlur and onFocus callbacks for form library integration",
-            ].map((text) => (
-              <p key={text} className="flex items-start gap-2">
-                <span
-                  className={`mt-0.5 shrink-0 text-cl-success`}
-                >
-                  &#10003;
-                </span>
-                <span>{text}</span>
-              </p>
-            ))}
-          </div>
-        </div>
-        <div className={`${c.card} mt-3`}>
-          <p
-            className={`text-xs font-semibold mb-3 text-cl-text-secondary`}
-          >
-            Keyboard Reference
-          </p>
-          <div
-            className={`space-y-2 text-sm text-cl-text-secondary`}
-          >
-            {[
-              ["Tab", "Move focus to/from the trigger button"],
-              ["Enter / Space", "Open dropdown or toggle focused option"],
-              ["↓", "Open dropdown or move to next option"],
-              ["↑", "Move to previous option"],
-              ["Home", "Move to first enabled option"],
-              ["End", "Move to last enabled option"],
-              ["Escape", "Close dropdown, restore focus to trigger"],
-            ].map(([key, desc]) => (
-              <div key={key} className="flex items-center gap-3">
-                <kbd className={c.kbd}>{key}</kbd>
-                <span>{desc}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </Section>
 
       <DocControlledPattern
         isDarkMode={dark}
@@ -2152,6 +1730,8 @@ const MultiSelectDropdownDemo = () => {
           "Do not overload chips with primary navigation actions.",
         ]}
       />
+
+      <CopyPasteBlock name="MultiSelectDropdown" />
     </div>
   );
 };

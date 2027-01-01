@@ -14,16 +14,14 @@ import {
   AccordionDispatchContext,
   AccordionConfigContext,
   AccordionItemContext,
-} from "../utils/context";
+} from "../utils/context.js";
 import type {
   AccordionContextValue,
   AccordionDispatchValue,
   AccordionConfigValue,
   AccordionItemContextValue,
-} from "../utils/types";
+} from "../utils/types.js";
 import React from "react";
-
-// ─── createExpandedStore ────────────────────────────────────────────────────
 
 describe("createExpandedStore", () => {
   it("getSnapshot returns the initial set", () => {
@@ -71,7 +69,6 @@ describe("createExpandedStore", () => {
     const listener = vi.fn();
     store.subscribe(listener);
 
-    // Pass the exact same reference – should not notify
     store.setValues(initial);
 
     expect(listener).not.toHaveBeenCalled();
@@ -90,8 +87,6 @@ describe("createExpandedStore", () => {
     expect(l2).toHaveBeenCalledTimes(1);
   });
 });
-
-// ─── useExpandedStore ────────────────────────────────────────────────────────
 
 describe("useExpandedStore", () => {
   it("throws when used outside AccordionExpandedContext", () => {
@@ -114,8 +109,6 @@ describe("useExpandedStore", () => {
   });
 });
 
-// ─── useAccordionContext ─────────────────────────────────────────────────────
-
 describe("useAccordionContext", () => {
   it("throws when used outside AccordionContext", () => {
     expect(() =>
@@ -127,7 +120,7 @@ describe("useAccordionContext", () => {
 
   it("returns the context value when provided", () => {
     const value: AccordionContextValue = {
-      type: "single",
+      selectionMode: "single",
       collapsible: true,
       loop: false,
       itemCount: 3,
@@ -141,8 +134,6 @@ describe("useAccordionContext", () => {
     expect(result.current).toEqual(value);
   });
 });
-
-// ─── useAccordionDispatch ────────────────────────────────────────────────────
 
 describe("useAccordionDispatch", () => {
   it("throws when used outside AccordionDispatchContext", () => {
@@ -171,8 +162,6 @@ describe("useAccordionDispatch", () => {
   });
 });
 
-// ─── useAccordionConfig ──────────────────────────────────────────────────────
-
 describe("useAccordionConfig", () => {
   it("throws when used outside AccordionConfigContext", () => {
     expect(() =>
@@ -185,7 +174,6 @@ describe("useAccordionConfig", () => {
   it("returns the config value when provided", () => {
     const config: AccordionConfigValue = {
       orientation: "vertical",
-      dir: "ltr",
       classes: {},
       headingLevel: 3,
       reduceMotion: false,
@@ -206,8 +194,6 @@ describe("useAccordionConfig", () => {
     expect(result.current).toEqual(config);
   });
 });
-
-// ─── useAccordionItemContext ─────────────────────────────────────────────────
 
 describe("useAccordionItemContext", () => {
   it("throws when used outside AccordionItemContext", () => {
@@ -236,8 +222,6 @@ describe("useAccordionItemContext", () => {
   });
 });
 
-// ─── useAccordionItem ────────────────────────────────────────────────────────
-
 function makeAllContextWrapper(
   expanded: Set<string>,
   dispatch: AccordionDispatchValue,
@@ -261,7 +245,7 @@ function makeAllContextWrapper(
 }
 
 const baseContext: AccordionContextValue = {
-  type: "single",
+  selectionMode: "single",
   collapsible: true,
   loop: false,
   itemCount: 2,
@@ -271,7 +255,6 @@ const baseContext: AccordionContextValue = {
 
 const baseConfig: AccordionConfigValue = {
   orientation: "vertical",
-  dir: "ltr",
   classes: {},
   headingLevel: 3,
   reduceMotion: false,
@@ -387,8 +370,6 @@ describe("useAccordionItem", () => {
   });
 });
 
-// ─── useAccordionState ───────────────────────────────────────────────────────
-
 describe("useAccordionState", () => {
   it("returns correct state when nothing is expanded", () => {
     const dispatch: AccordionDispatchValue = {
@@ -401,7 +382,7 @@ describe("useAccordionState", () => {
     const context: AccordionContextValue = {
       ...baseContext,
       itemCount: 3,
-      type: "multiple",
+      selectionMode: "multiple",
     };
     const wrapper = makeAllContextWrapper(new Set<string>(), dispatch, context, baseConfig);
     const { result } = renderHook(() => useAccordionState(), { wrapper });
@@ -409,7 +390,7 @@ describe("useAccordionState", () => {
     expect(result.current.expandedValues).toEqual([]);
     expect(result.current.expandedCount).toBe(0);
     expect(result.current.itemCount).toBe(3);
-    expect(result.current.type).toBe("multiple");
+    expect(result.current.selectionMode).toBe("multiple");
     expect(result.current.disabled).toBe(false);
     expect(result.current.isAllExpanded).toBe(false);
     expect(result.current.isAllCollapsed).toBe(true);
@@ -426,7 +407,7 @@ describe("useAccordionState", () => {
     const context: AccordionContextValue = {
       ...baseContext,
       itemCount: 2,
-      type: "multiple",
+      selectionMode: "multiple",
     };
     const config: AccordionConfigValue = { ...baseConfig, disabled: true };
     const wrapper = makeAllContextWrapper(new Set(["a", "b"]), dispatch, context, config);

@@ -39,14 +39,14 @@ export default function Example() {
 
 | Prop | Constraint |
 |------|-----------|
-| `variant` | `"dropdown"` (default) shows a list; `"clock"` shows an analog clock face. |
+| `mode` | `"dropdown"` (default) shows a list; `"clock"` shows an analog clock face. |
 | `format` | `"24h"` (default) or `"12h"`. Affects display, parsing, and option generation. |
 | `minuteStep` | Clamped to 1-60. Invalid values (0, NaN, negatives) are auto-corrected. |
-| `minTime` / `maxTime` | Format: `"HH:MM"`. Dims/disables out-of-range options in both variants. |
+| `minTime` / `maxTime` | Format: `"HH:MM"`. Dims/disables out-of-range options in both variants, and a typed time outside them is not committed: the field shows its error state with `aria-invalid`. |
 | `keepMounted` | Only affects dropdown variant. Clock always remounts to reset selection mode. |
 | `open` + `onOpenChange` | For controlled open state. Don't mix with `defaultOpen`. |
 | `value` + `onValueChange` | For controlled mode. Don't mix with `defaultValue`. |
-| `forceDropdownPosition` | When true, locks to `dropdownPosition` without auto-flipping. |
+| `forceDropdownSide` | When true, locks to `dropdownSide` without auto-flipping. |
 | `lockScroll` | Prevents body scroll when dropdown/clock is open. |
 | `fullWidth` | Applies `width: 100%` to root and trigger, overriding class widths. |
 
@@ -55,12 +55,17 @@ export default function Example() {
 ## Data Attributes (for CSS selectors and testing)
 
 - `data-disabled` — on root and trigger when `disabled`
-- `data-error` — on trigger when `error`
-- `data-open` — on trigger when dropdown/clock is open
+- `data-error` — on root and trigger when `error`, or when the typed time is outside `minTime`/`maxTime`
+- `data-valid` — on root and trigger when `success` and not `error`
+- `data-open` — on root and trigger when dropdown/clock is open
+- `data-loading` — on root, and on the control holding the trigger, when `loading`; the control dims and takes no pointer input
 - `data-selected` — on selected option
-- `data-focused` — on keyboard-focused option
+- `data-highlighted` — on keyboard-focused option
 - `data-position` — on dropdown portal (`"top"` or `"bottom"`)
-- `data-active` — on active clock display button and period button
+- `data-side` — on the dropdown's surface, the side it was placed on after any flip
+- `data-active` — on active clock display button and period button; `data-state="active"` on the same buttons
+- `data-inner` — on a clock number in the inner (13–24) ring of the 24-hour face
+- `data-invalid` on the error message, `data-valid` on the success message
 
 DOM nesting: `root > label + description + wrapper(trigger(input + clear + chevron) + portal(dropdown|clock)) + error/success`
 
@@ -75,11 +80,11 @@ DOM nesting: `root > label + description + wrapper(trigger(input + clear + chevr
 | `value` | string \| null | — | Current time value (e.g. '14:30' or '2:30 PM'). |
 | `defaultValue` | string \| null | — | Default time value for uncontrolled usage. |
 | `onValueChange` | object | — | (time: string \| null, timeValue: TimeValue \| null) => void — Called when the selected time changes. |
-| `onBlur` | object | — | () => void — Called when the input loses focus. |
+| `onBlur` | object | — | (event: FocusEvent<HTMLInputElement>) => void — Fires once focus has left the whole time picker, with the input's native blur event. |
 | `format` | `"12h"` \| `"24h"` | `"24h"` | Time display format. |
 | `minuteStep` | number | `15` | Minute interval for dropdown options and clock snapping. Clamped to 1-60. |
-| `minTime` | string | — | Minimum selectable time (e.g. '09:00'). |
-| `maxTime` | string | — | Maximum selectable time (e.g. '17:00'). |
+| `minTime` | string | — | Minimum selectable time (e.g. '09:00'). A typed time before it is not committed, and the field shows its error state with aria-invalid. |
+| `maxTime` | string | — | Maximum selectable time (e.g. '17:00'). A typed time after it is not committed, and the field shows its error state with aria-invalid. |
 | `name` | string | — | Name for the hidden input for form submission. |
 | `placeholder` | string | — | Placeholder text for the input. |
 | `disabled` | boolean | `false` | Disables the component. |
@@ -97,34 +102,63 @@ DOM nesting: `root > label + description + wrapper(trigger(input + clear + chevr
 | `selectedIcon` | object | — | React.ReactNode — Custom selected icon element. |
 | `renderOptionContent` | object | — | (time: string, isSelected: boolean) => ReactNode — Custom renderer for dropdown option content. |
 | `fullWidth` | boolean | `false` | Expand the picker to fill its parent container. |
-| `variant` | `"dropdown"` \| `"clock"` | `"dropdown"` | Visual variant: dropdown list or analog clock face. |
-| `clearable` | boolean | `false` | Show a clear button when a value is selected. |
+| `mode` | `"dropdown"` \| `"clock"` | `"dropdown"` | How a time is picked: a dropdown list or an analog clock face. |
+| `clearable` | boolean | `true` | Show a clear button when a value is selected. |
 | `onClear` | object | — | () => void — Called when the clear button is clicked. |
 | `open` | boolean | — | Controlled open state. |
 | `defaultOpen` | boolean | `false` | Default open state (uncontrolled). |
 | `onOpenChange` | object | — | (open: boolean) => void — Called when the open state changes. |
 | `lockScroll` | boolean | `false` | Lock body scroll when dropdown is open. |
-| `dropdownPosition` | `"top"` \| `"bottom"` | `"bottom"` | Position of the dropdown relative to the trigger. |
-| `forceDropdownPosition` | boolean | `false` | When true, locks the dropdown to the specified position without auto-flipping. |
+| `dropdownSide` | `"top"` \| `"bottom"` | `"bottom"` | Position of the dropdown relative to the trigger. |
+| `forceDropdownSide` | boolean | `false` | When true, locks the dropdown to the specified position without auto-flipping. |
 | `dropdownZIndex` | number | `50` | Z-index for the dropdown. |
-| `dropdownGap` | number | `4` | Gap between trigger and dropdown in pixels. |
-| `keepMounted` | boolean | `false` | Keep dropdown DOM mounted when closed (dropdown variant only). |
+| `dropdownOffset` | number | `4` | Gap between trigger and dropdown in pixels. |
+| `keepMounted` | boolean | `false` | Keep dropdown DOM mounted when closed (dropdown mode only). |
 | `portalContainer` | object | — | HTMLElement \| null — Custom container element for the dropdown portal. |
 | `classes` | object | — | CSS class overrides for all sub-elements. |
 | `unstyled` | boolean | `false` | Omits built-in layout helpers so layout comes entirely from classes. |
-| `reduceMotion` | boolean \| `"auto"` | `false` | Controls motion preferences. 'auto' respects the user's OS prefers-reduced-motion setting. |
+| `reduceMotion` | boolean \| `"auto"` | `"auto"` | Controls motion preferences. 'auto' respects the user's OS prefers-reduced-motion setting. |
 | `onCancel` | object | — | () => void — Called when the clock cancel button is pressed. |
 | `onConfirm` | object | — | () => void — Called when the clock confirm button is pressed. |
 | `cancelText` | string | `"Cancel"` | Text for the clock cancel button. |
-| `okText` | string | `"OK"` | Text for the clock OK button. |
+| `confirmText` | string | `"OK"` | Text for the clock OK button. |
 
 ## Styling Guide
+
+> **A plain utility replaces the library's for that property, in every state.**
+> `classes={{ slot: "text-red-500" }}` drops the library's `hover:text-…` and
+> `data-[state=…]:text-…` on that slot as well — otherwise they would sit beside
+> your class and win in their own state, leaving your override in the DOM and
+> inert. Pass your own variant to keep one: `"text-red-500 hover:text-red-400"`.
+> A variant YOU pass is never dropped.
 
 ### How class merging works
 
 1. **Default** (no `classes`, no `unstyled`) — uses `DEFAULT_TIMEPICKER_CLASSES`
-2. **Partial override** (`classes` without `unstyled`) — **replaces** per slot, not additive
+2. **Partial override** (`classes` without `unstyled`) — your classes compose with that slot's defaults; slots you don't name keep theirs.
+
+**A plain utility of yours wins over every default in its group on that slot, states included.**
+`classes={{ control: "bg-green-500" }}` paints green in every state, where a default
+`data-[state=checked]:` background would otherwise keep winning. To restyle one state only,
+pass that state's own variant (`data-[state=checked]:bg-green-500`). Defaults in other groups stay.
+
 3. **Unstyled** (`unstyled={true}`) — all slots empty, you provide everything
+
+```tsx
+// `clockNumber` carries the base AND 2 state variants. Overriding it
+// replaces all of them, so write them together:
+<TimePicker
+  classes={{
+    clockNumber:
+      "rounded-cl-md px-2 py-1 " +           // base
+      "data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed " +
+      "data-[selected]:bg-cl-accent/15 data-[selected]:text-cl-accent ",
+  }}
+/>
+
+// Passing only `clockNumber: "data-[disabled]:…"` drops the base and the other
+// 1 states.
+```
 
 ### Key slots
 
@@ -134,22 +168,22 @@ DOM nesting: `root > label + description + wrapper(trigger(input + clear + chevr
 | Label text | `label` |
 | Trigger button area | `trigger` |
 | Text input | `input` |
-| Chevron icon | `endIcon` |
-| Clear button | `clearIcon` |
-| Dropdown panel | `dropdown` |
-| Option list container | `optionList` |
-| Individual option | `option` |
+| Chevron icon | `icon` |
+| Clear button | `clearTrigger` |
+| Dropdown panel | `content` |
+| Option list container | `list` |
+| Individual option | `item` |
 | Selected option highlight | `optionSelected` |
 | Focused option highlight | `optionFocused` |
-| Check icon in option | `selectedIcon` |
-| Error message | `error` |
+| Check icon in option | `itemIndicator` |
+| Error message | `message` |
 | Description text | `description` |
-| Clock container | `clockContainer` |
+| Clock container | `clockContent` |
 | Clock face circle | `clockFace` |
-| Clock numbers | `clockNumber`, `clockNumberSelected` |
+| Clock numbers | `clockNumber` |
 | Clock hand | `clockHand`, `clockHandLine`, `clockHandDot` |
-| AM/PM buttons | `clockPeriodButton`, `clockPeriodActive` |
-| OK/Cancel buttons | `clockOkButton`, `clockCancelButton` |
+| AM/PM buttons | `periodTrigger` |
+| OK/Cancel buttons | `confirmTrigger`, `cancelTrigger` |
 
 ### Dark mode
 
@@ -180,7 +214,7 @@ const [time, setTime] = useState<string | null>(null);
 
 ```tsx
 <TimePicker
-  variant="clock"
+  mode="clock"
   format="12h"
   onConfirm={() => console.log("confirmed")}
   onCancel={() => console.log("cancelled")}
@@ -190,7 +224,7 @@ const [time, setTime] = useState<string | null>(null);
 ### Force dropdown position
 
 ```tsx
-<TimePicker dropdownPosition="bottom" forceDropdownPosition lockScroll />
+<TimePicker dropdownSide="bottom" forceDropdownSide lockScroll />
 ```
 
 ### Form submission
@@ -204,28 +238,64 @@ const [time, setTime] = useState<string | null>(null);
 
 ---
 
+## Forms
+
+- **Submitted value.** With `name`, it submits one entry, the time as the field holds it (`09:30`, or `2:30 PM` in 12-hour format), or an empty string when there is none.
+- **Reset.** A form reset — a `type="reset"` button or `form.reset()` — restores an uncontrolled time to `defaultValue` (or no time), clearing any out-of-range error from a typed time, and the submitted value with it. Like a native input it fires no change callback: `onValueChange` is not called. A controlled TimePicker is left alone: it keeps the `value` you pass and calls nothing, as a controlled React `<input>` does. Reset your own state in the form's `onReset` if you want the field cleared.
+- **Required.** An empty `required` TimePicker blocks the form's submit, and the browser's validation moves focus to the time input. The field shows an error state only when you pass `error` and `errorMessage`.
+- **Disabled.** A disabled TimePicker submits nothing, as a disabled native control doesn't.
+
+## Keyboard Interactions
+
+| Key | Behaviour |
+|-----|-----------|
+| Typing | Sets the time: `hh:mm` on a 24-hour picker, `hh:mm am` or `hh:mm pm` on a 12-hour one, committed on `Enter`, `Tab` or leaving the field. Any minute can be typed, not only the `minuteStep` ones the list and the clock offer: the step is the increment offered, not a constraint. A time outside `minTime` and `maxTime` is not committed: the field keeps the text, shows its error state with `aria-invalid`, and `onValueChange` is not called. Typing opens the panel; `Space` is a character, the one between the time and AM/PM. |
+| `Backspace` | Deleting the whole value and committing it clears the time. So does the clear button, which `Tab` reaches. |
+| `Enter` | In the dropdown list, picks the highlighted time. Otherwise commits what was typed and closes the panel. |
+| `Tab` | Commits what was typed, closes the panel and moves to the next control. |
+| `Escape` | Closes the panel; focus stays in the input, which is where it was. Always: there is no prop to turn it off, because the APG combobox pattern requires Escape to close the popup. |
+| `ArrowDown`, `ArrowUp` | Opens the dropdown list and moves through its times. On the clock variant, `ArrowDown` opens the clock and neither key does anything else: there is no list to move through, so nothing is highlighted and `Enter` commits what was typed. |
+| `Home`, `End` | Jumps to the first or last time in the dropdown list. On the clock variant they move the caret. |
+| `ArrowLeft`, `ArrowRight`, `PageUp`, `PageDown` | Move the caret in the input. The clock is a pointer affordance: focus stays in the input while it is open, its face takes no keyboard focus, and its own handling of the arrow keys, `PageUp`, `PageDown`, `Home` and `End` is not reachable from the keyboard. Every time the clock can set can be typed. |
+
+---
+
+## Ref API
+
+The ref lands on the trigger, which for TimePicker is the typed text `<input role="combobox">` a keyboard user tabs to, so `ref.current.focus()` focuses the field — which is what a form library calls on the first invalid field.
+
+```tsx
+const ref = useRef<HTMLInputElement>(null);
+<TimePicker ref={ref} label="Time" />
+// ref.current is the trigger <input>
+```
+
 ## Accessibility
 
 - `role="combobox"` with `aria-expanded`, `aria-haspopup`, `aria-controls`
 - `aria-activedescendant` tracks focused option in dropdown
 - `aria-autocomplete="list"` for dropdown variant
 - `aria-required` when `required` is set
-- `aria-invalid` when `error` is set
+- `aria-invalid` when `message` is set
 - `aria-describedby` connects description, error, and success messages
 - `aria-pressed` on clock AM/PM and hours/minutes toggle buttons
-- Clock variant uses `role="dialog"` with `aria-modal="true"`
-- Clock face uses `role="slider"` with arrow key navigation
-- Keyboard: Tab to focus, Arrow keys to navigate options, Enter to select, Escape to close
+- Clock variant is a non-modal `role="dialog"`: focus stays in the input, which points at it with `aria-haspopup="dialog"`, `aria-expanded` and `aria-controls`
+- Clock face uses `role="slider"`; it is a pointer surface that takes no keyboard focus, and the input is the keyboard path to every time it can set
+- Keyboard: type the time into the input; in the dropdown list, arrow keys move through the times and Enter picks one; Escape closes the panel
 - `prefers-reduced-motion` support via `reduceMotion` prop
-
+- **Reduced motion:** `reduceMotion` defaults to `"auto"`, which follows the OS
+  `prefers-reduced-motion` setting. `true` always reduces motion. `false` always
+  animates — **including for a user who has asked their OS for less motion**, so
+  pass it only when you know more than the OS setting does. The value governs the
+  decorative classes as well as the animation timings.
 ---
 
 ## Troubleshooting
 
 | Problem | Cause | Fix |
 |---------|-------|-----|
-| Styles wrong after overriding one class | `classes` replaces per slot | Provide full class string for the slot |
-| Dropdown opens in wrong direction | Auto-flip based on viewport | Use `forceDropdownPosition` to lock position |
+| Styles wrong after overriding one class | Your class composes with the slot's defaults; only a utility in the same group replaces a default | Pass the utility that conflicts (a plain one overrides every state too), or use `unstyled` to start from nothing |
+| Dropdown opens in wrong direction | Auto-flip based on viewport | Use `forceDropdownSide` to lock position |
 | minuteStep ignored | Value out of 1-60 range | Clamped automatically; use valid integer |
 | Clock OK disabled | Time outside min/max range | Adjust selection or widen range |
 | Value not updating | Using controlled mode without `onValueChange` | Always pair `value` with `onValueChange` |
@@ -254,7 +324,7 @@ const [time, setTime] = useState<string | null>(null);
 | Full width | `title="Full Width"` |
 | Controlled open | `title="Controlled Open"` |
 | Dropdown position | `title="Dropdown Position"` |
-| Force position | `title="Dropdown Position"` (forceDropdownPosition demos) |
+| Force position | `title="Dropdown Position"` (forceDropdownSide demos) |
 | Clock 24h | `title="Clock Variant (24h)"` |
 | Clock 12h | `title="Clock Variant (12h)"` |
 | Clock themes | `title="Clock Color Themes"` |

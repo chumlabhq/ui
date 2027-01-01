@@ -27,15 +27,15 @@
           },
           "icon": {
             "type": "object",
-            "description": "React.ComponentType | React.ReactNode — Custom icon for the step."
+            "description": "ReactNode — Replaces the number in the indicator while the step is pending or active. Rendered as given."
           },
           "completedIcon": {
             "type": "object",
-            "description": "React.ComponentType | React.ReactNode — Icon shown when step is completed."
+            "description": "ReactNode — Replaces the default check once the step is complete. Rendered as given."
           },
           "errorIcon": {
             "type": "object",
-            "description": "React.ComponentType | React.ReactNode — Icon shown when step has an error."
+            "description": "ReactNode — Replaces the indicator's content when the step reports an error. Rendered as given."
           },
           "disabled": {
             "type": "boolean",
@@ -49,7 +49,8 @@
         "required": [
           "id"
         ]
-      }
+      },
+      "default": []
     },
     "value": {
       "type": [
@@ -67,11 +68,13 @@
     },
     "onValueChange": {
       "type": "object",
-      "description": "(stepId: string | number) => void — Callback fired when the active step changes."
+      "description": "(stepId: string | number) => void — Callback fired when the active step changes.",
+      "x-tsType": "((stepId: string | number) => void) | undefined"
     },
     "beforeStepChange": {
       "type": "object",
-      "description": "(nextStepId: string | number, currentStepId: string | number) => boolean — Guard callback invoked before changing steps. Return false to prevent the change."
+      "description": "(nextStepId: string | number, currentStepId: string | number) => boolean — Guard callback invoked before changing steps. Return false to prevent the change.",
+      "x-tsType": "((nextStepId: string | number, currentStepId: string | number) => boolean) | undefined"
     },
     "orientation": {
       "type": "string",
@@ -103,11 +106,13 @@
     },
     "isStepClickable": {
       "type": "object",
-      "description": "(stepId: string | number, status: StepStatus) => boolean — Determines whether a step is clickable."
+      "description": "(stepId: string | number, status: StepStatus) => boolean — Determines whether a step is clickable.",
+      "x-tsType": "((stepId: string | number, status: StepStatus) => boolean) | undefined"
     },
     "getStepStatus": {
       "type": "object",
-      "description": "(stepId: string | number, index: number, activeIndex: number) => StepStatus — Custom function to determine step status."
+      "description": "(stepId: string | number, index: number, activeIndex: number) => StepStatus — Custom function to determine step status.",
+      "x-tsType": "((stepId: string | number, index: number, activeIndex: number) => StepStatus) | undefined"
     },
     "showLabels": {
       "type": "boolean",
@@ -128,18 +133,20 @@
       "type": "string",
       "enum": [
         "bottom",
-        "right"
+        "end"
       ],
-      "description": "Position of step labels relative to the indicator.",
-      "default": "right"
+      "description": "Where each step's label sits: under its indicator, or after it (`end`).",
+      "default": "end"
     },
     "completedIcon": {
       "type": "object",
-      "description": "React.ComponentType | React.ReactNode — Default icon for completed steps."
+      "description": "ReactNode — Replaces every step's completed check. Rendered as given; a step's own `completedIcon` wins.",
+      "x-tsType": "ReactNode"
     },
     "errorIcon": {
       "type": "object",
-      "description": "React.ComponentType | React.ReactNode — Default icon for error steps."
+      "description": "ReactNode — Replaces every step's error mark. Rendered as given; a step's own `errorIcon` wins.",
+      "x-tsType": "ReactNode"
     },
     "fullWidth": {
       "type": "boolean",
@@ -149,6 +156,14 @@
     "aria-label": {
       "type": "string",
       "description": "Accessible label for the stepper."
+    },
+    "aria-labelledby": {
+      "type": "string",
+      "description": "Ids of the elements that name the navigation; wins over `aria-label`."
+    },
+    "aria-describedby": {
+      "type": "string",
+      "description": "Ids of the elements that describe the navigation."
     },
     "showTooltips": {
       "type": "boolean",
@@ -212,11 +227,13 @@
         "arrowStyle": {
           "type": "object"
         }
-      }
+      },
+      "default": {},
+      "x-tsType": "StepperTooltipDefaults | undefined"
     },
     "indicatorSize": {
       "type": "number",
-      "description": "Override indicator size in pixels for connector alignment. Defaults: dot=12, icon=40, numbered=32."
+      "description": "Override indicator size in pixels for connector alignment, at every breakpoint. Defaults: dot 10 (12 from sm), icon 32 (40 from sm), numbered 28 (32 from sm)."
     },
     "reduceMotion": {
       "oneOf": [
@@ -228,7 +245,8 @@
           "const": "auto"
         }
       ],
-      "description": "Controls motion preferences. 'auto' respects the user's OS setting."
+      "description": "Controls motion preferences. 'auto' respects the user's OS setting.",
+      "default": "auto"
     },
     "classes": {
       "type": "object",
@@ -240,97 +258,35 @@
         "list": {
           "type": "string"
         },
-        "stepContainer": {
+        "item": {
           "type": "string"
         },
-        "step": {
+        "trigger": {
           "type": "string"
         },
-        "stepInteractive": {
+        "itemIndicator": {
           "type": "string"
         },
-        "stepDisabled": {
+        "indicatorTrigger": {
           "type": "string"
         },
-        "indicator": {
+        "itemIcon": {
           "type": "string"
         },
-        "indicatorButton": {
+        "row": {
           "type": "string"
         },
-        "indicatorIcon": {
-          "type": "string"
-        },
-        "indicatorActive": {
-          "type": "string"
-        },
-        "indicatorCompleted": {
-          "type": "string"
-        },
-        "indicatorPending": {
-          "type": "string"
-        },
-        "indicatorError": {
-          "type": "string"
-        },
-        "labelWrapper": {
-          "type": "string"
-        },
-        "labelWrapperBottom": {
-          "type": "string"
-        },
-        "label": {
-          "type": "string"
-        },
-        "labelActive": {
-          "type": "string"
-        },
-        "labelCompleted": {
-          "type": "string"
-        },
-        "labelPending": {
-          "type": "string"
-        },
-        "labelError": {
+        "itemText": {
           "type": "string"
         },
         "description": {
           "type": "string"
         },
-        "descriptionActive": {
-          "type": "string"
-        },
-        "descriptionCompleted": {
-          "type": "string"
-        },
-        "descriptionPending": {
-          "type": "string"
-        },
-        "descriptionError": {
-          "type": "string"
-        },
-        "connector": {
-          "type": "string"
-        },
-        "connectorHorizontal": {
-          "type": "string"
-        },
-        "connectorVertical": {
-          "type": "string"
-        },
-        "connectorActive": {
-          "type": "string"
-        },
-        "connectorCompleted": {
-          "type": "string"
-        },
-        "connectorPending": {
-          "type": "string"
-        },
-        "connectorError": {
+        "separator": {
           "type": "string"
         }
-      }
+      },
+      "x-tsType": "StepperClasses | undefined"
     },
     "unstyled": {
       "type": "boolean",
@@ -343,7 +299,8 @@
     },
     "style": {
       "type": "object",
-      "description": "Inline styles applied to the root element."
+      "description": "Inline styles applied to the root element.",
+      "x-tsType": "CSSProperties | undefined"
     },
     "id": {
       "type": "string",
@@ -361,7 +318,8 @@
     },
     "renderStep": {
       "type": "object",
-      "description": "(props: StepRenderProps, defaultElement: ReactElement) => ReactNode — Custom step render function."
+      "description": "(props: StepRenderProps, defaultElement: ReactElement) => ReactNode — Custom step render function.",
+      "x-tsType": "((props: StepRenderProps, defaultElement: ReactElement<unknown, string | JSXElementConstructor<any>>) => ReactNode) | undefined"
     }
   },
   "required": [

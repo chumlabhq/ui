@@ -6,11 +6,13 @@
   "properties": {
     "label": {
       "type": "object",
-      "description": "React.ReactNode - Label rendered above the input."
+      "description": "React.ReactNode - Label rendered above the input.",
+      "x-tsType": "ReactNode"
     },
     "description": {
       "type": "object",
-      "description": "React.ReactNode - Helper text rendered below the label."
+      "description": "React.ReactNode - Helper text rendered below the label.",
+      "x-tsType": "ReactNode"
     },
     "error": {
       "type": "boolean",
@@ -19,7 +21,8 @@
     },
     "errorMessage": {
       "type": "object",
-      "description": "React.ReactNode - Error message displayed below the input."
+      "description": "React.ReactNode - Error message displayed below the input.",
+      "x-tsType": "ReactNode"
     },
     "success": {
       "type": "boolean",
@@ -28,7 +31,8 @@
     },
     "successMessage": {
       "type": "object",
-      "description": "React.ReactNode - Success message displayed below the input."
+      "description": "React.ReactNode - Success message displayed below the input.",
+      "x-tsType": "ReactNode"
     },
     "size": {
       "type": "string",
@@ -37,43 +41,64 @@
         "md",
         "lg"
       ],
-      "description": "Visual size variant. Emits data-size on the root container for CSS targeting."
+      "description": "Sets the control's padding and type size together: a 28, 40 and 52px field, 30/42/54 with its border. Also emits data-size on the root for CSS to target; the attribute is a hook beside the sizing, not the sizing itself."
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "text",
+        "email",
+        "password",
+        "search",
+        "tel",
+        "url",
+        "number"
+      ],
+      "default": "text",
+      "description": "The native input type, one of the text-entry types. A checkbox, radio, range, file or date input is its own component (Checkbox, RadioButton, Slider, DatePicker)."
     },
     "prefix": {
       "type": "object",
-      "description": "React.ReactNode - Inline text or element rendered before the input (e.g. '$', 'https://')."
+      "description": "React.ReactNode - Inline text or element rendered before the input (e.g. '$', 'https://').",
+      "x-tsType": "ReactNode"
     },
     "suffix": {
       "type": "object",
-      "description": "React.ReactNode - Inline text or element rendered after the input (e.g. 'USD', '.com')."
+      "description": "React.ReactNode - Inline text or element rendered after the input (e.g. 'USD', '.com').",
+      "x-tsType": "ReactNode"
     },
     "startIcon": {
       "type": "object",
-      "description": "React.ReactNode - Icon rendered before the input. Becomes a button when onStartIconClick is provided."
+      "description": "React.ReactNode - Icon rendered before the input. Becomes a button when onStartIconClick is provided.",
+      "x-tsType": "ReactNode"
     },
     "endIcon": {
       "type": "object",
-      "description": "React.ReactNode - Icon rendered after the input. Becomes a button when onEndIconClick is provided."
+      "description": "React.ReactNode - Icon rendered after the input. Becomes a button when onEndIconClick is provided.",
+      "x-tsType": "ReactNode"
     },
     "onStartIconClick": {
       "type": "object",
-      "description": "() => void - Makes startIcon a clickable button. Requires startIconLabel for accessibility."
+      "description": "(event: MouseEvent<HTMLButtonElement>) => void - Makes startIcon a clickable button, called with the native click event. Requires startIconAriaLabel for accessibility.",
+      "x-tsType": "((event: MouseEvent<HTMLButtonElement, MouseEvent>) => void) | undefined"
     },
     "onEndIconClick": {
       "type": "object",
-      "description": "() => void - Makes endIcon a clickable button. Requires endIconLabel for accessibility."
+      "description": "(event: MouseEvent<HTMLButtonElement>) => void - Makes endIcon a clickable button, called with the native click event. Requires endIconAriaLabel for accessibility.",
+      "x-tsType": "((event: MouseEvent<HTMLButtonElement, MouseEvent>) => void) | undefined"
     },
-    "startIconLabel": {
+    "startIconAriaLabel": {
       "type": "string",
       "description": "Accessible label for startIcon when it is clickable. Required with onStartIconClick."
     },
-    "endIconLabel": {
+    "endIconAriaLabel": {
       "type": "string",
       "description": "Accessible label for endIcon when it is clickable. Required with onEndIconClick."
     },
     "onValueChange": {
       "type": "object",
-      "description": "(value: string) => void - Fires with the current string value when the value changes."
+      "description": "(value: string) => void - Fires with the current string value when the value changes.",
+      "x-tsType": "((value: string) => void) | undefined"
     },
     "clearable": {
       "type": "boolean",
@@ -82,7 +107,8 @@
     },
     "onClear": {
       "type": "object",
-      "description": "() => void - Callback when the clear button is clicked."
+      "description": "() => void - Callback when the clear button is clicked.",
+      "x-tsType": "(() => void) | undefined"
     },
     "showCount": {
       "type": "boolean",
@@ -96,7 +122,8 @@
     },
     "loader": {
       "type": "object",
-      "description": "React.ReactNode - Custom loader element to replace the default spinner."
+      "description": "React.ReactNode - Custom loader element to replace the default spinner.",
+      "x-tsType": "ReactNode"
     },
     "loaderSize": {
       "type": "number",
@@ -119,7 +146,7 @@
         "root": {
           "type": "string"
         },
-        "wrapper": {
+        "control": {
           "type": "string"
         },
         "label": {
@@ -137,16 +164,14 @@
         "suffix": {
           "type": "string"
         },
-        "error": {
-          "type": "string"
-        },
-        "success": {
+        "message": {
           "type": "string"
         },
         "count": {
           "type": "string"
         }
-      }
+      },
+      "x-tsType": "InputClasses | undefined"
     },
     "unstyled": {
       "type": "boolean",
@@ -154,5 +179,28 @@
       "default": false
     }
   },
-  "required": []
+  "required": [],
+  "subComponents": {
+    "InputLabel": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "ReactNode",
+          "description": "The label's content."
+        },
+        "required": {
+          "type": "boolean | undefined",
+          "description": "Marks the field required and draws the required indicator."
+        },
+        "htmlFor": {
+          "type": "string | undefined",
+          "description": "The id of the control this labels. Set automatically when the label is rendered by the field."
+        },
+        "className": {
+          "type": "string | undefined",
+          "description": "Additional classes for the root element."
+        }
+      }
+    }
+  }
 }

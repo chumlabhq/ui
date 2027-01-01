@@ -1,28 +1,48 @@
-import { useState, useCallback, useEffect } from "react";
-import { CascadingDropdown } from "../../components/CascadingDropdown";
+import {
+  useState,
+  useCallback,
+  useEffect } from "react";
+import { CascadingDropdown } from "../../components/CascadingDropdown/index.js";
+import { CountryFlag } from "../../components/CountryFlag/index.js";
 import type {
   CascadingOption,
   CascadingValue,
   CascadingDropdownClasses,
-} from "../../components/CascadingDropdown";
-import { useTheme } from "./ThemeContext";
+  } from "../../components/CascadingDropdown/index.js";
+import { useTheme } from "./ThemeContext.js";
 import {
   DocsHero,
   Section,
   DemoWrapper,
-  PropsTable,
-  PropRow,
   DocControlledPattern,
   DocEdgeCases,
   DocDoDont,
-} from "./components";
-import {
-  fetchCountries,
-  fetchCountriesByRegion,
-  searchCountries,
-} from "./lib/countries";
+  ComponentDocs,
+  ComponentAnatomy,
+  CopyPasteBlock,
+  SetupNote,
+} from "./components/index.js";
+import { FormDemo } from "./components/FormDemo.js";
+import { COUNTRIES, type Country } from "./lib/countryCatalog.js";
+import { NextLoadControl } from "./components/FakeLoader.js";
+import { useFakeLoader } from "./components/useFakeLoader.js";
+import { PhoneFrame } from "./components/PhoneFrame.js";
 
-// ─── Static Data ────────────────────────────────────────────────────────────
+/**
+ * The async examples' data source: a static country list, filtered here and
+ * resolved after LATENCY_MS so the loading state shows. It replaced calls to
+ * this site's own API, which no copied example could reach.
+ */
+const LATENCY_MS = 400;
+const withLatency = (value: Country[]): Promise<Country[]> =>
+  new Promise((resolve) => setTimeout(() => resolve(value), LATENCY_MS));
+const fetchCountries = (): Promise<Country[]> => withLatency(COUNTRIES);
+const fetchCountriesByRegion = (region: string): Promise<Country[]> =>
+  withLatency(COUNTRIES.filter((c) => c.region.toLowerCase() === region.toLowerCase()));
+const searchCountries = (query: string): Promise<Country[]> => {
+  const q = query.trim().toLowerCase();
+  return withLatency(q ? COUNTRIES.filter((c) => c.name.toLowerCase().includes(q)) : []);
+};
 
 const regionOptionsMulti: CascadingOption[] = [
   {
@@ -91,16 +111,12 @@ const loadCountriesForRegion = async (
       label: country.name,
       content: (
         <span className="flex items-center gap-2">
-          {/* Build the flag URL from our own S3 bucket using the ISO
-              alpha-2 code. The REST Countries API's `flags.png` URL
-              points at Wikimedia, which serves the post-2021 Taliban
-              flag for Afghanistan and various other reskinned flags
-              for other politically-contested codes — using our bucket
-              keeps the flag set consistent with the rest of the UI. */}
-          <img
-            src={`https://chumflagscdn.s3.ap-south-1.amazonaws.com/flags/${country.code.toLowerCase()}.svg`}
+          {/* CountryFlag draws the flag from the ISO alpha-2 code. */}
+          <CountryFlag
+            code={country.code}
+            size="md"
             alt={`${country.name} flag`}
-            className="w-5 h-4 object-cover rounded-cl-sm border border-cl-border"
+            className="rounded-cl-sm"
           />
           <span className="truncate">{country.name}</span>
         </span>
@@ -250,8 +266,6 @@ const disabledOptions: CascadingOption[] = [
   },
 ];
 
-// ─── Searchable options (large list for search demos) ────────────────────────
-
 const searchableCategoryOptions: CascadingOption[] = [
   {
     value: "electronics",
@@ -333,13 +347,12 @@ const searchableCategoryOptions: CascadingOption[] = [
   },
 ];
 
-/** Async search: fetches regions from REST Countries API matching the query */
+/** Async search: the regions of the countries matching the query */
 /** Async search: fetches all countries matching the query, groups by region */
 const asyncSearchRegions = async (
   query: string,
 ): Promise<CascadingOption[]> => {
   const data = await searchCountries(query);
-  // Return unique regions that have matching countries
   const regionSet = new Set(data.map((c) => c.region).filter(Boolean));
   return Array.from(regionSet)
     .sort()
@@ -351,7 +364,7 @@ const asyncSearchRegions = async (
     }));
 };
 
-/** Async search: fetches countries in a region matching the query from REST Countries API */
+/** Async search: the countries in a region matching the query */
 const asyncSearchCountries = async (
   query: string,
   parent: CascadingOption,
@@ -365,16 +378,12 @@ const asyncSearchCountries = async (
       label: country.name,
       content: (
         <span className="flex items-center gap-2">
-          {/* Build the flag URL from our own S3 bucket using the ISO
-              alpha-2 code. The REST Countries API's `flags.png` URL
-              points at Wikimedia, which serves the post-2021 Taliban
-              flag for Afghanistan and various other reskinned flags
-              for other politically-contested codes — using our bucket
-              keeps the flag set consistent with the rest of the UI. */}
-          <img
-            src={`https://chumflagscdn.s3.ap-south-1.amazonaws.com/flags/${country.code.toLowerCase()}.svg`}
+          {/* CountryFlag draws the flag from the ISO alpha-2 code. */}
+          <CountryFlag
+            code={country.code}
+            size="md"
             alt={`${country.name} flag`}
-            className="w-5 h-4 object-cover rounded-cl-sm border border-cl-border"
+            className="rounded-cl-sm"
           />
           <span className="truncate">{country.name}</span>
         </span>
@@ -382,85 +391,73 @@ const asyncSearchCountries = async (
     }));
 };
 
-// ─── Themed Classes ─────────────────────────────────────────────────────────
-
-const getClasses = (dark: boolean) => ({
+const getClasses = () => ({
   cascading: {
     root: "",
-    wrapper: "",
- trigger: `flex items-center justify-between gap-2 w-full px-3 py-2 text-left rounded-cl-md transition-colors border border-cl-border-input bg-white text-cl-text hover:border-cl-border-input focus:outline-none focus:ring-2 focus:ring-cl-accent focus:border-transparent dark:border dark:border-cl-border dark:bg-cl-bg-elevated dark:text-white dark:hover:border-cl-border dark:focus:outline-none dark:focus:ring-2 dark:focus:ring-cl-accent`,
- menu: `rounded-cl-md shadow-lg overflow-visible bg-white border border-cl-border dark:bg-cl-bg-elevated dark:border dark:border-cl-border`,
-    menuItem: `flex items-center justify-between px-3 py-2 cursor-pointer hover:bg-black/5 data-[focused]:bg-black/5 data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed dark:text-cl-text dark:hover:bg-white/10 dark:data-[focused]:bg-white/10 dark:data-[disabled]:opacity-50 dark:data-[disabled]:cursor-not-allowed first:rounded-t-cl-md last:rounded-b-cl-md`,
-    menuItemSelected: "",
-    menuItemFocused: dark ? "bg-white/10" : "bg-black/5",
-    menuItemDisabled: "opacity-50 cursor-not-allowed",
- submenu: `min-w-[180px] rounded-cl-md shadow-lg ml-1 bg-white border border-cl-border dark:bg-cl-bg-elevated dark:border dark:border-cl-border`,
-    submenuContainer: "",
-    submenuItem: `flex items-center gap-2 px-3 py-2 cursor-pointer hover:bg-black/5 data-[focused]:bg-black/5 data-[selected]:bg-cl-accent/10 data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed dark:text-cl-text dark:hover:bg-white/10 dark:data-[focused]:bg-white/10 dark:data-[selected]:bg-cl-accent/50 dark:data-[disabled]:opacity-50 dark:data-[disabled]:cursor-not-allowed first:rounded-t-cl-md last:rounded-b-cl-md`,
-    submenuItemSelected: dark ? "bg-cl-accent/50 font-medium" : "bg-cl-accent/10 font-medium",
-    submenuItemFocused: dark ? "bg-white/10" : "bg-black/5",
+    control: "",
+ trigger: `flex items-center justify-between gap-2 w-full px-3 py-2 text-start rounded-cl-md transition-colors border border-cl-border-input bg-cl-bg-panel text-cl-text hover:border-cl-border-input-hover focus:outline-none focus:ring-2 focus:ring-cl-accent focus:border-transparent data-[error]:border-cl-error has-[[data-error]]:border-cl-error data-[valid]:border-cl-success has-[[data-valid]]:border-cl-success`,
+ content: `rounded-cl-md shadow-lg overflow-visible bg-cl-bg-panel border border-cl-border`,
+    item: `flex items-center justify-between px-3 py-2 cursor-pointer hover:bg-cl-bg-hover data-[highlighted]:bg-cl-bg-hover data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed text-cl-text first:rounded-t-cl-md last:rounded-b-cl-md`,
+ subContent: `min-w-[180px] rounded-cl-md shadow-lg ms-1 bg-cl-bg-panel border border-cl-border`,
+    subPositioner: "",
+    subItem: `flex items-center gap-2 px-3 py-2 cursor-pointer hover:bg-cl-bg-hover data-[highlighted]:bg-cl-bg-hover data-[selected]:bg-cl-accent/10 data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed text-cl-text first:rounded-t-cl-md last:rounded-b-cl-md`,
     label: `block text-sm font-medium mb-1 text-cl-text-secondary`,
-    error: `text-sm mt-1 text-cl-error`,
-    chevron: `w-4 h-4 shrink-0 transition-transform duration-200 text-cl-text-secondary`,
-    submenuChevron: `w-4 h-4 shrink-0 text-cl-text-tertiary`,
-    checkIcon: `w-4 h-4 shrink-0 text-cl-accent`,
-    checkbox: `w-4 h-4 shrink-0 border rounded flex items-center justify-center border-cl-border-input dark:border dark:border-cl-border`,
-    checkboxChecked: dark
-      ? "bg-cl-accent border-cl-border-input-focus text-white"
-      : "bg-cl-accent border-cl-border-input-focus text-white",
-    noResults: `px-3 py-4 text-sm text-center text-cl-text-secondary`,
+    message: `text-sm mt-1 text-cl-error data-[valid]:text-cl-success`,
+    icon: `w-4 h-4 shrink-0 transition-transform duration-200 text-cl-text-secondary`,
+    itemIcon: `w-4 h-4 shrink-0 text-cl-text-tertiary`,
+    itemIndicator: `w-4 h-4 shrink-0 text-cl-accent`,
+    itemControl: `w-4 h-4 shrink-0 border rounded flex items-center justify-center border-cl-border-input`,
+    empty: `px-3 py-4 text-sm text-center text-cl-text-secondary`,
     loading: `px-3 py-4 text-sm text-center text-cl-text-secondary`,
   } satisfies CascadingDropdownClasses,
  card: `rounded-cl-lg p-5 bg-cl-bg-elevated`,
  kbd: `px-2 py-1 rounded-cl-md text-[11px] font-mono min-w-[2.5rem] text-center font-medium bg-cl-bg-elevated border border-cl-border text-cl-text-secondary`,
   label: `text-xs font-medium text-cl-text-tertiary`,
-  btn: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-bg-elevated text-cl-text hover:bg-cl-bg-elevated`,
+  btn: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover cursor-pointer`,
  note: `mt-3 p-3 rounded-cl-md text-xs bg-cl-bg-elevated border border-cl-border text-cl-accent`,
-  valueBox: `mt-3 p-3 rounded-cl-md w-full bg-cl-bg-hover dark:bg-cl-bg-elevated dark:border dark:border-cl-border`,
+  valueBox: `mt-3 p-3 rounded-cl-md w-full bg-cl-bg-hover border border-cl-border`,
   valueLabel: `text-xs font-medium mb-1 text-cl-text-secondary`,
-  valuePre: `text-xs overflow-x-auto text-cl-text dark:text-cl-text-secondary`,
+  valuePre: `text-xs overflow-x-auto text-cl-text-chrome`,
   statusText: `text-xs text-cl-text-secondary`,
   descText: `text-sm mt-2 w-full text-cl-text-secondary`,
 });
 
-// ─── Blue Theme Variant ─────────────────────────────────────────────────────
-//
-// Brand-blue cascade. Menu/submenu surfaces sit on bg-cl-bg-elevated so
-// they're fully opaque (the previous bg-cl-accent/10 was so transparent
-// the page underneath bled through). The accent shows up only on the
-// trigger pill, the focus ring, the chevrons, and the selected highlight.
-
-const getBlueClasses = (_dark: boolean): CascadingDropdownClasses => ({
-  trigger: `flex items-center justify-between gap-2 w-full px-3 py-2 text-left border rounded-cl-md transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-cl-accent border-cl-accent bg-cl-accent/10 text-cl-accent hover:bg-cl-accent/15`,
-  menu: `rounded-cl-md shadow-cl-md bg-cl-bg-elevated border border-cl-accent`,
-  menuItem: `flex items-center justify-between px-3 py-2 cursor-pointer text-cl-text hover:bg-cl-accent/10 data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed first:rounded-t-cl-md last:rounded-b-cl-md`,
-  menuItemSelected: `bg-cl-accent/15 text-cl-accent font-medium`,
-  menuItemFocused: `bg-cl-accent/10`,
-  submenu: `min-w-[180px] rounded-cl-md shadow-cl-md ml-1 max-h-[320px] overflow-y-auto bg-cl-bg-elevated border border-cl-accent`,
-  submenuItem: `flex items-center gap-2 px-3 py-2 cursor-pointer text-cl-text hover:bg-cl-accent/10 data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed first:rounded-t-cl-md last:rounded-b-cl-md`,
-  submenuItemSelected: `bg-cl-accent/15 text-cl-accent font-medium`,
-  submenuItemFocused: `bg-cl-accent/10`,
-  chevron: `w-4 h-4 shrink-0 transition-transform duration-200 text-cl-accent`,
-  submenuChevron: `w-4 h-4 shrink-0 text-cl-accent`,
-  checkIcon: `w-4 h-4 shrink-0 text-cl-on-accent`,
-  checkbox: `w-4 h-4 shrink-0 border rounded-cl-sm flex items-center justify-center border-cl-accent`,
-  checkboxChecked: `bg-cl-accent border-cl-accent text-cl-on-accent`,
-  noResults: `px-3 py-4 text-sm text-center text-cl-text-secondary`,
+const getBlueClasses = (): CascadingDropdownClasses => ({
+  trigger: `flex items-center justify-between gap-2 w-full px-3 py-2 text-start border rounded-cl-md transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-cl-accent border-cl-accent bg-cl-accent/10 text-cl-text hover:bg-cl-accent/15`,
+  content: `rounded-cl-md shadow-cl-md bg-cl-bg-elevated border border-cl-accent`,
+  item: `flex items-center justify-between px-3 py-2 cursor-pointer text-cl-text hover:bg-cl-accent/10 data-[disabled]:cursor-not-allowed first:rounded-t-cl-md last:rounded-b-cl-md`,
+  subContent: `min-w-[180px] rounded-cl-md shadow-cl-md ms-1 max-h-[320px] overflow-y-auto bg-cl-bg-elevated border border-cl-accent`,
+  subItem: `flex items-center gap-2 px-3 py-2 cursor-pointer text-cl-text hover:bg-cl-accent/10 data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed first:rounded-t-cl-md last:rounded-b-cl-md`,
+  icon: `w-4 h-4 shrink-0 transition-transform duration-200 text-cl-accent`,
+  itemIcon: `w-4 h-4 shrink-0 text-cl-accent`,
+  itemIndicator: `w-4 h-4 shrink-0 text-cl-on-accent`,
+  itemControl: `w-4 h-4 shrink-0 border rounded-cl-sm flex items-center justify-center border-cl-accent`,
+  empty: `px-3 py-4 text-sm text-center text-cl-text-secondary`,
 });
 
-// Backwards-compat alias — the demo still references getPurpleClasses by name
-// in a few spots. Re-export under both names so we don't have to rewrite
-// every call site.
 const getPurpleClasses = getBlueClasses;
 
-// ─── Demo ───────────────────────────────────────────────────────────────────
+/** The menu; each department's teams load when it is opened. */
+const DEPARTMENTS = [
+  { value: "design", label: "Design", hasChildren: true },
+  { value: "engineering", label: "Engineering", hasChildren: true },
+  { value: "sales", label: "Sales", hasChildren: true },
+];
+/** What a good load of a department's teams returns; declared here so its identity holds across renders. */
+const answerTeams = (parent: { value: string; label: string }) =>
+  ["North", "South", "Platform"].map((team) => ({ value: `${parent.value}-${team.toLowerCase()}`, label: `${parent.label} ${team}` }));
 
 const CascadingDropdownDemo = () => {
+  const teams = useFakeLoader(answerTeams, "Couldn't load that department's teams. Point at it again to retry.");
   const { isDarkMode: dark } = useTheme();
-  const c = getClasses(dark);
+  const c = getClasses();
 
-  // ─── State ──────────────────────────────────────────────────────────────
   const [basicValue, setBasicValue] = useState<CascadingValue>({});
+
+  const [basicValue2, setBasicValue2] = useState<CascadingValue>({});
+
+  const [basicValue22, setBasicValue22] = useState<CascadingValue>({});
+
   const [multiValue, setMultiValue] = useState<CascadingValue>({});
   const [mixedValue, setMixedValue] = useState<CascadingValue>({});
   const [simpleValue, setSimpleValue] = useState<CascadingValue>({});
@@ -497,13 +494,11 @@ const CascadingDropdownDemo = () => {
     electronics: "laptops",
   });
 
-  // ─── Prefetch on Mount ──────────────────────────────────────────────────
   const [prefetchValue, setPrefetchValue] = useState<CascadingValue>({});
   const [prefetchOptions, setPrefetchOptions] = useState<CascadingOption[]>([]);
   const [isPrefetchLoading, setIsPrefetchLoading] = useState(true);
   const [hasPrefetchLoaded, setHasPrefetchLoaded] = useState(false);
 
-  // ─── Load on Open ──────────────────────────────────────────────────────
   const [loadOnOpenValue, setLoadOnOpenValue] = useState<CascadingValue>({});
   const [loadOnOpenOptions, setLoadOnOpenOptions] = useState<CascadingOption[]>(
     [],
@@ -513,7 +508,6 @@ const CascadingDropdownDemo = () => {
   const [loadOnOpenDropdownClicked, setLoadOnOpenDropdownClicked] =
     useState(false);
 
-  // Search demos
   const [syncSearchValue, setSyncSearchValue] = useState<CascadingValue>({});
   const [asyncSearchValue, setAsyncSearchValue] = useState<CascadingValue>({});
   const [styledSearchValue1, setStyledSearchValue1] = useState<CascadingValue>({});
@@ -594,35 +588,23 @@ const CascadingDropdownDemo = () => {
     [],
   );
 
-  // ─── Dark-only theme variant for explicit dark demos ────────────────────
-  // Renamed from "darkOnly" — the demo originally hard-coded text-white
-  // and dropped the bare `border` width keyword, which broke it in light
-  // mode (white text on cream paper, no visible card border). Switched
-  // to brand tokens so the override theme-tracks correctly. Surfaces use
-  // bg-cl-bg-elevated (off-white in light, near-black in dark) and the
-  // bordered container reads in both modes.
   const themedSurfaceClasses: CascadingDropdownClasses = {
     trigger:
-      "flex items-center justify-between gap-2 w-full px-3 py-2 text-left border border-cl-border rounded-cl-md bg-cl-bg-elevated text-cl-text hover:border-cl-border-input-hover focus:outline-none focus:ring-2 focus:ring-cl-accent",
-    menu: "bg-cl-bg-elevated border border-cl-border rounded-cl-md shadow-cl-md overflow-visible",
-    menuItem:
+      "flex items-center justify-between gap-2 w-full px-3 py-2 text-start border border-cl-border rounded-cl-md bg-cl-bg-elevated text-cl-text hover:border-cl-border-input-hover focus:outline-none focus:ring-2 focus:ring-cl-accent",
+    content: "bg-cl-bg-elevated border border-cl-border rounded-cl-md shadow-cl-md overflow-visible",
+    item:
       "flex items-center justify-between px-3 py-2 cursor-pointer text-cl-text hover:bg-cl-bg-hover data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed first:rounded-t-cl-md last:rounded-b-cl-md",
-    menuItemFocused: "bg-cl-bg-hover",
-    submenu:
-      "min-w-[180px] bg-cl-bg-elevated border border-cl-border rounded-cl-md shadow-cl-md ml-1",
-    submenuItem:
+    subContent:
+      "min-w-[180px] bg-cl-bg-elevated border border-cl-border rounded-cl-md shadow-cl-md ms-1",
+    subItem:
       "flex items-center gap-2 px-3 py-2 cursor-pointer text-cl-text hover:bg-cl-bg-hover data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed first:rounded-t-cl-md last:rounded-b-cl-md",
-    submenuItemSelected: "bg-cl-accent/15 text-cl-accent font-medium",
-    submenuItemFocused: "bg-cl-bg-hover",
-    chevron: "w-4 h-4 shrink-0 transition-transform duration-200 text-cl-text-tertiary",
-    submenuChevron: "w-4 h-4 shrink-0 text-cl-text-tertiary",
-    checkIcon: "w-4 h-4 shrink-0 text-cl-on-accent",
-    checkbox:
+    icon: "w-4 h-4 shrink-0 transition-transform duration-200 text-cl-text-tertiary",
+    itemIcon: "w-4 h-4 shrink-0 text-cl-text-tertiary",
+    itemIndicator: "w-4 h-4 shrink-0 text-cl-on-accent",
+    itemControl:
       "w-4 h-4 shrink-0 border border-cl-border-input rounded-cl-sm flex items-center justify-center",
-    checkboxChecked: "bg-cl-accent border-cl-accent text-cl-on-accent",
-    noResults: "px-3 py-4 text-sm text-cl-text-tertiary text-center",
+    empty: "px-3 py-4 text-sm text-cl-text-tertiary text-center",
   };
-  // Back-compat: existing call sites use `darkOnlyClasses`.
   const darkOnlyClasses = themedSurfaceClasses;
 
   return (
@@ -632,6 +614,10 @@ const CascadingDropdownDemo = () => {
         description="A nested dropdown component with support for submenus, single/multi-select modes, async loading of children, custom icons, and full keyboard navigation."
         code={`import { CascadingDropdown } from "@chumlab/ui/cascading-dropdown";`}
       />
+
+      <SetupNote />
+
+      <ComponentAnatomy name="CascadingDropdown" />
 
       {/* ─── Basic Usage ─────────────────────────────────────────────────── */}
       <Section
@@ -652,9 +638,9 @@ const CascadingDropdownDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ─── Async Single-Select (Countries API) ────────────────────────── */}
+      {/* ─── Async Single-Select ─────────────────────────────────────────── */}
       <Section
-        title="Async Single-Select (Countries API)"
+        title="Async Single-Select"
         description="Countries are loaded dynamically when hovering over a region. Single-select mode closes the menu after selection."
         isDarkMode={dark}
       >
@@ -664,12 +650,12 @@ const CascadingDropdownDemo = () => {
               options={regionOptionsSingle}
               value={asyncSingleValue}
               onValueChange={(val) => setAsyncSingleValue(val)}
-              onLoadChildren={handleLoadChildren}
+              loadChildren={handleLoadChildren}
               placeholder="Select region and country..."
-              loadingText="Loading countries..."
+              loadingContent="Loading countries..."
               classes={{
                 ...c.cascading,
-                submenu: `${c.cascading.submenu} max-h-64 overflow-y-auto`,
+                subContent: `${c.cascading.subContent} max-h-64 overflow-y-auto`,
               }}
             />
           </div>
@@ -684,10 +670,10 @@ const CascadingDropdownDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ─── Async Multi-Select (Countries API) ─────────────────────────── */}
+      {/* ─── Async Multi-Select ──────────────────────────────────────────── */}
       <Section
-        title="Async Multi-Select (Countries API)"
-        description="Countries are loaded dynamically from the REST Countries API when you hover over a region. Multi-select mode allows selecting multiple countries per region."
+        title="Async Multi-Select"
+        description="Countries load when you hover over a region, from an async source with a simulated delay. Multi-select mode allows selecting multiple countries per region."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
@@ -696,13 +682,13 @@ const CascadingDropdownDemo = () => {
               options={regionOptionsMulti}
               value={asyncMultiValue}
               onValueChange={(val) => setAsyncMultiValue(val)}
-              onLoadChildren={handleLoadChildren}
+              loadChildren={handleLoadChildren}
               placeholder="Select region and countries..."
               closeOnSelect={false}
-              loadingText="Loading countries..."
+              loadingContent="Loading countries..."
               classes={{
                 ...c.cascading,
-                submenu: `${c.cascading.submenu} max-h-64 overflow-y-auto`,
+                subContent: `${c.cascading.subContent} max-h-64 overflow-y-auto`,
               }}
             />
           </div>
@@ -729,13 +715,13 @@ const CascadingDropdownDemo = () => {
               options={prefetchOptions}
               value={prefetchValue}
               onValueChange={(val) => setPrefetchValue(val)}
-              onLoadChildren={handleLoadChildrenAsync}
+              loadChildren={handleLoadChildrenAsync}
               placeholder="Select region and country..."
               loading={isPrefetchLoading}
-              loadingText="Loading regions..."
+              loadingContent="Loading regions..."
               classes={{
                 ...c.cascading,
-                submenu: `${c.cascading.submenu} max-h-64 overflow-y-auto`,
+                subContent: `${c.cascading.subContent} max-h-64 overflow-y-auto`,
               }}
             />
           </div>
@@ -763,7 +749,7 @@ const CascadingDropdownDemo = () => {
       {/* ─── Fully Async - Load on Open ─────────────────────────────────── */}
       <Section
         title="Fully Async - Load on Open"
-        description="Main menu options are fetched only when you click the dropdown. Open the Network tab before clicking to observe the API call."
+        description="Main menu options are fetched only when you click the dropdown, and resolve after a simulated delay, so the loading state shows."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
@@ -775,18 +761,18 @@ const CascadingDropdownDemo = () => {
               options={loadOnOpenOptions}
               value={loadOnOpenValue}
               onValueChange={(val) => setLoadOnOpenValue(val)}
-              onLoadChildren={handleLoadChildrenAsync}
+              loadChildren={handleLoadChildrenAsync}
               placeholder="Click to load regions..."
               loading={isLoadOnOpenLoading}
-              loadingText="Loading regions..."
-              noResultsContent={
+              loadingContent="Loading regions..."
+              emptyContent={
                 hasLoadOnOpenLoaded
                   ? "No regions found"
                   : "Click to load regions"
               }
               classes={{
                 ...c.cascading,
-                submenu: `${c.cascading.submenu} max-h-64 overflow-y-auto`,
+                subContent: `${c.cascading.subContent} max-h-64 overflow-y-auto`,
               }}
             />
           </div>
@@ -805,7 +791,7 @@ const CascadingDropdownDemo = () => {
                   e.stopPropagation();
                   resetLoadOnOpenDemo();
                 }}
-                className={`text-xs underline text-cl-accent hover:text-cl-text`}
+                className={`text-xs underline text-cl-accent hover:text-cl-text cursor-pointer`}
               >
                 Reset
               </button>
@@ -832,8 +818,8 @@ const CascadingDropdownDemo = () => {
           <div className="w-full sm:max-w-72">
             <CascadingDropdown
               options={categoryOptions}
-              value={basicValue}
-              onValueChange={(val) => setBasicValue(val)}
+              value={basicValue2}
+              onValueChange={(val) => setBasicValue2(val)}
               placeholder="Select category..."
               classes={c.cascading}
             />
@@ -983,7 +969,7 @@ const CascadingDropdownDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full sm:max-w-72">
             <CascadingDropdown
-              label="Required Category"
+              label="Product Category"
               required
               options={categoryOptions}
               value={errorValue}
@@ -1049,10 +1035,10 @@ const CascadingDropdownDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ─── Submenu Position: Left ─────────────────────────────────────── */}
+      {/* ─── Submenu Side: Start ────────────────────────────────────────── */}
       <Section
-        title="Submenu Position: Left"
-        description="Submenu opens to the left of the parent menu."
+        title="Submenu Side: Start"
+        description="Submenu opens toward the start of the line: the left in a left-to-right page, the right in a right-to-left one. The default, end, is the other side."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
@@ -1062,10 +1048,10 @@ const CascadingDropdownDemo = () => {
               value={leftPositionValue}
               onValueChange={(val) => setLeftPositionValue(val)}
               placeholder="Select category..."
-              submenuPosition="left"
+              submenuSide="start"
               classes={{
                 ...c.cascading,
-                submenu: `${c.cascading.submenu} mr-1 ml-0`,
+                subContent: `${c.cascading.subContent} me-1 ms-0`,
               }}
             />
           </div>
@@ -1132,10 +1118,10 @@ const CascadingDropdownDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ─── Async Server-Side Search ─────────────────────────────────────── */}
+      {/* ─── Async Search (Debounced) ─────────────────────────────────────── */}
       <Section
-        title="Async Server-Side Search (Debounced)"
-        description="Both menu and submenu call the REST Countries API with 300ms debounce. Menu searches countries by name and groups matching regions. Submenu fetches and filters countries within a region. Static initial options are shown before the user types."
+        title="Async Search (Debounced)"
+        description="Both menu and submenu call an async search with a 300ms debounce. Menu searches countries by name and groups matching regions. Submenu fetches and filters countries within a region. Static initial options are shown before the user types."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
@@ -1144,15 +1130,15 @@ const CascadingDropdownDemo = () => {
               options={regionOptionsMulti}
               value={asyncSearchValue}
               onValueChange={(val) => setAsyncSearchValue(val)}
-              onLoadChildren={loadCountriesForRegion}
+              loadChildren={loadCountriesForRegion}
               placeholder="Search regions & countries..."
               showMenuSearch
               showSubmenuSearch
               menuSearchPlaceholder="Search regions..."
               submenuSearchPlaceholder="Search countries..."
-              onMenuSearch={asyncSearchRegions}
-              onSubmenuSearch={asyncSearchCountries}
-              searchDebounceMs={300}
+              searchMenu={asyncSearchRegions}
+              searchSubmenu={asyncSearchCountries}
+              searchDebounce={300}
             />
           </div>
         </DemoWrapper>
@@ -1161,7 +1147,7 @@ const CascadingDropdownDemo = () => {
       {/* ─── Custom Search Styling: Teal (Different Menu vs Submenu) ──────── */}
       <Section
         title="Custom Search Styling: Teal"
-        description="Menu uses a teal border-bottom search bar with large icon. Submenu uses a compact teal pill-style input — demonstrating independent styling via submenuSearchInput/submenuSearchInputElement/submenuSearchIcon slots."
+        description="Menu uses a teal border-bottom search bar with large icon. Submenu uses a compact teal pill-style input — demonstrating independent styling via the subSearchControl/subSearchInput/subSearchIcon slots."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
@@ -1175,24 +1161,22 @@ const CascadingDropdownDemo = () => {
               showSubmenuSearch
               menuSearchPlaceholder="Search categories..."
               submenuSearchPlaceholder="Filter items..."
-              SearchIcon={({ className }) => (
-                <svg viewBox="0 0 20 20" fill="currentColor" className={className}>
+              searchIcon={
+                <svg viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5 shrink-0 text-cl-accent">
                   <path
                     fillRule="evenodd"
                     d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z"
                     clipRule="evenodd"
                   />
                 </svg>
-              )}
+              }
               classes={{
-                // Menu search: full-width border-bottom style
-                searchInput: `flex items-center gap-2 px-3 py-2.5 border-b-2 border border-cl-border-input-focus bg-cl-accent/30 dark:border dark:border-cl-border-input-focus dark:bg-cl-bg-elevated/50`,
-                searchInputElement: `flex-1 bg-transparent text-sm focus:outline-none text-cl-text placeholder-teal-500/50 dark:text-white dark:placeholder-teal-400/60`,
-                searchIcon: `w-5 h-5 shrink-0 text-cl-accent dark:text-cl-accent`,
-                // Submenu search: compact pill style
-                submenuSearchInput: `flex items-center gap-1.5 mx-2 my-1.5 px-2.5 py-1 rounded-full bg-cl-accent/10 ring-1 ring-cl-accent dark:bg-cl-accent/30 dark:ring-1 dark:ring-cl-accent/20`,
-                submenuSearchInputElement: `flex-1 bg-transparent text-xs focus:outline-none text-cl-accent placeholder-teal-500/60 dark:text-cl-accent dark:placeholder-teal-400/50`,
-                submenuSearchIcon: `w-3 h-3 shrink-0 text-cl-accent dark:text-cl-accent/70`,
+                searchControl: `flex items-center gap-2 px-3 py-2.5 border-b-2 border border-cl-border-input-focus bg-cl-accent-surface`,
+                searchInput: `flex-1 bg-transparent text-sm focus:outline-none text-cl-text placeholder:text-cl-text-tertiary`,
+                searchIcon: `w-5 h-5 shrink-0 text-cl-accent`,
+                subSearchControl: `flex items-center gap-1.5 mx-2 my-1.5 px-2.5 py-1 rounded-full bg-cl-accent-surface ring-1 ring-cl-accent`,
+                subSearchInput: `flex-1 bg-transparent text-xs focus:outline-none text-cl-accent placeholder:text-cl-text-tertiary`,
+                subSearchIcon: `w-3 h-3 shrink-0 text-cl-accent`,
               }}
             />
           </div>
@@ -1216,24 +1200,22 @@ const CascadingDropdownDemo = () => {
               showSubmenuSearch
               menuSearchPlaceholder="Search categories..."
               submenuSearchPlaceholder="Filter items..."
-              SearchIcon={({ className }) => (
-                <svg viewBox="0 0 20 20" fill="currentColor" className={className}>
+              searchIcon={
+                <svg viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4 shrink-0 text-cl-accent">
                   <path
                     fillRule="evenodd"
                     d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z"
                     clipRule="evenodd"
                   />
                 </svg>
-              )}
+              }
               classes={{
-                // Menu search: full-width purple background
-                searchInput: `flex items-center gap-2 px-3 py-2.5 bg-cl-accent/10 border-b border-cl-border-input-focus dark:bg-cl-accent/30 dark:border-b dark:border dark:border-cl-border-input-focus/30`,
-                searchInputElement: `flex-1 bg-transparent text-sm focus:outline-none text-cl-accent placeholder-purple-400 dark:text-cl-accent dark:placeholder-purple-400/60`,
-                searchIcon: `w-4 h-4 shrink-0 text-cl-accent dark:text-cl-accent`,
-                // Submenu search: compact underline style with filter icon
-                submenuSearchInput: `flex items-center gap-1.5 mx-2 mt-1.5 mb-1 px-1 py-1 border-b border-cl-border-input-focus dark:border dark:border-cl-border-input-focus/30`,
-                submenuSearchInputElement: `flex-1 bg-transparent text-xs focus:outline-none text-cl-accent placeholder-purple-400/70 dark:text-cl-accent dark:placeholder-purple-400/50`,
-                submenuSearchIcon: `w-3 h-3 shrink-0 text-cl-accent dark:text-cl-accent/60`,
+                searchControl: `flex items-center gap-2 px-3 py-2.5 bg-cl-accent-surface border-b border-cl-border-input-focus`,
+                searchInput: `flex-1 bg-transparent text-sm focus:outline-none text-cl-accent placeholder:text-cl-text-tertiary`,
+                searchIcon: `w-4 h-4 shrink-0 text-cl-accent`,
+                subSearchControl: `flex items-center gap-1.5 mx-2 mt-1.5 mb-1 px-1 py-1 border-b border-cl-border-input-focus`,
+                subSearchInput: `flex-1 bg-transparent text-xs focus:outline-none text-cl-accent placeholder:text-cl-text-tertiary`,
+                subSearchIcon: `w-3 h-3 shrink-0 text-cl-accent`,
               }}
             />
           </div>
@@ -1292,7 +1274,7 @@ const CascadingDropdownDemo = () => {
               value={purpleThemeValue}
               onValueChange={(val) => setPurpleThemeValue(val)}
               placeholder="Select category..."
-              classes={getPurpleClasses(dark)}
+              classes={getPurpleClasses()}
             />
           </div>
         </DemoWrapper>
@@ -1312,7 +1294,7 @@ const CascadingDropdownDemo = () => {
               onValueChange={(val) => setPurpleThemeMultiValue(val)}
               placeholder="Select filters..."
               closeOnSelect={false}
-              classes={getPurpleClasses(dark)}
+              classes={getPurpleClasses()}
             />
           </div>
         </DemoWrapper>
@@ -1334,11 +1316,9 @@ const CascadingDropdownDemo = () => {
               closeOnSelect={false}
               classes={{
                 ...c.cascading,
-                submenuItemSelected: "bg-cl-success/15",
-                checkIcon: "w-4 h-4 shrink-0 text-cl-success",
-                checkbox:
+                itemIndicator: "w-4 h-4 shrink-0 text-cl-success",
+                itemControl:
                   "w-4 h-4 shrink-0 border border-cl-border-input rounded-full flex items-center justify-center",
-                checkboxChecked: "bg-cl-success border-cl-success text-white",
               }}
             />
           </div>
@@ -1361,11 +1341,9 @@ const CascadingDropdownDemo = () => {
               closeOnSelect={false}
               classes={{
                 ...c.cascading,
-                submenuItemSelected: "bg-cl-warning/15",
-                checkIcon: "w-4 h-4 shrink-0 text-cl-warning",
-                checkbox:
+                itemIndicator: "w-4 h-4 shrink-0 text-cl-warning",
+                itemControl:
                   "w-5 h-5 shrink-0 border-2 border-cl-warning rounded-cl-sm flex items-center justify-center",
-                checkboxChecked: "bg-cl-warning border-cl-warning text-white",
               }}
             />
           </div>
@@ -1397,10 +1375,8 @@ const CascadingDropdownDemo = () => {
               }
               classes={{
                 ...c.cascading,
-                submenuItemSelected: "bg-cl-warning/15",
-                checkbox:
+                itemControl:
                   "w-4 h-4 shrink-0 border border-cl-warning rounded flex items-center justify-center",
-                checkboxChecked: "bg-cl-warning border-cl-warning text-white",
               }}
             />
           </div>
@@ -1435,7 +1411,6 @@ const CascadingDropdownDemo = () => {
               }
               classes={{
                 ...c.cascading,
-                submenuItemSelected: "bg-cl-accent/10",
               }}
             />
           </div>
@@ -1454,8 +1429,8 @@ const CascadingDropdownDemo = () => {
           <div className="w-full">
             <CascadingDropdown
               options={categoryOptions}
-              value={basicValue}
-              onValueChange={(val) => setBasicValue(val)}
+              value={basicValue22}
+              onValueChange={(val) => setBasicValue22(val)}
               fullWidth
               placeholder="Select category..."
               classes={c.cascading}
@@ -1475,14 +1450,14 @@ const CascadingDropdownDemo = () => {
             options={categoryOptions}
             value={{}}
             onValueChange={() => {}}
-            placeholder="Default (scrollable)"
+            placeholder="Select a category"
             classes={c.cascading}
           />
           <CascadingDropdown
             options={categoryOptions}
             value={{}}
             onValueChange={() => {}}
-            placeholder="lockScroll enabled"
+            placeholder="Select a category"
             lockScroll
             classes={c.cascading}
           />
@@ -1492,7 +1467,7 @@ const CascadingDropdownDemo = () => {
       {/* ─── Loading State (Parent) ─────────────────────────────────────── */}
       <Section
         title="Loading State (Parent)"
-        description="Show a loading indicator in the main menu while options are fetched. Uses the loading prop and custom loadingText."
+        description="Show a loading indicator in the main menu while options are fetched. Uses the loading prop and custom loadingContent."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
@@ -1501,7 +1476,7 @@ const CascadingDropdownDemo = () => {
             value={{}}
             onValueChange={() => {}}
             loading
-            loadingText="Fetching categories..."
+            loadingContent="Fetching categories..."
             placeholder="Loading example..."
             classes={{
               ...c.cascading,
@@ -1514,7 +1489,7 @@ const CascadingDropdownDemo = () => {
       {/* ─── Shimmer Loading ──────────────────────────────────────────────── */}
       <Section
         title="Shimmer Loading (Custom Content)"
-        description="Use loadingText with ReactNode to render a shimmer skeleton inside the menu."
+        description="Use loadingContent with ReactNode to render a shimmer skeleton inside the menu."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
@@ -1523,7 +1498,7 @@ const CascadingDropdownDemo = () => {
             value={{}}
             onValueChange={() => {}}
             loading
-            loadingText={
+            loadingContent={
               <div className="space-y-3 p-3">
                 {/* Skeleton bars sit on top of the menu surface, so they need
                     a contrasting tint — bg-cl-bg-elevated would be invisible
@@ -1571,7 +1546,7 @@ const CascadingDropdownDemo = () => {
               placeholder="Select..."
               classes={{
                 ...c.cascading,
-                trigger: `flex items-center justify-between gap-2 w-full px-3 py-2 text-sm rounded-cl-md transition-colors cursor-pointer bg-cl-bg-hover text-cl-text hover:bg-cl-bg-hover dark:bg-cl-bg-hover dark:text-cl-text dark:hover:bg-cl-bg-hover`,
+                trigger: `flex items-center justify-between gap-2 w-full px-3 py-2 text-sm rounded-cl-md border-0 transition-colors cursor-pointer bg-cl-bg-hover text-cl-text hover:bg-cl-bg-hover`,
               }}
             />
           </div>
@@ -1584,7 +1559,7 @@ const CascadingDropdownDemo = () => {
               placeholder="Select..."
               classes={{
                 ...c.cascading,
-                trigger: `flex items-center justify-between gap-2 w-full px-1 py-2 text-sm border-b-2 rounded-none transition-colors cursor-pointer border border-cl-border text-cl-text hover:border-cl-border-input-focus dark:border dark:border-cl-border dark:text-cl-text dark:hover:border-cl-border-input-focus`,
+                trigger: `flex items-center justify-between gap-2 w-full px-1 py-2 text-sm border-0 border-b-2 rounded-none transition-colors cursor-pointer border-cl-border text-cl-text hover:border-cl-border-input-focus`,
               }}
             />
           </div>
@@ -1597,7 +1572,7 @@ const CascadingDropdownDemo = () => {
               placeholder="Select..."
               classes={{
                 ...c.cascading,
-                trigger: `flex items-center justify-between gap-2 w-full px-3 py-2 text-sm rounded-cl-md transition-colors cursor-pointer text-cl-text-secondary hover:bg-cl-bg-hover dark:text-cl-text-secondary dark:hover:bg-cl-text/60`,
+                trigger: `flex items-center justify-between gap-2 w-full px-3 py-2 text-sm rounded-cl-md border-0 bg-transparent transition-colors cursor-pointer text-cl-text-secondary hover:bg-cl-bg-hover`,
               }}
             />
           </div>
@@ -1610,7 +1585,7 @@ const CascadingDropdownDemo = () => {
               placeholder="Select..."
               classes={{
                 ...c.cascading,
- trigger: `flex items-center justify-between gap-2 w-full px-4 py-2 text-sm rounded-full transition-colors cursor-pointer border border-cl-border bg-white text-cl-text hover:border-cl-border-input shadow-sm dark:border dark:border-cl-border dark:bg-cl-bg-elevated dark:text-cl-text dark:hover:border-cl-border`,
+ trigger: `flex items-center justify-between gap-2 w-full px-4 py-2 text-sm rounded-full transition-colors cursor-pointer border border-cl-border bg-cl-bg-panel text-cl-text hover:border-cl-border-input-hover shadow-sm`,
               }}
             />
           </div>
@@ -1631,16 +1606,11 @@ const CascadingDropdownDemo = () => {
             placeholder="Styled menus..."
             classes={{
               ...c.cascading,
-              menu: `rounded-cl-lg shadow-2xl overflow-visible bg-white border border-cl-border shadow-black/60 dark:bg-cl-bg dark:border dark:border-cl-border`,
-              menuItem: `flex items-center justify-between px-4 py-2.5 cursor-pointer text-sm hover:bg-cl-accent/10 dark:text-cl-text dark:hover:bg-cl-accent/30 first:rounded-t-cl-lg last:rounded-b-cl-lg`,
-              menuItemFocused: dark ? "bg-cl-accent/30" : "bg-cl-accent/10",
-              submenu: `rounded-cl-lg shadow-2xl ml-1 bg-white border border-cl-border shadow-black/60 dark:bg-cl-bg dark:border dark:border-cl-border`,
-              submenuItem: `flex items-center gap-2 px-4 py-2 cursor-pointer text-sm hover:bg-cl-accent/10 dark:text-cl-text-secondary dark:hover:bg-cl-accent/20 first:rounded-t-cl-lg last:rounded-b-cl-lg`,
-              submenuItemFocused: dark ? "bg-cl-accent/20" : "bg-cl-accent/10",
-              checkbox: `w-4 h-4 rounded-cl-md border-2 flex items-center justify-center transition-colors border-cl-border-input-focus dark:border dark:border-cl-border-input-focus`,
-              checkboxChecked: dark
-                ? "bg-cl-accent border-cl-border-input-focus"
-                : "bg-cl-accent border-cl-border-input-focus",
+              content: `rounded-cl-lg shadow-2xl overflow-visible bg-cl-bg border border-cl-border shadow-black/60`,
+              item: `flex items-center justify-between px-4 py-2.5 cursor-pointer text-sm hover:bg-cl-accent/10 text-cl-text first:rounded-t-cl-lg last:rounded-b-cl-lg`,
+              subContent: `rounded-cl-lg shadow-2xl ms-1 bg-cl-bg border border-cl-border shadow-black/60`,
+              subItem: `flex items-center gap-2 px-4 py-2 cursor-pointer text-sm hover:bg-cl-accent-surface text-cl-text-secondary first:rounded-t-cl-lg last:rounded-b-cl-lg`,
+              itemControl: `w-4 h-4 rounded-cl-md border-2 flex items-center justify-center transition-colors border-cl-border-input-focus`,
             }}
           />
         </DemoWrapper>
@@ -1660,19 +1630,14 @@ const CascadingDropdownDemo = () => {
             placeholder="Compact..."
             classes={{
               ...c.cascading,
- trigger: `flex items-center justify-between gap-1.5 w-full px-2.5 py-1.5 text-xs rounded-cl-md transition-colors cursor-pointer border border-cl-border bg-white text-cl-text hover:border-cl-border-input dark:border dark:border-cl-border dark:bg-cl-bg-elevated dark:text-cl-text-secondary dark:hover:border-cl-border`,
- menu: `rounded-cl-md shadow-lg overflow-visible bg-cl-bg-elevated border border-cl-border`,
-              menuItem: `flex items-center justify-between px-2.5 py-1.5 cursor-pointer text-xs hover:bg-cl-bg-hover dark:text-cl-text-secondary dark:hover:bg-cl-bg-elevated first:rounded-t-cl-md last:rounded-b-cl-md`,
-              menuItemFocused: dark ? "bg-cl-bg-elevated" : "bg-cl-bg-hover",
- submenu: `rounded-cl-md shadow-lg ml-0.5 bg-cl-bg-elevated border border-cl-border`,
-              submenuItem: `flex items-center gap-1.5 px-2.5 py-1.5 cursor-pointer text-xs hover:bg-cl-bg-hover dark:text-cl-text-secondary dark:hover:bg-cl-bg-elevated first:rounded-t-cl-md last:rounded-b-cl-md`,
-              submenuItemFocused: dark ? "bg-cl-bg-elevated" : "bg-cl-bg-hover",
-              chevron: "w-3 h-3",
-              submenuChevron: "w-3 h-3",
-              checkbox: `w-3.5 h-3.5 rounded border flex items-center justify-center border-cl-border-input`,
-              checkboxChecked: dark
-                ? "bg-cl-accent border-cl-border-input-focus"
-                : "bg-cl-accent border-cl-border-input-focus",
+ trigger: `flex items-center justify-between gap-1.5 w-full px-2.5 py-1.5 text-xs rounded-cl-md transition-colors cursor-pointer border border-cl-border bg-cl-bg-panel text-cl-text-chrome hover:border-cl-border-input-hover`,
+ content: `rounded-cl-md shadow-lg overflow-visible bg-cl-bg-elevated border border-cl-border`,
+              item: `flex items-center justify-between px-2.5 py-1.5 cursor-pointer text-xs hover:bg-cl-bg-hover text-cl-text-secondary first:rounded-t-cl-md last:rounded-b-cl-md`,
+ subContent: `rounded-cl-md shadow-lg ms-0.5 bg-cl-bg-elevated border border-cl-border`,
+              subItem: `flex items-center gap-1.5 px-2.5 py-1.5 cursor-pointer text-xs hover:bg-cl-bg-hover text-cl-text-secondary first:rounded-t-cl-md last:rounded-b-cl-md`,
+              icon: "w-3 h-3",
+              itemIcon: "w-3 h-3",
+              itemControl: `w-3.5 h-3.5 rounded border flex items-center justify-center border-cl-border-input`,
             }}
           />
         </DemoWrapper>
@@ -1714,7 +1679,7 @@ const CascadingDropdownDemo = () => {
                     <span className="w-2 h-2 rounded-full bg-cl-accent" />
                     <span>Design</span>
                     <span
-                      className={`ml-auto text-[10px] px-1.5 py-0.5 rounded-full bg-cl-accent/10 text-cl-accent dark:bg-cl-accent/40 dark:text-cl-accent`}
+                      className={`ms-auto text-[10px] px-1.5 py-0.5 rounded-full bg-cl-accent/10 text-cl-text`}
                     >
                       3 items
                     </span>
@@ -1735,7 +1700,7 @@ const CascadingDropdownDemo = () => {
                     <span className="w-2 h-2 rounded-full bg-cl-accent" />
                     <span>Engineering</span>
                     <span
-                      className={`ml-auto text-[10px] px-1.5 py-0.5 rounded-full bg-cl-accent/10 text-cl-accent dark:bg-cl-accent/40 dark:text-cl-accent`}
+                      className={`ms-auto text-[10px] px-1.5 py-0.5 rounded-full bg-cl-accent/10 text-cl-text`}
                     >
                       4 items
                     </span>
@@ -1757,7 +1722,7 @@ const CascadingDropdownDemo = () => {
                     <span className="w-2 h-2 rounded-full bg-cl-success" />
                     <span>Marketing</span>
                     <span
-                      className={`ml-auto text-[10px] px-1.5 py-0.5 rounded-full bg-cl-success/15 text-cl-success dark:bg-cl-success/40 dark:text-cl-success`}
+                      className={`ms-auto text-[10px] px-1.5 py-0.5 rounded-full bg-cl-success/15 text-cl-text`}
                     >
                       2 items
                     </span>
@@ -1775,7 +1740,7 @@ const CascadingDropdownDemo = () => {
             placeholder="Select department..."
             classes={{
               ...c.cascading,
-              menuItem: `flex items-center justify-between px-3 py-2.5 cursor-pointer text-sm hover:bg-cl-bg-hover dark:text-cl-text dark:hover:bg-cl-bg-elevated first:rounded-t-cl-md last:rounded-b-cl-md`,
+              item: `flex items-center justify-between px-3 py-2.5 cursor-pointer text-sm hover:bg-cl-bg-hover text-cl-text first:rounded-t-cl-md last:rounded-b-cl-md`,
             }}
           />
         </DemoWrapper>
@@ -1871,12 +1836,10 @@ const CascadingDropdownDemo = () => {
             placeholder="Select technologies..."
             classes={{
               ...c.cascading,
- menu: `rounded-cl-md shadow-lg overflow-visible w-full max-w-[260px] bg-white border border-cl-border dark:bg-cl-bg-elevated dark:border dark:border-cl-border`,
-              menuItem: `flex items-center justify-between px-3 py-2.5 cursor-pointer text-sm leading-snug hover:bg-cl-bg-hover dark:text-cl-text dark:hover:bg-cl-bg-elevated first:rounded-t-cl-md last:rounded-b-cl-md`,
-              menuItemFocused: dark ? "bg-cl-bg-elevated" : "bg-cl-bg-hover",
- submenu: `rounded-cl-md shadow-lg ml-1 w-full max-w-[280px] max-h-[260px] overflow-y-auto bg-white border border-cl-border dark:bg-cl-bg-elevated dark:border dark:border-cl-border`,
-              submenuItem: `flex items-center gap-2 px-3 py-2.5 cursor-pointer text-sm leading-snug hover:bg-cl-bg-hover dark:text-cl-text-secondary dark:hover:bg-cl-bg-elevated first:rounded-t-cl-md last:rounded-b-cl-md`,
-              submenuItemFocused: dark ? "bg-cl-bg-elevated" : "bg-cl-bg-hover",
+ content: `rounded-cl-md shadow-lg overflow-visible w-full max-w-[260px] bg-cl-bg-panel border border-cl-border`,
+              item: `flex items-center justify-between px-3 py-2.5 cursor-pointer text-sm leading-snug hover:bg-cl-bg-hover text-cl-text first:rounded-t-cl-md last:rounded-b-cl-md`,
+ subContent: `rounded-cl-md shadow-lg ms-1 w-full max-w-[280px] max-h-[260px] overflow-y-auto bg-cl-bg-panel border border-cl-border`,
+              subItem: `flex items-center gap-2 px-3 py-2.5 cursor-pointer text-sm leading-snug hover:bg-cl-bg-hover text-cl-text-secondary first:rounded-t-cl-md last:rounded-b-cl-md`,
             }}
           />
         </DemoWrapper>
@@ -1888,627 +1851,77 @@ const CascadingDropdownDemo = () => {
         </div>
       </Section>
 
-      <Section title="Props" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="options"
-              type="CascadingOption[]"
-              defaultVal="[]"
-              description="Array of options with optional children"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="value"
-              type="CascadingValue"
-              description="Controlled value (object mapping parent to selected children)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="defaultValue"
-              type="CascadingValue"
-              defaultVal="{}"
-              description="Initial value for uncontrolled mode"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onValueChange"
-              type="(value, path) => void"
-              description="Called when selection changes"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onLoadChildren"
-              type="(parent) => Promise<CascadingOption[]>"
-              description="Async function to load children for a parent option"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="id"
-              type="string"
-              defaultVal="auto-generated"
-              description="Unique identifier for the dropdown"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="name"
-              type="string"
-              description="Form field name"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="placeholder"
-              type="string"
-              defaultVal='"Select an option"'
-              description="Placeholder text when no selection"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="disabled"
-              type="boolean"
-              defaultVal="false"
-              description="Disable the dropdown"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="error"
-              type="boolean"
-              defaultVal="false"
-              description="Show error state"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="errorMessage"
-              type="ReactNode"
-              description="Error message to display"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="label"
-              type="ReactNode"
-              description="Label for the dropdown"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="required"
-              type="boolean"
-              defaultVal="false"
-              description="Mark as required field (adds asterisk to label)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="noResultsContent"
-              type="ReactNode"
-              defaultVal='"No options available"'
-              description="Content shown when no options available"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="loadingText"
-              type="string"
-              defaultVal='"Loading..."'
-              description="Text shown while loading options"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="loading"
-              type="boolean"
-              defaultVal="false"
-              description="Show loading state for main menu"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="showChevron"
-              type="boolean"
-              defaultVal="true"
-              description="Show/hide chevron in trigger button"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="showSelectedIcon"
-              type="boolean"
-              defaultVal="true"
-              description="Show/hide selected icon in single-select mode"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="selectedIcon"
-              type="ReactNode"
-              description="Custom icon for selected items in single-select mode"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="clearable"
-              type="boolean"
-              defaultVal="false"
-              description="Show a clear button to deselect all values"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="checkboxIcon"
-              type="ReactNode"
-              description="Custom icon inside checkbox for multi-select mode"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="ClearIcon"
-              type="ComponentType"
-              description="Custom clear icon component"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="fullWidth"
-              type="boolean"
-              defaultVal="false"
-              description="Make dropdown take full width of container"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="submenuPosition"
-              type='"right" | "left"'
-              defaultVal='"right"'
-              description="Position of submenus relative to parent"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="closeOnSelect"
-              type="boolean"
-              defaultVal="true"
-              description="Close dropdown after selection"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="showMenuSearch"
-              type="boolean"
-              defaultVal="false"
-              description="Show search input in the main menu"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="showSubmenuSearch"
-              type="boolean"
-              defaultVal="false"
-              description="Show search input in submenus"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="menuSearchPlaceholder"
-              type="string"
-              defaultVal='"Search..."'
-              description="Placeholder for the menu search input"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="submenuSearchPlaceholder"
-              type="string"
-              defaultVal='"Search..."'
-              description="Placeholder for the submenu search input"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onMenuSearch"
-              type="(query) => Promise<CascadingOption[]>"
-              description="Async search for main menu. Disables client-side filtering when provided."
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onSubmenuSearch"
-              type="(query, parent) => Promise<CascadingOption[]>"
-              description="Async search for submenus. Receives parent option and query string."
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="searchDebounceMs"
-              type="number"
-              defaultVal="300"
-              description="Debounce delay (ms) for async search callbacks"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="SearchIcon"
-              type="ComponentType<{ className?: string }>"
-              description="Custom search icon component"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="classes"
-              type="CascadingDropdownClasses"
-              description="Slot class overrides (25 slots including searchInput, searchInputElement, searchIcon)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="className"
-              type="string"
-              description="Additional CSS class for the root element"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="style"
-              type="CSSProperties"
-              description="Inline styles for the root element"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="unstyled"
-              type="boolean"
-              defaultVal="false"
-              description="Strip all default classes"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="lockScroll"
-              type="boolean"
-              defaultVal="false"
-              description="Lock body scroll when dropdown is open"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="portalContainer"
-              type="HTMLElement | null"
-              defaultVal="document.body"
-              description="Portal target container for the dropdown menu"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="dropdownZIndex"
-              type="number"
-              defaultVal="50"
-              description="z-index of the portal dropdown menu"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="aria-label"
-              type="string"
-              description="Accessible label for the dropdown"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="renderTrigger"
-              type="(props) => ReactNode"
-              description="Custom trigger renderer — receives ARIA props, isOpen, displayValue, and placeholder"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      <Section title="CascadingOption Interface" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="value"
-              type="string"
-              description="Unique identifier"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="label"
-              type="string"
-              description="Display text"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="content"
-              type="ReactNode"
-              description="Custom display content in menu"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="selectedContent"
-              type="ReactNode"
-              description="Custom content shown in trigger when selected"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="disabled"
-              type="boolean"
-              description="Disable this option"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="children"
-              type="CascadingOption[]"
-              description="Nested submenu options"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="selectionMode"
-              type='"single" | "multi"'
-              description="Selection mode for this submenu"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="hasChildren"
-              type="boolean"
-              description="Indicates this option has async children (use with onLoadChildren)"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      <Section title="CascadingDropdownClasses Slots" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="root"
-              type="string"
-              description="Root container div"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="wrapper"
-              type="string"
-              description="Dropdown wrapper (relative positioned)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="trigger"
-              type="string"
-              description="Trigger button"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="menu"
-              type="string"
-              description="Main dropdown menu container"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="menuItem"
-              type="string"
-              description="Main menu item styling"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="menuItemSelected"
-              type="string"
-              description="Additional class for selected main menu items"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="menuItemFocused"
-              type="string"
-              description="Additional class for focused main menu items"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="menuItemDisabled"
-              type="string"
-              description="Additional class for disabled main menu items"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="submenu"
-              type="string"
-              description="Submenu container (background, border, shadow)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="submenuContainer"
-              type="string"
-              description="Submenu position wrapper (z-index, positioning)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="submenuItem"
-              type="string"
-              description="Submenu item styling"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="submenuItemSelected"
-              type="string"
-              description="Additional class for selected submenu items"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="submenuItemFocused"
-              type="string"
-              description="Additional class for focused submenu items"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="label"
-              type="string"
-              description="Label element"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="error"
-              type="string"
-              description="Error message container"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="chevron"
-              type="string"
-              description="Main trigger chevron icon"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="submenuChevron"
-              type="string"
-              description="Submenu chevron icon on menu items"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="checkIcon"
-              type="string"
-              description="Check icon for single-select mode"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="checkbox"
-              type="string"
-              description="Checkbox container for multi-select (size, border, shape)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="checkboxChecked"
-              type="string"
-              description="Additional class for checked checkbox (background, color)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="noResults"
-              type="string"
-              description="No results message"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="loading"
-              type="string"
-              description="Loading message"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="searchInput"
-              type="string"
-              description="Search input wrapper (contains icon + input element)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="searchInputElement"
-              type="string"
-              description="The search <input> element itself"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="searchIcon"
-              type="string"
-              description="Search icon inside the menu search input"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="submenuSearchInput"
-              type="string"
-              description="Search input wrapper in submenus (falls back to searchInput if not set)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="submenuSearchInputElement"
-              type="string"
-              description="Search <input> element in submenus (falls back to searchInputElement)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="submenuSearchIcon"
-              type="string"
-              description="Search icon in submenus (falls back to searchIcon)"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      {/* ─── Data Attributes ──────────────────────────────────────────── */}
+      {/* ─── In a form ───────────────────────────────────────────────────── */}
       <Section
-        title="Data Attributes"
-        description="Use for CSS-based state styling."
+        title="In a form"
+        description="A real form: the field with name and required, Submit and Reset, and the FormData the browser built, read back."
         isDarkMode={dark}
       >
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="data-open"
-              type="root, trigger"
-              description="Present when the dropdown is open"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-disabled"
-              type="root, trigger, option"
-              description="Present when disabled"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-error"
-              type="root, trigger"
-              description="Present when in error state"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-success"
-              type="root, trigger"
-              description="Present when in success state"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-has-submenu"
-              type="option"
-              description="Present on options that have child submenus"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-value"
-              type="option"
-              description="The option's value string"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
+        <DemoWrapper isDarkMode={dark}>
+          <FormDemo onEmpty="Submit with nothing selected: the browser blocks it with its own &quot;fill out this field&quot; message and moves focus to the trigger. It submits the selection as JSON.">
+            <CascadingDropdown name="produce" label="Produce" required options={[{ value: "fruit", label: "Fruit", children: [{ value: "a", label: "Apple" }, { value: "b", label: "Banana" }] }, { value: "veg", label: "Veg", children: [{ value: "c", label: "Carrot" }] }]} />
+          </FormDemo>
+        </DemoWrapper>
       </Section>
+
+      {/* ─── When loading fails ──────────────────────────────────────────── */}
+      <Section
+        title="When loading fails"
+        description="A loadChildren that rejects reaches onLoadError, which sets error and errorMessage; the field announces the message. Pointing at the department again loads again. Make the next load fail, be slow (loadingContent shows) or return nothing (emptyContent shows); each applies to one load."
+        isDarkMode={dark}
+      >
+        <DemoWrapper isDarkMode={dark} layout="block">
+          <div className="w-full sm:max-w-sm space-y-4">
+            <CascadingDropdown
+              label="Team"
+              placeholder="Choose a team"
+              options={DEPARTMENTS}
+              loadChildren={teams.load}
+              onLoadError={teams.onLoadError}
+              error={teams.error !== null}
+              errorMessage={teams.error}
+              loadingContent="Loading teams…"
+              emptyContent="No teams in this department."
+            />
+            <NextLoadControl loader={teams} />
+          </div>
+        </DemoWrapper>
+      </Section>
+
+      {/* ─── Starts open ─────────────────────────────────────────────────── */}
+      <Section
+        title="Starts open"
+        description="defaultOpen opens it when it mounts; after that it opens and closes on its own, with no state in the page holding it. Open on load, it takes no focus and does not scroll the page: focus moves into it once you use it."
+        isDarkMode={dark}
+      >
+        <DemoWrapper isDarkMode={dark} layout="block">
+          <div className="w-full sm:max-w-xs">
+            <CascadingDropdown
+              label="Category"
+              options={[
+                { value: "fruit", label: "Fruit", children: [{ value: "apple", label: "Apple" }, { value: "pear", label: "Pear" }] },
+                { value: "veg", label: "Vegetables", children: [{ value: "carrot", label: "Carrot" }, { value: "leek", label: "Leek" }] },
+              ]}
+              defaultOpen
+            />
+          </div>
+        </DemoWrapper>
+      </Section>
+
+      {/* ─── At phone width ──────────────────────────────────────────────── */}
+      <Section
+        title="At phone width"
+        codeless="the same component at phone width, in a frame; its code is in the sections above"
+      >
+        <PhoneFrame
+          route="/preview/CascadingDropdown/phone"
+          lookFor="The open menu sits under the field and fits the screen's width."
+        />
+      </Section>
+
+      <ComponentDocs name="CascadingDropdown" />
 
       {/* ─── Accessibility ──────────────────────────────────────────────── */}
-      <Section
-        title="Accessibility"
-        description="Built-in accessibility features."
-        isDarkMode={dark}
-      >
-        <div className={c.card}>
-          <div
-            className={`space-y-2 text-sm text-cl-text-secondary`}
-          >
-            {[
-              "Uses combobox / listbox ARIA pattern with proper roles",
-              'Menu items have role="option" with aria-selected state',
-              "Submenus announced via aria-haspopup and aria-expanded",
-              "Disabled items marked with aria-disabled",
-              "Label auto-associated via id linking",
-              "Error messages connected via aria-describedby",
-              "Required state sets aria-required on the trigger",
-              "Focus management follows WAI-ARIA combobox best practices",
-              "Supports all standard keyboard navigation patterns",
-              'Hidden <input type="hidden"> for native form participation when name is set',
-            ].map((text) => (
-              <p key={text} className="flex items-start gap-2">
-                <span
-                  className={`mt-0.5 shrink-0 text-cl-success`}
-                >
-                  &#10003;
-                </span>
-                <span>{text}</span>
-              </p>
-            ))}
-          </div>
-        </div>
-        <div className={`${c.card} mt-3`}>
-          <p
-            className={`text-xs font-semibold mb-3 text-cl-text-secondary`}
-          >
-            Keyboard Reference
-          </p>
-          <div
-            className={`space-y-2 text-sm text-cl-text-secondary`}
-          >
-            {[
-              ["\u2191 / \u2193", "Navigate options"],
-              ["\u2192", "Open submenu"],
-              ["\u2190", "Close submenu"],
-              ["Enter / Space", "Select option"],
-              ["Escape", "Close dropdown / submenu"],
-              ["Home / End", "Jump to first / last option"],
-              ["Tab", "Close and move focus"],
-            ].map(([key, desc]) => (
-              <div key={key} className="flex items-center gap-3">
-                <kbd className={c.kbd}>{key}</kbd>
-                <span>{desc}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </Section>
 
       <DocControlledPattern
         isDarkMode={dark}
@@ -2519,14 +1932,14 @@ const CascadingDropdownDemo = () => {
         items={[
           "Failed child loads should surface errors without trapping focus in submenus.",
           "Deep trees need clear breadcrumbs or back affordances on small screens.",
-          "RTL layouts must mirror submenu placement.",
+          "In a right-to-left page `submenuSide` is read from the page: the default end opens the submenu on the left.",
         ]}
       />
       <DocDoDont
         isDarkMode={dark}
         dos={[
           "Provide `label` or `aria-label` for the root trigger.",
-          "Close submenus on Escape and restore sensible focus.",
+          "Rely on Escape to close submenus: it always does, as the APG menu button pattern requires, and there is no prop to turn it off.",
           "Cache loaded branches to avoid redundant network calls.",
         ]}
         donts={[
@@ -2535,6 +1948,8 @@ const CascadingDropdownDemo = () => {
           "Do not use duplicate values across sibling options.",
         ]}
       />
+
+      <CopyPasteBlock name="CascadingDropdown" />
     </div>
   );
 };

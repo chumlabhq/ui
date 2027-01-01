@@ -1,7 +1,23 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./_test";
+import { activateByTouch, skipWithoutTouchEvents, skipWithoutTabTraversal } from "./_helpers";
 import { injectAxe } from "axe-playwright";
+import { gotoFixture, gotoGuarded } from "./_nav";
 
+/**
+ * The demo page is reached through `gotoGuarded`, never `page.goto` with its
+ * default `load` wait followed by `networkidle`.
+ *
+ * Those two waits are what `_nav.ts` already refuses: `load` waits on every
+ * third-party script in the app shell and `networkidle` on a quiet network. Six
+ * of these tests timed out at 37-58s in one full run, three of them in exactly
+ * those waits, and holding one allowed third-party host for 35s reproduced the
+ * same timeout. A navigation that can be slow without the page being absent is
+ * a test of the network, not of the component.
+ */
 const NAV_SELECTOR = 'nav[aria-label="Pagination"]';
+// The page renders 26 of those navs, and `gotoGuarded` asserts its marker in
+// strict mode, so the marker is the first of them rather than the selector.
+const PAGE_MARKER = `${NAV_SELECTOR} >> nth=0`;
 
 async function waitForPaginationVisible(page: import("@playwright/test").Page) {
   const nav = page.locator(NAV_SELECTOR).first();
@@ -11,7 +27,7 @@ async function waitForPaginationVisible(page: import("@playwright/test").Page) {
 }
 
 function getBasicPagination(page: import("@playwright/test").Page) {
-  const section = page.locator("section").filter({ hasText: "Basic Pagination" }).first();
+  const section = page.locator("section").filter({ hasText: "Basic Usage" }).first();
   return section.locator(NAV_SELECTOR).first();
 }
 
@@ -34,8 +50,7 @@ async function tapOrClick(locator: import("@playwright/test").Locator) {
 
 test.describe("Pagination Component - Cross-Browser Tests", () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto("/demo/pagination");
-    await page.waitForLoadState("networkidle");
+    await gotoGuarded(page, "/pagination", PAGE_MARKER);
     await waitForPaginationVisible(page);
   });
 
@@ -48,96 +63,12 @@ test.describe("Pagination Component - Cross-Browser Tests", () => {
       expect(count).toBeGreaterThan(0);
     });
 
-    test("should render page buttons and nav buttons", async ({ page }) => {
-      const pagination = getBasicPagination(page);
 
-      const pageButtons = pagination.locator('button[aria-label^="Page "]');
-      expect(await pageButtons.count()).toBeGreaterThan(0);
 
-      const prevButton = pagination.locator('button[aria-label="Previous page"]');
-      const nextButton = pagination.locator('button[aria-label="Next page"]');
-      await expect(prevButton).toBeVisible();
-      await expect(nextButton).toBeVisible();
-    });
 
-    test("should navigate to next page on click", async ({ page }) => {
-      const pagination = getBasicPagination(page);
 
-      const activePage = pagination.locator('button[aria-current="page"]');
-      await expect(activePage).toHaveText("1");
-
-      const nextButton = pagination.locator('button[aria-label="Next page"]');
-      await nextButton.click();
-
-      const newActivePage = pagination.locator('button[aria-current="page"]');
-      await expect(newActivePage).toHaveText("2");
-    });
-
-    test("should navigate to previous page on click", async ({ page }) => {
-      const pagination = getBasicPagination(page);
-      await pagination.scrollIntoViewIfNeeded();
-
-      const page3Button = pagination.locator('button[aria-label="Page 3"]');
-      await page3Button.evaluate((el) => (el as HTMLElement).click());
-
-      const prevButton = pagination.locator('button[aria-label="Previous page"]');
-      await prevButton.evaluate((el) => (el as HTMLElement).click());
-
-      const activePage = pagination.locator('button[aria-current="page"]');
-      await expect(activePage).toHaveText("2");
-    });
-
-    test("should navigate directly to a page number on click", async ({ page }) => {
-      const pagination = getBasicPagination(page);
-
-      const page4Button = pagination.locator('button[aria-label="Page 4"]');
-      await page4Button.click();
-
-      const activePage = pagination.locator('button[aria-current="page"]');
-      await expect(activePage).toHaveText("4");
-    });
-
-    test("should mark active page with aria-current and data-active", async ({ page }) => {
-      const pagination = getBasicPagination(page);
-
-      const activePage = pagination.locator('button[aria-current="page"]');
-      await expect(activePage).toBeVisible();
-      await expect(activePage).toHaveAttribute("data-active", "true");
-    });
   });
 
-  test.describe("Disabled States", () => {
-    test("should disable previous button on first page", async ({ page }) => {
-      const pagination = getBasicPagination(page);
-
-      const prevButton = pagination.locator('button[aria-label="Previous page"]');
-      await expect(prevButton).toBeDisabled();
-      await expect(prevButton).toHaveAttribute("data-disabled", "true");
-    });
-
-    test("should disable next button on last page", async ({ page }) => {
-      const pagination = getBasicPagination(page);
-
-      const page5Button = pagination.locator('button[aria-label="Page 5"]');
-      await page5Button.click();
-
-      const nextButton = pagination.locator('button[aria-label="Next page"]');
-      await expect(nextButton).toBeDisabled();
-      await expect(nextButton).toHaveAttribute("data-disabled", "true");
-    });
-
-    test("should enable both buttons on a middle page", async ({ page }) => {
-      const pagination = getBasicPagination(page);
-
-      const page3Button = pagination.locator('button[aria-label="Page 3"]');
-      await page3Button.click();
-
-      const prevButton = pagination.locator('button[aria-label="Previous page"]');
-      const nextButton = pagination.locator('button[aria-label="Next page"]');
-      await expect(prevButton).not.toBeDisabled();
-      await expect(nextButton).not.toBeDisabled();
-    });
-  });
 
   test.describe("Ellipsis Rendering", () => {
     test("should display ellipsis for many pages", async ({ page }) => {
@@ -226,44 +157,12 @@ test.describe("Pagination Component - Cross-Browser Tests", () => {
 
 test.describe("Pagination Keyboard Navigation", () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto("/demo/pagination");
-    await page.waitForLoadState("networkidle");
+    await gotoGuarded(page, "/pagination", PAGE_MARKER);
     await waitForPaginationVisible(page);
   });
 
-  test("should be focusable via Tab key", async ({ page }) => {
-    const pagination = getBasicPagination(page);
-    await pagination.scrollIntoViewIfNeeded();
 
-    const pageButton = pagination.locator('button[aria-label="Page 1"]');
-    await pageButton.focus();
 
-    await expect(pageButton).toBeFocused();
-  });
-
-  test("should activate page button on Enter key", async ({ page }) => {
-    const pagination = getBasicPagination(page);
-    await pagination.scrollIntoViewIfNeeded();
-
-    const page3Button = pagination.locator('button[aria-label="Page 3"]');
-    await page3Button.focus();
-    await page.keyboard.press("Enter");
-
-    const activePage = pagination.locator('button[aria-current="page"]');
-    await expect(activePage).toHaveText("3");
-  });
-
-  test("should activate page button on Space key", async ({ page }) => {
-    const pagination = getBasicPagination(page);
-    await pagination.scrollIntoViewIfNeeded();
-
-    const page2Button = pagination.locator('button[aria-label="Page 2"]');
-    await page2Button.focus();
-    await page.keyboard.press("Space");
-
-    const activePage = pagination.locator('button[aria-current="page"]');
-    await expect(activePage).toHaveText("2");
-  });
 
   test.describe("Dropdown Keyboard Navigation", () => {
     test("should open dropdown with ArrowDown when focused", async ({ page }) => {
@@ -294,7 +193,6 @@ test.describe("Pagination Keyboard Navigation", () => {
       await expect(highlighted).toBeVisible();
 
       await page.keyboard.press("ArrowDown");
-      await page.waitForTimeout(100);
 
       const newHighlighted = listbox.locator('[role="option"][data-highlighted="true"]');
       await expect(newHighlighted).toBeVisible();
@@ -376,8 +274,7 @@ test.describe("Pagination Keyboard Navigation", () => {
 
 test.describe("Pagination Accessibility Tests", () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto("/demo/pagination");
-    await page.waitForLoadState("networkidle");
+    await gotoGuarded(page, "/pagination", PAGE_MARKER);
     await waitForPaginationVisible(page);
     await injectAxe(page);
   });
@@ -416,16 +313,13 @@ test.describe("Pagination Accessibility Tests", () => {
     await expect(nav).toHaveAttribute("aria-label", "Pagination");
   });
 
-  test("should have aria-current=page on active page button", async ({ page }) => {
-    const pagination = getBasicPagination(page);
-    const activePage = pagination.locator('button[aria-current="page"]');
-    await expect(activePage).toBeVisible();
-  });
 
   test("should have aria-label on all page buttons", async ({ page }) => {
     const pagination = getBasicPagination(page);
     const pageButtons = pagination.locator('button[aria-label^="Page "]');
+    await expect(pageButtons.first()).toBeVisible();
     const count = await pageButtons.count();
+    expect(count).toBeGreaterThan(0);
 
     for (let i = 0; i < count; i++) {
       const label = await pageButtons.nth(i).getAttribute("aria-label");
@@ -443,9 +337,10 @@ test.describe("Pagination Accessibility Tests", () => {
 
     const ellipsis = pagination.locator('[aria-hidden="true"]');
 
-    if (await ellipsis.count() > 0) {
-      await expect(ellipsis.first()).toHaveAttribute("aria-hidden", "true");
-    }
+    // The guard used to make this pass when the element was absent, which is
+    // the failure the test exists to catch. Assert presence, then behaviour.
+    await expect(ellipsis.first()).toBeVisible();
+    await expect(ellipsis.first()).toHaveAttribute("aria-hidden", "true");
   });
 
   test("should have proper ARIA attributes on dropdown trigger", async ({ page }) => {
@@ -483,6 +378,7 @@ test.describe("Pagination Accessibility Tests", () => {
     const listbox = page.locator(`#${escapeCSS(listboxId!)}`);
     const options = listbox.locator('[role="option"]');
     const count = await options.count();
+    expect(count).toBeGreaterThan(0);
 
     for (let i = 0; i < count; i++) {
       const option = options.nth(i);
@@ -502,8 +398,7 @@ test.describe("Pagination Accessibility Tests", () => {
 
 test.describe("Pagination Advanced Features", () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto("/demo/pagination");
-    await page.waitForLoadState("networkidle");
+    await gotoGuarded(page, "/pagination", PAGE_MARKER);
     await waitForPaginationVisible(page);
   });
 
@@ -558,25 +453,7 @@ test.describe("Pagination Advanced Features", () => {
     await expect(input).toHaveCount(0);
   });
 
-  test("should render page info via renderPageInfo", async ({ page }) => {
-    const pageInfoSection = page.locator("section").filter({ hasText: "Page Info Display" }).first();
-    await pageInfoSection.scrollIntoViewIfNeeded();
 
-    const pageInfo = pageInfoSection.locator("text=Page 1 of");
-    await expect(pageInfo).toBeVisible();
-  });
-
-  test("should update page info when navigating", async ({ page }) => {
-    const pageInfoSection = page.locator("section").filter({ hasText: "Page Info Display" }).first();
-    await pageInfoSection.scrollIntoViewIfNeeded();
-
-    const pagination = pageInfoSection.locator(NAV_SELECTOR).first();
-    const nextButton = pagination.locator('button[aria-label="Next page"]');
-    await nextButton.click();
-
-    const pageInfo = pageInfoSection.locator("text=Page 2 of");
-    await expect(pageInfo).toBeVisible();
-  });
 
   test("should support section reordering", async ({ page }) => {
     const reorderSection = page.locator("section").filter({ hasText: "Section Reordering" }).first();
@@ -596,6 +473,7 @@ test.describe("Pagination Advanced Features", () => {
 
     const pagination = externalSection.locator(NAV_SELECTOR).first();
     const dropdown = pagination.locator('button[aria-haspopup="listbox"]');
+    await expect(pagination).toBeVisible();
     await expect(dropdown).toHaveCount(0);
 
     const extButton50 = externalSection.locator("button").filter({ hasText: "50" });
@@ -608,8 +486,7 @@ test.describe("Pagination Advanced Features", () => {
 
 test.describe("Pagination Edge Cases", () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto("/demo/pagination");
-    await page.waitForLoadState("domcontentloaded");
+    await gotoGuarded(page, "/pagination", PAGE_MARKER);
     await waitForPaginationVisible(page);
   });
 
@@ -656,8 +533,7 @@ test.describe("Pagination Responsive Tests", () => {
       await page.setViewportSize({ width: 375, height: 667 });
     }
 
-    await page.goto("/demo/pagination");
-    await page.waitForLoadState("domcontentloaded");
+    await gotoGuarded(page, "/pagination", PAGE_MARKER);
     await waitForPaginationVisible(page);
 
     const navs = page.locator(NAV_SELECTOR);
@@ -669,63 +545,15 @@ test.describe("Pagination Responsive Tests", () => {
     }
   });
 
-  test("should handle touch interactions on mobile", async ({ page }, testInfo) => {
-    const isMobileProject = testInfo.project.name.includes("Mobile");
-
-    if (!isMobileProject) {
-      await page.setViewportSize({ width: 375, height: 667 });
-    }
-
-    await page.goto("/demo/pagination");
-    await page.waitForLoadState("domcontentloaded");
-    await waitForPaginationVisible(page);
-
-    const pagination = getBasicPagination(page);
-
-    if (isMobileProject) {
-      const page2Button = pagination.locator('button[aria-label="Page 2"]');
-      await page2Button.tap();
-
-      const activePage = pagination.locator('button[aria-current="page"]');
-      await expect(activePage).toHaveText("2");
-    } else {
-      await expect(pagination).toBeAttached();
-    }
-  });
 });
 
 test.describe("Pagination Focus Management", () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto("/demo/pagination");
-    await page.waitForLoadState("networkidle");
+    await gotoGuarded(page, "/pagination", PAGE_MARKER);
     await waitForPaginationVisible(page);
   });
 
-  test("should maintain visible focus on page buttons", async ({ page }) => {
-    const pagination = getBasicPagination(page);
-    await pagination.scrollIntoViewIfNeeded();
 
-    const page2Button = pagination.locator('button[aria-label="Page 2"]');
-    await page2Button.focus();
-
-    await expect(page2Button).toBeFocused();
-  });
-
-  test("should not trap focus within pagination", async ({ page }) => {
-    const pagination = getBasicPagination(page);
-    await pagination.scrollIntoViewIfNeeded();
-
-    const nextButton = pagination.locator('button[aria-label="Next page"]');
-    await nextButton.focus();
-    await expect(nextButton).toBeFocused();
-
-    await page.keyboard.press("Tab");
-
-    const stillFocused = await nextButton.evaluate(
-      (el) => document.activeElement === el,
-    );
-    expect(stillFocused).toBe(false);
-  });
 
   test("should support ref forwarding for programmatic focus", async ({ page }) => {
     const refSection = page.locator("section").filter({ hasText: "Ref Forwarding & HTML Attributes" }).first();
@@ -745,46 +573,11 @@ test.describe("Pagination Focus Management", () => {
   });
 });
 
-test.describe("Pagination Performance Tests", () => {
-  test("should load page within acceptable time", async ({ page, browserName }) => {
-    const startTime = Date.now();
+test.describe("Pagination - Repeated Interaction", () => {
 
-    await page.goto("/demo/pagination");
-    await page.waitForLoadState("networkidle");
 
-    const nav = page.locator(NAV_SELECTOR).first();
-    await nav.waitFor({ state: "attached", timeout: 10000 });
-    await nav.scrollIntoViewIfNeeded();
-    await nav.waitFor({ state: "visible", timeout: 10000 });
-
-    const loadTime = Date.now() - startTime;
-
-    const threshold = browserName === "firefox" ? 15000 : 10000;
-    expect(loadTime).toBeLessThan(threshold);
-  });
-
-  test("should handle rapid page navigation without lag", async ({ page }) => {
-    await page.goto("/demo/pagination");
-    await page.waitForLoadState("networkidle");
-    await waitForPaginationVisible(page);
-
-    const pagination = getBasicPagination(page);
-    await pagination.scrollIntoViewIfNeeded();
-
-    for (let i = 2; i <= 5; i++) {
-      const pageButton = pagination.locator(`button[aria-label="Page ${i}"]`);
-      await pageButton.click();
-    }
-
-    const activePage = pagination.locator('button[aria-current="page"]');
-    await expect(activePage).toHaveText("5");
-
-    await expect(pagination).toBeVisible();
-  });
-
-  test("should handle rapid dropdown interactions without lag", async ({ page }) => {
-    await page.goto("/demo/pagination");
-    await page.waitForLoadState("networkidle");
+  test("returns to a closed, valid state after repeated open/close", async ({ page }) => {
+    await gotoGuarded(page, "/pagination", PAGE_MARKER);
     await waitForPaginationVisible(page);
 
     const pagination = getRowsPagination(page);
@@ -794,12 +587,325 @@ test.describe("Pagination Performance Tests", () => {
 
     for (let i = 0; i < 3; i++) {
       await tapOrClick(trigger);
-      await page.waitForTimeout(100);
+      await expect(trigger).toHaveAttribute("aria-expanded", "true");
       await tapOrClick(trigger);
-      await page.waitForTimeout(100);
+      await expect(trigger).toHaveAttribute("aria-expanded", "false");
     }
 
     await expect(trigger).toBeVisible();
     await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  });
+});
+
+/**
+ * The seven of pagination.spec.ts's eighteen stale tests that need a browser
+ * (E2E-TRIAGE.md). The other eleven duplicated Pagination.test.tsx and are gone.
+ *
+ * Rewritten rather than repointed: the originals called `.focus()` and then
+ * asserted `toBeFocused()`, which is true of any focusable element and says
+ * nothing about tab order or key activation. These press keys.
+ */
+test.describe("Pagination (fixtures)", () => {
+  const NAV = 'nav[aria-label="Pagination"]';
+
+  test("reaches the page buttons by Tab", async ({ page, browserName }) => {
+    skipWithoutTabTraversal(test, browserName);
+
+    await gotoFixture(page, "Pagination", "default");
+
+    const first = page.locator(`${NAV} button[aria-label="Page 1"]`);
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press("Tab");
+      if (await first.evaluate((el) => document.activeElement === el)) break;
+    }
+
+    await expect(first).toBeFocused();
+  });
+
+  test("activates a page button on Enter", async ({ page }) => {
+    await gotoFixture(page, "Pagination", "default");
+
+    await page.locator(`${NAV} button[aria-label="Page 3"]`).focus();
+    await page.keyboard.press("Enter");
+
+    await expect(page.locator(`${NAV} button[aria-current="page"]`)).toHaveText("3");
+  });
+
+  test("activates a page button on Space", async ({ page }) => {
+    await gotoFixture(page, "Pagination", "default");
+
+    await page.locator(`${NAV} button[aria-label="Page 2"]`).focus();
+    await page.keyboard.press("Space");
+
+    await expect(page.locator(`${NAV} button[aria-current="page"]`)).toHaveText("2");
+  });
+
+  test("navigates from a touch at a mobile viewport", async ({ page }) => {
+    await skipWithoutTouchEvents(test, page);
+
+    await page.setViewportSize({ width: 375, height: 667 });
+    await gotoFixture(page, "Pagination", "default");
+
+    const target = page.locator(`${NAV} button[aria-label="Page 2"]`);
+    await activateByTouch(page, target);
+
+    await expect(page.locator(`${NAV} button[aria-current="page"]`)).toHaveText("2");
+  });
+
+  test("paints a focus indicator on the focused page button", async ({ page }) => {
+    await gotoFixture(page, "Pagination", "default");
+
+    const target = page.locator(`${NAV} button[aria-label="Page 2"]`);
+    await target.focus();
+
+    // What the browser is here for: `:focus-visible` and the ring it paints
+    // exist only in a real style resolution.
+    const indicator = await target.evaluate((el) => {
+      const s = getComputedStyle(el);
+      return {
+        focusVisible: el.matches(":focus-visible"),
+        outline: s.outlineStyle !== "none" && s.outlineWidth !== "0px",
+        ring: s.boxShadow !== "none",
+      };
+    });
+    expect(
+      indicator.focusVisible && (indicator.outline || indicator.ring),
+      `no focus indicator: ${JSON.stringify(indicator)}`,
+    ).toBe(true);
+  });
+
+  test("lets Tab out of the last control", async ({ page, browserName }) => {
+    // Same engine limitation as its sibling above: WebKit does not move focus
+    // between buttons with Tab, so it cannot move focus out of them either.
+    skipWithoutTabTraversal(test, browserName);
+    await gotoFixture(page, "Pagination", "default");
+
+    // The pagination is the last focusable thing on the fixture page, so Tab
+    // from its final control leaves the document entirely. Chromium reports
+    // that by resetting `document.activeElement` to <body>; Firefox leaves it
+    // pointing at the last focused element, which reads exactly like a keyboard
+    // trap and is not one. A sentinel after the component gives focus somewhere
+    // observable to land, so the assertion means the same thing on every engine.
+    await page.evaluate(() => {
+      const sentinel = document.createElement("button");
+      sentinel.id = "tab-sentinel";
+      sentinel.textContent = "after";
+      document.body.append(sentinel);
+    });
+
+    await page.locator(`${NAV} button[aria-label="Next page"]`).focus();
+    await page.keyboard.press("Tab");
+
+    const landed = await page.evaluate(() => document.activeElement?.id ?? "");
+    expect(landed, "focus never left the pagination").toBe("tab-sentinel");
+  });
+
+  test("keeps up with rapid page navigation", async ({ page }) => {
+    await gotoFixture(page, "Pagination", "default");
+
+    for (let i = 2; i <= 5; i++) {
+      await page.locator(`${NAV} button[aria-label="Page ${i}"]`).click();
+    }
+
+    await expect(page.locator(`${NAV} button[aria-current="page"]`)).toHaveText("5");
+  });
+});
+
+/**
+ * Pagination keeps prev, its pages and next on one row by showing fewer pages,
+ * never by wrapping: a wrapped list dropped prev and next to the middle of its
+ * two lines, out of line with the numbers. The steps, in order: fewer siblings
+ * down to none, compact spacing, compact padding, and a scrolling page list.
+ *
+ * Every case reads the same things off the rendered row: the vertical centres
+ * of prev, every visible list item and next; the row's and the list's
+ * overflow; every target's box; the visible items left to right; and the step
+ * the row reached, from what is painted — the list's gap, a page button's
+ * padding and whether the list scrolls — with the number of pages shown.
+ */
+test.describe("Pagination fits one row", () => {
+  type Seen = {
+    spread: number;
+    row: [number, number];
+    list: [number, number];
+    step: string;
+    current: string | null;
+    currentInList: boolean;
+    navOnScreen: boolean;
+    host: { nav: number; left: number; right: number };
+    targets: { label: string; w: number; h: number }[];
+    sequence: string[];
+  };
+
+  const read = (page: import("@playwright/test").Page): Promise<Seen> =>
+    page.evaluate(() => {
+      const prev = document.querySelector('[data-fixture] button[aria-label="Previous page"]') as HTMLElement;
+      const next = document.querySelector('[data-fixture] button[aria-label="Next page"]') as HTMLElement;
+      const row = prev.parentElement!;
+      const list = prev.nextElementSibling as HTMLElement;
+      const nav = row.closest("nav")!;
+      const box = (el: Element) => el.getBoundingClientRect();
+      const mid = (el: Element) => box(el).top + box(el).height / 2;
+      const items = Array.from(list.children).filter((el) => box(el).width > 0 && box(el).height > 0);
+      const pages = items.filter((el) => el.tagName === "BUTTON") as HTMLElement[];
+      const mids = [prev, ...items, next].map(mid);
+      const lb = box(list);
+      const within = (el: Element, left: number, right: number) => box(el).left >= left - 1 && box(el).right <= right + 1;
+      const current = list.querySelector('[aria-current="page"]');
+      const listStyle = getComputedStyle(list);
+      const scrolls = listStyle.overflowX === "auto" && list.scrollWidth > list.clientWidth;
+      const mode = scrolls
+        ? "scroll"
+        : parseFloat(getComputedStyle(pages[0]).paddingLeft) < 12
+          ? "compact-padding"
+          : parseFloat(listStyle.columnGap) < 8
+            ? "compact-spacing"
+            : "normal";
+      const hb = box(nav.parentElement!);
+      const nb = box(nav);
+      return {
+        spread: Math.round((Math.max(...mids) - Math.min(...mids)) * 100) / 100,
+        row: [row.scrollWidth, row.clientWidth],
+        list: [list.scrollWidth, list.clientWidth],
+        step: `${mode}:${pages.length}`,
+        current: current?.textContent ?? null,
+        currentInList: !!current && within(current, lb.left, lb.right),
+        navOnScreen: within(prev, 0, window.innerWidth) && within(next, 0, window.innerWidth),
+        host: { nav: Math.round(nb.width), left: Math.round(nb.left - hb.left), right: Math.round(hb.right - nb.right) },
+        targets: [prev, ...pages, next].map((el) => ({
+          label: el.getAttribute("aria-label") ?? "",
+          w: Math.round(box(el).width * 100) / 100,
+          h: Math.round(box(el).height * 100) / 100,
+        })),
+        sequence: items
+          .slice()
+          .sort((a, b) => Math.round(mid(a) / 8) - Math.round(mid(b) / 8) || box(a).left - box(b).left)
+          .map((el) => (el.tagName === "BUTTON" ? el.textContent ?? "" : "…")),
+      };
+    });
+
+  /**
+   * Every pair of neighbouring visible numbers: a gap needs exactly one
+   * ellipsis between them, consecutive numbers none.
+   */
+  const ellipsisPairs = (sequence: string[]) => {
+    const pairs: string[] = [];
+    const wrong: string[] = [];
+    let last: number | null = null;
+    let between = 0;
+    for (const token of sequence) {
+      if (token === "…") {
+        between++;
+        continue;
+      }
+      const n = Number(token);
+      if (last !== null) {
+        const label = `${last}${between ? "…" : ","}${n}`;
+        pairs.push(label);
+        if (n - last > 1 ? between !== 1 : between !== 0) wrong.push(label);
+      }
+      last = n;
+      between = 0;
+    }
+    return { pairs, wrong };
+  };
+
+  const expectOneRow = (seen: Seen, name: string, current: string) => {
+    const { pairs, wrong } = ellipsisPairs(seen.sequence);
+    console.log(`PAGINATION_FIT ${name} step=${seen.step} row=${seen.row.join("/")} list=${seen.list.join("/")} pairs=${pairs.join(" ")}`);
+    console.log(`PAGINATION_TARGETS ${name} ${seen.targets.map((t) => `${t.label} ${t.w}x${t.h}`).join(" | ")}`);
+    for (const t of seen.targets) {
+      expect.soft(Math.min(t.w, t.h), `${t.label} is ${t.w}x${t.h}, under WCAG 2.5.8's 24x24`).toBeGreaterThanOrEqual(24);
+    }
+    expect.soft(seen.spread, "prev, the visible items and next are not on one row").toBeLessThanOrEqual(2);
+    expect.soft(seen.row[0], `the row overflows: ${seen.row.join(" > ")}`).toBeLessThanOrEqual(seen.row[1]);
+    expect.soft(seen.navOnScreen, "prev or next is off-screen").toBe(true);
+    expect.soft(seen.current).toBe(current);
+    expect.soft(seen.currentInList, "the current page is outside the list's visible box").toBe(true);
+    expect.soft(wrong, `ellipsis rule broken in ${seen.sequence.join(" ")}`).toEqual([]);
+  };
+
+  const CASES = [
+    { fixture: "middle", width: 320, current: "5", step: "compact-spacing:3" },
+    { fixture: "middle", width: 375, current: "5", step: "normal:3" },
+    { fixture: "three-digit", width: 320, current: "118", step: "compact-padding:3" },
+    { fixture: "sibling-count-2", width: 320, current: "15", step: "compact-spacing:3" },
+    { fixture: "sibling-count-2", width: 375, current: "15", step: "normal:3" },
+    { fixture: "default", width: 375, current: "1", step: "normal:5" },
+  ];
+
+  for (const c of CASES) {
+    test(`${c.fixture} at ${c.width}px reaches ${c.step}: one row, no overflow, the current page shows`, async ({ page }) => {
+      await page.setViewportSize({ width: c.width, height: 700 });
+      await gotoFixture(page, "Pagination", c.fixture);
+      const seen = await read(page);
+      expectOneRow(seen, `${c.fixture}@${c.width}`, c.current);
+      expect.soft(seen.list[0], `the page list overflows: ${seen.list.join(" > ")}`).toBeLessThanOrEqual(seen.list[1]);
+      expect(seen.step).toBe(c.step);
+    });
+  }
+
+  test("a wide fallback font fits one row, and the web font arriving brings the row back up", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    let open!: () => void;
+    const held = new Promise<void>((resolve) => (open = resolve));
+    await page.route(/\.woff2(\?|$)/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    // Linux's system-ui and the widest common fallback: a digit is 0.636 em in
+    // DejaVu Sans and Verdana, 0.556 in Arial and 0.539 in Segoe UI. The letter
+    // spacing is what makes macOS need the tightest step as well: its Verdana
+    // rounds narrower than Linux's DejaVu, and this has to hold on both.
+    await page.addInitScript(() => {
+      document.addEventListener("DOMContentLoaded", () => {
+        const style = document.createElement("style");
+        style.id = "wide-fallback";
+        style.textContent = '*{font-family:"DejaVu Sans",Verdana,sans-serif !important;letter-spacing:.15em}';
+        document.head.append(style);
+      });
+    });
+    await gotoFixture(page, "Pagination", "middle");
+    const wide = await read(page);
+    expectOneRow(wide, "middle@320 wide fallback", "5");
+    expect.soft(wide.list[0], `the page list overflows: ${wide.list.join(" > ")}`).toBeLessThanOrEqual(wide.list[1]);
+    expect(wide.step, "the wide fallback should need the tightest padding").toBe("compact-padding:3");
+    await page.locator("#wide-fallback").evaluate((style) => style.remove());
+    const answered = page.waitForResponse(/\.woff2(\?|$)/);
+    open();
+    await answered;
+    await expect.poll(async () => (await read(page)).step).toBe("compact-spacing:3");
+  });
+
+  test("five pages at 375px show every page", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 700 });
+    await gotoFixture(page, "Pagination", "default");
+    expect((await read(page)).sequence).toEqual(["1", "2", "3", "4", "5"]);
+  });
+
+  test("a 240 px container: the page list scrolls, prev and next stay on the row, the current page is in view", async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 700 });
+    await gotoFixture(page, "Pagination", "narrow");
+    const seen = await read(page);
+    expectOneRow(seen, "narrow@240", "118");
+    expect(seen.step).toBe("scroll:3");
+  });
+
+  test("a centred flex host sizes Pagination to its content, and it grows back when the host widens", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await gotoFixture(page, "Pagination", "centred");
+    const narrow = await read(page);
+    expectOneRow(narrow, "centred@320", "5");
+    console.log(`PAGINATION_HOST centred@320 ${JSON.stringify(narrow.host)}`);
+    expect.soft(narrow.host.nav, "the nav collapsed in its host").toBeGreaterThan(200);
+    expect.soft(Math.abs(narrow.host.left - narrow.host.right), "not centred in its host").toBeLessThanOrEqual(1);
+    expect(narrow.step).toBe("compact-spacing:3");
+
+    await page.setViewportSize({ width: 1024, height: 700 });
+    await expect.poll(async () => (await read(page)).step).toBe("normal:5");
+    const wide = await read(page);
+    expectOneRow(wide, "centred@1024", "5");
+    console.log(`PAGINATION_HOST centred@1024 ${JSON.stringify(wide.host)}`);
+    expect(Math.abs(wide.host.left - wide.host.right), "not centred in its host").toBeLessThanOrEqual(1);
   });
 });

@@ -2,25 +2,43 @@ import type { HTMLAttributes, ReactNode, SyntheticEvent } from "react";
 
 export type CountryFlagSize = "xs" | "sm" | "md" | "lg" | "xl" | "2xl";
 
+/**
+ * Tooltip settings for a flag. Passing this is how a flag gets a name, which is the difference between decoration and information.
+ */
 export interface CountryFlagTooltipConfig {
+  /** What the tooltip says. Usually the country's name, since the flag alone does not read as one. */
   content: ReactNode;
+  /** Which side of the flag it opens on, before collision flipping. */
   side?: "top" | "right" | "bottom" | "left";
+  /** How it lines up along that side. */
   align?: "start" | "center" | "end";
+  /** Gap in pixels between the flag and the tooltip. */
   sideOffset?: number;
+  /** Milliseconds of hover before it opens. */
   delayDuration?: number;
+  /** Classes for the tooltip surface. */
   className?: string;
+  /** Draws the arrow pointing back at the flag. */
   showArrow?: boolean;
 }
 
 export interface CountryFlagClasses {
+  /** The element the flag sits in, which is what carries the size. */
   root?: string;
+  /** The skeleton's own bag — `CountryFlagShimmer` is a component, not a part. */
+  loading?: CountryFlagShimmerClasses;
+  /** The flag graphic itself. */
   image?: string;
+  /** What is shown instead when the code has no flag or the image fails. */
   fallback?: string;
 }
 
 export interface CountryFlagGroupClasses {
+  /** The overlapping row of flags. */
   root?: string;
+  /** Each flag in that row, which is where the stack margin lives. */
   item?: string;
+  /** The `+N` disc closing the row when there are more flags than `maxVisible`. */
   count?: string;
 }
 
@@ -55,14 +73,23 @@ export interface CountryFlagProps
   onError?: (event: SyntheticEvent<HTMLImageElement>) => void;
 }
 
-export interface CountryFlagGroupProps extends HTMLAttributes<HTMLDivElement> {
+export interface CountryFlagGroupProps
+  extends HTMLAttributes<HTMLDivElement>, Pick<CountryFlagShimmerProps, "unstyled"> {
+  /** Content rendered inside this element. */
   children: ReactNode;
-  max?: number;
+  /** How many flags to show before the rest are collapsed into a surplus count. */
+  maxVisible?: number;
+  /** Flag size for every member of the group. */
   size?: CountryFlagSize | number;
+  /** Shows a tooltip on the surplus count listing the hidden countries. */
   showCountTooltip?: boolean;
+  /** Tooltip settings for the surplus count. Its content comes from `surplusTooltipContent`. */
   countTooltip?: Omit<CountryFlagTooltipConfig, "content">;
+  /** Content for the surplus count's tooltip, replacing the generated country list. */
   surplusTooltipContent?: ReactNode;
+  /** Renders the surplus indicator yourself, given the number of hidden flags. */
   renderSurplus?: (count: number) => ReactNode;
+  /** Class overrides for this component's slots. */
   classes?: CountryFlagGroupClasses;
 }
 
@@ -73,20 +100,43 @@ export interface CountryFlagGroupCountProps
   tooltip?: ReactNode | CountryFlagTooltipConfig;
 }
 
+/**
+ * Class slots for `CountryFlagShimmer`, which is a component you render
+ * yourself rather than a part of `CountryFlag`, so it carries its own bag.
+ */
+export interface CountryFlagShimmerClasses {
+  /** The placeholder disc shown in a flag's place while it loads. */
+  root?: string;
+}
+
 export interface CountryFlagShimmerProps
   extends HTMLAttributes<HTMLSpanElement> {
+  /** Class overrides for this component's slots. */
+  classes?: CountryFlagShimmerClasses;
+  /** Drops the decorative default classes and keeps the structural ones, along with focus, keyboard and ARIA wiring. */
+  unstyled?: boolean;
+  /** Matches the flag size the placeholder stands in for. */
   size?: CountryFlagSize | number;
+  /** Width-to-height ratio of the placeholder, matching the flag it stands in for. */
   aspectRatio?: number;
+  /** Whether the placeholder pulses. Set false for a still skeleton. */
   animate?: boolean;
+  /** Whether to stop the shimmer animation. `"auto"` follows the OS reduced-motion setting. */
   reduceMotion?: boolean | "auto";
 }
 
 export interface CountryFlagGroupShimmerProps
   extends HTMLAttributes<HTMLDivElement> {
+  /** How many placeholder flags to draw. */
   count?: number;
+  /** Matches the flag size the placeholder stands in for. */
   size?: CountryFlagSize | number;
+  /** Width-to-height ratio of each placeholder. */
   aspectRatio?: number;
+  /** Whether the placeholders pulse. Set false for a still skeleton. */
   animate?: boolean;
+  /** Whether to stop the shimmer animation. `"auto"` follows the OS reduced-motion setting. */
   reduceMotion?: boolean | "auto";
+  /** Also draws a placeholder for the surplus count. */
   showCount?: boolean;
 }

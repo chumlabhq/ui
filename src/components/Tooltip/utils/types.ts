@@ -6,10 +6,12 @@ export type TooltipShadow = TooltipShadowPreset | (string & {});
 export type TooltipWordWrap = "normal" | "break-word" | "nowrap";
 
 export interface TooltipClasses {
+  /** Trigger wrapper element */
   trigger?: string;
+  /** Tooltip content container */
   content?: string;
+  /** Arrow SVG element */
   arrow?: string;
-  baseArrow?: string;
 }
 
 /**
@@ -20,7 +22,7 @@ export interface TooltipClasses {
  * <Tooltip content="Help text" side="top"><button>Hover</button></Tooltip>
  * ```
  */
-export interface TooltipProps {
+export interface TooltipBaseProps {
   children: ReactNode;
   /** Tooltip content (string or ReactNode). Not `title` or `text`. */
   content?: ReactNode;
@@ -34,7 +36,8 @@ export interface TooltipProps {
   /** Delay in ms before the tooltip appears. Default: 700. */
   delayDuration?: number;
   hideDelayDuration?: number;
-  disableHoverableContent?: boolean;
+  /** Keeps the tooltip open while the pointer moves onto it (WCAG 1.4.13). `false` closes it as soon as the pointer leaves the trigger. Default: `true`. */
+  hoverableContent?: boolean;
   /** Controlled open state. Use with `onOpenChange`. */
   open?: boolean;
   defaultOpen?: boolean;
@@ -49,14 +52,28 @@ export interface TooltipProps {
   truncateWidth?: number | string;
   shadow?: TooltipShadow;
   zIndex?: number;
-  portal?: boolean;
-  portalContainer?: HTMLElement | null;
   asChild?: boolean;
   triggerDisplay?: CSSProperties["display"];
   className?: string;
+  style?: CSSProperties;
+  id?: string;
+  "aria-label"?: string;
+  "aria-labelledby"?: string;
+  "aria-describedby"?: string;
   classes?: TooltipClasses;
   unstyled?: boolean;
   contentStyle?: CSSProperties;
   arrowStyle?: CSSProperties;
   baseArrowStyle?: CSSProperties;
 }
+
+/**
+ * `portalContainer` is read only on the portalled branch (`portal && portalTarget`),
+ * so passing it with `portal={false}` typechecked and chose nothing.
+ */
+export type TooltipPortalTarget =
+  | { portal?: true; portalContainer?: HTMLElement | null }
+  | { portal: false; portalContainer?: never };
+
+export type TooltipProps = TooltipBaseProps & TooltipPortalTarget;
+

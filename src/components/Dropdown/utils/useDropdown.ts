@@ -1,7 +1,8 @@
 import { useState, useCallback, useMemo, useRef, useEffect } from "react";
-import type { DropdownOption } from "./types";
-import { useControllableState } from "../../../utils/useControllableState";
-import { useIsomorphicLayoutEffect } from "../../../utils/useIsomorphicLayoutEffect";
+import { useMenuNavigation } from "../../../utils/menu/useMenuNavigation.js";
+import type { DropdownOption } from "./types.js";
+import { useControllableState } from "../../../utils/useControllableState.js";
+import { useIsomorphicLayoutEffect } from "../../../utils/useIsomorphicLayoutEffect.js";
 
 interface UseDropdownProps {
   options: DropdownOption[];
@@ -13,14 +14,14 @@ interface UseDropdownProps {
   clearable?: boolean;
   onValueChange?: (value: string | null, option: DropdownOption | null) => void;
   onOpenChange?: (open: boolean) => void;
-  onLoadOptions?: () => Promise<DropdownOption[]>;
+  loadOptions?: () => Promise<DropdownOption[]>;
   loadOnOpen?: boolean;
   onLoadError?: (error: unknown) => void;
   dropdownId: string;
   typeaheadTimeout?: number;
   label?: React.ReactNode;
   "aria-label"?: string;
-  loadingText?: React.ReactNode;
+  loadingContent?: React.ReactNode;
 }
 
 export const useDropdown = ({
@@ -33,14 +34,14 @@ export const useDropdown = ({
   clearable = false,
   onValueChange,
   onOpenChange,
-  onLoadOptions,
+  loadOptions,
   loadOnOpen = false,
   onLoadError,
   dropdownId,
   typeaheadTimeout = 500,
-  loadingText = "Loading...",
+  loadingContent = "Loading...",
 }: UseDropdownProps) => {
-  const [currentValue, setCurrentValue] = useControllableState<string | null>({
+  const [currentValue, setCurrentValue, resetValue] = useControllableState<string | null>({
     value: valueProp,
     defaultValue: defaultValue ?? null,
     onChange: (newValue) => {
@@ -55,8 +56,11 @@ export const useDropdown = ({
     onChange: onOpenChange,
   });
 
-  const [focusedIndex, setFocusedIndex] = useState(-1);
   const [isLoadingOptions, setIsLoadingOptions] = useState(false);
+  // Owned here rather than by `useMenuNavigation`: the callbacks below reset
+  // it and are declared before the hook runs.
+  const [focusedIndex, setFocusedIndex] = useState(-1);
+
   const [loadedOptions, setLoadedOptions] = useState<DropdownOption[]>([]);
   const [statusMessage, setStatusMessage] = useState("");
   const [hasLoaded, setHasLoaded] = useState(false);
@@ -64,8 +68,6 @@ export const useDropdown = ({
   const hasLoadedRef = useRef(false);
   const mountedRef = useRef(true);
   const isLoadingRef = useRef(false);
-  const typeaheadRef = useRef("");
-  const typeaheadTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const shouldRestoreFocusRef = useRef(false);
 
   const displayOptionsRef = useRef<DropdownOption[]>([]);
@@ -74,36 +76,30 @@ export const useDropdown = ({
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      if (typeaheadTimerRef.current) {
-        clearTimeout(typeaheadTimerRef.current);
-      }
     };
   }, []);
 
-  // Reset loaded state when onLoadOptions function changes
-  const prevLoadOptionsRef = useRef(onLoadOptions);
+  const prevLoadOptionsRef = useRef(loadOptions);
   useIsomorphicLayoutEffect(() => {
-    if (prevLoadOptionsRef.current !== onLoadOptions) {
-      prevLoadOptionsRef.current = onLoadOptions;
+    if (prevLoadOptionsRef.current !== loadOptions) {
+      prevLoadOptionsRef.current = loadOptions;
       hasLoadedRef.current = false;
       setHasLoaded(false);
       setLoadedOptions([]);
     }
   });
 
-  // Sync hasLoadedRef after render to match hasLoaded state
   useIsomorphicLayoutEffect(() => {
     hasLoadedRef.current = hasLoaded;
   });
 
   const displayOptions = useMemo(() => {
-    if (loadOnOpen && onLoadOptions && hasLoaded) {
+    if (loadOnOpen && loadOptions && hasLoaded) {
       return loadedOptions;
     }
     return options;
-  }, [options, loadedOptions, loadOnOpen, onLoadOptions, hasLoaded]);
+  }, [options, loadedOptions, loadOnOpen, loadOptions, hasLoaded]);
 
-  // Keep ref in sync for use in onChange callback
   useEffect(() => {
     displayOptionsRef.current = displayOptions;
   }, [displayOptions]);
@@ -113,42 +109,67 @@ export const useDropdown = ({
     [displayOptions, currentValue],
   );
 
-  const loadOptions = useCallback(() => {
-    if (!loadOnOpen || !onLoadOptions || hasLoadedRef.current || isLoadingRef.current) {
-      return;
+  /**
+   * Whether the menu should be fetching right now.
+   *
+   * Derived from `isOpen` rather than called from `handleOpen`/`handleToggle`.
+   * `defaultOpen` and a controlled `open` both reach the open state without
+   * either handler running, so the handler-driven version left those consumers
+   * with a menu that never populated and never retried. This is the shape the
+   * two searchable dropdowns already used; the four now agree.
+   */
+  const shouldLoad = isOpen && loadOnOpen && !!loadOptions && !hasLoaded;
+
+  // Loading state is adjusted during render, not from the effect below.
+  // Setting it inside the effect is a cascading render — the effect would
+  // schedule a second pass before the first had painted — and the searchable
+  // dropdowns derive it exactly this way.
+  const [prevShouldLoad, setPrevShouldLoad] = useState(false);
+  if (prevShouldLoad !== shouldLoad) {
+    setPrevShouldLoad(shouldLoad);
+    if (shouldLoad) {
+      setIsLoadingOptions(true);
+      setStatusMessage(typeof loadingContent === "string" ? loadingContent : "Loading...");
     }
+  }
 
+  useEffect(() => {
+    if (!shouldLoad || !loadOptions) return;
+
+    let cancelled = false;
     isLoadingRef.current = true;
-    setIsLoadingOptions(true);
-    setStatusMessage(typeof loadingText === "string" ? loadingText : "Loading...");
-
-    onLoadOptions()
+    loadOptions()
       .then((results) => {
-        if (mountedRef.current) {
-          setLoadedOptions(results);
-          setFocusedIndex(-1);
-          hasLoadedRef.current = true;
-          setHasLoaded(true);
-          setStatusMessage(
-            results.length === 0
-              ? "No options available"
-              : `${results.length} option${results.length === 1 ? "" : "s"} available`,
-          );
-        }
+        if (cancelled) return;
+        setLoadedOptions(results);
+        setFocusedIndex(-1);
+        hasLoadedRef.current = true;
+        setHasLoaded(true);
+        setStatusMessage(
+          results.length === 0
+            ? "No options available"
+            : `${results.length} option${results.length === 1 ? "" : "s"} available`,
+        );
       })
-      .catch((error) => {
-        if (mountedRef.current) {
-          onLoadError?.(error);
-          setStatusMessage("Failed to load options");
-        }
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        onLoadError?.(error);
+        setStatusMessage("Failed to load options");
       })
       .finally(() => {
         isLoadingRef.current = false;
-        if (mountedRef.current) {
-          setIsLoadingOptions(false);
-        }
+        // Unconditional. A successful load sets `hasLoaded`, which flips
+        // `shouldLoad` and re-runs this effect — cancelling the very fetch
+        // whose completion it is. Guarding this on `cancelled` left the
+        // spinner up forever on the happy path. A newer fetch turns it back
+        // on during render, so clearing it here cannot mask one.
+        setIsLoadingOptions(false);
       });
-  }, [loadOnOpen, onLoadOptions, onLoadError, loadingText]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [shouldLoad, loadOptions, onLoadError]);
 
   const getInitialFocusIndex = useCallback(() => {
     if (currentValue) {
@@ -164,9 +185,8 @@ export const useDropdown = ({
     if (disabled) return;
     setIsOpen(true);
     setFocusedIndex(getInitialFocusIndex());
-    loadOptions();
 
-    if (!loadOnOpen || !onLoadOptions) {
+    if (!loadOnOpen || !loadOptions) {
       const count = displayOptions.length;
       setStatusMessage(
         count === 0
@@ -174,7 +194,7 @@ export const useDropdown = ({
           : `${count} option${count === 1 ? "" : "s"} available`,
       );
     }
-  }, [disabled, setIsOpen, loadOptions, getInitialFocusIndex, loadOnOpen, onLoadOptions, displayOptions.length]);
+  }, [disabled, setIsOpen, getInitialFocusIndex, loadOnOpen, loadOptions, displayOptions.length]);
 
   const handleClose = useCallback(() => {
     setIsOpen(false);
@@ -191,8 +211,7 @@ export const useDropdown = ({
         return false;
       }
       setFocusedIndex(getInitialFocusIndex());
-      loadOptions();
-      if (!loadOnOpen || !onLoadOptions) {
+      if (!loadOnOpen || !loadOptions) {
         const count = displayOptions.length;
         setStatusMessage(
           count === 0
@@ -202,7 +221,7 @@ export const useDropdown = ({
       }
       return true;
     });
-  }, [disabled, setIsOpen, loadOptions, getInitialFocusIndex, loadOnOpen, onLoadOptions, displayOptions.length]);
+  }, [disabled, setIsOpen, getInitialFocusIndex, loadOnOpen, loadOptions, displayOptions.length]);
 
   const handleOptionSelect = useCallback(
     (option: DropdownOption) => {
@@ -228,6 +247,32 @@ export const useDropdown = ({
     setCurrentValue(null);
   }, [setCurrentValue]);
 
+  /**
+   * The shared keyboard model, plus the two behaviours that belong to this
+   * component rather than to menus in general: clearing with Delete/Backspace,
+   * and opening on the first typed character.
+   */
+  const {
+    onKeyDown: onMenuKeyDown,
+  } = useMenuNavigation<DropdownOption>({
+    items: displayOptions,
+    isOpen,
+    activeIndex: focusedIndex,
+    onActiveIndexChange: setFocusedIndex,
+    isDisabled: (option) => !!option.disabled,
+    onSelect: handleOptionSelect,
+    onOpen: handleOpen,
+    onClose: (reason) => {
+      if (reason === "escape") {
+        handleClose();
+        shouldRestoreFocusRef.current = true;
+      } else {
+        handleClose();
+      }
+    },
+    typeahead: { getLabel: (option) => option.label, timeout: typeaheadTimeout },
+  });
+
   const activeDescendantId = useMemo(() => {
     if (isOpen && focusedIndex >= 0 && focusedIndex < displayOptions.length) {
       return `${dropdownId}-option-${focusedIndex}`;
@@ -235,153 +280,36 @@ export const useDropdown = ({
     return undefined;
   }, [isOpen, focusedIndex, displayOptions.length, dropdownId]);
 
-  const findOptionByTypeahead = useCallback(
-    (char: string): number => {
-      typeaheadRef.current += char.toLowerCase();
-
-      if (typeaheadTimerRef.current) {
-        clearTimeout(typeaheadTimerRef.current);
-      }
-      typeaheadTimerRef.current = setTimeout(() => {
-        typeaheadRef.current = "";
-      }, typeaheadTimeout);
-
-      const searchStr = typeaheadRef.current;
-      const startIndex = focusedIndex >= 0 ? focusedIndex + 1 : 0;
-
-      for (let i = 0; i < displayOptions.length; i++) {
-        const idx = (startIndex + i) % displayOptions.length;
-        const option = displayOptions[idx];
-        if (!option.disabled && option.label.toLowerCase().startsWith(searchStr)) {
-          return idx;
-        }
-      }
-
-      if (searchStr.length > 1) {
-        const singleChar = char.toLowerCase();
-        for (let i = 0; i < displayOptions.length; i++) {
-          const idx = (startIndex + i) % displayOptions.length;
-          const option = displayOptions[idx];
-          if (!option.disabled && option.label.toLowerCase().startsWith(singleChar)) {
-            return idx;
-          }
-        }
-      }
-
-      return -1;
-    },
-    [displayOptions, focusedIndex, typeaheadTimeout],
-  );
-
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent) => {
       if (disabled) return;
 
-      switch (event.key) {
-        case "Enter":
-        case " ":
-          event.preventDefault();
-          if (isOpen && focusedIndex >= 0 && focusedIndex < displayOptions.length) {
-            handleOptionSelect(displayOptions[focusedIndex]);
-          } else if (!isOpen) {
-            handleOpen();
-          }
-          break;
-        case "Escape":
-          if (isOpen) {
-            event.preventDefault();
-            handleClose();
-            shouldRestoreFocusRef.current = true;
-          }
-          break;
-        case "ArrowDown":
-          event.preventDefault();
-          if (!isOpen) {
-            handleOpen();
-            const firstEnabled = displayOptions.findIndex((o) => !o.disabled);
-            setFocusedIndex(firstEnabled >= 0 ? firstEnabled : 0);
-          } else {
-            setFocusedIndex((prev) => {
-              const start = prev < displayOptions.length - 1 ? prev + 1 : 0;
-              for (let i = start; i < displayOptions.length; i++) {
-                if (!displayOptions[i].disabled) return i;
-              }
-              for (let i = 0; i < start; i++) {
-                if (!displayOptions[i].disabled) return i;
-              }
-              return prev;
-            });
-          }
-          break;
-        case "ArrowUp":
-          event.preventDefault();
-          if (!isOpen) {
-            handleOpen();
-            let lastEnabled = -1;
-            for (let i = displayOptions.length - 1; i >= 0; i--) {
-              if (!displayOptions[i].disabled) {
-                lastEnabled = i;
-                break;
-              }
-            }
-            setFocusedIndex(lastEnabled >= 0 ? lastEnabled : displayOptions.length - 1);
-          } else {
-            setFocusedIndex((prev) => {
-              const start = prev > 0 ? prev - 1 : displayOptions.length - 1;
-              for (let i = start; i >= 0; i--) {
-                if (!displayOptions[i].disabled) return i;
-              }
-              for (let i = displayOptions.length - 1; i > start; i--) {
-                if (!displayOptions[i].disabled) return i;
-              }
-              return prev;
-            });
-          }
-          break;
-        case "Home":
-          if (isOpen) {
-            event.preventDefault();
-            const first = displayOptions.findIndex((o) => !o.disabled);
-            if (first !== -1) setFocusedIndex(first);
-          }
-          break;
-        case "End":
-          if (isOpen) {
-            event.preventDefault();
-            for (let i = displayOptions.length - 1; i >= 0; i--) {
-              if (!displayOptions[i].disabled) {
-                setFocusedIndex(i);
-                break;
-              }
-            }
-          }
-          break;
-        case "Tab":
-          if (isOpen) {
-            handleClose();
-          }
-          break;
-        case "Delete":
-        case "Backspace":
-          if (clearable && currentValue) {
-            event.preventDefault();
-            handleClear();
-          }
-          break;
-        default:
-          if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
-            if (!isOpen) {
-              handleOpen();
-            }
-            const idx = findOptionByTypeahead(event.key);
-            if (idx !== -1) {
-              setFocusedIndex(idx);
-            }
-          }
-          break;
+      if (
+        (event.key === "Delete" || event.key === "Backspace") &&
+        clearable &&
+        currentValue
+      ) {
+        event.preventDefault();
+        handleClear();
+        return;
       }
+
+      // Typing opens a closed dropdown before the character is searched for,
+      // which the shared model does not do: a menu whose trigger is not a text
+      // field has no reason to open on an arbitrary key.
+      if (
+        !isOpen &&
+        event.key.length === 1 &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey
+      ) {
+        handleOpen();
+      }
+
+      onMenuKeyDown(event);
     },
-    [disabled, isOpen, focusedIndex, displayOptions, handleOpen, handleClose, handleOptionSelect, findOptionByTypeahead, clearable, currentValue, handleClear],
+    [disabled, isOpen, clearable, currentValue, handleClear, handleOpen, onMenuKeyDown],
   );
 
   return {
@@ -400,5 +328,6 @@ export const useDropdown = ({
     handleOptionSelect,
     handleClear,
     handleKeyDown,
+    resetValue,
   };
 };

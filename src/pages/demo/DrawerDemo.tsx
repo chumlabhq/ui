@@ -1,24 +1,31 @@
-import { useState, useRef } from "react";
+import {
+  useState,
+  useRef } from "react";
 import {
   Drawer,
   DrawerHeader,
   DrawerBody,
   DrawerFooter,
   DrawerCloseButton,
-} from "../../components/Drawer";
-import { useTheme } from "./ThemeContext";
+  } from "../../components/Drawer/index.js";
+import { Button } from "../../components/Button/index.js";
+import { Input } from "../../components/Input/index.js";
+import { TextArea } from "../../components/TextArea/index.js";
+import { Dropdown } from "../../components/Dropdown/index.js";
+import { useTheme } from "./ThemeContext.js";
 import {
   DocsHero,
   Section,
   DemoWrapper,
-  PropsTable,
-  PropRow,
   DocControlledPattern,
   DocEdgeCases,
   DocDoDont,
-} from "./components";
-
-// ─── Icons ───────────────────────────────────────────────────────────────────
+  ComponentDocs,
+  ComponentAnatomy,
+  CopyPasteBlock,
+  SetupNote,
+} from "./components/index.js";
+import { PhoneFrame } from "./components/PhoneFrame.js";
 
 const CloseIcon = () => (
   <svg
@@ -35,9 +42,14 @@ const CloseIcon = () => (
     />
   </svg>
 );
-// ─── Themed Classes ──────────────────────────────────────────────────────────
 
-const getClasses = (_dark: boolean) => ({
+const categoryOptions = [
+  { value: "general", label: "General" },
+  { value: "design", label: "Design" },
+  { value: "engineering", label: "Engineering" },
+];
+
+const getClasses = () => ({
   // Drawer panel surface. bg-cl-bg uses the page background colour so the
   // panel reads as an extension of the page, not a separate elevated card
   // (drawers slide in from screen edges — they ARE the page). Border on
@@ -47,7 +59,6 @@ const getClasses = (_dark: boolean) => ({
   body: `flex-1 overflow-y-auto px-6 py-5`,
   footer: `flex items-center justify-end gap-3 px-6 py-4 border-t border-cl-border bg-cl-bg-elevated`,
   title: `text-[17px] font-semibold text-cl-text leading-tight tracking-[-0.01em]`,
-  // Close button: ghost style, square, no chrome until hover.
   closeBtn: `inline-flex items-center justify-center w-9 h-9 rounded-cl-md transition-colors text-cl-text-tertiary hover:text-cl-text hover:bg-cl-bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cl-bg`,
   text: "text-cl-text-secondary leading-relaxed",
   // Button system follows the docs spec: primary = filled accent pill,
@@ -55,13 +66,11 @@ const getClasses = (_dark: boolean) => ({
   // sizing across the demos so every button reads at the same visual
   // weight.
   btn: `inline-flex items-center justify-center gap-2 h-10 px-5 text-sm font-medium rounded-cl-md transition-colors bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cl-bg cursor-pointer`,
-  btnPrimary: `inline-flex items-center justify-center gap-2 h-10 px-5 text-sm font-medium rounded-cl-md transition-colors bg-cl-accent text-white hover:bg-cl-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cl-bg cursor-pointer`,
+  btnPrimary: `inline-flex items-center justify-center gap-2 h-10 px-5 text-sm font-medium rounded-cl-md transition-colors bg-cl-accent text-cl-on-accent hover:bg-cl-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cl-bg cursor-pointer`,
   card: `rounded-cl-lg p-5 bg-cl-bg-elevated`,
   kbd: `px-2 py-1 rounded-cl-sm text-[11px] font-mono min-w-[2.5rem] text-center font-medium bg-cl-bg-elevated border border-cl-border text-cl-text-secondary`,
   label: `text-xs font-medium text-cl-text-tertiary`,
 });
-
-// ─── Helpers ─────────────────────────────────────────────────────────────────
 
 function useDrawerState(initial = false) {
   const [open, setOpen] = useState(initial);
@@ -73,16 +82,16 @@ function useDrawerState(initial = false) {
   };
 }
 
-// ─── Demo ────────────────────────────────────────────────────────────────────
-
 const DrawerDemo = () => {
+  const [announcementMounts, setAnnouncementMounts] = useState(0);
   const { isDarkMode: dark } = useTheme();
-  const c = getClasses(dark);
+  const c = getClasses();
 
   const basic = useDrawerState();
+  const untrapped = useDrawerState();
   const directions = {
-    left: useDrawerState(),
-    right: useDrawerState(),
+    start: useDrawerState(),
+    end: useDrawerState(),
     top: useDrawerState(),
     bottom: useDrawerState(),
   };
@@ -126,12 +135,12 @@ const DrawerDemo = () => {
         </p>
       </DrawerBody>
       <DrawerFooter className={c.footer}>
-        <button className={c.btn} onClick={onClose}>
+        <Button className={c.btn} onClick={onClose}>
           Cancel
-        </button>
-        <button className={c.btnPrimary} onClick={onClose}>
+        </Button>
+        <Button className={c.btnPrimary} onClick={onClose}>
           Confirm
-        </button>
+        </Button>
       </DrawerFooter>
     </div>
   );
@@ -144,6 +153,10 @@ const DrawerDemo = () => {
         code={`import { Drawer, DrawerHeader, DrawerBody, DrawerFooter, DrawerCloseButton } from "@chumlab/ui/drawer";`}
       />
 
+      <SetupNote />
+
+      <ComponentAnatomy name="Drawer" />
+
       {/* ─── Basic ──────────────────────────────────────────────────────── */}
       <Section
         title="Basic Usage"
@@ -152,9 +165,9 @@ const DrawerDemo = () => {
       >
         <DemoWrapper isDarkMode={dark} layout="block">
           {/* Basic usage — open/close via controlled state */}
-          <button className={c.btnPrimary} onClick={basic.onOpen}>
+          <Button className={c.btnPrimary} onClick={basic.onOpen}>
             Open Drawer
-          </button>
+          </Button>
         </DemoWrapper>
         <Drawer open={basic.open} onOpenChange={basic.onOpenChange}>
           {renderDrawerContent("Basic Drawer", basic.onClose)}
@@ -164,34 +177,31 @@ const DrawerDemo = () => {
       {/* ─── Directions ─────────────────────────────────────────────────── */}
       <Section
         title="Directions"
-        description="Slide from left, right, top, or bottom."
+        description="Slide in from the inline start or end, the top or the bottom. Start is the left in a left-to-right page and the right in a right-to-left one."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
-          {(["left", "right", "top", "bottom"] as const).map((dir) => (
-            <button
-              key={dir}
-              className={c.btn}
-              onClick={directions[dir].onOpen}
-            >
-              {dir}
-            </button>
+          {/* Each Drawer beside its own button, inside the wrapper: the panel
+              portals out, and the snippet carries the Drawer with its trigger. */}
+          {(["start", "end", "top", "bottom"] as const).map((dir) => (
+            <div key={dir}>
+              <Button className={c.btn} onClick={directions[dir].onOpen}>
+                {dir}
+              </Button>
+              <Drawer
+                open={directions[dir].open}
+                onOpenChange={directions[dir].onOpenChange}
+                side={dir}
+                size={dir === "top" || dir === "bottom" ? "250px" : "320px"}
+              >
+                {renderDrawerContent(
+                  `${dir.charAt(0).toUpperCase() + dir.slice(1)} Drawer`,
+                  directions[dir].onClose,
+                )}
+              </Drawer>
+            </div>
           ))}
         </DemoWrapper>
-        {(["left", "right", "top", "bottom"] as const).map((dir) => (
-          <Drawer
-            key={dir}
-            open={directions[dir].open}
-            onOpenChange={directions[dir].onOpenChange}
-            direction={dir}
-            size={dir === "top" || dir === "bottom" ? "250px" : "320px"}
-          >
-            {renderDrawerContent(
-              `${dir.charAt(0).toUpperCase() + dir.slice(1)} Drawer`,
-              directions[dir].onClose,
-            )}
-          </Drawer>
-        ))}
       </Section>
 
       {/* ─── Custom Size ────────────────────────────────────────────────── */}
@@ -201,9 +211,9 @@ const DrawerDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
-          <button className={c.btnPrimary} onClick={sized.onOpen}>
+          <Button className={c.btnPrimary} onClick={sized.onOpen}>
             Open 500px Drawer
-          </button>
+          </Button>
         </DemoWrapper>
         <Drawer open={sized.open} onOpenChange={sized.onOpenChange} size="500px">
           {renderDrawerContent("500px Wide Drawer", sized.onClose)}
@@ -217,12 +227,12 @@ const DrawerDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
-          <button className={c.btn} onClick={overlay.onOpen}>
+          <Button className={c.btn} onClick={overlay.onOpen}>
             Custom Opacity (0.45)
-          </button>
-          <button className={c.btn} onClick={blurOverlay.onOpen}>
+          </Button>
+          <Button className={c.btn} onClick={blurOverlay.onOpen}>
             Blur Overlay
-          </button>
+          </Button>
         </DemoWrapper>
         <Drawer
           open={overlay.open}
@@ -243,17 +253,17 @@ const DrawerDemo = () => {
 
       {/* ─── Close Behavior ─────────────────────────────────────────────── */}
       <Section
-        title="Close Behavior"
-        description="Disable overlay click or Escape key closing."
+        title="Prevent Closing on Overlay Click or Escape"
+        description="Keep a drawer open with closeOnOverlayClick={false} or closeOnEscape={false}. Use that only when closing would lose work, such as unsaved changes, and keep a visible close control in the drawer, like the X here."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
-          <button className={c.btn} onClick={noOverlayClose.onOpen}>
+          <Button className={c.btn} onClick={noOverlayClose.onOpen}>
             No Overlay Close
-          </button>
-          <button className={c.btn} onClick={noEscClose.onOpen}>
+          </Button>
+          <Button className={c.btn} onClick={noEscClose.onOpen}>
             No Escape Close
-          </button>
+          </Button>
         </DemoWrapper>
         <Drawer
           open={noOverlayClose.open}
@@ -263,6 +273,7 @@ const DrawerDemo = () => {
           {renderDrawerContent(
             "Click overlay won't close",
             noOverlayClose.onClose,
+            "Clicking the overlay won't close this drawer. Press Escape or use the X.",
           )}
         </Drawer>
         <Drawer
@@ -270,7 +281,11 @@ const DrawerDemo = () => {
           onOpenChange={noEscClose.onOpenChange}
           closeOnEscape={false}
         >
-          {renderDrawerContent("Escape key won't close", noEscClose.onClose)}
+          {renderDrawerContent(
+            "Escape key won't close",
+            noEscClose.onClose,
+            "Escape won't close this drawer. Use the X: with closeOnEscape={false}, a visible close control is required.",
+          )}
         </Drawer>
       </Section>
 
@@ -281,9 +296,9 @@ const DrawerDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
-          <button className={c.btnPrimary} onClick={keepMounted.onOpen}>
+          <Button className={c.btnPrimary} onClick={keepMounted.onOpen}>
             Open (keepMounted)
-          </button>
+          </Button>
         </DemoWrapper>
         <Drawer
           open={keepMounted.open}
@@ -305,15 +320,15 @@ const DrawerDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
-          <button className={c.btnPrimary} onClick={nonModal.onOpen}>
+          <Button className={c.btnPrimary} onClick={nonModal.onOpen}>
             Open Non-Modal
-          </button>
+          </Button>
         </DemoWrapper>
         <Drawer
           open={nonModal.open}
           onOpenChange={nonModal.onOpenChange}
           modal={false}
-          direction="right"
+          side="end"
           lockScroll={false}
         >
           {renderDrawerContent(
@@ -331,14 +346,14 @@ const DrawerDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
-          <button className={c.btnPrimary} onClick={customDuration.onOpen}>
+          <Button className={c.btnPrimary} onClick={customDuration.onOpen}>
             Open (600ms)
-          </button>
+          </Button>
         </DemoWrapper>
         <Drawer
           open={customDuration.open}
           onOpenChange={customDuration.onOpenChange}
-          duration={600}
+          animationDuration={600}
         >
           {renderDrawerContent("Slow Animation", customDuration.onClose)}
         </Drawer>
@@ -351,15 +366,15 @@ const DrawerDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
-          <button className={c.btnPrimary} onClick={swipeable.onOpen}>
+          <Button className={c.btnPrimary} onClick={swipeable.onOpen}>
             Open Swipeable
-          </button>
+          </Button>
         </DemoWrapper>
         <Drawer
           open={swipeable.open}
           onOpenChange={swipeable.onOpenChange}
           swipeable
-          direction="bottom"
+          side="bottom"
           size="300px"
         >
           {renderDrawerContent("Swipe Down to Close", swipeable.onClose)}
@@ -374,9 +389,9 @@ const DrawerDemo = () => {
       >
         <DemoWrapper isDarkMode={dark} layout="block">
           <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-            <button className={c.btnPrimary} onClick={snapPoints.onOpen}>
+            <Button className={c.btnPrimary} onClick={snapPoints.onOpen}>
               Open Bottom Sheet
-            </button>
+            </Button>
             <span
               className={`text-xs font-mono text-cl-text-secondary`}
             >
@@ -388,22 +403,16 @@ const DrawerDemo = () => {
           open={snapPoints.open}
           onOpenChange={snapPoints.onOpenChange}
           swipeable
-          direction="bottom"
+          side="bottom"
           size="85vh"
           snapPoints={[0.3, 0.6, 1]}
-          activeSnapPointIndex={snapIndex}
+          snapPointIndex={snapIndex}
           onSnapPointIndexChange={setSnapIndex}
           defaultSnapPointIndex={1}
         >
           <div
             className={`flex flex-col h-full bg-cl-bg text-cl-text rounded-t-cl-lg`}
           >
-            {/* Drag handle */}
-            <div className="flex justify-center py-3">
-              <div
-                className={`w-10 h-1.5 rounded-full bg-cl-bg-hover dark:bg-cl-text/10`}
-              />
-            </div>
             <DrawerHeader
               className={`px-5 pb-3 border-b border-cl-border`}
             >
@@ -416,20 +425,25 @@ const DrawerDemo = () => {
             </DrawerHeader>
             <div className="flex gap-2 px-5 py-3">
               {[0, 1, 2].map((i) => (
-                <button
+                <Button
                   key={i}
-                  className={`${snapIndex === i ? c.btnPrimary : c.btn} text-xs`}
+                  size="sm"
+                  className={
+                    snapIndex === i
+                      ? "rounded-cl-md bg-cl-accent text-cl-on-accent hover:bg-cl-accent-hover"
+                      : "rounded-cl-md bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover"
+                  }
                   onClick={() => setSnapIndex(i)}
                 >
                   {Math.round([0.3, 0.6, 1][i] * 100)}%
-                </button>
+                </Button>
               ))}
             </div>
             <DrawerBody className={`flex-1 overflow-y-auto px-5 py-4`}>
               {Array.from({ length: 20 }).map((_, i) => (
                 <p
                   key={i}
-                  className={`text-sm py-2 border-b border-cl-border text-cl-text-tertiary dark:border dark:border-cl-border dark:text-cl-text-tertiary`}
+                  className={`text-sm py-2 border-b border-cl-border text-cl-text-tertiary`}
                 >
                   Item {i + 1} — scroll to see more content
                 </p>
@@ -446,9 +460,9 @@ const DrawerDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
-          <button className={c.btnPrimary} onClick={stacked1.onOpen}>
+          <Button className={c.btnPrimary} onClick={stacked1.onOpen}>
             Open First
-          </button>
+          </Button>
         </DemoWrapper>
         <Drawer open={stacked1.open} onOpenChange={stacked1.onOpenChange}>
           <div className={c.panel}>
@@ -462,9 +476,9 @@ const DrawerDemo = () => {
               <p className={`text-sm mb-4 ${c.text}`}>
                 This is the first drawer.
               </p>
-              <button className={c.btnPrimary} onClick={stacked2.onOpen}>
+              <Button className={c.btnPrimary} onClick={stacked2.onOpen}>
                 Open Second
-              </button>
+              </Button>
             </DrawerBody>
           </div>
         </Drawer>
@@ -484,9 +498,9 @@ const DrawerDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
-          <button className={c.btnPrimary} onClick={initialFocus.onOpen}>
+          <Button className={c.btnPrimary} onClick={initialFocus.onOpen}>
             Open (focus on input)
-          </button>
+          </Button>
         </DemoWrapper>
         <Drawer
           open={initialFocus.open}
@@ -501,12 +515,10 @@ const DrawerDemo = () => {
               </DrawerCloseButton>
             </DrawerHeader>
             <DrawerBody className={c.body}>
-              <label className={`block text-sm mb-1 ${c.text}`}>Name</label>
-              <input
+              <Input
                 ref={initialFocusRef}
-                type="text"
+                label="Name"
                 placeholder="This gets focus on open"
- className={`w-full px-3 py-2 rounded-cl-md text-sm bg-cl-bg-elevated border border-cl-border text-cl-text`}
               />
             </DrawerBody>
           </div>
@@ -520,9 +532,9 @@ const DrawerDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
-          <button className={c.btnPrimary} onClick={transitionCb.onOpen}>
+          <Button className={c.btnPrimary} onClick={transitionCb.onOpen}>
             Open (check log)
-          </button>
+          </Button>
           {transitionLog.length > 0 && (
             <div
               className={`mt-3 text-xs font-mono space-y-1 text-cl-text-secondary`}
@@ -547,40 +559,39 @@ const DrawerDemo = () => {
         </Drawer>
       </Section>
 
-      {/* ─── Classes System ─────────────────────────────────────────────── */}
       <Section
         title="Classes System"
         description="Override root, overlay, and panel styling with the classes prop."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
-          <button className={c.btnPrimary} onClick={classesDemo.onOpen}>
+          <Button className={c.btnPrimary} onClick={classesDemo.onOpen}>
             Custom Styled Drawer
-          </button>
+          </Button>
         </DemoWrapper>
         <Drawer
           open={classesDemo.open}
           onOpenChange={classesDemo.onOpenChange}
-          direction="right"
+          side="end"
           size="360px"
           classes={{
-            overlay: `fixed inset-0 transition-opacity bg-cl-accent/30 dark:bg-cl-accent/60`,
-            panel: `fixed z-999999 shadow-2xl shadow-accent/20 dark:shadow-2xl dark:shadow-accent/10`,
+            overlay: `fixed inset-0 transition-opacity bg-cl-accent/30`,
+            content: `fixed z-999999 shadow-2xl shadow-accent/20`,
           }}
         >
           <div
-            className={`flex flex-col h-full bg-cl-bg border-l border-cl-border-input-focus dark:border dark:border-cl-border-input-focus/20`}
+            className={`flex flex-col h-full bg-cl-bg border-s border-cl-border-input-focus`}
           >
             <DrawerHeader
-              className={`flex items-center justify-between px-5 py-4 border-b border-cl-border-input-focus dark:border dark:border-cl-border-input-focus/20`}
+              className={`flex items-center justify-between px-5 py-4 border-b border-cl-border-input-focus`}
             >
               <h2
-                className={`text-lg font-semibold text-cl-accent dark:text-cl-accent`}
+                className={`text-lg font-semibold text-cl-accent`}
               >
                 Custom Classes
               </h2>
               <DrawerCloseButton
-                className={`p-2 rounded-cl-md text-cl-accent hover:bg-cl-accent/10 dark:text-cl-accent dark:hover:bg-cl-accent/10`}
+                className={`p-2 rounded-cl-md text-cl-accent hover:bg-cl-accent/10`}
               >
                 <CloseIcon />
               </DrawerCloseButton>
@@ -603,9 +614,9 @@ const DrawerDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
-          <button className={c.btnPrimary} onClick={reduceMotionDemo.onOpen}>
+          <Button className={c.btnPrimary} onClick={reduceMotionDemo.onOpen}>
             Open (no animation)
-          </button>
+          </Button>
         </DemoWrapper>
         <Drawer
           open={reduceMotionDemo.open}
@@ -627,14 +638,14 @@ const DrawerDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
-          <button className={c.btnPrimary} onClick={formDrawer.onOpen}>
+          <Button className={c.btnPrimary} onClick={formDrawer.onOpen}>
             Create New Item
-          </button>
+          </Button>
         </DemoWrapper>
         <Drawer
           open={formDrawer.open}
           onOpenChange={formDrawer.onOpenChange}
-          direction="right"
+          side="end"
           size="400px"
         >
           <div className={c.panel}>
@@ -652,419 +663,121 @@ const DrawerDemo = () => {
                   formDrawer.onClose();
                 }}
               >
-                <div>
-                  <label
-                    className={`block text-sm font-medium mb-1 text-cl-text-secondary`}
-                  >
-                    Name
-                  </label>
-                  <input
-                    data-autofocus
-                    type="text"
-                    placeholder="Item name"
- className={`w-full px-3 py-2 rounded-cl-md text-sm bg-cl-bg-elevated border border-cl-border text-cl-text`}
-                  />
-                </div>
-                <div>
-                  <label
-                    className={`block text-sm font-medium mb-1 text-cl-text-secondary`}
-                  >
-                    Description
-                  </label>
-                  <textarea
-                    rows={3}
-                    placeholder="Optional description"
- className={`w-full px-3 py-2 rounded-cl-md text-sm bg-cl-bg-elevated border border-cl-border text-cl-text`}
-                  />
-                </div>
-                <div>
-                  <label
-                    className={`block text-sm font-medium mb-1 text-cl-text-secondary`}
-                  >
-                    Category
-                  </label>
-                  <select
- className={`w-full px-3 py-2 rounded-cl-md text-sm bg-cl-bg-elevated border border-cl-border text-cl-text`}
-                  >
-                    <option>General</option>
-                    <option>Design</option>
-                    <option>Engineering</option>
-                  </select>
-                </div>
+                {/* `data-autofocus` reaches the native input through the
+                    rest props, which is what Drawer's initial-focus scan
+                    looks for. */}
+                <Input data-autofocus label="Name" placeholder="Item name" />
+                <TextArea
+                  label="Description"
+                  rows={3}
+                  placeholder="Optional description"
+                />
+                <Dropdown
+                  label="Category"
+                  options={categoryOptions}
+                  placeholder="Select a category..."
+                />
               </form>
             </DrawerBody>
             <DrawerFooter className={c.footer}>
-              <button className={c.btn} onClick={formDrawer.onClose}>
+              <Button className={c.btn} onClick={formDrawer.onClose}>
                 Cancel
-              </button>
-              <button className={c.btnPrimary} onClick={formDrawer.onClose}>
+              </Button>
+              <Button className={c.btnPrimary} onClick={formDrawer.onClose}>
                 Create
-              </button>
+              </Button>
             </DrawerFooter>
           </div>
         </Drawer>
       </Section>
 
-      {/* ─── Props Table ────────────────────────────────────────────────── */}
-      <Section title="Drawer Props" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="open"
-              type="boolean"
-              defaultVal="required"
-              description="Whether the drawer is open"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onOpenChange"
-              type="(open: boolean) => void"
-              defaultVal="required"
-              description="Called when the drawer's open state changes"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="direction"
-              type='"left"|"right"|"top"|"bottom"'
-              defaultVal='"left"'
-              description="Slide direction"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="size"
-              type="string"
-              defaultVal='"300px"'
-              description="Width (left/right) or height (top/bottom)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="duration"
-              type="number"
-              defaultVal="300"
-              description="Animation duration in ms"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="overlayColor"
-              type="string"
-              defaultVal='"black"'
-              description="Overlay background color"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="overlayOpacity"
-              type="number"
-              defaultVal="0.5"
-              description="Overlay opacity (0–1)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="overlayBlur"
-              type="number"
-              defaultVal="0"
-              description="Overlay backdrop blur in px"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="lockScroll"
-              type="boolean"
-              defaultVal="true"
-              description="Lock body scroll when open"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="closeOnOverlayClick"
-              type="boolean"
-              defaultVal="true"
-              description="Close on overlay click"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="closeOnEscape"
-              type="boolean"
-              defaultVal="true"
-              description="Close on Escape key"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="trapFocus"
-              type="boolean"
-              defaultVal="true"
-              description="Trap focus inside drawer"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="restoreFocus"
-              type="boolean"
-              defaultVal="true"
-              description="Restore focus to trigger on close"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="initialFocus"
-              type="RefObject<HTMLElement>"
-              description="Focus this element on open"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="modal"
-              type="boolean"
-              defaultVal="true"
-              description="Render as modal with overlay"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="keepMounted"
-              type="boolean"
-              defaultVal="false"
-              description="Keep in DOM when closed"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="swipeable"
-              type="boolean"
-              defaultVal="false"
-              description="Enable swipe-to-close"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="swipeThreshold"
-              type="number"
-              defaultVal="0.4"
-              description="Swipe distance fraction to close"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="snapPoints"
-              type="number[]"
-              description="Snap positions as fractions (e.g. [0.3, 0.6, 1])"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="activeSnapPointIndex"
-              type="number"
-              description="Controlled snap point index"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="defaultSnapPointIndex"
-              type="number"
-              defaultVal="0"
-              description="Initial snap point index"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onSnapPointIndexChange"
-              type="(index) => void"
-              description="Snap point change callback"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="classes"
-              type="DrawerClasses"
-              description="Slot overrides: root, overlay, panel"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="unstyled"
-              type="boolean"
-              defaultVal="false"
-              description="Strip all default classes"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="reduceMotion"
-              type='boolean | "auto"'
-              description="Override reduced motion (auto = system)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="portalContainer"
-              type="HTMLElement | null"
-              defaultVal="document.body"
-              description="Portal target"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onTransitionEnd"
-              type="(open: boolean) => void"
-              description="Fires after animation completes"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
+      {/* ─── The focus behaviours, and turning them off ───────────────────── */}
+      <Section
+        title="Focus trapping and restoration"
+        description="A Drawer keeps Tab inside itself while it is open and returns focus to whatever opened it when it closes. Both are on by default and both can be turned off — for a non-modal panel that should not steal the keyboard, or one opened from a control that will no longer exist when it closes."
+        isDarkMode={dark}
+      >
+        <DemoWrapper isDarkMode={dark} layout="block">
+          <Button className={c.btnPrimary} onClick={untrapped.onOpen}>
+            Open without focus trap or restore
+          </Button>
+          <p className="mt-3 text-sm text-cl-text-secondary">
+            Tab out of it — the focus ring walks into the page behind, which it
+            cannot do in the drawer above. Close it and focus does not come back
+            to this button.
+          </p>
+        </DemoWrapper>
+        <Drawer
+          open={untrapped.open}
+          onOpenChange={untrapped.onOpenChange}
+          trapFocus={false}
+          restoreFocus={false}
+        >
+          {renderDrawerContent("No trap, no restore", untrapped.onClose)}
+        </Drawer>
       </Section>
 
-      <Section title="Sub-Component Props" isDarkMode={dark}>
-        <div className={c.card}>
-          <p
-            className={`text-xs font-semibold mb-3 text-cl-text-secondary`}
+      {/* ─── Uncontrolled ────────────────────────────────────────────────── */}
+      <Section
+        title="Uncontrolled"
+        description="Uncontrolled: mount it open, and it closes itself (its close button, Escape, the overlay). Use this for a dialog that appears once, such as an announcement or a route's dialog; use open/onOpenChange when the page needs to open it again or know its state."
+        isDarkMode={dark}
+      >
+        <DemoWrapper isDarkMode={dark} layout="inline">
+          <Button
+            className="border border-cl-border bg-cl-bg-elevated text-cl-text"
+            onClick={() => setAnnouncementMounts((n) => n + 1)}
           >
-            DrawerHeader, DrawerBody, DrawerFooter
-          </p>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="children"
-              type="ReactNode"
-              description="Content"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="className"
-              type="string"
-              description="CSS class"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-          <p
-            className={`text-xs font-semibold mt-5 mb-3 text-cl-text-secondary`}
-          >
-            DrawerCloseButton
-          </p>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="children"
-              type="ReactNode"
-              description="Custom close icon (default: X icon)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="className"
-              type="string"
-              description="CSS class"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onClick"
-              type="(e) => void"
-              description="Custom click handler (closes drawer unless e.preventDefault)"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      <Section title="Data Attributes" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="data-state"
-              type="root"
-              description='"open" | "closed"'
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-direction"
-              type="root, panel"
-              description='"left"|"right"|"top"|"bottom"'
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-drawer-panel"
-              type="panel div"
-              description="Identifies the panel element"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-drawer-overlay"
-              type="overlay div"
-              description="Identifies the overlay"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-drawer-header"
-              type="DrawerHeader"
-              description="Identifies the header"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-drawer-body"
-              type="DrawerBody"
-              description="Identifies the body"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-drawer-footer"
-              type="DrawerFooter"
-              description="Identifies the footer"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-drawer-close"
-              type="DrawerCloseButton"
-              description="Identifies the close button"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-autofocus"
-              type="any element"
-              description="Auto-focused on open (if no initialFocus ref)"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      <Section title="Accessibility" isDarkMode={dark}>
-        <div className={c.card}>
-          <div
-            className={`space-y-2 text-sm text-cl-text-secondary`}
-          >
-            {[
-              'role="dialog" with aria-modal on the panel',
-              "aria-labelledby auto-wired from DrawerHeader via context",
-              "Supports aria-label, aria-labelledby, and aria-describedby",
-              "Focus trapped inside the drawer (Tab cycles, Shift+Tab reverse cycles)",
-              "Focus restored to trigger element on close",
-              "initialFocus ref or data-autofocus for custom initial focus",
-              "Escape key closes topmost drawer in stack",
-              "Scroll lock prevents background scrolling",
-              "inert attribute applied when keepMounted and closed",
-              "prefers-reduced-motion disables animations (or override with reduceMotion prop)",
-              "Stacked drawers: only topmost responds to Escape",
-              "Swipe gestures use touch-action to prevent browser conflicts",
-              "GPU-composited transform animations for smooth 60fps transitions",
-            ].map((text) => (
-              <p key={text} className="flex items-start gap-2">
-                <span
-                  className={`mt-0.5 shrink-0 text-cl-success`}
-                >
-                  &#10003;
-                </span>
-                <span>{text}</span>
-              </p>
-            ))}
-          </div>
-        </div>
-        <div className={`${c.card} mt-3`}>
-          <p
-            className={`text-xs font-semibold mb-3 text-cl-text-secondary`}
-          >
-            Keyboard Reference
-          </p>
-          <div
-            className={`space-y-2 text-sm text-cl-text-secondary`}
-          >
-            {[
-              ["Escape", "Close the drawer (topmost in stack)"],
-              ["Tab", "Cycle forward through focusable elements (trapped)"],
-              [
-                "Shift + Tab",
-                "Cycle backward through focusable elements (trapped)",
-              ],
-            ].map(([key, desc]) => (
-              <div key={key} className="flex items-center gap-3">
-                <kbd className={c.kbd}>{key}</kbd>
-                <span>{desc}</span>
+            Show it
+          </Button>
+          {announcementMounts > 0 && (
+            <Drawer key={announcementMounts} defaultOpen side="end" aria-label="What's new">
+              <div className="flex h-full flex-col bg-cl-bg text-cl-text">
+                <DrawerHeader className="flex items-center justify-between border-b border-cl-border px-6 py-4">
+                  <h2 className="text-[17px] font-semibold">What's new</h2>
+                  <DrawerCloseButton className="inline-flex h-9 w-9 items-center justify-center rounded-cl-md text-cl-text-tertiary hover:bg-cl-bg-hover hover:text-cl-text">
+                    <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </DrawerCloseButton>
+                </DrawerHeader>
+                <DrawerBody className="flex-1 overflow-y-auto px-6 py-5 text-sm text-cl-text-secondary">
+                  Saved filters now sync across your devices.
+                </DrawerBody>
               </div>
-            ))}
-          </div>
-        </div>
+            </Drawer>
+          )}
+        </DemoWrapper>
       </Section>
+
+      {/* ─── Reference — generated from the schema and the .ai.md ──────── */}
+      {/* ─── At phone width ──────────────────────────────────────────────── */}
+      <Section
+        title="At phone width"
+        codeless="the same component at phone width, in a frame; its code is in the sections above"
+      >
+        <PhoneFrame
+          route="/preview/Drawer/phone"
+          lookFor="The 300 px panel covers most of the screen and leaves a strip of the page beside it."
+        />
+      </Section>
+
+      {/* ─── Long sheet ──────────────────────────────────────────────────── */}
+      <Section
+        title="Long sheet"
+        codeless="the same component at phone width, in a frame; its code is in the sections above"
+      >
+        <PhoneFrame
+          route="/preview/Drawer/long-sheet"
+          lookFor="Its content scrolls by touch, and the sheet drags from its handle or its header."
+        />
+      </Section>
+
+      <ComponentDocs name="Drawer" />
 
       <DocControlledPattern
         isDarkMode={dark}
-        summary="Use the `open` prop with `onOpenChange` for full control. For swipe and snap points, coordinate `activeSnapPointIndex` with `onSnapPointIndexChange` when you own that state."
+        summary="Use the `open` prop with `onOpenChange` for full control. For swipe and snap points, coordinate `snapPointIndex` with `onSnapPointIndexChange` when you own that state."
       />
       <DocEdgeCases
         isDarkMode={dark}
@@ -1088,51 +801,8 @@ const DrawerDemo = () => {
         ]}
       />
 
-      <Section title="Data Attributes" description="Use for CSS-based state styling." isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow name="data-state" type="root" description="'open' or 'closed'" isDarkMode={dark} />
-            <PropRow name="data-direction" type="root" description="'left' | 'right' | 'top' | 'bottom'" isDarkMode={dark} />
-          </PropsTable>
-        </div>
-      </Section>
+      <CopyPasteBlock name="Drawer" />
 
-      <Section title="Accessibility" description="Built-in accessibility features." isDarkMode={dark}>
-        <div className={c.card}>
-          <div className={`space-y-2 text-sm text-cl-text-secondary`}>
-            {[
-              "role=\"dialog\" applied to the drawer panel",
-              "aria-modal=\"true\" when rendered as a modal overlay",
-              "Focus trap with Tab / Shift+Tab keeps focus within the drawer",
-              "Focus restoration returns focus to the trigger on close",
-              "Supports aria-label, aria-labelledby, and aria-describedby",
-              "lockScroll prevents background scroll while open",
-              "closeOnEscape allows dismissal via the Escape key",
-              "Swipeable dismiss on touch devices",
-            ].map((text) => (
-              <p key={text} className="flex items-start gap-2">
-                <span className={`mt-0.5 shrink-0 text-cl-success`}>&#10003;</span>
-                <span>{text}</span>
-              </p>
-            ))}
-          </div>
-        </div>
-        <div className={`${c.card} mt-3`}>
-          <p className={`text-xs font-semibold mb-3 text-cl-text-secondary`}>Keyboard Reference</p>
-          <div className={`space-y-2 text-sm text-cl-text-secondary`}>
-            {[
-              ["Escape", "Close the drawer"],
-              ["Tab", "Move focus to the next focusable element (trapped)"],
-              ["Shift+Tab", "Move focus to the previous focusable element (trapped)"],
-            ].map(([key, desc]) => (
-              <div key={key} className="flex items-center gap-3">
-                <kbd className={c.kbd}>{key}</kbd>
-                <span>{desc}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </Section>
     </div>
   );
 };

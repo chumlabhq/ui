@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
-import { trackEvent, trackPageView } from "../lib/analytics";
+import { trackEvent, trackPageView } from "../lib/analytics.js";
 
 /**
  * Marketing-site analytics wiring. Mount once at the root of the React
@@ -34,7 +34,6 @@ export function useAnalytics() {
   const location = useLocation();
   const isFirstNavigation = useRef(true);
 
-  // Page views on route change.
   useEffect(() => {
     if (isFirstNavigation.current) {
       isFirstNavigation.current = false;

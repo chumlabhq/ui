@@ -9,7 +9,7 @@
 
 ## Quick Answer
 
-Pass an `items` array of `{ id, label }` objects. The last item is treated as the active page. Use `maxVisibleItems` to collapse long trails into a dropdown. Works out-of-the-box with zero configuration beyond `items`.
+Pass an `items` array of `{ id, label }` objects. The last item is treated as the active page. Use `maxVisible` to collapse long trails into a dropdown. Works out-of-the-box with zero configuration beyond `items`.
 
 ---
 
@@ -51,12 +51,12 @@ This renders correctly with no additional props, classes, or setup. The last ite
 | Prop | Constraint |
 |------|-----------|
 | `items` | **Required.** Must have at least one item. Last item is always treated as the active/current page. |
-| `maxVisibleItems` | When total items exceed this, middle items collapse into an ellipsis dropdown. First item and last N-1 items remain visible. |
-| `separator` vs `separatorIcon` | `separator` (ReactNode) takes priority. `separatorIcon` (Component) is only used if `separator` is not provided. |
+| `maxVisible` | When total items exceed this, middle items collapse into an ellipsis dropdown. First item and last N-1 items remain visible. |
+| `separator` | One prop for text or an icon between items, rendered as given. `iconSize` sizes only the default chevron. |
 | `href` on items | Renders the item as `<a>` instead of `<button>`. Disabled items always render as `<button>` regardless of `href`. |
 | `item.onClick` | Per-item click overrides the global `onItemClick`. Both can coexist — per-item runs first. |
 | `showTooltips` | Enables tooltips globally. Individual items still need `tooltip` content set. |
-| `dropdownPosition` | Only affects the collapsed items dropdown, not individual items. Options: top, bottom, left, right. |
+| `dropdownSide` | Only affects the collapsed items dropdown, not individual items. Options: top, bottom, left, right. |
 
 ---
 
@@ -65,6 +65,9 @@ This renders correctly with no additional props, classes, or setup. The last ite
 - `data-truncated="true"` — on root `<nav>` when items are truncated
 - `data-dropdown-open="true"` — on root `<nav>` when ellipsis dropdown is open
 - `data-state="active|inactive"` — on each item (last item is "active")
+- `data-position` — on the collapsed-items menu, the side it resolved to
+- `data-breadcrumb-dropdown-id` — on that menu, tying it to the trigger that owns it
+- `data-side="top" | "bottom"` — on that menu's surface, the side it was placed on after any flip
 - `data-disabled="true"` — on disabled items
 - `data-clickable="true"` — on interactive (non-active, non-disabled) items
 - `aria-current="page"` — on the last (active) item
@@ -80,26 +83,26 @@ This renders correctly with no additional props, classes, or setup. The last ite
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
 | `items` **(required)** | array | — | List of breadcrumb items to render. |
-| `maxVisibleItems` | number | `4` | Maximum visible items before collapsing into an ellipsis dropdown. |
-| `separator` | object | — | React.ReactNode — Custom separator between breadcrumb items. |
+| `maxVisible` | number | `4` | Maximum visible items before collapsing into an ellipsis dropdown. |
+| `separator` | object | — | ReactNode — Replaces the default chevron between items: text or an icon, rendered as given. `iconSize` sizes the default one. |
 | `onItemClick` | object | — | (item: BreadcrumbItem) => void — Called when a breadcrumb item is clicked. |
 | `aria-label` | string | — | Accessible label for the breadcrumb nav element. |
 | `classes` | object | — | CSS class overrides for breadcrumb sub-elements. |
 | `unstyled` | boolean | `false` | Removes all default styling. |
 | `className` | string | — | CSS class for the root element. |
 | `style` | object | — | CSSProperties — Inline styles for the root element. |
-| `separatorIcon` | object | — | React.ComponentType<{ className?: string; style?: CSSProperties }> — Custom separator icon component. |
-| `ellipsisIcon` | object | — | React.ComponentType<{ className?: string; style?: CSSProperties }> — Custom ellipsis icon component. |
+| `ellipsisIcon` | object | — | ReactNode — Replaces the collapsed-items button's glyph. Rendered as given; `iconSize` sizes the default one. |
 | `iconSize` | number \| string | `16` | Size of breadcrumb icons. |
 | `showTooltips` | boolean | `true` | Enables tooltips on breadcrumb items. |
-| `tooltipPosition` | `"top"` \| `"right"` \| `"bottom"` \| `"left"` | `"bottom"` | Default tooltip position for all items. |
+| `tooltipSide` | `"top"` \| `"right"` \| `"bottom"` \| `"left"` | `"bottom"` | Default tooltip position for all items. |
 | `tooltipOffset` | number | `4` | Default tooltip offset in pixels. |
 | `defaultTooltipProps` | object | — | Default tooltip configuration for all items. |
 | `ellipsisTooltip` | object | — | React.ReactNode — Tooltip content for the ellipsis button. |
 | `ellipsisTooltipProps` | object | — | Tooltip configuration for the ellipsis button. |
-| `dropdownPosition` | `"top"` \| `"bottom"` \| `"left"` \| `"right"` | `"top"` | Position of the overflow dropdown. |
+| `dropdownSide` | `"top"` \| `"bottom"` \| `"left"` \| `"right"` | `"top"` | Position of the overflow dropdown. |
 | `dropdownZIndex` | number | `50` | Z-index of the overflow dropdown. |
 | `portalContainer` | object | — | HTMLElement \| null — Portal container for the dropdown. |
+| `keepMounted` | boolean | `false` | Keeps the collapsed-items menu mounted while closed. |
 | `ellipsisAriaLabel` | string | `"Show collapsed breadcrumb items"` | Accessible label for the ellipsis button. |
 | `onDropdownOpenChange` | object | — | (open: boolean) => void — Called when the dropdown open state changes. |
 
@@ -115,13 +118,66 @@ const navRef = useRef<HTMLElement>(null);
 
 ---
 
+## Class overrides
+
+### Slot → element
+
+| Slot | Element |
+|------|---------|
+| `root` | The `<nav>` container. |
+| `list` | The `<ol>`. |
+| `item` | A non-active item. |
+| `link` | An item rendered as an anchor, when it has `href`. |
+| `itemIcon` | An item's icon. |
+| `separator` | The separator between items. |
+| `ellipsis` | The `<li>` standing in for collapsed items. |
+| `ellipsisTrigger` | The button inside it. |
+| `content` | The menu those collapsed items open into. |
+| `collapsedItem` | One item inside that menu. |
+
+There is no `linkAndItem` slot. The anchor's combined class is composed
+internally from `item` and `link`; override those two.
+
+---
+
+
 ## Styling Guide
+
+> **A plain utility replaces the library's for that property, in every state.**
+> `classes={{ slot: "text-red-500" }}` drops the library's `hover:text-…` and
+> `data-[state=…]:text-…` on that slot as well — otherwise they would sit beside
+> your class and win in their own state, leaving your override in the DOM and
+> inert. Pass your own variant to keep one: `"text-red-500 hover:text-red-400"`.
+> A variant YOU pass is never dropped.
 
 ### How class merging works
 
 1. **Default** (`unstyled=false`, no `classes`): Uses `DEFAULT_BREADCRUMB_CLASSES` with dark mode support.
-2. **Partial override** (`unstyled=false`, partial `classes`): Your value **replaces** the default for that slot. Other slots keep defaults.
+2. **Partial override** (`unstyled=false`, partial `classes`) — your classes compose with that slot's defaults; slots you don't name keep theirs.
+
+**A plain utility of yours wins over every default in its group on that slot, states included.**
+`classes={{ control: "bg-green-500" }}` paints green in every state, where a default
+`data-[state=checked]:` background would otherwise keep winning. To restyle one state only,
+pass that state's own variant (`data-[state=checked]:bg-green-500`). Defaults in other groups stay.
+
 3. **Unstyled** (`unstyled=true`): All slots empty. You provide everything.
+
+```tsx
+// `item` carries the base AND 2 state variants. Overriding it
+// replaces all of them, so write them together:
+<Breadcrumb
+  items={items}
+  classes={{
+    item:
+      "rounded-cl-md px-2 py-1 " +           // base
+      "data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed " +
+      "data-[state=active]:text-cl-accent ",
+  }}
+/>
+
+// Passing only `item: "data-[disabled]:…"` drops the base and the other
+// 1 states.
+```
 
 ### Slot → visual mapping
 
@@ -130,13 +186,13 @@ const navRef = useRef<HTMLElement>(null);
 │                                                              │
 │  ┌─ list (<ol>) ──────────────────────────────────────────┐ │
 │  │                                                         │ │
-│  │  [item/link] [separator] [ellipsisButton] [separator]  │ │
-│  │  [item/link] [separator] [itemActive]                  │ │
+│  │  [item/link] [separator] [ellipsisTrigger] [separator]  │ │
+│  │  [item/link] [separator] [item data-state=active]      │ │
 │  │                                                         │ │
 │  └─────────────────────────────────────────────────────────┘ │
 │                                                              │
-│  ┌─ dropdown (portal) ──────────────────────────────────┐   │
-│  │  [dropdownItem] [dropdownItem] ...                    │   │
+│  ┌─ content (portal) ──────────────────────────────────┐   │
+│  │  [collapsedItem] [collapsedItem] ...                    │   │
 │  └───────────────────────────────────────────────────────┘   │
 └──────────────────────────────────────────────────────────────┘
 ```
@@ -145,14 +201,14 @@ const navRef = useRef<HTMLElement>(null);
 |------------------------|-------------|-------|
 | Trail container layout | `list` | Flex container for items + separators. |
 | Inactive item styling | `item` | Buttons/spans for non-link, non-active items. |
-| Active (last) item styling | `itemActive` | The current page indicator. |
-| Disabled item look | `itemDisabled` | Appended to `item` class when disabled. |
+| Active (last) item styling | `item` + `data-[state=active]:` | The current page is the same slot in a state. |
+| Disabled item look |  | Appended to `item` class when disabled. |
 | Link items (with href) | `link` | Anchors — separate slot from `item`. |
 | Separator icon/text | `separator` | Between each item. |
-| Icon inside items | `icon` | Applied to the icon wrapper span. |
-| Ellipsis "..." button | `ellipsisButton` | The collapse trigger. |
-| Collapsed items dropdown | `dropdown` | The portal-rendered menu container. |
-| Items inside dropdown | `dropdownItem` | Each collapsed item in the menu. |
+| Icon inside items | `itemIcon` | Applied to the icon wrapper span. |
+| Ellipsis "..." button | `ellipsisTrigger` | The collapse trigger. |
+| Collapsed items dropdown | `content` | The portal-rendered menu container. |
+| Items inside dropdown | `collapsedItem` | Each collapsed item in the menu. |
 
 ### Dark mode
 
@@ -162,9 +218,8 @@ Default classes use Tailwind `dark:` prefix. Activated by `<html class="dark">`.
 <Breadcrumb
   items={items}
   classes={{
-    item: "text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800",
-    itemActive: "text-gray-900 dark:text-white font-semibold",
-    dropdown: "bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700",
+    item: "text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 data-[state=active]:text-gray-900 data-[state=active]:font-semibold dark:data-[state=active]:text-white",
+    content: "bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700",
   }}
 />
 ```
@@ -173,7 +228,7 @@ Default classes use Tailwind `dark:` prefix. Activated by `<html class="dark">`.
 
 ```tsx
 // Highlight active item with data-state
-<Breadcrumb classes={{
+<Breadcrumb items={items} classes={{
   item: "[&[data-state=active]]:font-bold [&[data-state=active]]:text-blue-600",
 }} />
 ```
@@ -193,12 +248,11 @@ nav[data-dropdown-open="true"] .ellipsis-btn { background: blue; }
   unstyled
   classes={{
     list: "flex items-center gap-1",
-    item: "px-3 py-1.5 text-xs font-medium rounded-full cursor-pointer transition-all bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700",
-    itemActive: "px-3 py-1.5 text-xs font-medium rounded-full bg-blue-600 text-white",
+    item: "px-3 py-1.5 text-xs font-medium rounded-full cursor-pointer transition-all bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700 data-[state=active]:bg-blue-600 data-[state=active]:text-white",
     separator: "text-gray-300 dark:text-gray-600 mx-0.5",
-    ellipsisButton: "px-2 py-1 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700 cursor-pointer",
-    dropdown: "rounded-xl shadow-lg py-1 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700",
-    dropdownItem: "px-3 py-2 text-sm cursor-pointer text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700",
+    ellipsisTrigger: "px-2 py-1 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700 cursor-pointer",
+    content: "rounded-xl shadow-lg py-1 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700",
+    collapsedItem: "px-3 py-2 text-sm cursor-pointer text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700",
   }}
 />
 ```
@@ -212,7 +266,7 @@ nav[data-dropdown-open="true"] .ellipsis-btn { background: blue; }
 ```tsx
 <Breadcrumb
   items={deepPath}
-  maxVisibleItems={3}
+  maxVisible={3}
   onDropdownOpenChange={(open) => console.log("Dropdown:", open ? "opened" : "closed")}
   onItemClick={(item) => router.push(item.href ?? "/")}
 />
@@ -248,8 +302,8 @@ const items: BreadcrumbItem[] = [
 // String separator
 <Breadcrumb items={items} separator={<span className="mx-1 text-gray-400">/</span>} />
 
-// Custom icon component
-<Breadcrumb items={items} separatorIcon={ArrowRightIcon} iconSize={14} />
+// An icon goes through the same prop, rendered as given (iconSize sizes only the default chevron)
+<Breadcrumb items={items} separator={<ArrowRightIcon size={14} />} />
 ```
 
 ### Loading state
@@ -265,6 +319,19 @@ const items: BreadcrumbItem[] = [
   <Breadcrumb items={items} onItemClick={handleClick} />
 )}
 ```
+
+---
+
+## Keyboard Interactions
+
+| Key | Behaviour |
+|-----|-----------|
+| `Tab` | Moves through the crumbs, and to the ellipsis trigger when the trail is collapsed. |
+| `Enter` | Follows a link crumb, as a native link does, and activates a button crumb. |
+| `Enter`, `Space` | Activates a button crumb, opens the collapsed-items menu from the ellipsis, and follows the focused item inside that menu. Focus then returns to the ellipsis. |
+| `ArrowDown`, `ArrowUp` | Moves between items inside the open menu. |
+| `Home`, `End` | Jumps to the first or last item in the menu. |
+| `Escape` | Closes the menu and returns focus to the ellipsis. Always: there is no prop to turn it off, because the APG menu button pattern requires Escape to close the menu. |
 
 ---
 
@@ -285,14 +352,14 @@ const items: BreadcrumbItem[] = [
 
 | Problem | Cause | Fix |
 |---------|-------|-----|
-| Last item is clickable | Expected behavior — it renders as a span, not interactive | Active item has `cursor-default`. Use `itemActive` class to style. |
-| Truncation not working | Items count ≤ `maxVisibleItems` | Reduce `maxVisibleItems` or add more items. |
-| Dropdown appears off-screen | Default position doesn't fit viewport | Change `dropdownPosition` to `"bottom"`, `"left"`, or `"right"`. |
+| Last item is clickable | Expected behavior — it renders as a span, not interactive | Active item has `cursor-default`. Style it with `item` and a `data-[state=active]:` variant. |
+| Truncation not working | Items count ≤ `maxVisible` | Reduce `maxVisible` or add more items. |
+| Dropdown appears off-screen | Default position doesn't fit viewport | Change `dropdownSide` to `"bottom"`, `"left"`, or `"right"`. |
 | Custom separator not showing | Passed `separator` as string, not ReactNode | Wrap in JSX: `separator={<span>/</span>}` not `separator="/"`. |
 | Icons missing in dropdown items | Icons are included — check if CSS hides them | Icons from collapsed items render in the dropdown by default. |
 | Per-item onClick not firing | Item is disabled | Disabled items prevent all click handlers. |
 | `classes.link` not applying | Item has no `href` | `link` slot only applies to items with `href`. Use `item` for non-link items. |
-| Styles wrong after overriding one slot | `classes` replaces per-slot, not additive | Include all needed classes in your override string. |
+| Styles wrong after overriding one slot | Your class composes with the slot's defaults; only a utility in the same group replaces a default | Pass the utility that conflicts (a plain one overrides every state too), or use `unstyled` to start from nothing |
 
 ---
 
@@ -303,7 +370,7 @@ const items: BreadcrumbItem[] = [
 | Feature | Search for | What you'll find |
 |---------|-----------|------------------|
 | Minimal example | `title="Basic Usage"` | 4-item trail, onItemClick |
-| Collapsed trail | `title="Truncation (maxVisibleItems)"` | maxVisibleItems with dropdown |
+| Collapsed trail | `title="Truncation (maxVisible)"` | maxVisible with dropdown |
 | Item icons | `title="With Icons"` | icon + iconPosition props |
 | Icons in dropdown | `title="Icons + Truncation"` | Icons preserved in collapsed menu |
 | Custom ReactNode items | `title="Custom Content"` | content prop with badges |

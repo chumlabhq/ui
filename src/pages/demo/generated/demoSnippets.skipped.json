@@ -1,0 +1,385 @@
+{
+  "sections": [
+    {
+      "component": "Accessibility",
+      "title": "Keyboard navigation",
+      "reason": "no demo wrapper in the section"
+    },
+    {
+      "component": "Accessibility",
+      "title": "ARIA & semantics",
+      "reason": "no demo wrapper in the section"
+    },
+    {
+      "component": "Accessibility",
+      "title": "Reduced motion",
+      "reason": "no demo wrapper in the section"
+    },
+    {
+      "component": "Accessibility",
+      "title": "Color & contrast",
+      "reason": "no demo wrapper in the section"
+    },
+    {
+      "component": "Accessibility",
+      "title": "Testing",
+      "reason": "no demo wrapper in the section"
+    },
+    {
+      "component": "Accordion",
+      "title": "Your own open and close animation",
+      "reason": "no demo wrapper in the section"
+    },
+    {
+      "component": "AiLlm",
+      "title": "LLM-friendly APIs",
+      "reason": "no demo wrapper in the section"
+    },
+    {
+      "component": "AiLlm",
+      "title": "Streaming UIs",
+      "reason": "no demo wrapper in the section"
+    },
+    {
+      "component": "AiLlm",
+      "title": "Token-by-token streaming",
+      "reason": "no demo wrapper in the section"
+    },
+    {
+      "component": "AiLlm",
+      "title": "Provider-agnostic",
+      "reason": "no demo wrapper in the section"
+    },
+    {
+      "component": "Animation",
+      "title": "Defaults",
+      "reason": "no demo wrapper in the section"
+    },
+    {
+      "component": "Animation",
+      "title": "Reduced motion",
+      "reason": "no demo wrapper in the section"
+    },
+    {
+      "component": "Animation",
+      "title": "Bring your own motion",
+      "reason": "no demo wrapper in the section"
+    },
+    {
+      "component": "Animation",
+      "title": "Keeping the node for an exit",
+      "reason": "no demo wrapper in the section"
+    },
+    {
+      "component": "Breadcrumb",
+      "title": "At phone width",
+      "reason": "code-less by decision: the same component at phone width, in a frame; its code is in the sections above"
+    },
+    {
+      "component": "CascadingDropdown",
+      "title": "At phone width",
+      "reason": "code-less by decision: the same component at phone width, in a frame; its code is in the sections above"
+    },
+    {
+      "component": "DatePicker",
+      "title": "At phone width",
+      "reason": "code-less by decision: the same component at phone width, in a frame; its code is in the sections above"
+    },
+    {
+      "component": "Drawer",
+      "title": "At phone width",
+      "reason": "code-less by decision: the same component at phone width, in a frame; its code is in the sections above"
+    },
+    {
+      "component": "Drawer",
+      "title": "Long sheet",
+      "reason": "code-less by decision: the same component at phone width, in a frame; its code is in the sections above"
+    },
+    {
+      "component": "Dropdown",
+      "title": "At phone width",
+      "reason": "code-less by decision: the same component at phone width, in a frame; its code is in the sections above"
+    },
+    {
+      "component": "GettingStarted",
+      "title": "Prerequisites",
+      "reason": "no demo wrapper in the section"
+    },
+    {
+      "component": "GettingStarted",
+      "title": "Quick example",
+      "reason": "no demo wrapper in the section"
+    },
+    {
+      "component": "GettingStarted",
+      "title": "What's included",
+      "reason": "no demo wrapper in the section"
+    },
+    {
+      "component": "InternationalPhoneInput",
+      "title": "At phone width",
+      "reason": "code-less by decision: the same component at phone width, in a frame; its code is in the sections above"
+    },
+    {
+      "component": "Introduction",
+      "title": "What's inside",
+      "reason": "no demo wrapper in the section"
+    },
+    {
+      "component": "Introduction",
+      "title": "Design principles",
+      "reason": "no demo wrapper in the section"
+    },
+    {
+      "component": "Introduction",
+      "title": "Who it's for",
+      "reason": "no demo wrapper in the section"
+    },
+    {
+      "component": "Modal",
+      "title": "At phone width",
+      "reason": "code-less by decision: the same component at phone width, in a frame; its code is in the sections above"
+    },
+    {
+      "component": "Modal",
+      "title": "Taller than the screen",
+      "reason": "code-less by decision: the same component at phone width, in a frame; its code is in the sections above"
+    },
+    {
+      "component": "MultiSelectDropdown",
+      "title": "At phone width",
+      "reason": "code-less by decision: the same component at phone width, in a frame; its code is in the sections above"
+    },
+    {
+      "component": "MultiSelectSearchableDropdown",
+      "title": "At phone width",
+      "reason": "code-less by decision: the same component at phone width, in a frame; its code is in the sections above"
+    },
+    {
+      "component": "OtpInput",
+      "title": "At phone width",
+      "reason": "code-less by decision: the same component at phone width, in a frame; its code is in the sections above"
+    },
+    {
+      "component": "Pagination",
+      "title": "At phone width",
+      "reason": "code-less by decision: the same component at phone width, in a frame; its code is in the sections above"
+    },
+    {
+      "component": "ResizablePanel",
+      "title": "At phone width",
+      "reason": "code-less by decision: the same component at phone width, in a frame; its code is in the sections above"
+    },
+    {
+      "component": "SearchableDropdown",
+      "title": "At phone width",
+      "reason": "code-less by decision: the same component at phone width, in a frame; its code is in the sections above"
+    },
+    {
+      "component": "Stepper",
+      "title": "At phone width",
+      "reason": "code-less by decision: the same component at phone width, in a frame; its code is in the sections above"
+    },
+    {
+      "component": "Styling",
+      "title": "1. className",
+      "reason": "no demo wrapper in the section"
+    },
+    {
+      "component": "Styling",
+      "title": "2. The classes prop",
+      "reason": "no demo wrapper in the section"
+    },
+    {
+      "component": "Styling",
+      "title": "3. CSS variables",
+      "reason": "no demo wrapper in the section"
+    },
+    {
+      "component": "Styling",
+      "title": "4. Unstyled mode",
+      "reason": "`CodeBlock` is not declared on the page"
+    },
+    {
+      "component": "Styling",
+      "title": "Render as your own element",
+      "reason": "`CodeBlock` is not declared on the page"
+    },
+    {
+      "component": "Styling",
+      "title": "Where floating content renders",
+      "reason": "no demo wrapper in the section"
+    },
+    {
+      "component": "TabPanel",
+      "title": "At phone width",
+      "reason": "code-less by decision: the same component at phone width, in a frame; its code is in the sections above"
+    },
+    {
+      "component": "Table",
+      "title": "Floating Actions with Custom Triggers",
+      "reason": "code-less by decision: the same floatingActions, onRowHover and floatingActionsHovered as With Floating Actions; only the trigger buttons differ"
+    },
+    {
+      "component": "Table",
+      "title": "Dark/Modern Pagination Style",
+      "reason": "code-less by decision: the same Table and Pagination composition as With Pagination; only the colours differ"
+    },
+    {
+      "component": "Table",
+      "title": "Both Scrollbars (Fixed Height + Many Columns)",
+      "reason": "code-less by decision: maxWidth and maxHeight together; each has its own snippet (Horizontal Scroll, Vertical Scroll)"
+    },
+    {
+      "component": "Table",
+      "title": "Comprehensive Demo (All Features)",
+      "reason": "code-less by decision: combines loading, scrolling, a sticky header, pinning and floating actions, each with its own snippet"
+    },
+    {
+      "component": "Table",
+      "title": "Star Selection (Favorites)",
+      "reason": "code-less by decision: the same renderCheckboxIcon prop as Custom Checkbox Selection; only the icon differs"
+    },
+    {
+      "component": "Table",
+      "title": "Checkbox with Star Icon Inside",
+      "reason": "code-less by decision: the same renderCheckboxIcon prop as Custom Checkbox Selection; only the icon differs"
+    },
+    {
+      "component": "Table",
+      "title": "Global Search (Custom Colors & Focus)",
+      "reason": "code-less by decision: the same globalFilter and onGlobalFilterChange as Global Search (Basic); only the search input's styling differs"
+    },
+    {
+      "component": "Table",
+      "title": "Global Search (Minimal, No Icon)",
+      "reason": "code-less by decision: the same globalFilter and onGlobalFilterChange as Global Search (Basic); only the search input's styling differs"
+    },
+    {
+      "component": "Table",
+      "title": "Global Search (Pill Shape with Badge)",
+      "reason": "code-less by decision: the same globalFilter and onGlobalFilterChange as Global Search (Basic); only the search input's styling differs"
+    },
+    {
+      "component": "Table",
+      "title": "Row Expansion (Plus/Minus Icons)",
+      "reason": "code-less by decision: the same renderExpandIcon prop as Row Expansion (Custom Chevron Icons); only the icon differs"
+    },
+    {
+      "component": "Table",
+      "title": "Row Expansion (Styled Expanded Content)",
+      "reason": "code-less by decision: the same renderExpandedRow as Row Expansion; only the expanded content's styling differs"
+    },
+    {
+      "component": "Table",
+      "title": "Column Visibility (Pill Toggles)",
+      "reason": "code-less by decision: the same columnVisibility and onColumnVisibilityChange as Column Visibility (Toggle Checkboxes); only the toggle UI differs"
+    },
+    {
+      "component": "Table",
+      "title": "Column Visibility (Dropdown Menu)",
+      "reason": "code-less by decision: the same columnVisibility and onColumnVisibilityChange as Column Visibility (Toggle Checkboxes); only the toggle UI differs"
+    },
+    {
+      "component": "Table",
+      "title": "Column Visibility (Switch Toggles)",
+      "reason": "code-less by decision: the same columnVisibility and onColumnVisibilityChange as Column Visibility (Toggle Checkboxes); only the toggle UI differs"
+    },
+    {
+      "component": "Table",
+      "title": "Striped Rows (Custom Colors)",
+      "reason": "code-less by decision: the same striped and stripedClassName as the four Striped Rows snippets; only the colours differ"
+    },
+    {
+      "component": "Table",
+      "title": "Column Resizing (Custom Handle Style)",
+      "reason": "code-less by decision: the same resizable as Column Resizing (Basic); only the handle's styling differs"
+    },
+    {
+      "component": "Table",
+      "title": "Row Drag & Drop (Number Handle with Reorder History)",
+      "reason": "code-less by decision: the same dragHandleIcon and onRowReorder as Row Drag & Drop (Custom Arrow Icons); only the handle and the history readout differ"
+    },
+    {
+      "component": "Table",
+      "title": "Row Drag & Drop (Styled Drag State)",
+      "reason": "code-less by decision: the same reorderable as Row Drag & Drop (Default); only the drag-state styling differs"
+    },
+    {
+      "component": "Table",
+      "title": "Row Drag & Drop (With Row Numbers)",
+      "reason": "code-less by decision: the same reorderable and onRowReorder as Row Drag & Drop (Default); the number column is ordinary column markup"
+    },
+    {
+      "component": "Table",
+      "title": "Built-in Search (No Icon)",
+      "reason": "code-less by decision: a third value of searchIconPosition, shown in Built-in Search (Icon on Right)"
+    },
+    {
+      "component": "Table",
+      "title": "Built-in Search (Emerald Underline Style)",
+      "reason": "code-less by decision: the same built-in search props as Built-in Search (Icon on Right); only the colours differ"
+    },
+    {
+      "component": "Table",
+      "title": "Built-in Search (Custom Filter Icon at End)",
+      "reason": "code-less by decision: searchIcon and searchIconPosition together; each has its own snippet (Rose Theme, Icon on Right)"
+    },
+    {
+      "component": "Table",
+      "title": "Column Filters + Sorting Combined",
+      "reason": "code-less by decision: filterable and sortable together; each has its own snippet"
+    },
+    {
+      "component": "Table",
+      "title": "Column Filters (Styled Dropdown)",
+      "reason": "code-less by decision: the same renderColumnFilter as Column Header Filters (Custom Dropdown Content); only the styling differs"
+    },
+    {
+      "component": "Table",
+      "title": "Column Filters (Chip Tags Style)",
+      "reason": "code-less by decision: renderColumnFilter and renderFilterIcon together; each has its own snippet"
+    },
+    {
+      "component": "Table",
+      "title": "Server-Side (Real API: dummyjson.com)",
+      "reason": "code-less by decision: it fetches a live third-party API (dummyjson.com), which a pasted snippet should not depend on; Server-Side Mode shows the same props without one"
+    },
+    {
+      "component": "Theming",
+      "title": "Getting the tokens",
+      "reason": "no demo wrapper in the section"
+    },
+    {
+      "component": "Theming",
+      "title": "Light & dark out of the box",
+      "reason": "no demo wrapper in the section"
+    },
+    {
+      "component": "Theming",
+      "title": "Token reference",
+      "reason": "no demo wrapper in the section"
+    },
+    {
+      "component": "Theming",
+      "title": "Custom palettes",
+      "reason": "no demo wrapper in the section"
+    },
+    {
+      "component": "TimePicker",
+      "title": "At phone width",
+      "reason": "code-less by decision: the same component at phone width, in a frame; its code is in the sections above"
+    },
+    {
+      "component": "Toast",
+      "title": "At phone width",
+      "reason": "code-less by decision: the same component at phone width, in a frame; its code is in the sections above"
+    },
+    {
+      "component": "Tooltip",
+      "title": "At phone width",
+      "reason": "code-less by decision: the same component at phone width, in a frame; its code is in the sections above"
+    }
+  ],
+  "droppedClassesKeys": []
+}

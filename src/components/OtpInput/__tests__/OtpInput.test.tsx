@@ -1,7 +1,15 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { OtpInput, OtpInputLabel } from "../index";
+import { OtpInput } from "../index.js";
+// Internal, not exported from the package: imported from the module it lives in.
+import { OtpInputLabel } from "../OtpInput.js";
+
+import { setReducedMotion } from "../../../test/matchMedia.js";
+
+// The stub answers nothing by default, so every file that renders a
+// motion-aware component states the preference it is testing under.
+beforeEach(() => setReducedMotion(false));
 
 describe("OtpInput", () => {
   describe("Rendering", () => {
@@ -51,6 +59,17 @@ describe("OtpInput", () => {
 
       const container = document.querySelector(".test-container");
       expect(container).toHaveClass("w-full");
+    });
+  });
+
+  describe("Validity after a render", () => {
+    it("marks the inputs valid when `success` turns on with nothing else changing", () => {
+      const { rerender, container } = render(<OtpInput length={4} />);
+      const inputs = () => [...container.querySelectorAll("input[data-index]")];
+      expect(inputs()).toHaveLength(4);
+      expect(inputs().filter((i) => i.hasAttribute("data-valid"))).toHaveLength(0);
+      rerender(<OtpInput length={4} success />);
+      expect(inputs().filter((i) => i.hasAttribute("data-valid"))).toHaveLength(4);
     });
   });
 
@@ -142,11 +161,64 @@ describe("OtpInput", () => {
   });
 
   describe("Digit Input Behavior", () => {
-    it("does not filter non-numeric characters internally", async () => {
+    it("rejects a non-digit under the default pattern", async () => {
       const user = userEvent.setup();
       const onValueChange = vi.fn();
 
       render(<OtpInput onValueChange={onValueChange} autoFocusFirst={false} />);
+
+      const inputs = screen.getAllByRole("textbox");
+      await user.click(inputs[0]);
+      await user.type(inputs[0], "a");
+
+      expect(onValueChange).not.toHaveBeenCalled();
+    });
+
+    it("accepts a digit under the default pattern", async () => {
+      const user = userEvent.setup();
+      const onValueChange = vi.fn();
+
+      render(<OtpInput onValueChange={onValueChange} autoFocusFirst={false} />);
+
+      const inputs = screen.getAllByRole("textbox");
+      await user.click(inputs[0]);
+      await user.type(inputs[0], "7");
+
+      expect(onValueChange).toHaveBeenCalledWith("7");
+    });
+
+    it("accepts letters when the pattern allows them", async () => {
+      const user = userEvent.setup();
+      const onValueChange = vi.fn();
+
+      render(
+        <OtpInput
+          inputPattern="[A-Za-z0-9]"
+          onValueChange={onValueChange}
+          autoFocusFirst={false}
+        />
+      );
+
+      const inputs = screen.getAllByRole("textbox");
+      await user.click(inputs[0]);
+      await user.type(inputs[0], "a");
+
+      expect(onValueChange).toHaveBeenCalledWith("a");
+    });
+
+    it("falls back to accepting everything when the pattern will not compile", async () => {
+      const user = userEvent.setup();
+      const onValueChange = vi.fn();
+
+      // The browser ignores an unparseable `pattern`; filtering on it would
+      // reject every keystroke instead.
+      render(
+        <OtpInput
+          inputPattern="[unclosed"
+          onValueChange={onValueChange}
+          autoFocusFirst={false}
+        />
+      );
 
       const inputs = screen.getAllByRole("textbox");
       await user.click(inputs[0]);
@@ -162,6 +234,23 @@ describe("OtpInput", () => {
       
       expect(inputs[0]).toHaveAttribute("maxLength", "1");
       expect(inputs[1]).toHaveAttribute("maxLength", "1");
+    });
+
+    it("sets a digits-only pattern by default", () => {
+      render(<OtpInput />);
+
+      expect(screen.getAllByRole("textbox")[0]).toHaveAttribute(
+        "pattern",
+        "\\d*"
+      );
+    });
+
+    it("widens inputMode to text when the pattern is overridden", () => {
+      render(<OtpInput inputPattern="[A-Za-z0-9]" />);
+
+      const first = screen.getAllByRole("textbox")[0];
+      expect(first).toHaveAttribute("pattern", "[A-Za-z0-9]");
+      expect(first).toHaveAttribute("inputMode", "text");
     });
 
     it("sets inputMode to numeric", () => {
@@ -244,6 +333,20 @@ describe("OtpInput", () => {
       await user.keyboard("{ArrowLeft}");
 
       expect(inputs[1]).toHaveFocus();
+    });
+
+    it("keeps a left-to-right digit row in a right-to-left page, so ArrowLeft is still the previous box", async () => {
+      const user = userEvent.setup();
+
+      render(<div dir="rtl"><OtpInput value="123" onValueChange={() => {}} autoFocusFirst={false} /></div>);
+
+      expect(screen.getByRole("group")).toHaveAttribute("dir", "ltr");
+      const inputs = screen.getAllByRole("textbox");
+      await user.click(inputs[2]);
+      await user.keyboard("{ArrowLeft}");
+      expect(inputs[1]).toHaveFocus();
+      await user.keyboard("{ArrowRight}{ArrowRight}");
+      expect(inputs[3]).toHaveFocus();
     });
 
     it("moves focus right on ArrowRight", async () => {
@@ -334,7 +437,7 @@ describe("OtpInput", () => {
       expect(onValueChange).toHaveBeenCalledWith("123456");
     });
 
-    it("does not filter non-numeric characters from paste", async () => {
+    it("drops non-digits from a paste under the default pattern", async () => {
       const user = userEvent.setup();
       const onValueChange = vi.fn();
 
@@ -346,7 +449,7 @@ describe("OtpInput", () => {
       const wrapper = inputs[0].parentElement!;
       simulatePaste(wrapper, "1a2b3c");
 
-      expect(onValueChange).toHaveBeenCalledWith("1a2b3c");
+      expect(onValueChange).toHaveBeenCalledWith("123");
     });
 
     it("does not handle paste when allowPaste=false", async () => {
@@ -445,10 +548,11 @@ describe("OtpInput", () => {
       expect(screen.getByRole("alert")).toHaveTextContent("Invalid code");
     });
 
-    it("does not render error message when error=false", () => {
+    it("renders no error message when error=false: its alert region is present and empty", () => {
       render(<OtpInput error={false} errorMessage="Invalid code" />);
 
-      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      // The region is there before any error (S6, run H), so the message is announced when it arrives.
+      expect(screen.getByRole("alert")).toBeEmptyDOMElement();
     });
 
     it("sets aria-describedby linking to error element", () => {
@@ -655,7 +759,7 @@ describe("OtpInput", () => {
     });
 
     it("applies classes.wrapper to wrapper", () => {
-      render(<OtpInput classes={{ wrapper: "custom-wrapper" }} />);
+      render(<OtpInput classes={{ control: "custom-wrapper" }} />);
 
       expect(document.querySelector(".custom-wrapper")).toBeInTheDocument();
     });
@@ -691,20 +795,17 @@ describe("OtpInput", () => {
 
     it("applies errorClassName to error message", () => {
       render(
-        <OtpInput error errorMessage="Error" classes={{ error: "custom-error" }} />
+        <OtpInput error errorMessage="Error" classes={{ message: "custom-error" }} />
       );
 
       expect(screen.getByRole("alert")).toHaveClass("custom-error");
     });
 
-    it("applies classes.inputFocused to inputs", () => {
-      render(<OtpInput classes={{ inputFocused: "custom-focus" }} />);
-
-      const inputs = screen.getAllByRole("textbox");
-      inputs.forEach((input) => {
-        expect(input).toHaveClass("custom-focus");
-      });
-    });
+    // `inputFocused` is deleted, and this test asserted the bug that justified
+    // it (remediation-plan ADR002-T2.1): the key was applied to EVERY slot
+    // unconditionally, so it never expressed focus. OtpInput tracks no focused
+    // index, so there is no state to assert — a `focus:` variant on `input` is
+    // the replacement.
 
     it("applies classes.separator to separator", () => {
       render(
@@ -773,16 +874,26 @@ describe("OtpInput", () => {
       expect(onValueChange).toHaveBeenCalledWith("123");
     });
 
-    it("accepts all characters when no validate prop", async () => {
+    it("an explicit validate overrides the pattern-derived default", async () => {
       const user = userEvent.setup();
       const onValueChange = vi.fn();
 
-      render(<OtpInput onValueChange={onValueChange} autoFocusFirst={false} />);
+      // The default pattern is digits-only; this `validate` is letters-only,
+      // and it is the one that must apply.
+      render(
+        <OtpInput
+          onValueChange={onValueChange}
+          validate={(char) => /^[a-z]$/.test(char)}
+          autoFocusFirst={false}
+        />
+      );
 
       const inputs = screen.getAllByRole("textbox");
       await user.click(inputs[0]);
-      await user.type(inputs[0], "a");
+      await user.type(inputs[0], "5");
+      expect(onValueChange).not.toHaveBeenCalled();
 
+      await user.type(inputs[0], "a");
       expect(onValueChange).toHaveBeenCalledWith("a");
     });
   });
@@ -812,7 +923,7 @@ describe("OtpInput", () => {
     it("renders hidden input with name and value for form submission", () => {
       render(<OtpInput name="otp-code" value="1234" length={4} />);
 
-      const hidden = document.querySelector('input[type="hidden"]');
+      const hidden = document.querySelector('input[aria-hidden="true"]');
       expect(hidden).toBeInTheDocument();
       expect(hidden).toHaveAttribute("name", "otp-code");
       expect(hidden).toHaveAttribute("value", "1234");
@@ -821,14 +932,14 @@ describe("OtpInput", () => {
     it("does not render hidden input when name is not provided", () => {
       render(<OtpInput value="1234" length={4} />);
 
-      const hidden = document.querySelector('input[type="hidden"]');
+      const hidden = document.querySelector('input[aria-hidden="true"]');
       expect(hidden).not.toBeInTheDocument();
     });
 
     it("hidden input is disabled when OtpInput is disabled", () => {
       render(<OtpInput name="otp-code" value="1234" length={4} disabled />);
 
-      const hidden = document.querySelector('input[type="hidden"]');
+      const hidden = document.querySelector('input[aria-hidden="true"]');
       expect(hidden).toBeInTheDocument();
       expect(hidden).toBeDisabled();
     });
@@ -838,11 +949,11 @@ describe("OtpInput", () => {
         <OtpInput name="otp-code" value="12" length={4} />
       );
 
-      expect(document.querySelector('input[type="hidden"]')).toHaveAttribute("value", "12");
+      expect(document.querySelector('input[aria-hidden="true"]')).toHaveAttribute("value", "12");
 
       rerender(<OtpInput name="otp-code" value="1234" length={4} />);
 
-      expect(document.querySelector('input[type="hidden"]')).toHaveAttribute("value", "1234");
+      expect(document.querySelector('input[aria-hidden="true"]')).toHaveAttribute("value", "1234");
     });
   });
 });
@@ -861,7 +972,6 @@ describe("OtpInput - Multi-character Input Handling", () => {
 
     const inputs = screen.getAllByRole("textbox");
 
-    // Simulate an onChange event with multiple characters (browser auto-fill)
     const { fireEvent } = await import("@testing-library/react");
     fireEvent.change(inputs[0], { target: { value: "1234" } });
 
@@ -925,8 +1035,7 @@ describe("OtpInput - Multi-character Input Handling", () => {
     const inputs = screen.getAllByRole("textbox");
 
     const { fireEvent } = await import("@testing-library/react");
-    // Type 3 chars into input[0] — should move focus to index 2
-    fireEvent.change(inputs[0], { target: { value: "abc" } });
+    fireEvent.change(inputs[0], { target: { value: "123" } });
 
     expect(inputs[2]).toHaveFocus();
   });
@@ -946,7 +1055,6 @@ describe("OtpInput - Individual Input Paste Prevention", () => {
 
     const inputs = screen.getAllByRole("textbox");
 
-    // Paste directly on an individual input (not the wrapper)
     const clipboardData = { getData: () => "123456" };
     const pasteEvent = new Event("paste", { bubbles: true, cancelable: true });
     Object.defineProperty(pasteEvent, "clipboardData", { value: clipboardData });
@@ -973,7 +1081,6 @@ describe("OtpInput - Individual Input Paste Prevention", () => {
     // The React onPaste prop would not be set, so the attribute is not on the DOM element.
     // We can verify there's no 'onpaste' attribute on the element.
     expect(inputs[0]).not.toHaveAttribute("onpaste");
-    // All inputs should still exist and be interactable
     expect(inputs).toHaveLength(6);
   });
 });

@@ -9,7 +9,7 @@
 
 ## Quick Answer
 
-Use `<SearchableDropdown options={[...]} />` for a searchable single-select. Supports local filtering by default, async search via `onSearch`, initial prefetch via `onLoadInitialOptions`, and portal-based positioning. Controlled (`value` + `onValueChange`) or uncontrolled (`defaultValue`). Works out-of-the-box with built-in Tailwind styles.
+Use `<SearchableDropdown options={[...]} />` for a searchable single-select. Supports local filtering by default, async search via `searchOptions`, initial prefetch via `loadInitialOptions`, and portal-based positioning. Controlled (`value` + `onValueChange`) or uncontrolled (`defaultValue`). Works out-of-the-box with built-in Tailwind styles.
 
 ---
 
@@ -56,14 +56,14 @@ export default function Example() {
 | `value` + `defaultValue` | Never combine. Use one or the other. |
 | `value` requires `onValueChange` | Controlled mode — both needed together. |
 | `open` requires `onOpenChange` | Controlled open state — both needed together. |
-| `onSearch` | Async search function. Replaces local filtering when provided. |
-| `onLoadInitialOptions` | Requires `loadInitialOnOpen={true}` to trigger on open. |
-| `searchDebounceMs` | Only applies to `onSearch`. Default: `300`. |
+| `searchOptions` | Async search function. Replaces local filtering when provided. |
+| `loadInitialOptions` | Requires `loadInitialOnOpen={true}` to trigger on open. |
+| `searchDebounce` | Only applies to `searchOptions`. Default: `300`. |
 | `showSearch` | Default `true`. Set `false` to hide search input. |
 | `clearable` | Only works when a value is selected. |
-| `forceDropdownPosition` | Only meaningful with `dropdownPosition`. Disables auto-flip. |
+| `forceDropdownSide` | Only meaningful with `dropdownSide`. Disables auto-flip. |
 | `lockScroll` | Prevents body scroll while open. Default: `false`. |
-| `renderTrigger` | Replaces the default trigger. Must spread all provided props and attach `ref`. |
+| `renderTrigger` | `renderTrigger(triggerProps, state)` replaces the default `<button>`. Spread `triggerProps` onto a `<button>`: it is exactly what the default trigger renders, ref and `type="button"` included. Draw from `state` (`isOpen`, `selectedOption`, `placeholder`), which never reaches the DOM. |
 | `name` | Renders a hidden `<input>` for native form submission. |
 
 ---
@@ -75,14 +75,25 @@ export default function Example() {
 - `data-error` — when `error={true}`
 - `data-open` — when dropdown is open
 - `data-full-width` — when `fullWidth={true}`
-- `data-success` — when `success={true}`
+- `data-valid` — when `success={true}`
 
 **Trigger element:**
 - `data-disabled`, `data-error`, `data-open` — mirrors root
-- `data-placeholder` — when no option is selected
+- `data-placeholder` — when no option is selected; the placeholder text is tertiary
 
 **Dropdown panel:**
 - `data-position` — `"top"` or `"bottom"` (actual rendered position)
+- `data-state="open" | "closed"`
+- `data-dropdown-id` — unique ID for click-outside detection
+- `data-side` — on the surface, the side it was placed on after any flip
+
+**Options:**
+- `data-selected` — a selected option; it shows the selected icon
+- `data-highlighted` — the keyboard position
+- `data-disabled` — a disabled option
+- `data-value` — the option's value
+
+**Messages:** `data-invalid` on the error message
 
 DOM nesting: `root > label + description + wrapper > trigger(combobox) + content(portal) > searchInput + optionList(listbox) > options`
 
@@ -94,7 +105,7 @@ DOM nesting: `root > label + description + wrapper > trigger(combobox) + content
 
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
-| `options` | array | — | Array of dropdown options. |
+| `options` | array | `[]` | Array of dropdown options. Mutually exclusive with `searchOptions`: the async branch never reads it. |
 | `value` | string \| null | — | Controlled selected value. |
 | `defaultValue` | string | — | Default uncontrolled selected value. |
 | `onValueChange` | object | — | (value: string \| null, option: SearchableDropdownOption \| null) => void — Callback fired when the selected value changes. |
@@ -116,17 +127,17 @@ DOM nesting: `root > label + description + wrapper > trigger(combobox) + content
 | `showSearch` | boolean | `true` | Whether to show the search input in the dropdown. |
 | `searchPlaceholder` | string | `"Search..."` | Placeholder text for the search input. |
 | `searchInputAriaLabel` | string | `"Search options"` | Custom aria-label for the search input. Defaults to 'Search options'. |
-| `noResultsContent` | object | `"No results found"` | React.ReactNode — Content shown when no search results are found. |
+| `emptyContent` | object | `"No results found"` | React.ReactNode — Content shown when no search results are found. |
 | `showChevron` | boolean | `true` | Whether to show the chevron icon on the trigger. |
 | `showSelectedIcon` | boolean | `true` | Whether to show a check icon on the selected option. |
 | `selectedIcon` | object | — | React.ReactNode — Custom icon for the selected option. |
 | `fullWidth` | boolean | `false` | Whether the dropdown expands to fill its parent container. |
 | `loading` | boolean | — | Whether the dropdown is in a loading state. |
-| `onSearch` | object | — | (query: string) => Promise<SearchableDropdownOption[]> — Async search callback for server-side filtering. |
-| `searchDebounceMs` | number | `300` | Debounce delay in milliseconds for the search callback. |
-| `initialOptions` | array | — | Initial options to display before any search is performed. |
-| `onLoadInitialOptions` | object | — | () => Promise<SearchableDropdownOption[]> — Async callback to load initial options. |
-| `loadInitialOnOpen` | boolean | `false` | Whether to load initial options when the dropdown opens. |
+| `searchOptions` | object | — | (query: string) => Promise<SearchableDropdownOption[]> — Async search callback for server-side filtering. Mutually exclusive with `options`. |
+| `searchDebounce` | number | `300` | Debounce delay in milliseconds for the search callback. |
+| `initialOptions` | array | `[]` | Initial options to display before any search is performed. Async branch only (`searchOptions`). |
+| `loadInitialOptions` | object | — | () => Promise<SearchableDropdownOption[]> — Async callback to load initial options. Async branch only, and requires `loadInitialOnOpen`. |
+| `loadInitialOnOpen` | boolean | `false` | Whether to load initial options when the dropdown opens. Requires `loadInitialOptions`; alone it has nothing to load. |
 | `onLoadError` | object | — | (error: unknown) => void — Callback when async loading fails. |
 | `shimmerCount` | number | `5` | Number of shimmer placeholder items to show while loading. |
 | `classes` | object | — | CSS class overrides for sub-elements. |
@@ -134,31 +145,62 @@ DOM nesting: `root > label + description + wrapper > trigger(combobox) + content
 | `style` | object | — | Inline styles applied to the root element. |
 | `keepMounted` | boolean | `false` | Whether to keep the dropdown DOM mounted when closed. |
 | `portalContainer` | object | — | HTMLElement \| null — Custom container element for the dropdown portal. |
-| `dropdownPosition` | `"top"` \| `"bottom"` | `"bottom"` | Position of the dropdown relative to the trigger. |
-| `forceDropdownPosition` | boolean | `false` | When true, locks the dropdown to the specified dropdownPosition without auto-flipping. |
+| `dropdownSide` | `"top"` \| `"bottom"` | `"bottom"` | Position of the dropdown relative to the trigger. |
+| `forceDropdownSide` | boolean | `false` | When true, locks the dropdown to the specified dropdownSide without auto-flipping. |
 | `dropdownZIndex` | number | `50` | Z-index for the dropdown. |
-| `dropdownGap` | number | `4` | Gap between trigger and dropdown in pixels. |
+| `dropdownOffset` | number | `4` | Gap between trigger and dropdown in pixels. |
 | `typeaheadTimeout` | number | `500` | Timeout in milliseconds for typeahead keyboard navigation. |
 | `unstyled` | boolean | `false` | When true, removes all default styling. |
 | `lockScroll` | boolean | `false` | Whether to lock body scroll when the dropdown is open. |
 | `aria-label` | string | — | Accessible label for the dropdown. |
-| `onBlur` | object | — | () => void — Callback fired when the dropdown loses focus. |
-| `onFocus` | object | — | () => void — Callback fired when the dropdown gains focus. |
+| `aria-labelledby` | string | — | Names the field by another element, and wins over `label` and `aria-label`. Lands on the trigger. |
+| `aria-describedby` | string | — | Lands on the trigger, joined with the component's own error message. |
+| `onBlur` | object | — | (event: FocusEvent<HTMLElement>) => void — Fires when the trigger loses focus, with the native focus event. |
+| `onFocus` | object | — | (event: FocusEvent<HTMLElement>) => void — Fires when the trigger takes focus, with the native focus event. |
 | `onKeyDown` | object | — | (event: React.KeyboardEvent) => void — Callback fired on keydown events. |
-| `renderTrigger` | object | — | (props: SearchableDropdownTriggerRenderProps) => ReactNode — Custom trigger render function. |
-| `ChevronIcon` | object | — | React.ComponentType — Custom chevron icon component. |
-| `CheckIcon` | object | — | React.ComponentType — Custom check icon component. |
-| `ClearIcon` | object | — | React.ComponentType — Custom clear icon component. |
-| `SearchIcon` | object | — | React.ComponentType — Custom search icon component. |
-| `loadingText` | object | `"Loading..."` | React.ReactNode — Text shown during loading state. |
+| `renderTrigger` | object | — | (triggerProps: SearchableDropdownTriggerRenderProps, state: SearchableDropdownTriggerState) => ReactNode - Custom render function for the trigger element. Spread triggerProps onto a <button>; draw from state (isOpen, selectedOption, placeholder). |
+| `chevronIcon` | object | — | ReactNode — Replaces the trigger's chevron. Rendered inside a box carrying `classes.icon`, which turns it over while the menu is open. |
+| `clearIcon` | object | — | ReactNode — Replaces the clear button's glyph. Rendered as given. |
+| `searchIcon` | object | — | ReactNode — Replaces the search field's magnifier. Rendered as given; `classes.searchIcon` styles the default one. |
+| `loadingContent` | object | `"Loading..."` | React.ReactNode — Text shown during loading state. |
 
 ## Styling Guide
+
+> **A plain utility replaces the library's for that property, in every state.**
+> `classes={{ slot: "text-red-500" }}` drops the library's `hover:text-…` and
+> `data-[state=…]:text-…` on that slot as well — otherwise they would sit beside
+> your class and win in their own state, leaving your override in the DOM and
+> inert. Pass your own variant to keep one: `"text-red-500 hover:text-red-400"`.
+> A variant YOU pass is never dropped.
 
 ### How class merging works
 
 1. **Default** — uses `DEFAULT_SEARCHABLEDROPDOWN_CLASSES`
-2. **Partial override** (`classes` without `unstyled`) — **replaces** per slot, not additive
+2. **Partial override** (`classes` without `unstyled`) — your classes compose with that slot's defaults; slots you don't name keep theirs.
+
+**A plain utility of yours wins over every default in its group on that slot, states included.**
+`classes={{ control: "bg-green-500" }}` paints green in every state, where a default
+`data-[state=checked]:` background would otherwise keep winning. To restyle one state only,
+pass that state's own variant (`data-[state=checked]:bg-green-500`). Defaults in other groups stay.
+
 3. **Unstyled** (`unstyled={true}`) — all slots empty, you build from scratch
+
+```tsx
+// `item` carries the base AND 3 state variants. Overriding it
+// replaces all of them, so write them together:
+<SearchableDropdown
+  classes={{
+    item:
+      "rounded-cl-md px-2 py-1 " +           // base
+      "data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed " +
+      "data-[highlighted]:bg-cl-bg-hover " +
+      "data-[selected]:bg-cl-accent/15 data-[selected]:text-cl-accent ",
+  }}
+/>
+
+// Passing only `item: "data-[disabled]:…"` drops the base and the other
+// 2 states.
+```
 
 ### Slot → visual mapping
 
@@ -166,33 +208,33 @@ DOM nesting: `root > label + description + wrapper > trigger(combobox) + content
 root
 ├── label
 ├── description
-└── wrapper
+└── control
     └── trigger (role="combobox")
-    │   ├── triggerText
-    │   ├── clearIcon
-    │   └── chevron
+    │   ├── value
+    │   ├── clearTrigger
+    │   └── icon
     └── content (portal)
-        ├── searchInput > searchIcon + searchInputElement
-        ├── optionList (role="listbox")
-        │   └── option (optionSelected, optionFocused, optionDisabled)
-        │       └── checkIcon
-        ├── noResults
-        └── shimmer > shimmerItem
+        ├── searchControl > searchIcon + searchInput
+        ├── list (role="listbox")
+        │   └── item (optionSelected, optionFocused, optionDisabled)
+        │       └── itemIndicator
+        ├── empty
+        └── loading > loadingItem
 ```
 
 | "I want to change..." | Slot to use |
 |------------------------|-------------|
-| Search input wrapper | `searchInput` |
-| Search text input | `searchInputElement` |
+| Search input wrapper | `searchControl` |
+| Search text input | `searchInput` |
 | Search icon | `searchIcon` |
 | Trigger button | `trigger` |
-| Selected text | `triggerText` |
+| Selected text | `value` |
 | Dropdown panel | `content` |
-| Option row | `option`, `optionSelected`, `optionFocused` |
-| Check icon | `checkIcon` |
-| Clear button | `clearIcon` |
-| No results text | `noResults` |
-| Loading shimmer | `shimmer`, `shimmerItem` |
+| Option row | `item` |
+| Check icon | `itemIndicator` |
+| Clear button | `clearTrigger` |
+| No results text | `empty` |
+| Loading shimmer | `loading`, `loadingItem` |
 
 ### Dark mode
 
@@ -206,11 +248,11 @@ Defaults use Tailwind `dark:` prefix. When overriding, always provide both light
 
 ```tsx
 <SearchableDropdown
-  onSearch={async (query) => {
+  searchOptions={async (query) => {
     const res = await fetch(`/api/search?q=${query}`);
     return res.json();
   }}
-  searchDebounceMs={300}
+  searchDebounce={300}
   placeholder="Search..."
 />
 ```
@@ -220,8 +262,8 @@ Defaults use Tailwind `dark:` prefix. When overriding, always provide both light
 ```tsx
 <SearchableDropdown
   loadInitialOnOpen
-  onLoadInitialOptions={() => fetch("/api/popular").then(r => r.json())}
-  onSearch={(q) => fetch(`/api/search?q=${q}`).then(r => r.json())}
+  loadInitialOptions={() => fetch("/api/popular").then(r => r.json())}
+  searchOptions={(q) => fetch(`/api/search?q=${q}`).then(r => r.json())}
 />
 ```
 
@@ -230,8 +272,8 @@ Defaults use Tailwind `dark:` prefix. When overriding, always provide both light
 ```tsx
 <SearchableDropdown
   options={options}
-  dropdownPosition="top"
-  forceDropdownPosition
+  dropdownSide="top"
+  forceDropdownSide
   lockScroll
 />
 ```
@@ -241,9 +283,9 @@ Defaults use Tailwind `dark:` prefix. When overriding, always provide both light
 ```tsx
 <SearchableDropdown
   options={options}
-  renderTrigger={(props) => (
-    <button {...props} className="my-custom-trigger">
-      {props.selectedOption?.label || props.placeholder}
+  renderTrigger={(triggerProps, { selectedOption, placeholder }) => (
+    <button {...triggerProps} className="my-custom-trigger">
+      {selectedOption?.label ?? placeholder}
     </button>
   )}
 />
@@ -251,11 +293,47 @@ Defaults use Tailwind `dark:` prefix. When overriding, always provide both light
 
 ---
 
+## Forms
+
+- **Submitted value.** With `name`, it submits one entry, the selected option's `value`, or an empty string when nothing is selected or the value matches no option.
+- **Reset.** A form reset — a `type="reset"` button or `form.reset()` — restores an uncontrolled selection to `defaultValue` (or no selection), and the submitted value with it. Like a native input it fires no change callback: `onValueChange` is not called. A controlled SearchableDropdown is left alone: it keeps the `value` you pass and calls nothing, as a controlled React `<input>` does. Reset your own state in the form's `onReset` if you want the field cleared.
+- **Required.** An empty `required` SearchableDropdown blocks the form's submit, and the browser's validation moves focus to the trigger. The field shows an error state only when you pass `error` and `errorMessage`.
+- **Disabled.** A disabled SearchableDropdown submits nothing, as a disabled native control doesn't.
+
+## Keyboard Interactions
+
+| Key | Behaviour |
+|-----|-----------|
+| `Enter`, `Space` | Opens the menu, and selects the focused option. |
+| `ArrowDown`, `ArrowUp` | Moves between the filtered options. `aria-activedescendant` sits on the search input, which holds focus. |
+| `Home`, `End` | Jumps to the first or last filtered option. |
+| `Escape` | Closes the menu and returns focus to the trigger. Always: there is no prop to turn it off, because the APG combobox pattern requires Escape to close the popup. |
+| `Tab` | Closes the menu and moves focus on. |
+| `Backspace`, `Delete` | Clears the selection when the search box is empty and `clearable` is set. |
+| Printable characters | Filters the list. On a closed trigger, opens it and starts the search with that character. |
+
+---
+
+## Ref API
+
+The ref lands on the trigger, the `<button role="combobox">` a keyboard user tabs to, so `ref.current.focus()` focuses the field — which is what a form library calls on the first invalid field. With `renderTrigger`, it is the element your trigger attaches `triggerProps.ref` to.
+
+```tsx
+const ref = useRef<HTMLButtonElement>(null);
+<SearchableDropdown ref={ref} options={options} />
+// ref.current is the trigger <button>
+```
+
 ## Accessibility
 
 - `role="combobox"` on trigger with `aria-expanded`, `aria-haspopup="listbox"`, `aria-controls`
 - `role="listbox"` with `aria-label`, `aria-busy` on option list
-- `aria-activedescendant` tracks keyboard focus
+- `aria-activedescendant` tracks keyboard focus **on the search input**, which takes the
+  focus when the menu opens. It is not on the trigger, which by then has none.
+- Named by `label`, then `aria-label`. With neither, the name falls back to the element
+  showing the value or placeholder: `combobox` is not a name-from-content role, so the
+  visible text alone gave the trigger no accessible name. A development warning still
+  asks for a real label.
 - Search input with `aria-label` and `aria-autocomplete="list"`
 - `aria-invalid`, `aria-required`, `aria-describedby` for form states
 - Clear button has `aria-label="Clear selection"`
@@ -270,11 +348,11 @@ Defaults use Tailwind `dark:` prefix. When overriding, always provide both light
 
 | Problem | Cause | Fix |
 |---------|-------|-----|
-| Styles wrong after overriding one class | `classes` replaces per slot | Provide full class string |
-| Dropdown opens in wrong direction | Auto-flip chose different position | Use `forceDropdownPosition` |
-| Search not working with `onSearch` | Local filtering overridden | `onSearch` replaces local filtering entirely |
-| Async results not appearing | `onSearch` not returning array | Must return `Promise<SearchableDropdownOption[]>` |
-| Options don't load on open | Missing `loadInitialOnOpen` | Add alongside `onLoadInitialOptions` |
+| Styles wrong after overriding one class | Your class composes with the slot's defaults; only a utility in the same group replaces a default | Pass the utility that conflicts (a plain one overrides every state too), or use `unstyled` to start from nothing |
+| Dropdown opens in wrong direction | Auto-flip chose different position | Use `forceDropdownSide` |
+| Search not working with `searchOptions` | Local filtering overridden | `searchOptions` replaces local filtering entirely |
+| Async results not appearing | `searchOptions` not returning array | Must return `Promise<SearchableDropdownOption[]>` |
+| Options don't load on open | Missing `loadInitialOnOpen` | Add alongside `loadInitialOptions` |
 | Controlled value not updating | Missing `onValueChange` | Pair `value` with `onValueChange` |
 | Clear button not visible | `clearable` not set | Add `clearable` prop |
 | Dropdown clipped by parent | Not using portal | Default uses portal; check `portalContainer` |
@@ -303,7 +381,7 @@ Defaults use Tailwind `dark:` prefix. When overriding, always provide both light
 | Form integration | `title="Native Form Participation"` |
 | Scroll lock | `title="Scroll Lock"` |
 | Position control | `title="Dropdown Position"` |
-| Force position | `forceDropdownPosition` |
+| Force position | `forceDropdownSide` |
 | Custom icons | `title="Custom Chevron & No Chevron"`, `title="Custom Check Icon"`, `title="Custom Search Icon"`, `title="Custom Clear Icon"` |
 | Combined | `title="Combined: All Features"` |
 
@@ -314,7 +392,7 @@ Defaults use Tailwind `dark:` prefix. When overriding, always provide both light
 | `SearchableDropdown.tsx` | Main component, content positioning, search, ref forwarding |
 | `utils/types.ts` | Props, classes, trigger render props |
 | `utils/constants.ts` | DEFAULT + UNSTYLED class maps |
-| `utils/helpers.ts` | `computeDropdownCoords`, `scrollOptionIntoView` |
+| `utils/helpers.ts` | `scrollOptionIntoView` |
 | `utils/useDropdown.ts` | Core hook: selection, keyboard, async search |
 | `utils/icons.tsx` | ChevronDown, Check, Search icons |
 | `components/SearchableDropdownOption.tsx` | Option row component |

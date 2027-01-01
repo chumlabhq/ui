@@ -11,12 +11,11 @@ import {
   AccordionDispatchContext,
   AccordionConfigContext,
   AccordionExpandedContext,
-} from "./utils/context";
+} from "./utils/context.js";
 import {
   DEFAULT_ACCORDION_CLASSES,
   DEFAULT_HEADING_LEVEL,
   DEFAULT_ORIENTATION,
-  DEFAULT_DIRECTION,
   DEFAULT_LOOP,
   DEFAULT_SIZE,
   DEFAULT_VARIANT,
@@ -26,22 +25,24 @@ import {
   SIZE_CLASSES,
   VARIANT_CLASSES,
   UNSTYLED_ACCORDION_CLASSES,
-} from "./utils/constants";
-import { Slot } from "../../utils/Slot";
+} from "./utils/constants.js";
+import { Slot } from "../../utils/Slot.js";
 import type {
   AccordionProps,
   AccordionDispatchValue,
   AccordionConfigValue,
   AccordionClasses,
   AccordionRef,
-} from "./utils/types";
-import { cn } from "../../utils/cn";
-import { useAccordionFocus } from "./hooks/useAccordionFocus";
-import { useAccordionStorage, useStorageSync } from "./hooks/useAccordionStorage";
-import { useAccordionStateManager } from "./hooks/useAccordionStateManager";
-import { usePrintStyles } from "./hooks/usePrintStyles";
-import { useReducedMotion } from "./hooks/useReducedMotion";
+} from "./utils/types.js";
+import { cn } from "../../utils/scopedCn.js";
+import { mergeSlot } from "../../utils/mergeSlot.js";
+import { useAccordionFocus } from "./hooks/useAccordionFocus.js";
+import { useAccordionStorage, useStorageSync } from "./hooks/useAccordionStorage.js";
+import { useAccordionStateManager } from "./hooks/useAccordionStateManager.js";
+import { usePrintStyles } from "./hooks/usePrintStyles.js";
+import { useReducedMotion } from "./hooks/useReducedMotion.js";
 
+import { structuralOnly, motionSafeClasses } from "../../utils/classLayers.js";
 const DEFAULT_PREVENT_CLOSE_TIMEOUT = 10000;
 
 /**
@@ -52,9 +53,9 @@ const DEFAULT_PREVENT_CLOSE_TIMEOUT = 10000;
  * (header) that toggles the visibility of its associated content panel.
  *
  * AI Usage Guidelines:
- * - Use type="single" collapsible for FAQs and settings panels
- * - Use type="multiple" for multi-section forms or filter panels
- * - Works out-of-the-box with no props beyond type and children
+ * - Use selectionMode="single" collapsible for FAQs and settings panels
+ * - Use selectionMode="multiple" for multi-section forms or filter panels
+ * - Works out-of-the-box with no props beyond selectionMode and children
  * - Prefer variant/size props over custom classes for common styling
  * - Use defaultValue (uncontrolled) or value+onValueChange (controlled)
  *
@@ -72,9 +73,9 @@ const DEFAULT_PREVENT_CLOSE_TIMEOUT = 10000;
  */
 const Accordion = forwardRef<AccordionRef, AccordionProps>((props, ref) => {
   const {
-    type,
+    selectionMode,
     orientation = DEFAULT_ORIENTATION,
-    dir = DEFAULT_DIRECTION,
+    dir,
     disabled = false,
     loop = DEFAULT_LOOP,
     classes: classesProp,
@@ -92,7 +93,6 @@ const Accordion = forwardRef<AccordionRef, AccordionProps>((props, ref) => {
     defaultExpandAll = false,
     expandOnPrint = false,
     storageKey,
-    onExpandedChange,
     onKeyDown,
     preventClose,
     preventCloseTimeout = DEFAULT_PREVENT_CLOSE_TIMEOUT,
@@ -115,8 +115,8 @@ const Accordion = forwardRef<AccordionRef, AccordionProps>((props, ref) => {
 
   const generatedId = useId();
   const accordionId = propId ?? `accordion-${generatedId}`;
-  const collapsible = type === "single" ? ((props as { collapsible?: boolean }).collapsible ?? false) : true;
-  const maxExpanded = type === "multiple" ? (props as { maxExpanded?: number }).maxExpanded : undefined;
+  const collapsible = selectionMode === "single" ? ((props as { collapsible?: boolean }).collapsible ?? false) : true;
+  const maxExpanded = selectionMode === "multiple" ? (props as { maxExpanded?: number }).maxExpanded : undefined;
   const controlledValue = (props as { value?: string | string[] }).value;
   const defaultValue = (props as { defaultValue?: string | string[] }).defaultValue;
   const onValueChange = (props as { onValueChange?: (...args: unknown[]) => void }).onValueChange;
@@ -124,13 +124,11 @@ const Accordion = forwardRef<AccordionRef, AccordionProps>((props, ref) => {
   const elementRef = useRef<HTMLDivElement>(null);
   const announcerRef = useRef<HTMLDivElement>(null);
 
-  // ─── Reduced motion ──────────────────────────────────────────────────────
-  const effectiveReduceMotion = useReducedMotion(reduceMotion);
+  const effectiveReduceMotion = useReducedMotion(reduceMotion, unstyled);
 
-  // ─── Print styles (deduplicated singleton) ───────────────────────────────
+  // One <style> for every Accordion on the page, not one each.
   usePrintStyles(expandOnPrint);
 
-  // ─── Focus management ────────────────────────────────────────────────────
   const {
     registerItem,
     unregisterItem,
@@ -140,14 +138,12 @@ const Accordion = forwardRef<AccordionRef, AccordionProps>((props, ref) => {
     itemCount,
   } = useAccordionFocus({ loop });
 
-  // ─── Storage ─────────────────────────────────────────────────────────────
   const isControlled = controlledValue !== undefined;
   const { readFromStorage, writeToStorage } = useAccordionStorage({
     storageKey,
     isControlled,
   });
 
-  // ─── Announcer ───────────────────────────────────────────────────────────
   const announce = useCallback(
     (message: string) => {
       if (announcerRef.current && announceExpanded) {
@@ -157,7 +153,6 @@ const Accordion = forwardRef<AccordionRef, AccordionProps>((props, ref) => {
     [announceExpanded],
   );
 
-  // ─── State management ────────────────────────────────────────────────────
   const {
     expandedValues,
     expandedStore,
@@ -169,14 +164,14 @@ const Accordion = forwardRef<AccordionRef, AccordionProps>((props, ref) => {
     isExpanded,
     pendingItem,
     internalValue,
+    storageRead,
   } = useAccordionStateManager({
-    type,
+    selectionMode,
     collapsible,
     maxExpanded,
     controlledValue,
     defaultValue,
     onValueChange,
-    onExpandedChange,
     announceExpanded,
     announce,
     defaultExpandAll,
@@ -187,50 +182,47 @@ const Accordion = forwardRef<AccordionRef, AccordionProps>((props, ref) => {
     readFromStorage,
   });
 
-  // ─── Storage sync ────────────────────────────────────────────────────────
-  useStorageSync(internalValue, writeToStorage, isControlled);
+  useStorageSync(internalValue, writeToStorage, isControlled || !storageRead);
 
-  // ─── Styling ─────────────────────────────────────────────────────────────
-  const sizeClasses = SIZE_CLASSES[size];
-  const variantClasses = VARIANT_CLASSES[variant];
-  const baseClasses = unstyled ? UNSTYLED_ACCORDION_CLASSES : DEFAULT_ACCORDION_CLASSES;
+  const sizeClasses = unstyled ? structuralOnly(SIZE_CLASSES[size]) : SIZE_CLASSES[size];
+  // ADR 001: `unstyled` strips decoration, not layout. The variant and size maps
+  // are default class sets like any other, so they take the same split rather
+  // than collapsing to "" — otherwise `overflow-hidden` on a bordered accordion
+  // and `w-full` on its trigger disappear along with the colours.
+  const variantClasses = unstyled
+    ? structuralOnly(VARIANT_CLASSES[variant])
+    : VARIANT_CLASSES[variant];
+  // The prop, not the bare query: the class strings carry motion utilities of
+  // their own, and only the prop reaches those.
+  const prefersReducedMotionForClasses = useReducedMotion(reduceMotion);
+
+  const baseClassesRaw = unstyled ? UNSTYLED_ACCORDION_CLASSES : DEFAULT_ACCORDION_CLASSES;
+  const baseClasses = motionSafeClasses(baseClassesRaw, prefersReducedMotionForClasses);
 
   const mergedClasses: AccordionClasses = useMemo(
     () => ({
       root:
-        classesProp?.root ??
-        (unstyled ? "" : cn(baseClasses.root, variantClasses.root)),
-      item: classesProp?.item ?? (unstyled ? "" : variantClasses.item),
+        mergeSlot(cn(baseClasses.root, variantClasses.root), classesProp?.root),
+      item: mergeSlot(variantClasses.item, classesProp?.item),
       trigger:
-        classesProp?.trigger ??
-        (unstyled
-          ? ""
-          : cn(
-              baseClasses.trigger,
-              sizeClasses.trigger,
-              variantClasses.trigger,
-            )),
-      triggerInner: classesProp?.triggerInner ?? baseClasses.triggerInner,
-      content:
-        classesProp?.content ??
-        (unstyled ? "" : cn(baseClasses.content, sizeClasses.content)),
-      contentWrapper: classesProp?.contentWrapper ?? baseClasses.contentWrapper,
+        mergeSlot(cn(baseClasses.trigger, sizeClasses.trigger, variantClasses.trigger), classesProp?.trigger),
+      itemText: mergeSlot(baseClasses.itemText, classesProp?.itemText),
+      body:
+        mergeSlot(cn(baseClasses.body, sizeClasses.content), classesProp?.body),
+      content: mergeSlot(baseClasses.content, classesProp?.content),
       icon:
-        classesProp?.icon ??
-        (unstyled ? "" : cn(baseClasses.icon, sizeClasses.icon)),
-      iconWrapper: classesProp?.iconWrapper ?? baseClasses.iconWrapper,
-      subtitle:
-        classesProp?.subtitle ??
-        (unstyled ? "" : cn(baseClasses.subtitle, sizeClasses.subtitle)),
-      triggerLeft: classesProp?.triggerLeft ?? baseClasses.triggerLeft,
-      triggerRight: classesProp?.triggerRight ?? baseClasses.triggerRight,
-      contentInner: classesProp?.contentInner ?? baseClasses.contentInner,
-      heading: classesProp?.heading ?? baseClasses.heading,
+        mergeSlot(cn(baseClasses.icon, sizeClasses.icon), classesProp?.icon),
+      itemIndicator:
+        mergeSlot(baseClasses.itemIndicator, classesProp?.itemIndicator),
+      description:
+        mergeSlot(cn(baseClasses.description, sizeClasses.subtitle), classesProp?.description),
+      itemIcon: mergeSlot(baseClasses.itemIcon, classesProp?.itemIcon),
+      triggerActions: mergeSlot(baseClasses.triggerActions, classesProp?.triggerActions),
+      header: mergeSlot(baseClasses.header, classesProp?.header),
     }),
-    [classesProp, sizeClasses, variantClasses, baseClasses, unstyled],
+    [classesProp, sizeClasses, variantClasses, baseClasses],
   );
 
-  // ─── Imperative handle ───────────────────────────────────────────────────
   const toggle = useCallback(
     (value: string) => toggleItem(value),
     [toggleItem],
@@ -263,7 +255,6 @@ const Accordion = forwardRef<AccordionRef, AccordionProps>((props, ref) => {
     ],
   );
 
-  // ─── Context values ──────────────────────────────────────────────────────
   const dispatchValue: AccordionDispatchValue = useMemo(
     () => ({
       toggleItem,
@@ -280,7 +271,6 @@ const Accordion = forwardRef<AccordionRef, AccordionProps>((props, ref) => {
   const configValue: AccordionConfigValue = useMemo(
     () => ({
       orientation,
-      dir,
       classes: mergedClasses,
       headingLevel,
       reduceMotion: effectiveReduceMotion,
@@ -294,7 +284,6 @@ const Accordion = forwardRef<AccordionRef, AccordionProps>((props, ref) => {
     }),
     [
       orientation,
-      dir,
       mergedClasses,
       headingLevel,
       effectiveReduceMotion,
@@ -310,7 +299,7 @@ const Accordion = forwardRef<AccordionRef, AccordionProps>((props, ref) => {
 
   const contextValue = useMemo(
     () => ({
-      type,
+      selectionMode,
       collapsible,
       loop,
       itemCount,
@@ -319,7 +308,7 @@ const Accordion = forwardRef<AccordionRef, AccordionProps>((props, ref) => {
       pendingItem,
     }),
     [
-      type,
+      selectionMode,
       collapsible,
       loop,
       itemCount,
@@ -329,7 +318,6 @@ const Accordion = forwardRef<AccordionRef, AccordionProps>((props, ref) => {
     ],
   );
 
-  // ─── Render ──────────────────────────────────────────────────────────────
   const hasExpanded = expandedValues.size > 0;
   const Comp = asChild ? Slot : "div";
 
@@ -354,7 +342,7 @@ const Accordion = forwardRef<AccordionRef, AccordionProps>((props, ref) => {
               className={cn(mergedClasses.root, className) || undefined}
               data-orientation={orientation}
               data-state={hasExpanded ? "has-expanded" : "all-closed"}
-              data-type={type}
+              data-selection-mode={selectionMode}
               data-size={size}
               data-variant={variant}
               data-accordion-expand-print={expandOnPrint || undefined}

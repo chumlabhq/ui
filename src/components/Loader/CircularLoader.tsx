@@ -1,16 +1,18 @@
 import { forwardRef, useMemo, type CSSProperties } from "react";
-import type { CircularLoaderProps, CircularLoaderClasses } from "./utils/types";
+import type { CircularLoaderProps, CircularLoaderClasses } from "./utils/types.js";
 import {
   DEFAULT_CIRCULAR_LOADER_CLASSES,
   UNSTYLED_CIRCULAR_LOADER_CLASSES,
-} from "./utils/constants";
-import { cn } from "../../utils/cn";
-import { useReducedMotion } from "../../utils/useReducedMotion";
+} from "./utils/constants.js";
+import { cn } from "../../utils/scopedCn.js";
+import { mergeSlot } from "../../utils/mergeSlot.js";
+import { useReducedMotion } from "../../utils/useReducedMotion.js";
 
+import { motionSafeClasses } from "../../utils/classLayers.js";
 /**
  * Component: CircularLoader
  *
- * Purpose: Spinning circle loading indicator with configurable size, color, speed.
+ * Purpose: Spinning circle loading indicator with configurable size, color, duration.
  *
  * Reference: LOADER.ai.md (this directory), src/pages/demo/LoaderDemo.tsx
  */
@@ -19,9 +21,9 @@ const CircularLoader = forwardRef<HTMLDivElement, CircularLoaderProps>(
     {
       size = 20,
       thickness = 2,
-      speed = 0.75,
+      animationDuration = 750,
       trackColor,
-      reduceMotion,
+      reduceMotion = "auto",
       classes: classesProp,
       unstyled = false,
       className = "",
@@ -34,23 +36,34 @@ const CircularLoader = forwardRef<HTMLDivElement, CircularLoaderProps>(
     const radius = 10 - thickness / 2;
     const circumference = 2 * Math.PI * radius;
 
-    const baseClasses = unstyled
+    const baseClassesRaw = unstyled
       ? UNSTYLED_CIRCULAR_LOADER_CLASSES
       : DEFAULT_CIRCULAR_LOADER_CLASSES;
+
+    const baseClasses = motionSafeClasses(
+      baseClassesRaw,
+      useReducedMotion(reduceMotion),
+    );
     const mergedClasses: Required<CircularLoaderClasses> = useMemo(
       () => ({
-        root: classesProp?.root ?? baseClasses.root,
-        svg: classesProp?.svg ?? baseClasses.svg,
-        track: classesProp?.track ?? baseClasses.track,
-        indicator: classesProp?.indicator ?? baseClasses.indicator,
+        root: mergeSlot(baseClasses.root, classesProp?.root),
+        control: mergeSlot(baseClasses.control, classesProp?.control),
+        track: mergeSlot(baseClasses.track, classesProp?.track),
+        range: mergeSlot(baseClasses.range, classesProp?.range),
       }),
       [classesProp, baseClasses],
     );
 
+    // Hoisted rather than inlined into the style object so the schema
+    // generator can see the default: it reads `x ?? literal` from a variable
+    // declaration, which is why LinearLoader's `trackColor` recorded
+    // "currentColor" and this one recorded nothing.
+    const trackBg = trackColor ?? "currentColor";
+
     const loaderStyle: CSSProperties = {
       "--loader-size": `${size}px`,
-      "--loader-speed": `${speed}s`,
-      "--loader-track": trackColor ?? "currentColor",
+      "--loader-duration": `${animationDuration}ms`,
+      "--loader-track": trackBg,
       ...style,
     } as CSSProperties;
 
@@ -60,15 +73,16 @@ const CircularLoader = forwardRef<HTMLDivElement, CircularLoaderProps>(
         role="status"
         aria-live="polite"
         aria-label="Loading"
-        className={cn(mergedClasses.root, !unstyled && "h-(--loader-size) w-(--loader-size)", className) || undefined}
+        className={cn(mergedClasses.root, className) || undefined}
         style={loaderStyle}
         data-reduce-motion={prefersReducedMotion || undefined}
         {...rest}
       >
         <svg
+          aria-hidden="true"
           viewBox="0 0 24 24"
           fill="none"
-          className={cn(mergedClasses.svg, !unstyled && "[animation-duration:var(--loader-speed)]") || undefined}
+          className={mergedClasses.control || undefined}
           style={prefersReducedMotion ? { animation: "none" } : undefined}
         >
           <circle
@@ -88,7 +102,7 @@ const CircularLoader = forwardRef<HTMLDivElement, CircularLoaderProps>(
             strokeLinecap="round"
             strokeDasharray={circumference}
             strokeDashoffset={circumference * 0.75}
-            className={mergedClasses.indicator || undefined}
+            className={mergedClasses.range || undefined}
           />
         </svg>
       </div>

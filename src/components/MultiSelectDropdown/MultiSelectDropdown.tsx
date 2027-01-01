@@ -1,23 +1,31 @@
 import { useRef, useEffect, useId, forwardRef, useCallback, useState, useMemo, memo } from "react";
-import { createPortal } from "react-dom";
+import { useLayer } from "../../utils/layers.js";
 import type { CSSProperties, ReactNode } from "react";
-import type { MultiSelectDropdownProps, MultiSelectDropdownClasses } from "./utils/types";
-import { useMultiSelectDropdown } from "./utils/useMultiSelectDropdown";
-import { computeDropdownCoords, scrollOptionIntoView, isBrowser } from "./utils/helpers";
-import type { DropdownCoords } from "./utils/helpers";
-import { ChevronDownIcon, ClearIcon as ClearIconDefault } from "./utils/icons";
-import MultiSelectDropdownShimmer from "./components/MultiSelectDropdownShimmer";
-import { MultiSelectDropdownOption } from "./components/MultiSelectDropdownOption";
-import { SelectedChip } from "./components/SelectedChip";
-import { cn } from "../../utils/cn";
+import type { MultiSelectDropdownProps, MultiSelectDropdownClasses } from "./utils/types.js";
+import { useMultiSelectDropdown } from "./utils/useMultiSelectDropdown.js";
+import { scrollOptionIntoView, isBrowser } from "./utils/helpers.js";
+import { useAnchoredPosition } from "../../utils/useAnchoredPosition.js";
+import { ChevronDownIcon, ClearIcon as ClearIconDefault } from "./utils/icons.js";
+import MultiSelectDropdownShimmer from "./components/MultiSelectDropdownShimmer.js";
+import { MultiSelectDropdownOption } from "./components/MultiSelectDropdownOption.js";
+import { SelectedChip } from "./components/SelectedChip.js";
+import { cn } from "../../utils/scopedCn.js";
+import { mergeSlot } from "../../utils/mergeSlot.js";
 import {
   DEFAULT_MULTISELECTDROPDOWN_CLASSES,
   UNSTYLED_MULTISELECTDROPDOWN_CLASSES,
-} from "./utils/constants";
-import { SR_ONLY_STYLE } from "../../utils/srOnlyStyle";
-import { mergeRefs } from "../../utils/mergeRefs";
-import { useStablePositionAfterOpen } from "../../utils/useStablePositionAfterOpen";
+} from "./utils/constants.js";
+import { SR_ONLY_STYLE } from "../../utils/srOnlyStyle.js";
+import { FormValue, SuccessStatus, ErrorAlert } from "../../utils/FormValue.js";
+import { mergeRefs, setRef } from "../../utils/mergeRefs.js";
 
+import { motionSafeClasses } from "../../utils/classLayers.js";
+import { useReducedMotion } from "../../utils/useReducedMotion.js";
+import { comboboxNameProps } from "../../utils/comboboxName.js";
+import { useAccessibleNameWarning } from "../../utils/useAccessibleNameWarning.js";
+import MenuSurface from "../../utils/menu/MenuSurface.js";
+import { focusTriggerOnMouseDown } from "../../utils/menu/focusTriggerOnMouseDown.js";
+import { CHIP_LAYER_STYLE, returnFocusAfterOutsidePress, TRIGGER_STACK } from "../../utils/isBrowser.js";
 const MAX_STATUS_LABELS = 5;
 
 interface MultiSelectDropdownContentProps {
@@ -35,6 +43,8 @@ interface MultiSelectDropdownContentProps {
   listboxAriaLabel: string;
   loading: boolean;
   contentRef?: React.RefObject<HTMLDivElement | null>;
+  /** The loading or empty message, beside the listbox rather than inside it. */
+  status?: ReactNode;
   children: ReactNode;
 }
 
@@ -53,127 +63,44 @@ const MultiSelectDropdownContent = memo(function MultiSelectDropdownContent({
   listboxAriaLabel,
   loading,
   contentRef,
+  status,
   children,
 }: MultiSelectDropdownContentProps) {
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const [coords, setCoords] = useState<DropdownCoords | null>(null);
-  const isPositionStable = useStablePositionAfterOpen(isOpen);
-  const rafIdRef = useRef<number | null>(null);
+  const coords = useAnchoredPosition(triggerElement, dropdownRef, isOpen, {
+    side: preferredPosition,
+    gap,
+    forceSide: forcePosition,
+  });
 
-  const updatePosition = useCallback(() => {
-    if (!triggerElement || !dropdownRef.current) return;
-    setCoords(computeDropdownCoords(triggerElement, dropdownRef.current, preferredPosition, gap, forcePosition));
-  }, [triggerElement, preferredPosition, gap, forcePosition]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    if (rafIdRef.current !== null) cancelAnimationFrame(rafIdRef.current);
-    rafIdRef.current = requestAnimationFrame(updatePosition);
-  }, [isOpen, updatePosition]);
-
-  useEffect(() => {
-    if (!isOpen || !isBrowser) return;
-    const handleResize = () => {
-      if (rafIdRef.current !== null) cancelAnimationFrame(rafIdRef.current);
-      rafIdRef.current = requestAnimationFrame(updatePosition);
-    };
-    window.addEventListener("resize", handleResize);
-    return () => {
-      window.removeEventListener("resize", handleResize);
-      if (rafIdRef.current !== null) cancelAnimationFrame(rafIdRef.current);
-    };
-  }, [isOpen, updatePosition]);
-
-  useEffect(() => {
-    if (!isOpen || !isBrowser) return;
-    const handleScroll = () => {
-      if (rafIdRef.current !== null) cancelAnimationFrame(rafIdRef.current);
-      rafIdRef.current = requestAnimationFrame(updatePosition);
-    };
-    window.addEventListener("scroll", handleScroll, true);
-    return () => {
-      window.removeEventListener("scroll", handleScroll, true);
-      if (rafIdRef.current !== null) cancelAnimationFrame(rafIdRef.current);
-    };
-  }, [isOpen, updatePosition]);
-
-  useEffect(() => {
-    if (!isOpen || !isBrowser || !triggerElement) return;
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => {
-      if (rafIdRef.current !== null) cancelAnimationFrame(rafIdRef.current);
-      rafIdRef.current = requestAnimationFrame(updatePosition);
-    });
-    observer.observe(triggerElement);
-    return () => {
-      observer.disconnect();
-      if (rafIdRef.current !== null) cancelAnimationFrame(rafIdRef.current);
-    };
-  }, [isOpen, triggerElement, updatePosition]);
-
-  useEffect(() => {
-    if (!isOpen || !isBrowser) return;
-    if (typeof ResizeObserver === "undefined") return;
-    const el = dropdownRef.current;
-    if (!el) return;
-    const observer = new ResizeObserver(() => {
-      if (rafIdRef.current !== null) cancelAnimationFrame(rafIdRef.current);
-      rafIdRef.current = requestAnimationFrame(updatePosition);
-    });
-    observer.observe(el);
-    return () => {
-      observer.disconnect();
-      if (rafIdRef.current !== null) cancelAnimationFrame(rafIdRef.current);
-    };
-  }, [isOpen, updatePosition]);
-
-  useEffect(() => {
-    if (!isOpen || !isBrowser) return;
-    const vv = window.visualViewport;
-    if (!vv?.addEventListener) return;
-    const handleViewportChange = () => {
-      if (rafIdRef.current !== null) cancelAnimationFrame(rafIdRef.current);
-      rafIdRef.current = requestAnimationFrame(updatePosition);
-    };
-    vv.addEventListener("resize", handleViewportChange);
-    vv.addEventListener("scroll", handleViewportChange);
-    return () => {
-      vv.removeEventListener?.("resize", handleViewportChange);
-      vv.removeEventListener?.("scroll", handleViewportChange);
-      if (rafIdRef.current !== null) cancelAnimationFrame(rafIdRef.current);
-    };
-  }, [isOpen, updatePosition]);
-
-  if (!isBrowser) return null;
-  if (!isOpen && !keepMounted) return null;
-
-  const dropdownStyle: CSSProperties = {
-    position: "fixed",
-    zIndex,
-    margin: 0,
-    ...(coords && isPositionStable
-      ? { top: coords.top, left: coords.left, width: coords.width }
-      : { visibility: "hidden" as const, top: 0, left: 0 }),
-    ...(!isOpen && keepMounted ? { display: "none" } : {}),
-  };
-
-  return createPortal(
-    <div
+  return (
+    <MenuSurface
       ref={mergeRefs(dropdownRef, contentRef)}
-      id={listboxId}
-      role="listbox"
-      aria-label={listboxAriaLabel}
-      aria-multiselectable="true"
-      aria-busy={loading || undefined}
+      trigger={triggerElement}
+      isOpen={isOpen}
+      side={preferredPosition}
+      forceSide={forcePosition}
+      gap={gap}
+      zIndex={zIndex}
+      portalContainer={portalContainer}
+      keepMounted={keepMounted}
       className={classes.content || undefined}
-      style={dropdownStyle}
       data-state={isOpen ? "open" : "closed"}
-      data-position={coords?.position ?? preferredPosition}
+      data-position={coords?.side ?? preferredPosition}
       data-dropdown-id={dropdownId}
     >
-      <div className={classes.optionList || undefined}>{children}</div>
-    </div>,
-    portalContainer ?? document.body,
+      {status}
+      <div
+        id={listboxId}
+        role="listbox"
+        aria-label={listboxAriaLabel}
+        aria-multiselectable="true"
+        aria-busy={loading || undefined}
+        className={classes.list || undefined}
+      >
+        {children}
+      </div>
+    </MenuSurface>
   );
 });
 
@@ -188,11 +115,11 @@ const MultiSelectDropdownContent = memo(function MultiSelectDropdownContent({
  * - Use for selecting multiple values from a list
  * - Minimum: `<MultiSelectDropdown options={[...]} onValueChange={handler} />`
  * - Pair `value` with `onValueChange` for controlled mode
- * - Use `loadOnOpen` + `onLoadOptions` for async data
+ * - Use `loadOnOpen` + `loadOptions` for async data
  *
  * Behavior:
  * - Portal-rendered popup (never clipped by overflow ancestors)
- * - Auto-flips position when insufficient viewport space (disable with `forceDropdownPosition`)
+ * - Auto-flips position when insufficient viewport space (disable with `forceDropdownSide`)
  * - Full keyboard navigation with arrow keys, Enter/Space to toggle
  * - Chips display with optional count-only mode
  *
@@ -201,7 +128,7 @@ const MultiSelectDropdownContent = memo(function MultiSelectDropdownContent({
  * - src/pages/demo/MultiSelectDropdownDemo.tsx — live demo
  */
 const MultiSelectDropdown = forwardRef<
-  HTMLDivElement,
+  HTMLButtonElement,
   MultiSelectDropdownProps
 >(
   (
@@ -221,17 +148,17 @@ const MultiSelectDropdown = forwardRef<
       success = false,
       successMessage,
       required = false,
-      noResultsContent = "No options found",
+      emptyContent = "No options found",
       clearable = false,
       showChevron = true,
       fullWidth = false,
       loading: externalLoading = false,
-      onLoadOptions,
+      loadOptions,
       loadOnOpen = false,
       onLoadError,
       shimmerCount = 5,
-      loadingText = "Loading...",
-      maxDisplayedChips = 3,
+      loadingContent = "Loading...",
+      maxVisible = 3,
       showSelectedChips = true,
       checkboxIcon,
       unstyled = false,
@@ -243,50 +170,54 @@ const MultiSelectDropdown = forwardRef<
       defaultOpen,
       onOpenChange,
       "aria-label": ariaLabel,
+      "aria-labelledby": ariaLabelledBy,
+      "aria-describedby": ariaDescribedBy,
       onBlur,
       onFocus,
       onKeyDown: onKeyDownProp,
-      ChevronIcon: ChevronIconProp = ChevronDownIcon,
-      ClearIcon: ClearIconProp = ClearIconDefault,
+      chevronIcon,
+      clearIcon,
       renderTrigger,
       keepMounted = false,
       portalContainer,
-      dropdownPosition = "bottom",
-      forceDropdownPosition = false,
-      dropdownZIndex = 50,
-      dropdownGap = 4,
+      dropdownSide = "bottom",
+      forceDropdownSide = false,
+      dropdownZIndex: dropdownZIndexProp,
+      dropdownOffset = 4,
+      typeaheadTimeout = 500,
     },
     ref,
   ) => {
-    const baseClasses = unstyled ? UNSTYLED_MULTISELECTDROPDOWN_CLASSES : DEFAULT_MULTISELECTDROPDOWN_CLASSES;
+    const dropdownZIndex = useLayer(dropdownZIndexProp);
+
+    const prefersReducedMotion = useReducedMotion();
+    const baseClassesRaw = unstyled ? UNSTYLED_MULTISELECTDROPDOWN_CLASSES : DEFAULT_MULTISELECTDROPDOWN_CLASSES;
+    const baseClasses = motionSafeClasses(baseClassesRaw, prefersReducedMotion);
 
     const mergedClasses: Required<MultiSelectDropdownClasses> = useMemo(
       () => ({
-        root: classesProp?.root ?? baseClasses.root,
-        wrapper: classesProp?.wrapper ?? baseClasses.wrapper,
-        trigger: classesProp?.trigger ?? baseClasses.trigger,
-        triggerText: classesProp?.triggerText ?? baseClasses.triggerText,
-        content: classesProp?.content ?? baseClasses.content,
-        optionList: classesProp?.optionList ?? baseClasses.optionList,
-        option: classesProp?.option ?? baseClasses.option,
-        optionSelected: classesProp?.optionSelected ?? baseClasses.optionSelected,
-        optionFocused: classesProp?.optionFocused ?? baseClasses.optionFocused,
-        optionDisabled: classesProp?.optionDisabled ?? baseClasses.optionDisabled,
-        chevron: classesProp?.chevron ?? baseClasses.chevron,
-        checkbox: classesProp?.checkbox ?? baseClasses.checkbox,
-        checkboxChecked: classesProp?.checkboxChecked ?? baseClasses.checkboxChecked,
-        checkboxIcon: classesProp?.checkboxIcon ?? baseClasses.checkboxIcon,
-        chip: classesProp?.chip ?? baseClasses.chip,
-        chipRemove: classesProp?.chipRemove ?? baseClasses.chipRemove,
-        noResults: classesProp?.noResults ?? baseClasses.noResults,
-        clearIcon: classesProp?.clearIcon ?? baseClasses.clearIcon,
-        label: classesProp?.label ?? baseClasses.label,
-        error: classesProp?.error ?? baseClasses.error,
-        description: classesProp?.description ?? baseClasses.description,
-        success: classesProp?.success ?? baseClasses.success,
-        shimmer: classesProp?.shimmer ?? baseClasses.shimmer,
-        shimmerItem: classesProp?.shimmerItem ?? baseClasses.shimmerItem,
-        moreCount: classesProp?.moreCount ?? baseClasses.moreCount,
+        root: mergeSlot(baseClasses.root, classesProp?.root),
+        control: mergeSlot(baseClasses.control, classesProp?.control),
+        trigger: mergeSlot(baseClasses.trigger, classesProp?.trigger),
+        value: mergeSlot(baseClasses.value, classesProp?.value),
+        content: mergeSlot(baseClasses.content, classesProp?.content),
+        list: mergeSlot(baseClasses.list, classesProp?.list),
+        item: mergeSlot(baseClasses.item, classesProp?.item),
+        icon: mergeSlot(baseClasses.icon, classesProp?.icon),
+        itemControl: mergeSlot(baseClasses.itemControl, classesProp?.itemControl),
+        itemIndicator: mergeSlot(baseClasses.itemIndicator, classesProp?.itemIndicator),
+        chip: mergeSlot(baseClasses.chip, classesProp?.chip),
+        chipRemoveTrigger: mergeSlot(baseClasses.chipRemoveTrigger, classesProp?.chipRemoveTrigger),
+        empty: mergeSlot(baseClasses.empty, classesProp?.empty),
+        clearTrigger: mergeSlot(baseClasses.clearTrigger, classesProp?.clearTrigger),
+        label: mergeSlot(baseClasses.label, classesProp?.label),
+        message: mergeSlot(baseClasses.message, classesProp?.message),
+        description: mergeSlot(baseClasses.description, classesProp?.description),
+        loading: mergeSlot(baseClasses.loading, classesProp?.loading),
+        loadingItem: mergeSlot(baseClasses.loadingItem, classesProp?.loadingItem),
+        loadingItemControl: mergeSlot(baseClasses.loadingItemControl, classesProp?.loadingItemControl),
+        loadingBar: mergeSlot(baseClasses.loadingBar, classesProp?.loadingBar),
+        count: mergeSlot(baseClasses.count, classesProp?.count),
       }),
       [classesProp, baseClasses],
     );
@@ -294,11 +225,17 @@ const MultiSelectDropdown = forwardRef<
     const generatedId = useId();
     const dropdownId = id || generatedId;
     const listboxId = `${dropdownId}-listbox`;
-    const triggerId = `${dropdownId}-trigger`;
+    const triggerId = id ?? `${dropdownId}-trigger`;
     const labelId = `${dropdownId}-label`;
+    const valueId = `${dropdownId}-value`;
+
+  useAccessibleNameWarning("MultiSelectDropdown", { label, "aria-label": ariaLabel, "aria-labelledby": ariaLabelledBy });
     const errorId = `${dropdownId}-error`;
+    const successId = `${dropdownId}-success`;
+    const descriptionId = `${dropdownId}-description`;
 
     const triggerRef = useRef<HTMLButtonElement>(null);
+    const chipLayerRef = useRef<HTMLDivElement>(null);
     const [triggerNode, setTriggerNode] = useState<HTMLElement | null>(null);
     const prevIsOpenRef = useRef(false);
 
@@ -315,22 +252,27 @@ const MultiSelectDropdown = forwardRef<
       handleClose,
       handleOptionToggle,
       handleRemoveOption,
+      clearValue,
       handleKeyDown,
+      resetValue,
     } = useMultiSelectDropdown({
       options,
       value,
       defaultValue,
       disabled,
       onValueChange,
-      onLoadOptions,
+      loadOptions,
       loadOnOpen,
       onLoadError,
+      typeaheadTimeout,
       open,
       defaultOpen,
       onOpenChange,
       label,
       "aria-label": ariaLabel,
     });
+
+    const chipsShown = showSelectedChips && selectedOptions.length > 0;
 
     const activeDescendantId =
       isOpen && focusedIndex >= 0
@@ -340,7 +282,7 @@ const MultiSelectDropdown = forwardRef<
     const loading = externalLoading || isLoadingOptions;
 
     const statusMessage = loading
-      ? loadingText
+      ? loadingContent
       : isOpen
         ? `${displayOptions.length} option${displayOptions.length === 1 ? "" : "s"} available`
         : selectedOptions.length > 0
@@ -365,13 +307,11 @@ const MultiSelectDropdown = forwardRef<
       if (optionEl) scrollOptionIntoView(optionEl);
     }, [isOpen, focusedIndex, dropdownId]);
 
-    // Scroll lock when dropdown is open
     const dropdownContentRef = useRef<HTMLDivElement | null>(null);
     useEffect(() => {
       if (!lockScroll || !isOpen || !isBrowser) return;
 
       const preventScroll = (e: Event) => {
-        // Allow scroll inside the dropdown content itself
         if (dropdownContentRef.current?.contains(e.target as Node)) return;
         e.preventDefault();
       };
@@ -388,10 +328,11 @@ const MultiSelectDropdown = forwardRef<
     useEffect(() => {
       const handleClickOutside = (event: MouseEvent | TouchEvent) => {
         const target = event.target as Node;
-        if (triggerNode?.contains(target)) return;
+        if (triggerNode?.contains(target) || chipLayerRef.current?.contains(target)) return;
         const portalEl = (target as HTMLElement).closest?.(`[data-dropdown-id="${dropdownId}"]`);
         if (portalEl) return;
         handleClose();
+        returnFocusAfterOutsidePress(triggerNode, event);
       };
 
       if (isOpen) {
@@ -424,23 +365,20 @@ const MultiSelectDropdown = forwardRef<
 
     const mergedTriggerRef = useMemo(
       () =>
-        mergeRefs(triggerRef, (node: HTMLButtonElement | null) => {
+        mergeRefs(triggerRef, ref, (node: HTMLButtonElement | null) => {
           setTriggerNode(node);
         }),
-      [setTriggerNode],
+      [setTriggerNode, ref],
     );
 
-    const handleClear = useCallback(() => {
-      if (onValueChange) {
-        onValueChange([], []);
-      }
-    }, [onValueChange]);
+    const handleClear = clearValue;
 
     const renderTriggerRefCallback = useCallback(
       (node: HTMLElement | null) => {
         setTriggerNode(node);
+        setRef(ref, node as HTMLButtonElement | null);
       },
-      [setTriggerNode],
+      [setTriggerNode, ref],
     );
 
     const handleRemoveOptionAndFocus = useCallback(
@@ -479,19 +417,60 @@ const MultiSelectDropdown = forwardRef<
     };
     const hasRootStyle = Object.keys(rootStyle).length > 0;
 
-    const displayedChips = selectedOptions.slice(0, maxDisplayedChips);
-    const remainingCount = selectedOptions.length - maxDisplayedChips;
+    const displayedChips = selectedOptions.slice(0, maxVisible);
+    const remainingCount = selectedOptions.length - maxVisible;
+
+    // One object for both triggers. The custom one was handed its own copy of
+    // this list in three components, and the copies drifted: `type="button"`
+    // and CascadingDropdown's `aria-controls` reached the default trigger only.
+    const triggerProps = {
+      type: "button" as const,
+      id: triggerId,
+      role: "combobox" as const,
+      "aria-expanded": isOpen,
+      "aria-haspopup": "listbox" as const,
+      "aria-controls": isOpen ? listboxId : undefined,
+      "aria-activedescendant": activeDescendantId,
+      ...comboboxNameProps({ valueId, labelId, hasLabel: !!label, ariaLabel, ariaLabelledBy, hasValueElement: !renderTrigger }),
+      "aria-invalid": (error || undefined) as boolean | undefined,
+      "aria-describedby": [ariaDescribedBy, description && descriptionId, error && errorMessage ? errorId : undefined, success && !error && successMessage ? successId : undefined].filter(Boolean).join(" ") || undefined,
+      "aria-required": (required || undefined) as boolean | undefined,
+      disabled,
+      onClick: handleToggle,
+      onMouseDown: focusTriggerOnMouseDown,
+      onKeyDown: handleKeyDownWithPassthrough,
+      onFocus,
+      onBlur,
+      "data-disabled": (disabled || undefined) as true | undefined,
+      "data-error": (error || undefined) as true | undefined,
+      "data-valid": ((!error && success) || undefined) as true | undefined,
+      "data-open": (isOpen || undefined) as true | undefined,
+      "data-placeholder": (selectedOptions.length === 0 || undefined) as true | undefined,
+    };
+
+    const chevron = chevronIcon ? (
+      <span
+        className={mergedClasses.icon || undefined}
+        style={isOpen ? { transform: "rotate(180deg)" } : undefined}
+      >
+        {chevronIcon}
+      </span>
+    ) : (
+      <ChevronDownIcon
+        className={cn(mergedClasses.icon) || undefined}
+        style={isOpen ? { transform: "rotate(180deg)" } : undefined}
+      />
+    );
 
     return (
       <div
-        ref={ref}
         className={rootClassName}
         style={hasRootStyle ? rootStyle : undefined}
         data-disabled={disabled || undefined}
         data-error={error || undefined}
         data-open={isOpen || undefined}
         data-full-width={fullWidth || undefined}
-        data-success={success || undefined}
+        data-valid={(!error && success) || undefined}
       >
         {label && (
           <label
@@ -505,108 +484,88 @@ const MultiSelectDropdown = forwardRef<
         )}
 
         {description && (
-          <div className={mergedClasses.description || undefined}>{description}</div>
+          <div id={descriptionId} className={mergedClasses.description || undefined}>{description}</div>
         )}
 
         <div
-          className={cn("relative", mergedClasses.wrapper) || undefined}
+          className={mergedClasses.control || undefined}
         >
           {renderTrigger ? (
-            renderTrigger({
-              ref: renderTriggerRefCallback,
-              id: triggerId,
-              role: "combobox",
-              "aria-expanded": isOpen,
-              "aria-haspopup": "listbox",
-              "aria-controls": listboxId,
-              "aria-activedescendant": activeDescendantId,
-              "aria-invalid": (error || undefined) as boolean | undefined,
-              "aria-describedby": error && errorMessage ? errorId : undefined,
-              "aria-required": (required || undefined) as boolean | undefined,
-              "aria-labelledby": label ? labelId : undefined,
-              disabled,
-              onClick: handleToggle,
-              onKeyDown: handleKeyDownWithPassthrough,
-              onFocus,
-              onBlur,
-              "data-disabled": (disabled || undefined) as true | undefined,
-              "data-error": (error || undefined) as true | undefined,
-              "data-open": (isOpen || undefined) as true | undefined,
-              isOpen,
-              selectedOptions,
-              placeholder,
-            })
+            renderTrigger(
+              { ...triggerProps, ref: renderTriggerRefCallback },
+              { isOpen, selectedOptions, placeholder },
+            )
           ) : (
-            <button
-              ref={mergedTriggerRef}
-              type="button"
-              id={triggerId}
-              role="combobox"
-              aria-expanded={isOpen}
-              aria-haspopup="listbox"
-              aria-controls={listboxId}
-              aria-activedescendant={activeDescendantId}
-              aria-labelledby={label ? labelId : undefined}
-              aria-invalid={error || undefined}
-              aria-describedby={error && errorMessage ? errorId : undefined}
-              aria-required={required || undefined}
-              disabled={disabled}
-              onClick={handleToggle}
-              onKeyDown={handleKeyDownWithPassthrough}
-              onFocus={onFocus}
-              onBlur={onBlur}
-              className={mergedClasses.trigger || undefined}
-              data-disabled={disabled || undefined}
-              data-error={error || undefined}
-              data-open={isOpen || undefined}
-            >
-              <span className={mergedClasses.triggerText || "flex-1 flex items-center gap-1 min-w-0 overflow-hidden"}>
-                {showSelectedChips && selectedOptions.length > 0 ? (
-                  <>
+            <div className={TRIGGER_STACK}>
+              <button
+                ref={mergedTriggerRef}
+                {...triggerProps}
+                className={mergedClasses.trigger || undefined}
+              >
+                {chipsShown && (
+                  <span id={valueId} style={SR_ONLY_STYLE}>
+                    {selectedOptions.map((option) => option.label).join(", ")}
+                  </span>
+                )}
+                <span
+                  id={chipsShown ? undefined : valueId}
+                  className={mergedClasses.value || undefined}
+                >
+                  {chipsShown ? null : selectedOptions.length > 0 ? (
+                    <span className="truncate">
+                      {selectedOptions.length} selected
+                    </span>
+                  ) : (
+                    <span className="truncate">{placeholder}</span>
+                  )}
+                </span>
+                {showChevron && chevron}
+              </button>
+              {chipsShown && (
+                <div
+                  ref={chipLayerRef}
+                  className={mergedClasses.trigger || undefined}
+                  style={CHIP_LAYER_STYLE}
+                  data-disabled={disabled || undefined}
+                >
+                  <span className={mergedClasses.value || undefined}>
                     {displayedChips.map((option) => (
                       <SelectedChip
                         key={option.value}
                         option={option}
                         classes={mergedClasses}
                         onRemove={handleRemoveOptionAndFocus}
+                        disabled={disabled}
                       />
                     ))}
                     {remainingCount > 0 && (
-                      <span className={mergedClasses.moreCount || undefined}>
+                      <span className={mergedClasses.count || undefined}>
                         +{remainingCount}
                       </span>
                     )}
-                  </>
-                ) : selectedOptions.length > 0 ? (
-                  <span className="truncate">
-                    {selectedOptions.length} selected
                   </span>
-                ) : (
-                  <span className="truncate">{placeholder}</span>
-                )}
-              </span>
-              {showChevron && (
-                <ChevronIconProp
-                  className={mergedClasses.chevron || undefined}
-                  style={isOpen ? { transform: "rotate(180deg)" } : undefined}
-                />
+                  {showChevron && (
+                    <span aria-hidden="true" style={{ visibility: "hidden", display: "contents" }}>
+                      {chevron}
+                    </span>
+                  )}
+                </div>
               )}
-            </button>
+            </div>
           )}
 
           {clearable && currentValue.length > 0 && (
             <button
               type="button"
-              tabIndex={-1}
               aria-label="Clear all selections"
-              className={mergedClasses.clearIcon || undefined}
+              className={mergedClasses.clearTrigger || undefined}
               onClick={(e) => {
                 e.stopPropagation();
                 handleClear();
                 triggerNode?.focus({ preventScroll: true });
               }}
             >
-              <ClearIconProp className="w-4 h-4" />
+              {clearIcon ?? <ClearIconDefault className="w-4 h-4" />}
             </button>
           )}
 
@@ -614,10 +573,10 @@ const MultiSelectDropdown = forwardRef<
             triggerElement={triggerNode}
             isOpen={isOpen}
             keepMounted={keepMounted}
-            position={dropdownPosition}
-            forcePosition={forceDropdownPosition}
+            position={dropdownSide}
+            forcePosition={forceDropdownSide}
             zIndex={dropdownZIndex}
-            gap={dropdownGap}
+            gap={dropdownOffset}
             portalContainer={portalContainer}
             classes={mergedClasses}
             listboxId={listboxId}
@@ -625,45 +584,48 @@ const MultiSelectDropdown = forwardRef<
             listboxAriaLabel={listboxAriaLabel}
             loading={loading}
             contentRef={dropdownContentRef}
-          >
-            {loading ? (
-              <MultiSelectDropdownShimmer
-                count={shimmerCount}
-                className={mergedClasses.shimmer || undefined}
-                itemClassName={mergedClasses.shimmerItem || undefined}
-              />
-            ) : displayOptions.length === 0 ? (
-              <div
-                role="status"
-                className={mergedClasses.noResults || undefined}
-              >
-                {noResultsContent}
-              </div>
-            ) : (
-              displayOptions.map((option, index) => (
-                <MultiSelectDropdownOption
-                  key={option.value}
-                  option={option}
-                  isSelected={currentValue.includes(option.value)}
-                  isFocused={index === focusedIndex}
-                  dropdownId={dropdownId}
-                  index={index}
-                  classes={mergedClasses}
-                  checkboxIcon={checkboxIcon}
-                  onToggle={handleOptionToggle}
-                  onHover={setFocusedIndex}
+            status={
+              loading ? (
+                <MultiSelectDropdownShimmer
+                  count={shimmerCount}
+                  className={mergedClasses.loading || undefined}
+                  itemClassName={mergedClasses.loadingItem || undefined}
+                  itemControlClassName={mergedClasses.loadingItemControl || undefined}
+                  barClassName={mergedClasses.loadingBar || undefined}
                 />
-              ))
-            )}
+              ) : displayOptions.length === 0 ? (
+                <div role="status" className={mergedClasses.empty || undefined}>
+                  {emptyContent}
+                </div>
+              ) : null
+            }
+          >
+            {loading
+              ? null
+              : displayOptions.map((option, index) => (
+                  <MultiSelectDropdownOption
+                    key={option.value}
+                    option={option}
+                    isSelected={currentValue.includes(option.value)}
+                    isFocused={index === focusedIndex}
+                    dropdownId={dropdownId}
+                    index={index}
+                    classes={mergedClasses}
+                    checkboxIcon={checkboxIcon}
+                    onToggle={handleOptionToggle}
+                    onHover={setFocusedIndex}
+                  />
+                ))}
           </MultiSelectDropdownContent>
         </div>
 
         {name && (
-          <input
-            type="hidden"
-            name={name}
-            value={selectedOptions.map((o) => o.value).join(",")}
-            aria-hidden="true"
+          <FormValue
+            entries={selectedOptions.map((o) => [name, o.value] as const)}
+            required={required}
+            disabled={disabled}
+            onReset={resetValue}
+            focusTarget={triggerRef}
           />
         )}
 
@@ -677,19 +639,9 @@ const MultiSelectDropdown = forwardRef<
           {statusMessage}
         </div>
 
-        {error && errorMessage && (
-          <div
-            id={errorId}
-            role="alert"
-            className={mergedClasses.error || undefined}
-          >
-            {errorMessage}
-          </div>
-        )}
+        <ErrorAlert id={errorId} className={mergedClasses.message || undefined} message={error && errorMessage} />
 
-        {success && successMessage && !error && (
-          <div className={mergedClasses.success || undefined}>{successMessage}</div>
-        )}
+        <SuccessStatus id={successId} className={mergedClasses.message || undefined} message={success && !error && successMessage} />
       </div>
     );
   },

@@ -6,33 +6,31 @@ import React, {
   useLayoutEffect,
   useCallback,
 } from "react";
-import { createPortal } from "react-dom";
-import { Table, exportTableToCSV } from "../../components/Table";
-import { acquireScrollLock, releaseScrollLock } from "../../utils/scrollLock";
-import { Pagination } from "../../components/Pagination";
+import {
+  createPortal } from "react-dom";
+import { Table,
+  exportTableToCSV } from "../../components/Table/index.js";
+import { Pagination } from "../../components/Pagination/index.js";
 import type { ColumnDef } from "@tanstack/react-table";
-import type { SortingState } from "../../components/Table";
-import { useTheme } from "./ThemeContext";
+import type { SortingState } from "../../components/Table/index.js";
+import { Button } from "../../components/Button/index.js";
+import { Input } from "../../components/Input/index.js";
+import { useTheme } from "./ThemeContext.js";
+import { NextLoadControl } from "./components/FakeLoader.js";
+import { useFakeLoader } from "./components/useFakeLoader.js";
 import {
   DocsHero,
   Section,
   DemoWrapper,
-  PropsTable,
-  PropRow,
   DocControlledPattern,
   DocEdgeCases,
   DocDoDont,
-} from "./components";
+  ComponentDocs,
+  ComponentAnatomy,
+  CopyPasteBlock,
+  SetupNote,
+} from "./components/index.js";
 
-// ─── Themed Classes ──────────────────────────────────────────────────────────
-
-const getClasses = (_dark: boolean) => ({
- card: `rounded-cl-lg p-5 bg-cl-bg-elevated`,
- kbd: `px-2 py-1 rounded-cl-md text-[11px] font-mono min-w-[2.5rem] text-center font-medium bg-cl-bg-elevated border-cl-border text-cl-text-secondary`,
-  label: `text-xs font-medium text-cl-text-tertiary`,
-});
-
-// Basic User interface
 interface User {
   id: string;
   name: string;
@@ -43,7 +41,6 @@ interface User {
   joinDate: string;
 }
 
-// Extended User interface for comprehensive demo
 interface ExtendedUser extends User {
   phone: string;
   location: string;
@@ -62,9 +59,9 @@ interface FloatingActionsProps<T> {
   onHover: (isHovered: boolean) => void;
   isVisible: boolean;
   getName: (data: T) => string;
-  dark?: boolean;
   className?: string;
   renderContent?: (name: string, data: T) => React.ReactNode;
+  onAction?: (action: "View" | "Edit" | "Delete", data: T) => void;
 }
 
 function FloatingActions<T>({
@@ -73,9 +70,9 @@ function FloatingActions<T>({
   onHover,
   isVisible,
   getName,
-  dark: _dark = false,
   className: classNameProp,
   renderContent,
+  onAction,
 }: FloatingActionsProps<T>) {
   // Architecture: we deliberately keep `top` OUT of React state — every
   // hover transition between rows would otherwise require a parent
@@ -179,8 +176,8 @@ function FloatingActions<T>({
   // (z-20) and the pinned column (z-30). When a hovered row scrolls
   // partially under the sticky header, the FAB now slips behind the
   // header instead of painting over it.
-  const defaultClassName = "z-10 flex items-center gap-0.5 border rounded-cl-md shadow-md px-1 py-0.5 bg-white border-cl-border dark:bg-cl-bg-elevated dark:border-cl-text/10";
-  const buttonClassName = "p-1.5 rounded-cl-sm transition-colors cursor-pointer text-cl-text-tertiary hover:text-cl-text hover:bg-black/[0.06] dark:hover:bg-white/10";
+  const defaultClassName = "z-10 flex items-center gap-0.5 border rounded-cl-md shadow-md px-1 py-0.5 bg-cl-bg-panel border-cl-text/10";
+  const buttonClassName = "p-1.5 rounded-cl-sm transition-colors cursor-pointer text-cl-text-tertiary hover:text-cl-text hover:bg-cl-bg-hover";
 
   return (
     <div
@@ -204,10 +201,10 @@ function FloatingActions<T>({
         renderContent(name, latchedData)
       ) : (
         <>
-          <button
+          <Button aria-label="View"
             className={buttonClassName}
             title="View"
-            onClick={() => alert(`View: ${name}`)}
+            onClick={() => onAction?.("View", latchedData)}
           >
             <svg
               className="w-3.5 h-3.5"
@@ -221,11 +218,11 @@ function FloatingActions<T>({
               <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
               <circle cx="12" cy="12" r="3" />
             </svg>
-          </button>
-          <button
+          </Button>
+          <Button aria-label="Edit"
             className={buttonClassName}
             title="Edit"
-            onClick={() => alert(`Edit: ${name}`)}
+            onClick={() => onAction?.("Edit", latchedData)}
           >
             <svg
               className="w-3.5 h-3.5"
@@ -239,11 +236,11 @@ function FloatingActions<T>({
               <path d="M12 20h9" />
               <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4 12.5-12.5Z" />
             </svg>
-          </button>
-          <button
-            className={`${buttonClassName} hover:!text-cl-error hover:!bg-cl-error/15`}
+          </Button>
+          <Button aria-label="Delete"
+            className={`${buttonClassName} hover:!text-cl-error hover:!bg-cl-error/15 cursor-pointer`}
             title="Delete"
-            onClick={() => alert(`Delete: ${name}`)}
+            onClick={() => onAction?.("Delete", latchedData)}
           >
             <svg
               className="w-3.5 h-3.5"
@@ -260,7 +257,7 @@ function FloatingActions<T>({
               <path d="M10 11v6" />
               <path d="M14 11v6" />
             </svg>
-          </button>
+          </Button>
         </>
       )}
     </div>
@@ -550,18 +547,18 @@ const extendedSampleData: ExtendedUser[] = [
   },
 ];
 
-function getTableClasses(_dark: boolean) {
+function getTableClasses() {
   return {
     container: `w-full border rounded-cl-md overflow-hidden border-cl-border`,
     table: "w-full border-collapse",
     headerRow: "",
-    headerCell: `px-4 py-3 h-[52px] text-left text-sm font-medium whitespace-nowrap border-b text-cl-text-secondary bg-cl-bg-elevated border-cl-border dark:text-cl-text-tertiary dark:bg-cl-bg-elevated dark:border-cl-text/[0.06]`,
+    headerCell: `px-4 py-3 h-[52px] text-start text-sm font-medium whitespace-nowrap border-b text-cl-text-chrome-quiet bg-cl-bg-elevated border-cl-border`,
     body: "",
-    row: `border-b transition-colors data-[clickable]:cursor-pointer border-cl-border hover:bg-cl-bg-hover dark:border-cl-text/[0.04] dark:hover:bg-cl-bg-hover`,
-    selectedRow: `border-b transition-colors data-[clickable]:cursor-pointer border-cl-border bg-cl-accent/10 hover:bg-cl-accent/10 dark:border-cl-text/[0.04] dark:bg-cl-accent/10 dark:hover:bg-cl-accent/15`,
+    row: `border-b transition-colors data-[clickable]:cursor-pointer border-cl-border hover:bg-cl-bg-hover`,
+    selectedRow: `border-b transition-colors data-[clickable]:cursor-pointer border-cl-border bg-cl-accent-bg hover:bg-cl-accent-bg-hover`,
     cell: `px-4 py-3 h-[52px] text-sm whitespace-nowrap text-cl-text`,
     empty: `flex items-center justify-center py-12 text-cl-text-secondary`,
-    pinnedContainer: "shrink-0 sticky left-0 z-30 bg-cl-bg-elevated [box-shadow:2px_0_0_0_var(--cl-border-input-focus)] transition-shadow duration-200",
+    pinnedContainer: "shrink-0 sticky start-0 z-30 bg-cl-bg-elevated [box-shadow:2px_0_0_0_var(--cl-border-input-focus)] transition-shadow duration-200",
     pinnedTable: "border-collapse",
     unpinnedContainer: "min-w-0 flex-1 overflow-x-auto",
     unpinnedTable: "w-full border-collapse",
@@ -573,46 +570,43 @@ function getTableClasses(_dark: boolean) {
     // touching it.
     headerCellHover:
       "[box-shadow:inset_0_0_0_9999px_var(--cl-bg-hover)]",
-    pinButton: `ml-2 p-1 rounded transition-colors hover:bg-cl-bg-hover dark:hover:bg-cl-bg-elevated`,
-    pinnedPinButton: "ml-2 p-1 rounded transition-colors hover:bg-cl-accent/10",
+    pinTrigger: `ms-2 p-1 rounded transition-colors hover:bg-cl-bg-hover`,
+    pinnedPinButton: "ms-2 p-1 rounded transition-colors hover:bg-cl-accent/10",
     pinIcon: "text-cl-text-tertiary",
     pinnedPinIcon: "text-cl-accent",
     shimmer: `w-full border rounded-cl-md overflow-hidden border-cl-border`,
-    shimmerRow: `border-b border-cl-border dark:border-cl-text/[0.04]`,
+    shimmerRow: `border-b border-cl-border`,
     shimmerCell: "px-4 py-2 h-14",
-    shimmerBar: `h-full w-full bg-linear-to-r rounded animate-pulse from-fg/[0.04] via-gray-300 to-fg/[0.04] dark:from-bg-elevated dark:via-gray-600 dark:to-bg-elevated`,
+    shimmerBar: `h-full w-full bg-linear-to-r rounded animate-pulse from-cl-bg-hover via-cl-bg-skeleton to-cl-bg-hover`,
   };
 }
 
-function getPaginationClasses(_dark: boolean) {
+function getPaginationClasses() {
   return {
     root: "flex items-center justify-between mt-4 px-2",
     selector: "flex items-center gap-2",
-    selectorButton: `flex items-center gap-1 px-2 py-1 border rounded border-cl-border-input bg-white hover:bg-cl-bg-hover dark:border dark:border-cl-border dark:bg-cl-bg dark:hover:bg-cl-bg-elevated`,
-    selectorDropdown: `absolute bottom-full mb-1 left-0 z-50 border rounded shadow-lg min-w-[60px] bg-white border-cl-border dark:bg-cl-bg dark:border-cl-text/[0.06]`,
-    selectorOption: `w-full px-2 py-1 text-left text-sm hover:bg-cl-bg-hover data-[selected]:bg-cl-accent/10 data-[selected]:font-medium dark:hover:bg-cl-bg-hover dark:data-[selected]:bg-cl-accent/10 dark:data-[selected]:font-medium`,
-    pageButton: `px-2 py-1 text-sm text-cl-text-tertiary hover:text-cl-text`,
-    activePageButton: `px-2 py-1 text-sm font-medium rounded text-cl-accent bg-cl-accent/10 border-cl-border-input-focus dark:text-cl-accent dark:bg-cl-accent/10 dark:border dark:border-cl-border-input-focus/30`,
-    navButton: `p-1 data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed text-cl-text-tertiary hover:text-cl-text`,
+    selectorButton: `flex items-center gap-1 px-2 py-1 border rounded border-cl-border-input bg-cl-bg hover:bg-cl-bg-hover`,
+    selectorDropdown: `absolute bottom-full mb-1 start-0 z-50 border rounded shadow-lg min-w-[60px] bg-cl-bg border-cl-border`,
+    selectorOption: `w-full px-2 py-1 text-start text-sm hover:bg-cl-bg-hover data-[selected]:bg-cl-accent/10 data-[selected]:font-medium`,
+    pageButton: `px-2 py-1 text-sm text-cl-text-tertiary hover:text-cl-text data-[active]:text-cl-accent-hover`,
+    activePageButton: `px-2 py-1 text-sm font-medium rounded text-cl-accent-hover bg-cl-accent-bg border border-cl-border-input-focus`,
+    navTrigger: `p-1 data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed text-cl-text-tertiary hover:text-cl-text`,
     ellipsis: "px-2 text-cl-text-tertiary",
     label: `text-sm text-cl-text-secondary`,
   };
 }
 
-// Dark/Modern pagination styles
 const darkPaginationContainerStyle =
   "flex items-center justify-between mt-4 px-4 py-3 bg-cl-bg rounded-cl-md";
 const darkPaginationRowSelectorStyle = "flex items-center gap-3";
 const darkPaginationButtonStyle =
  "flex items-center gap-2 px-3 py-1.5 bg-cl-bg-elevated border-cl-border rounded-cl-md text-cl-text hover:bg-cl-bg-elevated transition-colors";
 const darkPaginationDropdownStyle =
- "absolute bottom-full mb-1 left-0 z-50 bg-cl-bg-elevated border-cl-border rounded-cl-md shadow-xl min-w-[70px] overflow-hidden";
+ "absolute bottom-full mb-1 start-0 z-50 bg-cl-bg-elevated border-cl-border rounded-cl-md shadow-xl min-w-[70px] overflow-hidden";
 const darkPaginationOptionStyle =
-  "w-full px-3 py-2 text-left text-sm text-cl-text-secondary hover:bg-cl-bg-elevated data-[selected]:bg-cl-accent data-[selected]:text-white transition-colors";
+  "w-full px-3 py-2 text-start text-sm text-cl-text-secondary hover:bg-cl-bg-elevated data-[selected]:bg-cl-accent data-[selected]:text-cl-on-accent transition-colors";
 const darkPaginationPageStyle =
-  "w-8 h-8 flex items-center justify-center text-sm text-cl-text-tertiary hover:text-white hover:bg-cl-bg-elevated rounded-cl-md transition-colors";
-const darkPaginationActivePageStyle =
-  "w-8 h-8 flex items-center justify-center text-sm font-semibold text-white bg-cl-accent rounded-cl-md";
+  "w-8 h-8 flex items-center justify-center text-sm text-cl-text-tertiary hover:text-white hover:bg-cl-bg-elevated rounded-cl-md transition-colors data-[active]:text-cl-accent-hover";
 const darkPaginationNavStyle =
   "p-2 text-cl-text-tertiary hover:text-white hover:bg-cl-bg-elevated rounded-cl-md transition-colors data-[disabled]:opacity-30 data-[disabled]:cursor-not-allowed data-[disabled]:hover:bg-transparent";
 const darkPaginationEllipsisStyle = "px-1 text-cl-text-tertiary";
@@ -622,21 +616,13 @@ const darkPaginationPageContainerStyle = "flex items-center gap-1";
 
 const StatusBadge = ({
   status,
-  dark = false,
 }: {
   status: User["status"];
-  dark?: boolean;
 }) => {
-  const styles = dark
-    ? {
-        active: "bg-cl-success/15 text-cl-success",
-        inactive: "bg-cl-text/15 text-cl-text-tertiary",
-        pending: "bg-cl-warning/15 text-cl-warning",
-      }
-    : {
-        active: "bg-cl-success/15 text-cl-success",
+  const styles = {
+        active: "bg-cl-success/15 text-cl-text",
         inactive: "bg-cl-bg-hover text-cl-text",
-        pending: "bg-cl-warning/15 text-cl-warning",
+        pending: "bg-cl-warning/15 text-cl-text",
       };
 
   return (
@@ -650,23 +636,14 @@ const StatusBadge = ({
 
 const PerformanceBadge = ({
   performance,
-  dark = false,
 }: {
   performance: ExtendedUser["performance"];
-  dark?: boolean;
 }) => {
-  const styles = dark
-    ? {
-        excellent: "bg-cl-success/15 text-cl-success",
-        good: "bg-cl-accent/15 text-cl-accent",
-        average: "bg-cl-warning/15 text-cl-warning",
-        poor: "bg-cl-error/15 text-cl-error",
-      }
-    : {
-        excellent: "bg-cl-success/15 text-cl-success",
-        good: "bg-cl-accent/10 text-cl-accent",
-        average: "bg-cl-warning/15 text-cl-warning",
-        poor: "bg-cl-error/15 text-cl-error",
+  const styles = {
+        excellent: "bg-cl-success/15 text-cl-text",
+        good: "bg-cl-accent/10 text-cl-text",
+        average: "bg-cl-warning/15 text-cl-text",
+        poor: "bg-cl-error/15 text-cl-text",
       };
 
   return (
@@ -678,7 +655,6 @@ const PerformanceBadge = ({
   );
 };
 
-// ─── Server API Demo (extracted to prevent IIFE remounting) ────────────────
 interface Product {
   id: number;
   title: string;
@@ -699,10 +675,8 @@ interface Product {
 // Inline searchable category picker for use inside the Table's filter dropdown.
 // Renders directly (no portal) so it doesn't conflict with the Table's click-outside handler.
 function ServerApiDemo({
-  dark,
   s,
 }: {
-  dark: boolean;
   s: ReturnType<typeof getTableClasses>;
 }) {
   const [products, setProducts] = React.useState<Product[]>([]);
@@ -817,7 +791,6 @@ function ServerApiDemo({
   const handleColumnFiltersChange = React.useCallback((newFilters: { id: string; value: unknown }[]) => {
     setColumnFilters(newFilters);
 
-    // Extract category filter (server-side)
     const catFilter = newFilters.find((f) => f.id === "category");
     const catValues = Array.isArray(catFilter?.value) ? (catFilter.value as string[]) : [];
     // dummyjson supports one category at a time — use the last selected
@@ -828,7 +801,6 @@ function ServerApiDemo({
       setPage(1);
     }
 
-    // Extract status filter (client-side)
     const statusFilter = newFilters.find((f) => f.id === "availabilityStatus");
     const statusValues = Array.isArray(statusFilter?.value) ? (statusFilter.value as string[]) : [];
     setSelectedStatuses(statusValues);
@@ -847,7 +819,7 @@ function ServerApiDemo({
         header: () => <span>Image</span>,
         cell: ({ row }) => (
           <div
-            className={`w-8 h-8 rounded-cl-md overflow-hidden bg-cl-bg-hover ring-1 ring-border-soft dark:bg-cl-bg-hover dark:ring-1 dark:ring-cl-text/[0.08]`}
+            className={`w-8 h-8 rounded-cl-md overflow-hidden bg-cl-bg-hover ring-1 ring-border-soft`}
           >
             <img
               src={row.original.thumbnail}
@@ -881,7 +853,7 @@ function ServerApiDemo({
         header: () => <span>Category</span>,
         cell: ({ row }) => (
           <span
-            className={`text-xs px-2 py-1 rounded-full whitespace-nowrap bg-cl-bg-hover text-cl-text-secondary dark:bg-cl-bg-hover dark:text-cl-text-secondary`}
+            className={`text-xs px-2 py-1 rounded-full whitespace-nowrap bg-cl-bg-hover text-cl-text-secondary`}
           >
             {row.original.category}
           </span>
@@ -905,7 +877,7 @@ function ServerApiDemo({
           const disc = row.original.discountPercentage ?? 0;
           return (
             <span
-              className={`text-sm whitespace-nowrap ${disc > 10 ? (dark ? "text-cl-warning" : "text-cl-warning") : dark ? "text-cl-text-tertiary" : "text-cl-text-tertiary"}`}
+              className={`text-sm whitespace-nowrap ${disc > 10 ? ("text-cl-text") : "text-cl-text-tertiary"}`}
             >
               {disc.toFixed(1)}%
             </span>
@@ -921,7 +893,7 @@ function ServerApiDemo({
               width="14"
               height="14"
               viewBox="0 0 24 24"
-              fill={dark ? "#fbbf24" : "#f59e0b"}
+              fill={"var(--cl-warning)"}
               stroke="none"
             >
               <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
@@ -941,7 +913,7 @@ function ServerApiDemo({
           const stock = row.original.stock;
           return (
             <span
-              className={`text-sm whitespace-nowrap ${stock < 10 ? (dark ? "text-cl-error" : "text-cl-error") : dark ? "text-cl-text-secondary" : "text-cl-text"}`}
+              className={`text-sm whitespace-nowrap ${stock < 10 ? ("text-cl-error") : "text-cl-text"}`}
             >
               {stock} {stock < 10 && <span className="text-xs">(low)</span>}
             </span>
@@ -1006,16 +978,10 @@ function ServerApiDemo({
             <span
               className={`text-xs px-2 py-1 rounded-full whitespace-nowrap font-medium ${
                 isOut
-                  ? dark
-                    ? "bg-cl-error/15 text-cl-error"
-                    : "bg-cl-error/15 text-cl-error"
+                  ? "bg-cl-error/15 text-cl-text"
                   : isLow
-                    ? dark
-                      ? "bg-cl-warning/15 text-cl-warning"
-                      : "bg-cl-warning/15 text-cl-warning"
-                    : dark
-                      ? "bg-cl-success/15 text-cl-success"
-                      : "bg-cl-success/15 text-cl-success"
+                    ? "bg-cl-warning/15 text-cl-text"
+                    : "bg-cl-success/15 text-cl-text"
               }`}
             >
               {status}
@@ -1025,7 +991,7 @@ function ServerApiDemo({
         enableSorting: false,
       },
     ],
-    [dark],
+    [],
   );
 
   return (
@@ -1033,7 +999,7 @@ function ServerApiDemo({
       <div className="flex items-center gap-3">
         <div className="relative flex-1 max-w-sm">
           <div
-            className={`absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-cl-text-tertiary`}
+            className={`absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none text-cl-text-tertiary`}
           >
             <svg
               width="15"
@@ -1054,23 +1020,23 @@ function ServerApiDemo({
             defaultValue={search}
             onChange={(e) => handleSearch(e.target.value)}
             placeholder="Search products..."
- className={`w-full h-[38px] pl-9 pr-3 text-sm rounded-cl-md focus:outline-none focus:ring-2 bg-cl-bg-elevated border-cl-border text-cl-text placeholder-fg-muted focus:ring-cl-accent/40 focus:border-cl-border-input-focus/50`}
+ className={`w-full h-[38px] ps-9 pe-3 text-sm rounded-cl-md focus:outline-none focus:ring-2 bg-cl-bg-elevated border-cl-border text-cl-text placeholder-fg-muted focus:ring-cl-accent/40 focus:border-cl-border-input-focus/50`}
           />
         </div>
         {(selectedCategory || selectedStatuses.length > 0) && (
           <div className="flex items-center gap-2 flex-wrap">
             {selectedCategory && (
-              <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-full bg-cl-accent/10 text-cl-accent dark:bg-cl-accent/15 dark:text-cl-accent`}>
+              <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-full bg-cl-accent-bg text-cl-accent-hover`}>
                 {selectedCategory}
-                <button onClick={() => { setSelectedCategory(""); setPage(1); setColumnFilters((prev) => prev.filter((f) => f.id !== "category")); }} className="cursor-pointer hover:opacity-70">
+                <button aria-label={`Remove ${selectedCategory} filter`} onClick={() => { setSelectedCategory(""); setPage(1); setColumnFilters((prev) => prev.filter((f) => f.id !== "category")); }} className="cursor-pointer hover:opacity-70">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6L6 18M6 6l12 12" /></svg>
                 </button>
               </span>
             )}
             {selectedStatuses.map((st) => (
-              <span key={st} className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-full bg-cl-success/15 text-cl-success dark:bg-cl-success/15 dark:text-cl-success`}>
+              <span key={st} className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-full bg-cl-success/15 text-cl-text`}>
                 {st}
-                <button onClick={() => {
+                <button aria-label={`Remove ${st} filter`} onClick={() => {
                   const remaining = selectedStatuses.filter((s2) => s2 !== st);
                   setSelectedStatuses(remaining);
                   setColumnFilters((prev) => remaining.length > 0 ? prev.map((f) => f.id === "availabilityStatus" ? { ...f, value: remaining } : f) : prev.filter((f) => f.id !== "availabilityStatus"));
@@ -1107,18 +1073,14 @@ function ServerApiDemo({
         manualPagination
         manualFiltering
         loading={loading}
-        enableColumnFilters
+        filterable
         columnFilters={columnFilters}
         onColumnFiltersChange={handleColumnFiltersChange}
         filterableColumns={filterColumnsConfig}
         pinnedColumns={serverPinnedCols}
-        onPinColumn={(col) =>
-          setServerPinnedCols((prev) =>
-            prev.includes(col) ? prev.filter((c) => c !== col) : [...prev, col],
-          )
-        }
+        onPinnedColumnsChange={setServerPinnedCols}
         maxPinnedColumns={2}
-        shimmerRowCount={pageSize}
+        shimmerCount={pageSize}
         getRowId={(row) => String(row.id)}
         classes={{
           ...s,
@@ -1128,11 +1090,11 @@ function ServerApiDemo({
           // stays vertically centered while unpinned rows drift slightly
           // taller, accumulating a misalignment by a few rows in.
           cell: `px-4 py-3 h-[64px] text-sm whitespace-nowrap text-cl-text align-middle`,
-          shimmer: "w-full overflow-hidden",
-          shimmerRow: "border-b border-cl-border/50 dark:border-cl-text/[0.03]",
-          shimmerCell: "px-4 py-3.5 h-16",
-          shimmerBar: `h-3 w-full rounded-cl-md bg-cl-bg-elevated bg-[length:200%_100%] animate-[shimmer_2s_ease-in-out_infinite]`,
-          filterDropdown: `bg-cl-bg border-cl-border`,
+          loading: "w-full overflow-hidden",
+          loadingRow: "border-b border-cl-border/50",
+          loadingItem: "px-4 py-3.5 h-16",
+          loadingBar: `h-3 w-full rounded-cl-md bg-cl-bg-elevated bg-[length:200%_100%] animate-[shimmer_2s_ease-in-out_infinite]`,
+          filterContent: `bg-cl-bg border-cl-border`,
         }}
       />
       {totalPages > 1 && !loading && (
@@ -1140,7 +1102,7 @@ function ServerApiDemo({
           <button
             onClick={() => setPage((p) => Math.max(1, p - 1))}
             disabled={page === 1}
-            className={`px-3 py-1.5 text-sm rounded-cl-md cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed bg-cl-bg-elevated text-cl-text-secondary hover:bg-cl-bg-elevated`}
+            className={`px-3 py-1.5 text-sm rounded-cl-md cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed bg-cl-bg-elevated text-cl-text-secondary border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover`}
           >
             Previous
           </button>
@@ -1154,7 +1116,7 @@ function ServerApiDemo({
               <button
                 key={pageNum}
                 onClick={() => setPage(pageNum)}
-                className={`w-8 h-8 text-sm rounded-cl-md cursor-pointer transition-colors ${page === pageNum ? "bg-cl-accent text-white" : dark ? "text-cl-text-tertiary hover:bg-cl-bg-hover" : "text-cl-text-secondary hover:bg-cl-bg-hover"}`}
+                className={`w-8 h-8 text-sm rounded-cl-md cursor-pointer transition-colors ${page === pageNum ? "bg-cl-accent text-cl-on-accent" : "text-cl-text-secondary hover:bg-cl-bg-hover"}`}
               >
                 {pageNum}
               </button>
@@ -1163,7 +1125,7 @@ function ServerApiDemo({
           <button
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
             disabled={page === totalPages}
-            className={`px-3 py-1.5 text-sm rounded-cl-md cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed bg-cl-bg-elevated text-cl-text-secondary hover:bg-cl-bg-elevated`}
+            className={`px-3 py-1.5 text-sm rounded-cl-md cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed bg-cl-bg-elevated text-cl-text-secondary border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover`}
           >
             Next
           </button>
@@ -1173,11 +1135,55 @@ function ServerApiDemo({
   );
 }
 
+interface Order {
+  id: string;
+  customer: string;
+  total: string;
+}
+/** What a good load of the orders returns; declared here so its identity holds across renders. */
+const answerOrders = (): Order[] => [
+  { id: "1042", customer: "Ada Lovelace", total: "€120.00" },
+  { id: "1043", customer: "Grace Hopper", total: "€86.50" },
+  { id: "1044", customer: "Katherine Johnson", total: "€240.10" },
+];
+const orderColumns: ColumnDef<Order>[] = [
+  { accessorKey: "id", header: "Order" },
+  { accessorKey: "customer", header: "Customer" },
+  { accessorKey: "total", header: "Total" },
+];
+
 const TableDemo = () => {
+  const [emptyAction, setEmptyAction] = useState<string | null>(null);
   const { isDarkMode: dark } = useTheme();
-  const c = getClasses(dark);
-  const s = getTableClasses(dark);
-  const pClasses = getPaginationClasses(dark);
+  const orders = useFakeLoader(answerOrders, "Couldn't load the orders.");
+  const [orderRows, setOrderRows] = useState<Order[]>([]);
+  const [ordersLoading, setOrdersLoading] = useState(true);
+  const [orderAttempt, setOrderAttempt] = useState(0);
+  const { load: loadOrders, onLoadError: onOrdersLoadError } = orders;
+  useEffect(() => {
+    let live = true;
+    loadOrders()
+      .then((rows) => {
+        if (live) setOrderRows(rows);
+      })
+      .catch((error: unknown) => {
+        if (!live) return;
+        setOrderRows([]);
+        onOrdersLoadError(error);
+      })
+      .finally(() => {
+        if (live) setOrdersLoading(false);
+      });
+    return () => {
+      live = false;
+    };
+  }, [loadOrders, onOrdersLoadError, orderAttempt]);
+  const reloadOrders = () => {
+    setOrdersLoading(true);
+    setOrderAttempt((n) => n + 1);
+  };
+  const s = getTableClasses();
+  const pClasses = getPaginationClasses();
   const [selectedRowId, setSelectedRowId] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(5);
@@ -1185,18 +1191,15 @@ const TableDemo = () => {
   const [starPinnedCols, setStarPinnedCols] = useState<string[]>(["name"]);
   const [sepPinnedCols, setSepPinnedCols] = useState<string[]>(["name", "email"]);
 
-  // State for dark/modern pagination
   const [darkCurrentPage, setDarkCurrentPage] = useState(1);
   const [darkRowsPerPage, setDarkRowsPerPage] = useState(3);
 
-  // State for floating actions demo
   const [hoveredRowIndex, setHoveredRowIndex] = useState<number | null>(null);
   const [hoveredRowRef, setHoveredRowRef] =
     useState<React.RefObject<HTMLTableRowElement> | null>(null);
-  const [isFloatingActionsHovered, setIsFloatingActionsHovered] =
+  const [floatingActionsHovered, setIsFloatingActionsHovered] =
     useState(false);
 
-  // State for comprehensive demo
   const [compHoveredRowIndex, setCompHoveredRowIndex] = useState<number | null>(
     null,
   );
@@ -1230,7 +1233,7 @@ const TableDemo = () => {
         accessorKey: "status",
         header: () => <span>Status</span>,
         cell: ({ row }) => (
-          <StatusBadge status={row.getValue("status")} dark={dark} />
+          <StatusBadge status={row.getValue("status")} />
         ),
       },
       {
@@ -1251,10 +1254,9 @@ const TableDemo = () => {
         },
       },
     ],
-    [dark],
+    [],
   );
 
-  // Extended columns for scroll demos
   const extendedColumns: ColumnDef<ExtendedUser>[] = useMemo(
     () => [
       {
@@ -1268,7 +1270,7 @@ const TableDemo = () => {
         accessorKey: "status",
         header: () => <span>Status</span>,
         cell: ({ row }) => (
-          <StatusBadge status={row.getValue("status")} dark={dark} />
+          <StatusBadge status={row.getValue("status")} />
         ),
       },
       {
@@ -1323,7 +1325,6 @@ const TableDemo = () => {
         cell: ({ row }) => (
           <PerformanceBadge
             performance={row.getValue("performance")}
-            dark={dark}
           />
         ),
       },
@@ -1345,7 +1346,7 @@ const TableDemo = () => {
         cell: ({ row }) => row.getValue("lastLogin"),
       },
     ],
-    [dark],
+    [],
   );
 
   const paginatedData = useMemo(() => {
@@ -1355,7 +1356,6 @@ const TableDemo = () => {
 
   const totalPages = Math.ceil(sampleData.length / rowsPerPage);
 
-  // Data for dark pagination
   const darkPaginatedData = useMemo(() => {
     const start = (darkCurrentPage - 1) * darkRowsPerPage;
     return sampleData.slice(start, start + darkRowsPerPage);
@@ -1385,32 +1385,6 @@ const TableDemo = () => {
   const handleDarkRowsPerPageChange = (rows: number) => {
     setDarkRowsPerPage(rows);
     setDarkCurrentPage(1);
-  };
-
-  const togglePinnedCol = (
-    setter: React.Dispatch<React.SetStateAction<string[]>>,
-    columnId: string,
-    isPinned: boolean,
-  ) => {
-    setter((prev) => {
-      if (isPinned) {
-        // Dedupe — the Table fires isPinned=true on every click of an
-        // unpinned column, so without this guard a hardcoded-pinned
-        // demo (where prev never updates) would accumulate duplicates.
-        return prev.includes(columnId) ? prev : [...prev, columnId];
-      }
-      return prev.filter((id) => id !== columnId);
-    });
-  };
-
-  const handlePinColumn = (columnId: string, isPinned: boolean) => {
-    togglePinnedCol(setPinnedCols, columnId, isPinned);
-  };
-  const handleStarPinColumn = (columnId: string, isPinned: boolean) => {
-    togglePinnedCol(setStarPinnedCols, columnId, isPinned);
-  };
-  const handleSepPinColumn = (columnId: string, isPinned: boolean) => {
-    togglePinnedCol(setSepPinnedCols, columnId, isPinned);
   };
 
   // Floating actions handlers - state is set directly, FloatingActions handles delay internally
@@ -1477,30 +1451,23 @@ const TableDemo = () => {
     setCompIsFloatingActionsHovered(isHovered);
   };
 
-  const handleCompPinColumn = (columnId: string, isPinned: boolean) => {
-    if (isPinned) {
-      setCompPinnedCols((prev) => [...prev, columnId]);
-    } else {
-      setCompPinnedCols((prev) => prev.filter((id) => id !== columnId));
-    }
-  };
-
   const compFloatingActionsData =
     compHoveredRowIndex !== null
       ? extendedSampleData[compHoveredRowIndex]
       : undefined;
 
-  // ── New demo state ─────────────────────────────────────────────────────
-  // Column Sorting
   const [sortingState, setSortingState] = useState<SortingState>([]);
 
-  // Multi-Row Selection
   const [multiSelectedIds, setMultiSelectedIds] = useState<string[]>([]);
+  const [multiDeleteAction, setMultiDeleteAction] = useState("not fired yet");
+  const [stripedRowClick, setStripedRowClick] = useState("not fired yet");
+  const [footerExportAction, setFooterExportAction] = useState("not fired yet");
+  const [rightPinAction, setRightPinAction] = useState("not fired yet");
+  const [floatingAction, setFloatingAction] = useState("not fired yet");
+  const [compFloatingAction, setCompFloatingAction] = useState("not fired yet");
 
-  // Row Expansion
   const [expandedRowIds, setExpandedRowIds] = useState<string[]>([]);
 
-  // Column Visibility Toggle
   const [colVisibility, setColVisibility] = useState<Record<string, boolean>>({
     name: true,
     email: true,
@@ -1510,15 +1477,9 @@ const TableDemo = () => {
     joinDate: true,
   });
 
-  // Striped (no extra state needed)
+  const [size, setSize] = useState<"sm" | "md" | "lg">("md");
 
-  // Density Modes
-  const [density, setDensity] = useState<
-    "compact" | "comfortable" | "spacious"
-  >("comfortable");
-
-  // Column Resizing (no extra state needed beyond enableColumnResizing)
-
+  // Column Resizing (no extra state needed beyond resizable)
   // Inline Cell Editing
   const [editedCells, setEditedCells] = useState<
     { rowId: string; columnId: string; value: unknown }[]
@@ -1526,20 +1487,15 @@ const TableDemo = () => {
 
   // CSV Export (no extra state needed)
 
-  // Row Drag & Drop
   const [dragDropData, setDragDropData] = useState<User[]>(() =>
     sampleData.slice(0, 6),
   );
 
-  // Context Menu
   const [contextMenuInfo, setContextMenuInfo] = useState<string | null>(null);
 
-  // Copy to Clipboard
   const [lastCopied, setLastCopied] = useState<string | null>(null);
 
-  // Infinite Scroll
   const infiniteScrollTableRef = useRef<HTMLDivElement>(null);
-  // Generate a larger dataset
   const allInfiniteData = useMemo(() => {
     const data: User[] = [];
     for (let i = 0; i < 50; i++) {
@@ -1558,7 +1514,6 @@ const TableDemo = () => {
   const [infiniteHasMore, setInfiniteHasMore] = useState(true);
   const [infiniteLoading, setInfiniteLoading] = useState(false);
 
-  // Infinite Scroll demo variants
   const inf2Ref = useRef<HTMLDivElement>(null);
   const [inf2Data, setInf2Data] = useState<User[]>(() =>
     allInfiniteData.slice(0, 10),
@@ -1619,20 +1574,16 @@ const TableDemo = () => {
     }, 1200);
   }, [inf4Loading, inf4HasMore, allInfiniteData]);
 
-  // Built-in Search Bar
   const [builtInSearchFilter, setBuiltInSearchFilter] = useState("");
 
-  // Server-Side Mode
   const [serverSorting, setServerSorting] = useState<SortingState>([]);
   const [serverData, setServerData] = useState<User[]>(sampleData.slice(0, 5));
   const [serverLoading, setServerLoading] = useState(false);
 
-  // Editable data for inline editing
   const [editableData, setEditableData] = useState<User[]>(() =>
     sampleData.slice(0, 5),
   );
 
-  // Infinite scroll load more handler
   const handleLoadMore = useCallback(() => {
     if (infiniteLoading || !infiniteHasMore) return;
     setInfiniteLoading(true);
@@ -1650,7 +1601,6 @@ const TableDemo = () => {
     }, 1000);
   }, [infiniteLoading, infiniteHasMore, allInfiniteData]);
 
-  // Server-side sorting handler
   const handleServerSortingChange = useCallback((newSorting: SortingState) => {
     setServerSorting(newSorting);
     setServerLoading(true);
@@ -1685,16 +1635,15 @@ const TableDemo = () => {
         accessorKey: "status",
         header: "Status",
         cell: ({ row }) => (
-          <StatusBadge status={row.getValue("status")} dark={dark} />
+          <StatusBadge status={row.getValue("status")} />
         ),
       },
       { accessorKey: "department", header: "Department" },
       { accessorKey: "joinDate", header: "Join Date" },
     ],
-    [dark],
+    [],
   );
 
-  // Columns with actions for right pinning
   const rightPinColumns: ColumnDef<User>[] = useMemo(
     () => [
       {
@@ -1711,10 +1660,14 @@ const TableDemo = () => {
         id: "actions",
         accessorKey: "actions",
         header: "Actions",
-        cell: () => (
+        cell: ({ row }) => (
           <button
-            className={`px-2 py-1 text-xs rounded bg-cl-accent/10 text-cl-accent hover:bg-cl-accent/10 dark:bg-cl-accent/20 dark:text-cl-accent dark:hover:bg-cl-accent/30`}
-            onClick={() => alert("Action clicked")}
+            className={`px-2 py-1 text-xs rounded bg-cl-accent-bg text-cl-accent-hover hover:bg-cl-accent-bg-hover cursor-pointer`}
+            onClick={() =>
+              setRightPinAction(
+                JSON.stringify({ action: "Edit", name: row.original.name }),
+              )
+            }
           >
             Edit
           </button>
@@ -1724,7 +1677,6 @@ const TableDemo = () => {
     [],
   );
 
-  // Columns for footer demo
   const footerColumns: ColumnDef<ExtendedUser>[] = useMemo(
     () => [
       {
@@ -1759,6 +1711,10 @@ import { Table } from "@chumlab/ui/table";
 import { Pagination } from "@chumlab/ui/pagination";`}
       />
 
+      <SetupNote />
+
+      <ComponentAnatomy name="Table" />
+
       <Section title="Basic Usage" description="A simple table with columns and data — no classes prop, using the built-in default styles." isDarkMode={dark}>
         <DemoWrapper isDarkMode={dark}>
           <Table columns={columns} data={sampleData.slice(0, 5)} />
@@ -1766,46 +1722,55 @@ import { Pagination } from "@chumlab/ui/pagination";`}
       </Section>
 
       <Section title="With Row Selection" isDarkMode={dark}>
-        <Table
-          columns={columns}
-          data={sampleData.slice(0, 5)}
-          getRowId={(row) => row.id}
-          selectedRowId={selectedRowId}
-          onRowClick={handleRowClick}
-          classes={s}
-        />
-        {selectedRowId && (
-          <p
-            className={`mt-2 text-sm text-cl-text-secondary`}
-          >
-            Selected:{" "}
-            <code
-              className={`px-1 rounded bg-cl-bg-elevated`}
+        <DemoWrapper isDarkMode={dark}>
+          <Table
+            columns={columns}
+            data={sampleData.slice(0, 5)}
+            getRowId={(row) => row.id}
+            selectedRowId={selectedRowId}
+            onRowClick={handleRowClick}
+            classes={s}
+          />
+          {selectedRowId && (
+            <p
+              className={`mt-2 text-sm text-cl-text-secondary`}
             >
-              {selectedRowId}
-            </code>
-          </p>
-        )}
+              Selected:{" "}
+              <code
+                className={`px-1 rounded bg-cl-bg-elevated`}
+              >
+                {selectedRowId}
+              </code>
+            </p>
+          )}
+        </DemoWrapper>
       </Section>
 
       <Section title="With Floating Actions" isDarkMode={dark}>
-        <Table
-          columns={columns}
-          data={sampleData.slice(0, 5)}
-          onRowHover={handleRowHover}
-          isFloatingActionsHovered={isFloatingActionsHovered}
-          floatingActions={
-            <FloatingActions<User>
-              rowRef={hoveredRowRef}
-              rowData={floatingActionsData}
-              onHover={handleFloatingActionsHover}
-              isVisible={hoveredRowIndex !== null || isFloatingActionsHovered}
-              getName={(data) => data.name}
-              dark={dark}
-            />
-          }
-          classes={s}
-        />
+        <DemoWrapper isDarkMode={dark}>
+          <Table
+            columns={columns}
+            data={sampleData.slice(0, 5)}
+            onRowHover={handleRowHover}
+            floatingActionsHovered={floatingActionsHovered}
+            floatingActions={
+              <FloatingActions<User>
+                rowRef={hoveredRowRef}
+                rowData={floatingActionsData}
+                onHover={handleFloatingActionsHover}
+                isVisible={hoveredRowIndex !== null || floatingActionsHovered}
+                getName={(data) => data.name}
+                onAction={(action, data) =>
+                  setFloatingAction(JSON.stringify({ action, name: data.name }))
+                }
+              />
+            }
+            classes={s}
+          />
+          <div className="mt-3 rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary" data-demo-action>
+            action: {floatingAction}
+          </div>
+        </DemoWrapper>
         <p
           className={`mt-3 text-sm text-cl-text-secondary`}
         >
@@ -1815,242 +1780,266 @@ import { Pagination } from "@chumlab/ui/pagination";`}
       </Section>
 
       <Section title="Actions Column + Floating 3-Dot Menu" isDarkMode={dark}>
-        {(() => {
-          const DotMenuDemo = () => {
-            const [dotMenuState, setDotMenuState] = React.useState<{
-              rowId: string;
-              top: number;
-              left: number;
-            } | null>(null);
-            const [dotHoverIdx, setDotHoverIdx] = React.useState<number | null>(
-              null,
-            );
-            const [dotHoverRef, setDotHoverRef] =
-              React.useState<React.RefObject<HTMLTableRowElement> | null>(null);
-            const [dotFloatingHovered, setDotFloatingHovered] =
-              React.useState(false);
-            const dotMenuRef = React.useRef<HTMLDivElement>(null);
-
-            // Close menu on click outside
-            React.useEffect(() => {
-              if (!dotMenuState) return;
-              const handler = (e: MouseEvent) => {
-                if (
-                  dotMenuRef.current &&
-                  !dotMenuRef.current.contains(e.target as Node)
-                ) {
-                  setDotMenuState(null);
+        <DemoWrapper isDarkMode={dark}>
+          {(() => {
+            const DotMenuDemo = () => {
+              const [dotMenuState, setDotMenuState] = React.useState<{
+                rowId: string;
+                top: number;
+                left: number;
+              } | null>(null);
+              const [dotHoverIdx, setDotHoverIdx] = React.useState<number | null>(
+                null,
+              );
+              const [dotHoverRef, setDotHoverRef] =
+                React.useState<React.RefObject<HTMLTableRowElement> | null>(null);
+              const [dotFloatingHovered, setDotFloatingHovered] =
+                React.useState(false);
+              const [dotAction, setDotAction] = React.useState("not fired yet");
+              const dotMenuRef = React.useRef<HTMLDivElement>(null);
+  
+              React.useEffect(() => {
+                if (!dotMenuState) return;
+                const handler = (e: MouseEvent) => {
+                  if (
+                    dotMenuRef.current &&
+                    !dotMenuRef.current.contains(e.target as Node)
+                  ) {
+                    setDotMenuState(null);
+                  }
+                };
+                document.addEventListener("mousedown", handler);
+                return () => document.removeEventListener("mousedown", handler);
+              }, [dotMenuState]);
+  
+              React.useEffect(() => {
+                if (dotMenuState && dotHoverIdx !== null) {
+                  const hoveredRowId = sampleData[dotHoverIdx]?.id;
+                  if (hoveredRowId && hoveredRowId !== dotMenuState.rowId) {
+                    setDotMenuState(null);
+                  }
                 }
-              };
-              document.addEventListener("mousedown", handler);
-              return () => document.removeEventListener("mousedown", handler);
-            }, [dotMenuState]);
-
-            // Close menu when hovering a different row
-            React.useEffect(() => {
-              if (dotMenuState && dotHoverIdx !== null) {
-                const hoveredRowId = sampleData[dotHoverIdx]?.id;
-                if (hoveredRowId && hoveredRowId !== dotMenuState.rowId) {
-                  setDotMenuState(null);
-                }
-              }
-            }, [dotHoverIdx, dotMenuState]);
-
-            // Lock body scroll while the popup is open — the menu is
-            // portal-rendered at a fixed top/left captured from the trigger
-            // rect, so scrolling the page after open would leave the menu
-            // floating away from its anchor row.
-            React.useEffect(() => {
-              if (!dotMenuState) return;
-              acquireScrollLock();
-              return () => releaseScrollLock();
-            }, [dotMenuState]);
-
-            const actionsColumns: ColumnDef<User>[] = useMemo(
-              () => [
-                {
-                  accessorKey: "name",
-                  header: () => <span>Name</span>,
-                  cell: ({ row }) => (
-                    <span className="font-medium">{row.getValue("name")}</span>
-                  ),
-                },
-                { accessorKey: "email", header: () => <span>Email</span> },
-                { accessorKey: "role", header: () => <span>Role</span> },
-                {
-                  accessorKey: "status",
-                  header: () => <span>Status</span>,
-                  cell: ({ row }) => (
-                    <StatusBadge status={row.getValue("status")} dark={dark} />
-                  ),
-                },
-                {
-                  id: "actions",
-                  header: () => <span>Actions</span>,
-                  size: 100,
-                  cell: ({ row }) => (
-                    <div className="flex items-center gap-1">
-                      <button
-                        className={`p-1.5 rounded-cl-md transition-colors cursor-pointer text-cl-accent hover:bg-cl-bg-elevated`}
-                        title="Edit"
-                        onClick={() => alert(`Edit: ${row.original.name}`)}
-                      >
-                        <svg
-                          className="w-4 h-4"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                          strokeWidth={2}
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
-                          <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
-                        </svg>
-                      </button>
-                      <button
-                        className={`p-1.5 rounded-cl-md transition-colors cursor-pointer text-cl-error hover:bg-cl-bg-elevated`}
-                        title="Delete"
-                        onClick={() => alert(`Delete: ${row.original.name}`)}
-                      >
-                        <svg
-                          className="w-4 h-4"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                          strokeWidth={2}
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" />
-                        </svg>
-                      </button>
-                    </div>
-                  ),
-                },
-              ],
-              // eslint-disable-next-line react-hooks/exhaustive-deps -- dark triggers theme-aware column re-creation
-              [dark],
-            );
-
-            const dotFloatingData =
-              dotHoverIdx !== null ? sampleData[dotHoverIdx] : undefined;
-
-            return (
-              <>
-                <Table
-                  columns={actionsColumns}
-                  data={sampleData.slice(0, 5)}
-                  onRowHover={(idx, ref) => {
-                    setDotHoverIdx(idx);
-                    setDotHoverRef(ref ?? null);
-                  }}
-                  isFloatingActionsHovered={dotFloatingHovered}
-                  isPopupOpen={dotMenuState !== null}
-                  floatingActions={
-                    <FloatingActions<User>
-                      rowRef={dotHoverRef}
-                      rowData={dotFloatingData}
-                      onHover={setDotFloatingHovered}
-                      isVisible={
-                        dotHoverIdx !== null ||
-                        dotFloatingHovered ||
-                        dotMenuState !== null
-                      }
-                      getName={(data) => data.name}
-                      dark={dark}
-                      renderContent={(_name, rowData) => (
-                        <button
-                          className={`p-1.5 rounded transition-colors cursor-pointer text-cl-text-tertiary hover:text-cl-text hover:bg-cl-bg-hover dark:text-cl-text-tertiary dark:hover:text-cl-text dark:hover:bg-cl-bg-hover`}
-                          title="More actions"
-                          onClick={(e) => {
-                            const rowId = (rowData as User)?.id ?? null;
-                            if (dotMenuState?.rowId === rowId) {
-                              setDotMenuState(null);
-                            } else if (rowId) {
-                              const rect =
-                                e.currentTarget.getBoundingClientRect();
-                              setDotMenuState({
-                                rowId,
-                                top: rect.top,
-                                left: rect.right + 8,
-                              });
-                            }
-                          }}
+              }, [dotHoverIdx, dotMenuState]);
+  
+              // Lock body scroll while the popup is open — the menu is
+              // portal-rendered at a fixed top/left captured from the trigger
+              // rect, so scrolling the page after open would leave the menu
+              // floating away from its anchor row. Plain DOM, so the snippet
+              // is code a consumer can paste: the library's own scroll lock
+              // is internal, not part of the published API.
+              React.useEffect(() => {
+                if (!dotMenuState) return;
+                const { overflow, paddingRight } = document.body.style;
+                const scrollbar = window.innerWidth - document.documentElement.clientWidth;
+                document.body.style.overflow = "hidden";
+                if (scrollbar > 0) document.body.style.paddingRight = `${scrollbar}px`;
+                return () => {
+                  document.body.style.overflow = overflow;
+                  document.body.style.paddingRight = paddingRight;
+                };
+              }, [dotMenuState]);
+  
+              const actionsColumns: ColumnDef<User>[] = useMemo(
+                () => [
+                  {
+                    accessorKey: "name",
+                    header: () => <span>Name</span>,
+                    cell: ({ row }) => (
+                      <span className="font-medium">{row.getValue("name")}</span>
+                    ),
+                  },
+                  { accessorKey: "email", header: () => <span>Email</span> },
+                  { accessorKey: "role", header: () => <span>Role</span> },
+                  {
+                    accessorKey: "status",
+                    header: () => <span>Status</span>,
+                    cell: ({ row }) => (
+                      <StatusBadge status={row.getValue("status")} />
+                    ),
+                  },
+                  {
+                    id: "actions",
+                    header: () => <span>Actions</span>,
+                    size: 100,
+                    cell: ({ row }) => (
+                      <div className="flex items-center gap-1">
+                        <Button aria-label="Edit"
+                          className={`p-1.5 rounded-cl-md transition-colors cursor-pointer text-cl-accent hover:bg-cl-bg-elevated`}
+                          title="Edit"
+                          onClick={() =>
+                            setDotAction(
+                              JSON.stringify({ action: "Edit", name: row.original.name }),
+                            )
+                          }
                         >
                           <svg
                             className="w-4 h-4"
-                            fill="currentColor"
-                            viewBox="0 0 24 24"
-                          >
-                            <circle cx="12" cy="5" r="2" />
-                            <circle cx="12" cy="12" r="2" />
-                            <circle cx="12" cy="19" r="2" />
-                          </svg>
-                        </button>
-                      )}
-                    />
-                  }
-                  classes={s}
-                />
-                {dotMenuState &&
-                  createPortal(
-                    <div
-                      ref={dotMenuRef}
-                      className={`fixed rounded-cl-md border shadow-xl overflow-hidden min-w-[160px] z-[9999] bg-cl-bg border-cl-border`}
-                      style={{ top: dotMenuState.top, left: dotMenuState.left }}
-                    >
-                      {[
-                        {
-                          label: "View Details",
-                          icon: "M15 12a3 3 0 11-6 0 3 3 0 016 0z M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z",
-                        },
-                        {
-                          label: "Duplicate",
-                          icon: "M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z",
-                        },
-                        {
-                          label: "Archive",
-                          icon: "M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4",
-                        },
-                        {
-                          label: "Delete",
-                          icon: "M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16",
-                          danger: true,
-                        },
-                      ].map((item) => (
-                        <button
-                          key={item.label}
-                          className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 text-sm transition-colors cursor-pointer ${(item as { danger?: boolean }).danger ? (dark ? "text-cl-error hover:bg-cl-error/10" : "text-cl-error hover:bg-cl-error/15") : dark ? "text-cl-text-secondary hover:bg-cl-bg-hover" : "text-cl-text hover:bg-cl-bg-hover"}`}
-                          onClick={() => {
-                            alert(
-                              `${item.label}: ${sampleData.find((u) => u.id === dotMenuState.rowId)?.name}`,
-                            );
-                            setDotMenuState(null);
-                          }}
-                        >
-                          <svg
-                            className="w-4 h-4 shrink-0"
                             fill="none"
                             stroke="currentColor"
                             viewBox="0 0 24 24"
-                            strokeWidth={1.5}
+                            strokeWidth={2}
                             strokeLinecap="round"
                             strokeLinejoin="round"
                           >
-                            <path d={item.icon} />
+                            <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
+                            <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
                           </svg>
-                          {item.label}
-                        </button>
-                      ))}
-                    </div>,
-                    document.body,
-                  )}
-              </>
-            );
-          };
-          return <DotMenuDemo />;
-        })()}
+                        </Button>
+                        <Button aria-label="Delete"
+                          className={`p-1.5 rounded-cl-md transition-colors cursor-pointer text-cl-error hover:bg-cl-bg-elevated`}
+                          title="Delete"
+                          onClick={() =>
+                            setDotAction(
+                              JSON.stringify({ action: "Delete", name: row.original.name }),
+                            )
+                          }
+                        >
+                          <svg
+                            className="w-4 h-4"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                            strokeWidth={2}
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
+                            <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" />
+                          </svg>
+                        </Button>
+                      </div>
+                    ),
+                  },
+                ],
+                [],
+              );
+  
+              const dotFloatingData =
+                dotHoverIdx !== null ? sampleData[dotHoverIdx] : undefined;
+  
+              return (
+                <>
+                  <Table
+                    columns={actionsColumns}
+                    data={sampleData.slice(0, 5)}
+                    onRowHover={(idx, ref) => {
+                      setDotHoverIdx(idx);
+                      setDotHoverRef(ref ?? null);
+                    }}
+                    floatingActionsHovered={dotFloatingHovered}
+                    popupOpen={dotMenuState !== null}
+                    floatingActions={
+                      <FloatingActions<User>
+                        rowRef={dotHoverRef}
+                        rowData={dotFloatingData}
+                        onHover={setDotFloatingHovered}
+                        isVisible={
+                          dotHoverIdx !== null ||
+                          dotFloatingHovered ||
+                          dotMenuState !== null
+                        }
+                        getName={(data) => data.name}
+                        renderContent={(_name, rowData) => (
+                          <Button aria-label="More actions"
+                            className={`p-1.5 rounded transition-colors cursor-pointer text-cl-text-tertiary hover:text-cl-text hover:bg-cl-bg-hover`}
+                            title="More actions"
+                            onClick={(e) => {
+                              const rowId = (rowData as User)?.id ?? null;
+                              if (dotMenuState?.rowId === rowId) {
+                                setDotMenuState(null);
+                              } else if (rowId) {
+                                const rect =
+                                  e.currentTarget.getBoundingClientRect();
+                                setDotMenuState({
+                                  rowId,
+                                  top: rect.top,
+                                  left: rect.right + 8,
+                                });
+                              }
+                            }}
+                          >
+                            <svg
+                              className="w-4 h-4"
+                              fill="currentColor"
+                              viewBox="0 0 24 24"
+                            >
+                              <circle cx="12" cy="5" r="2" />
+                              <circle cx="12" cy="12" r="2" />
+                              <circle cx="12" cy="19" r="2" />
+                            </svg>
+                          </Button>
+                        )}
+                      />
+                    }
+                    classes={s}
+                  />
+                  <div
+                    className="mt-3 rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary"
+                    data-demo-action
+                  >
+                    action: {dotAction}
+                  </div>
+                  {dotMenuState &&
+                    createPortal(
+                      <div
+                        ref={dotMenuRef}
+                        className={`fixed rounded-cl-md border shadow-xl overflow-hidden min-w-[160px] z-[9999] bg-cl-bg border-cl-border`}
+                        style={{ top: dotMenuState.top, left: dotMenuState.left }}
+                      >
+                        {[
+                          {
+                            label: "View Details",
+                            icon: "M15 12a3 3 0 11-6 0 3 3 0 016 0z M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z",
+                          },
+                          {
+                            label: "Duplicate",
+                            icon: "M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z",
+                          },
+                          {
+                            label: "Archive",
+                            icon: "M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4",
+                          },
+                          {
+                            label: "Delete",
+                            icon: "M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16",
+                            danger: true,
+                          },
+                        ].map((item) => (
+                          <Button
+                            key={item.label}
+                            className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 text-sm transition-colors cursor-pointer ${(item as { danger?: boolean }).danger ? ("text-cl-error hover:bg-cl-error/15") : "text-cl-text hover:bg-cl-bg-hover"}`}
+                            onClick={() => {
+                              setDotAction(
+                                JSON.stringify({
+                                  action: item.label,
+                                  name: sampleData.find((u) => u.id === dotMenuState.rowId)?.name,
+                                }),
+                              );
+                              setDotMenuState(null);
+                            }}
+                          >
+                            <svg
+                              className="w-4 h-4 shrink-0"
+                              fill="none"
+                              stroke="currentColor"
+                              viewBox="0 0 24 24"
+                              strokeWidth={1.5}
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <path d={item.icon} />
+                            </svg>
+                            {item.label}
+                          </Button>
+                        ))}
+                      </div>,
+                      document.body,
+                    )}
+                </>
+              );
+            };
+            return <DotMenuDemo />;
+          })()}
+        </DemoWrapper>
         <div
           className={`mt-3 text-sm space-y-2 text-cl-text-secondary`}
         >
@@ -2064,14 +2053,15 @@ import { Pagination } from "@chumlab/ui/pagination";`}
             <code
               className={`px-1 rounded bg-cl-bg-elevated`}
             >
-              isPopupOpen
+              popupOpen
             </code>{" "}
             to keep the floating panel visible while the dropdown is open.
           </p>
         </div>
       </Section>
 
-      <Section title="Floating Actions with Custom Triggers" isDarkMode={dark}>
+      <Section title="Floating Actions with Custom Triggers"
+        codeless="the same floatingActions, onRowHover and floatingActionsHovered as With Floating Actions; only the trigger buttons differ" isDarkMode={dark}>
         {(() => {
           const PillToolbarDemo = () => {
             const [pillHoverIdx, setPillHoverIdx] = React.useState<
@@ -2081,11 +2071,13 @@ import { Pagination } from "@chumlab/ui/pagination";`}
               React.useState<React.RefObject<HTMLTableRowElement> | null>(null);
             const [pillFloatingHovered, setPillFloatingHovered] =
               React.useState(false);
+            const [pillAction, setPillAction] = React.useState("not fired yet");
 
             const pillFloatingData =
               pillHoverIdx !== null ? sampleData[pillHoverIdx] : undefined;
 
             return (
+              <>
               <Table
                 columns={columns}
                 data={sampleData.slice(0, 4)}
@@ -2093,7 +2085,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                   setPillHoverIdx(idx);
                   setPillHoverRef(ref ?? null);
                 }}
-                isFloatingActionsHovered={pillFloatingHovered}
+                floatingActionsHovered={pillFloatingHovered}
                 floatingActions={
                   <FloatingActions<User>
                     rowRef={pillHoverRef}
@@ -2101,14 +2093,15 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                     onHover={setPillFloatingHovered}
                     isVisible={pillHoverIdx !== null || pillFloatingHovered}
                     getName={(data) => data.name}
-                    dark={dark}
-                    className={`z-30 flex items-center gap-1 backdrop-blur-sm border rounded-full shadow-lg px-1.5 py-1 bg-cl-text/95 border-cl-border dark:bg-cl-bg/95 dark:border dark:border-cl-text/[0.08]`}
+                    className={`z-30 flex items-center gap-1 backdrop-blur-sm border rounded-full shadow-lg px-1.5 py-1 bg-cl-bg/95 border-cl-border`}
                     renderContent={(name) => (
                       <>
-                        <button
-                          className={`p-1.5 rounded-full transition-colors cursor-pointer text-cl-accent hover:bg-cl-accent/10 dark:text-cl-accent dark:hover:bg-cl-accent/15`}
+                        <button aria-label="Quick edit"
+                          className={`p-1.5 rounded-full transition-colors cursor-pointer text-cl-accent hover:bg-cl-accent/10`}
                           title="Quick edit"
-                          onClick={() => alert(`Editing ${name}`)}
+                          onClick={() =>
+                            setPillAction(JSON.stringify({ action: "Quick edit", name }))
+                          }
                         >
                           <svg
                             className="w-3.5 h-3.5"
@@ -2123,10 +2116,12 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                             <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
                           </svg>
                         </button>
-                        <button
-                          className={`p-1.5 rounded-full transition-colors cursor-pointer text-cl-success hover:bg-cl-success/15 dark:text-cl-success dark:hover:bg-cl-success/15`}
+                        <button aria-label="Bookmark"
+                          className={`p-1.5 rounded-full transition-colors cursor-pointer text-cl-success hover:bg-cl-success/15`}
                           title="Bookmark"
-                          onClick={() => alert(`Bookmarked ${name}`)}
+                          onClick={() =>
+                            setPillAction(JSON.stringify({ action: "Bookmark", name }))
+                          }
                         >
                           <svg
                             className="w-3.5 h-3.5"
@@ -2140,10 +2135,12 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                             <path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z" />
                           </svg>
                         </button>
-                        <button
-                          className={`p-1.5 rounded-full transition-colors cursor-pointer text-cl-warning hover:bg-cl-warning/15 dark:text-cl-warning dark:hover:bg-cl-warning/15`}
+                        <button aria-label="Share"
+                          className={`p-1.5 rounded-full transition-colors cursor-pointer text-cl-text hover:bg-cl-warning/15`}
                           title="Share"
-                          onClick={() => alert(`Share link copied for ${name}`)}
+                          onClick={() =>
+                            setPillAction(JSON.stringify({ action: "Share", name }))
+                          }
                         >
                           <svg
                             className="w-3.5 h-3.5"
@@ -2164,10 +2161,12 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                         <div
                           className={`w-px h-5 mx-0.5 bg-cl-bg-elevated`}
                         />
-                        <button
-                          className={`p-1.5 rounded-full transition-colors cursor-pointer text-cl-error hover:bg-cl-error/15 dark:text-cl-error dark:hover:bg-cl-error/15`}
+                        <button aria-label="Delete"
+                          className={`p-1.5 rounded-full transition-colors cursor-pointer text-cl-error hover:bg-cl-error/15`}
                           title="Delete"
-                          onClick={() => alert(`Deleted ${name}`)}
+                          onClick={() =>
+                            setPillAction(JSON.stringify({ action: "Delete", name }))
+                          }
                         >
                           <svg
                             className="w-3.5 h-3.5"
@@ -2187,6 +2186,13 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                 }
                 classes={s}
               />
+              <div
+                className="mt-3 rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary"
+                data-demo-action
+              >
+                action: {pillAction}
+              </div>
+              </>
             );
           };
           return <PillToolbarDemo />;
@@ -2215,20 +2221,22 @@ import { Pagination } from "@chumlab/ui/pagination";`}
       </Section>
 
       <Section title="With Pinned Columns (Interactive)" isDarkMode={dark}>
-        <div className="w-full">
-          <Table
-            columns={columns}
-            data={sampleData.slice(0, 5)}
-            pinnedColumns={pinnedCols}
-            onPinColumn={handlePinColumn}
-            maxPinnedColumns={3}
-            classes={{
-              ...s,
-              ...s,
-              container: `${s.container} overflow-x-auto`,
-            }}
-          />
-        </div>
+        <DemoWrapper isDarkMode={dark}>
+          <div className="w-full">
+            <Table
+              columns={columns}
+              data={sampleData.slice(0, 5)}
+              pinnedColumns={pinnedCols}
+              onPinnedColumnsChange={setPinnedCols}
+              maxPinnedColumns={3}
+              classes={{
+                ...s,
+                ...s,
+                root: `${s.container} overflow-x-auto`,
+              }}
+            />
+          </div>
+        </DemoWrapper>
         <div
           className={`mt-2 text-sm space-y-1 text-cl-text-secondary`}
         >
@@ -2252,11 +2260,11 @@ import { Pagination } from "@chumlab/ui/pagination";`}
             columns={columns}
             data={sampleData.slice(0, 5)}
             pinnedColumns={starPinnedCols}
-            onPinColumn={handleStarPinColumn}
+            onPinnedColumnsChange={setStarPinnedCols}
             maxPinnedColumns={3}
-            PinIcon={({ className }) => (
+            pinIcon={
               <svg
-                className={className}
+                className="w-4 h-4 text-cl-text-tertiary"
                 viewBox="0 0 24 24"
                 fill="none"
                 stroke="currentColor"
@@ -2266,10 +2274,10 @@ import { Pagination } from "@chumlab/ui/pagination";`}
               >
                 <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
               </svg>
-            )}
-            PinnedIcon={({ className }) => (
+            }
+            pinnedIcon={
               <svg
-                className={className}
+                className="w-4 h-4 text-cl-text-tertiary"
                 viewBox="0 0 24 24"
                 fill="currentColor"
                 stroke="currentColor"
@@ -2277,12 +2285,11 @@ import { Pagination } from "@chumlab/ui/pagination";`}
               >
                 <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
               </svg>
-            )}
+            }
             classes={{
               ...s,
-              container: `${s.container} overflow-x-auto`,
-              pinIcon: dark ? "text-cl-text-tertiary" : "text-cl-text-tertiary",
-              pinnedPinIcon: dark ? "text-cl-warning" : "text-cl-warning",
+              root: `${s.container} overflow-x-auto`,
+              pinIcon: "text-cl-text-tertiary",
             }}
           />
         </DemoWrapper>
@@ -2294,15 +2301,15 @@ import { Pagination } from "@chumlab/ui/pagination";`}
             <code
               className={`px-1 rounded bg-cl-bg-elevated`}
             >
-              PinIcon
+              pinIcon
             </code>{" "}
             (outline star) and{" "}
             <code
               className={`px-1 rounded bg-cl-bg-elevated`}
             >
-              PinnedIcon
+              pinnedIcon
             </code>{" "}
-            (filled star) via component props. The pinned icon is yellow to
+            (filled star) as icon props. The pinned icon is yellow to
             visually distinguish starred columns.
           </p>
         </div>
@@ -2314,17 +2321,15 @@ import { Pagination } from "@chumlab/ui/pagination";`}
             columns={columns}
             data={sampleData.slice(0, 5)}
             pinnedColumns={sepPinnedCols}
-            onPinColumn={handleSepPinColumn}
+            onPinnedColumnsChange={setSepPinnedCols}
             maxPinnedColumns={3}
             classes={{
               ...s,
               ...s,
-              container: `${s.container} overflow-x-auto`,
-              pinnedContainer: "shrink-0 sticky left-0 z-30 bg-white dark:bg-cl-bg [box-shadow:4px_0_0_0_var(--cl-success)] transition-shadow duration-200",
-              pinButton: `ml-2 p-1 rounded transition-colors hover:bg-cl-success/15 dark:hover:bg-cl-success/20`,
-              pinnedPinButton: `ml-2 p-1 rounded transition-colors hover:bg-cl-success/15 dark:hover:bg-cl-success/20`,
+              root: `${s.container} overflow-x-auto`,
+              pinnedRegion: "shrink-0 sticky start-0 z-30 bg-cl-bg [box-shadow:4px_0_0_0_var(--cl-success)] transition-shadow duration-200",
+              pinTrigger: `ms-2 p-1 rounded transition-colors hover:bg-cl-success/15`,
               pinIcon: "text-cl-text-tertiary",
-              pinnedPinIcon: dark ? "text-cl-success" : "text-cl-success",
             }}
           />
         </DemoWrapper>
@@ -2336,7 +2341,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
             <code
               className={`px-1 rounded bg-cl-bg-elevated`}
             >
-              border-r-4 border-cl-success
+              border-e-4 border-cl-success
             </code>
             ) instead of the default blue. The pin icon color, hover background,
             and button styles are all customized via{" "}
@@ -2383,38 +2388,42 @@ import { Pagination } from "@chumlab/ui/pagination";`}
       </Section>
 
       <Section title="With Pagination" isDarkMode={dark}>
-        <div>
-          <Table
-            columns={columns}
-            data={paginatedData}
-            getRowId={(row) => row.id}
-            selectedRowId={selectedRowId}
-            onRowClick={handleRowClick}
-            classes={s}
-          />
-          <Pagination
-            value={currentPage}
-            totalPages={totalPages}
-            rowsPerPage={rowsPerPage}
-            onValueChange={handlePageChange}
-            onRowsPerPageChange={handleRowsPerPageChange}
-            classes={{
-              root: pClasses.root,
-              selector: pClasses.selector,
-              selectorButton: pClasses.selectorButton,
-              selectorDropdown: pClasses.selectorDropdown,
-              selectorOption: pClasses.selectorOption,
-              pageButton: pClasses.pageButton,
-              activePageButton: pClasses.activePageButton,
-              navButton: pClasses.navButton,
-              ellipsis: pClasses.ellipsis,
-              label: pClasses.label,
-            }}
-          />
-        </div>
+        <DemoWrapper isDarkMode={dark}>
+          <div>
+            <Table
+              columns={columns}
+              data={paginatedData}
+              getRowId={(row) => row.id}
+              selectedRowId={selectedRowId}
+              onRowClick={handleRowClick}
+              classes={s}
+            />
+            <Pagination
+              value={currentPage}
+              totalPages={totalPages}
+              rowsPerPage={rowsPerPage}
+              onValueChange={handlePageChange}
+              onRowsPerPageChange={handleRowsPerPageChange}
+              classes={{
+                root: pClasses.root,
+                rowsPerPage: {
+                  root: pClasses.selector,
+                  trigger: pClasses.selectorButton,
+                  content: pClasses.selectorDropdown,
+                  item: pClasses.selectorOption,
+                },
+                item: pClasses.pageButton,
+                navTrigger: pClasses.navTrigger,
+                ellipsis: pClasses.ellipsis,
+                label: pClasses.label,
+              }}
+            />
+          </div>
+        </DemoWrapper>
       </Section>
 
-      <Section title="Dark/Modern Pagination Style" isDarkMode={dark}>
+      <Section title="Dark/Modern Pagination Style"
+        codeless="the same Table and Pagination composition as With Pagination; only the colours differ" isDarkMode={dark}>
         <div>
           <Table columns={columns} data={darkPaginatedData} classes={s} />
           <Pagination
@@ -2424,18 +2433,19 @@ import { Pagination } from "@chumlab/ui/pagination";`}
             rowOptions={[3, 6, 9, 12]}
             onValueChange={handleDarkPageChange}
             onRowsPerPageChange={handleDarkRowsPerPageChange}
-            rowsPerPageLabel="per page"
+            rowsPerPageSuffix="per page"
             classes={{
               root: darkPaginationContainerStyle,
-              selector: darkPaginationRowSelectorStyle,
-              selectorButton: darkPaginationButtonStyle,
-              selectorDropdown: darkPaginationDropdownStyle,
-              selectorOption: darkPaginationOptionStyle,
-              pageButton: darkPaginationPageStyle,
-              activePageButton: darkPaginationActivePageStyle,
-              navButton: darkPaginationNavStyle,
-              nav: darkPaginationNavContainerStyle,
-              pageButtons: darkPaginationPageContainerStyle,
+              rowsPerPage: {
+                root: darkPaginationRowSelectorStyle,
+                trigger: darkPaginationButtonStyle,
+                content: darkPaginationDropdownStyle,
+                item: darkPaginationOptionStyle,
+              },
+              item: darkPaginationPageStyle,
+              navTrigger: darkPaginationNavStyle,
+              row: darkPaginationNavContainerStyle,
+              list: darkPaginationPageContainerStyle,
               ellipsis: darkPaginationEllipsisStyle,
               label: darkPaginationLabelStyle,
             }}
@@ -2449,17 +2459,19 @@ import { Pagination } from "@chumlab/ui/pagination";`}
       </Section>
 
       <Section title="Horizontal Scroll (Many Columns)" isDarkMode={dark}>
-        <Table
-          columns={extendedColumns}
-          data={extendedSampleData.slice(0, 5)}
-          maxWidth={900}
-          classes={{
-            ...s,
-            ...s,
-            container: `border rounded-cl-md border-cl-border`,
-            table: "w-max border-collapse",
-          }}
-        />
+        <DemoWrapper isDarkMode={dark}>
+          <Table
+            columns={extendedColumns}
+            data={extendedSampleData.slice(0, 5)}
+            maxWidth={900}
+            classes={{
+              ...s,
+              ...s,
+              root: `border rounded-cl-md border-cl-border`,
+              list: "w-max border-collapse",
+            }}
+          />
+        </DemoWrapper>
         <p
           className={`mt-3 text-sm text-cl-text-secondary`}
         >
@@ -2474,16 +2486,18 @@ import { Pagination } from "@chumlab/ui/pagination";`}
       </Section>
 
       <Section title="Vertical Scroll (Fixed Height)" isDarkMode={dark}>
-        <Table
-          columns={columns}
-          data={sampleData}
-          maxHeight={300}
-          classes={{
-            ...s,
-            ...s,
-            container: `w-full border rounded-cl-md border-cl-border`,
-          }}
-        />
+        <DemoWrapper isDarkMode={dark}>
+          <Table
+            columns={columns}
+            data={sampleData}
+            maxHeight={300}
+            classes={{
+              ...s,
+              ...s,
+              root: `w-full border rounded-cl-md border-cl-border`,
+            }}
+          />
+        </DemoWrapper>
         <p
           className={`mt-3 text-sm text-cl-text-secondary`}
         >
@@ -2498,17 +2512,19 @@ import { Pagination } from "@chumlab/ui/pagination";`}
       </Section>
 
       <Section title="Sticky Header" isDarkMode={dark}>
-        <Table
-          columns={columns}
-          data={sampleData}
-          maxHeight={250}
-          stickyHeader
-          classes={{
-            ...s,
-            ...s,
-            container: `w-full border rounded-cl-md border-cl-border`,
-          }}
-        />
+        <DemoWrapper isDarkMode={dark}>
+          <Table
+            columns={columns}
+            data={sampleData}
+            maxHeight={250}
+            stickyHeader
+            classes={{
+              ...s,
+              ...s,
+              root: `w-full border rounded-cl-md border-cl-border`,
+            }}
+          />
+        </DemoWrapper>
         <p
           className={`mt-3 text-sm text-cl-text-secondary`}
         >
@@ -2525,6 +2541,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
 
       <Section
         title="Both Scrollbars (Fixed Height + Many Columns)"
+        codeless="maxWidth and maxHeight together; each has its own snippet (Horizontal Scroll, Vertical Scroll)"
         isDarkMode={dark}
       >
         <Table
@@ -2535,8 +2552,8 @@ import { Pagination } from "@chumlab/ui/pagination";`}
           classes={{
             ...s,
             ...s,
-            container: `border rounded-cl-md border-cl-border`,
-            table: "w-max border-collapse",
+            root: `border rounded-cl-md border-cl-border`,
+            list: "w-max border-collapse",
           }}
         />
         <p
@@ -2559,17 +2576,19 @@ import { Pagination } from "@chumlab/ui/pagination";`}
       </Section>
 
       <Section title="Hidden Vertical Scrollbar" isDarkMode={dark}>
-        <Table
-          columns={columns}
-          data={sampleData}
-          maxHeight={250}
-          hideVerticalScrollbar
-          classes={{
-            ...s,
-            ...s,
-            container: `w-full border rounded-cl-md border-cl-border`,
-          }}
-        />
+        <DemoWrapper isDarkMode={dark}>
+          <Table
+            columns={columns}
+            data={sampleData}
+            maxHeight={250}
+            hideVerticalScrollbar
+            classes={{
+              ...s,
+              ...s,
+              root: `w-full border rounded-cl-md border-cl-border`,
+            }}
+          />
+        </DemoWrapper>
         <p
           className={`mt-3 text-sm text-cl-text-secondary`}
         >
@@ -2591,20 +2610,22 @@ import { Pagination } from "@chumlab/ui/pagination";`}
       </Section>
 
       <Section title="Hidden Scrollbars (Both Directions)" isDarkMode={dark}>
-        <Table
-          columns={extendedColumns}
-          data={extendedSampleData}
-          maxWidth={900}
-          maxHeight={300}
-          hideVerticalScrollbar
-          hideHorizontalScrollbar
-          classes={{
-            ...s,
-            ...s,
-            container: `border rounded-cl-md border-cl-border`,
-            table: "w-max border-collapse",
-          }}
-        />
+        <DemoWrapper isDarkMode={dark}>
+          <Table
+            columns={extendedColumns}
+            data={extendedSampleData}
+            maxWidth={900}
+            maxHeight={300}
+            hideVerticalScrollbar
+            hideHorizontalScrollbar
+            classes={{
+              ...s,
+              ...s,
+              root: `border rounded-cl-md border-cl-border`,
+              list: "w-max border-collapse",
+            }}
+          />
+        </DemoWrapper>
         <p
           className={`mt-3 text-sm text-cl-text-secondary`}
         >
@@ -2625,7 +2646,8 @@ import { Pagination } from "@chumlab/ui/pagination";`}
         </p>
       </Section>
 
-      <Section title="Comprehensive Demo (All Features)" isDarkMode={dark}>
+      <Section title="Comprehensive Demo (All Features)"
+        codeless="combines loading, scrolling, a sticky header, pinning and floating actions, each with its own snippet" isDarkMode={dark}>
         <div className="space-y-4">
           <div className="flex items-center gap-4 flex-wrap">
             <button
@@ -2639,7 +2661,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                 setCompIsLoading(true);
                 setTimeout(() => setCompIsLoading(false), 2000);
               }}
- className={`px-3 py-1.5 text-sm font-medium rounded-cl-md transition-colors cursor-pointer text-cl-text bg-white border-cl-border-input hover:bg-cl-bg-hover dark:text-cl-text dark:bg-cl-bg dark:border dark:border-cl-border dark:hover:bg-cl-bg-elevated`}
+ className={`px-3 py-1.5 text-sm font-medium rounded-cl-md transition-colors cursor-pointer text-cl-text bg-cl-bg border border-cl-border hover:bg-cl-bg-hover`}
             >
               Reload Data (2s)
             </button>
@@ -2661,10 +2683,10 @@ import { Pagination } from "@chumlab/ui/pagination";`}
             maxHeight={400}
             stickyHeader={true}
             pinnedColumns={compPinnedCols}
-            onPinColumn={handleCompPinColumn}
+            onPinnedColumnsChange={setCompPinnedCols}
             maxPinnedColumns={3}
             onRowHover={handleCompRowHover}
-            isFloatingActionsHovered={compIsFloatingActionsHovered}
+            floatingActionsHovered={compIsFloatingActionsHovered}
             floatingActions={
               <FloatingActions<ExtendedUser>
                 rowRef={compHoveredRowRef}
@@ -2674,19 +2696,24 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                   compHoveredRowIndex !== null || compIsFloatingActionsHovered
                 }
                 getName={(data) => data.name}
-                dark={dark}
+                onAction={(action, data) =>
+                  setCompFloatingAction(JSON.stringify({ action, name: data.name }))
+                }
               />
             }
             classes={{
               ...s,
-              container: `border rounded-cl-md border-cl-border`,
-              table: "w-max border-collapse",
-              unpinnedTable: "w-max border-collapse",
-              pinnedContainer: "shrink-0 sticky left-0 z-30 bg-cl-bg-elevated [box-shadow:2px_0_0_0_var(--cl-border-input-focus)] transition-shadow duration-200",
-              unpinnedContainer: "",
-              shimmer: "w-max min-w-[1600px]",
+              root: `border rounded-cl-md border-cl-border`,
+              list: "w-max border-collapse",
+              pinnedRegion: "shrink-0 sticky start-0 z-30 bg-cl-bg-elevated [box-shadow:2px_0_0_0_var(--cl-border-input-focus)] transition-shadow duration-200",
+              scrollRegion: "",
+              loading: "w-max min-w-[1600px]",
             }}
           />
+
+          <div className="rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary" data-demo-action>
+            action: {compFloatingAction}
+          </div>
 
           <div
             className={`text-sm space-y-1 text-cl-text-secondary`}
@@ -2694,7 +2721,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
             <p>
               <strong>Features demonstrated:</strong>
             </p>
-            <ul className="list-disc list-inside space-y-1 ml-2">
+            <ul className="list-disc list-inside space-y-1 ms-2">
               <li>Loading shimmer state (click "Simulate Loading")</li>
               <li>
                 Horizontal & vertical scrolling within the table (table
@@ -2712,62 +2739,32 @@ import { Pagination } from "@chumlab/ui/pagination";`}
       </Section>
 
       <Section title="Loading State" isDarkMode={dark}>
-        <Table
-          columns={columns}
-          data={[]}
-          loading
-          shimmerRowCount={5}
-          classes={s}
-        />
+        <DemoWrapper isDarkMode={dark}>
+          <Table
+            columns={columns}
+            data={[]}
+            loading
+            shimmerCount={5}
+            classes={s}
+          />
+        </DemoWrapper>
       </Section>
 
       <Section title="Empty State (Fully Customizable)" isDarkMode={dark}>
-        <Table
-          columns={columns}
-          data={[]}
-          emptyContent={
-            <div
-              className={`flex flex-col items-center justify-center py-16 px-4 bg-linear-to-b border rounded-cl-md from-fg/[0.04] to-white border-cl-border dark:from-fg/[0.03] dark:to-bg-elevated dark:border-cl-text/[0.06]`}
-            >
-              {/* Custom Icon */}
+        <DemoWrapper isDarkMode={dark}>
+          <Table
+            columns={columns}
+            data={[]}
+            emptyContent={
               <div
-                className={`w-20 h-20 rounded-full flex items-center justify-center mb-4 bg-cl-accent/10 dark:bg-cl-accent/10`}
+                className={`flex flex-col items-center justify-center py-16 px-4 bg-linear-to-b border rounded-cl-md from-fg/[0.04] to-cl-bg-panel border-cl-border`}
               >
-                <svg
-                  className={`w-10 h-10 text-cl-accent`}
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
+                {/* Custom Icon */}
+                <div
+                  className={`w-20 h-20 rounded-full flex items-center justify-center mb-4 bg-cl-accent/10`}
                 >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={1.5}
-                    d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"
-                  />
-                </svg>
-              </div>
-
-              {/* Title */}
-              <h3
-                className={`text-lg font-semibold mb-2 text-cl-text`}
-              >
-                No users found
-              </h3>
-
-              {/* Description */}
-              <p
-                className={`text-sm text-center max-w-sm mb-6 text-cl-text-secondary`}
-              >
-                Get started by adding your first team member. You can invite
-                users via email or create accounts manually.
-              </p>
-
-              {/* Action Buttons */}
-              <div className="flex items-center gap-3">
-                <button className={`px-4 py-2 text-sm font-medium rounded-cl-md transition-colors flex items-center gap-2 bg-cl-text text-cl-bg hover:opacity-90`}>
                   <svg
-                    className="w-4 h-4"
+                    className={`w-10 h-10 text-cl-accent`}
                     fill="none"
                     stroke="currentColor"
                     viewBox="0 0 24 24"
@@ -2775,22 +2772,65 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                     <path
                       strokeLinecap="round"
                       strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M12 4v16m8-8H4"
+                      strokeWidth={1.5}
+                      d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"
                     />
                   </svg>
-                  Add User
-                </button>
-                <button
- className={`px-4 py-2 text-sm font-medium rounded-cl-md transition-colors text-cl-text bg-white border-cl-border-input hover:bg-cl-bg-hover dark:text-cl-text dark:bg-cl-bg dark:border dark:border-cl-border dark:hover:bg-cl-bg-elevated`}
+                </div>
+  
+                {/* Title */}
+                <h3
+                  className={`text-lg font-semibold mb-2 text-cl-text`}
                 >
-                  Import CSV
-                </button>
+                  No users found
+                </h3>
+  
+                {/* Description */}
+                <p
+                  className={`text-sm text-center max-w-sm mb-6 text-cl-text-secondary`}
+                >
+                  Get started by adding your first team member. You can invite
+                  users via email or create accounts manually.
+                </p>
+  
+                {/* Action Buttons */}
+                <div className="flex items-center gap-3">
+                  <Button
+                    className={`px-4 py-2 text-sm font-medium rounded-cl-md transition-colors flex items-center gap-2 bg-cl-text text-cl-bg hover:opacity-90 cursor-pointer`}
+                    onClick={() => setEmptyAction("Add User would open the new-member form (demo)")}
+                  >
+                    <svg
+                      className="w-4 h-4"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M12 4v16m8-8H4"
+                      />
+                    </svg>
+                    Add User
+                  </Button>
+                  <Button
+   className={`px-4 py-2 text-sm font-medium rounded-cl-md transition-colors text-cl-text bg-cl-bg border border-cl-border hover:bg-cl-bg-hover cursor-pointer`}
+                    onClick={() => setEmptyAction("Import CSV would open a file picker (demo)")}
+                  >
+                    Import CSV
+                  </Button>
+                </div>
+                {emptyAction && (
+                  <p role="status" className="mt-4 text-sm text-cl-text-secondary">
+                    {emptyAction}
+                  </p>
+                )}
               </div>
-            </div>
-          }
-          classes={s}
-        />
+            }
+            classes={s}
+          />
+        </DemoWrapper>
         <p
           className={`mt-3 text-sm text-cl-text-secondary`}
         >
@@ -2843,15 +2883,18 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                 Selected: {multiSelectedIds.length} row(s)
               </span>
               {multiSelectedIds.length > 0 && (
-                <button
+                <Button
+                  size="sm"
                   onClick={() => {
-                    alert(`Deleting rows: ${multiSelectedIds.join(", ")}`);
+                    setMultiDeleteAction(
+                      JSON.stringify({ action: "Delete Selected", ids: multiSelectedIds }),
+                    );
                     setMultiSelectedIds([]);
                   }}
-                  className={`px-3 py-1 text-xs font-medium rounded transition-colors cursor-pointer text-cl-bg bg-cl-error hover:bg-cl-error dark:text-cl-bg dark:bg-cl-error dark:hover:bg-cl-error/30`}
+                  className="rounded text-cl-bg bg-cl-error hover:bg-cl-error/95"
                 >
                   Delete Selected
-                </button>
+                </Button>
               )}
             </div>
             <Table
@@ -2859,11 +2902,17 @@ import { Pagination } from "@chumlab/ui/pagination";`}
               data={sampleData.slice(0, 6)}
               selectionMode="multiple"
               selectedRowIds={multiSelectedIds}
-              onSelectionChange={setMultiSelectedIds}
+              onSelectedRowIdsChange={setMultiSelectedIds}
               getRowId={(row) => row.id}
-              checkboxColor={dark ? "#6366f1" : "#4f46e5"}
+              checkboxColor={"var(--cl-accent)"}
               classes={s}
             />
+            <div
+              className="rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary"
+              data-demo-action
+            >
+              action: {multiDeleteAction}
+            </div>
           </div>
           <p
             className={`mt-3 text-sm text-cl-text-secondary`}
@@ -2881,95 +2930,92 @@ import { Pagination } from "@chumlab/ui/pagination";`}
       </Section>
 
       <Section title="Custom Checkbox Selection" isDarkMode={dark}>
-        {(() => {
-          const CustomCheckboxDemo = () => {
-            const [customSelectedIds, setCustomSelectedIds] = React.useState<
-              string[]
-            >([]);
-
-            const CustomCheck = ({
-              checked,
-              indeterminate,
-              className,
-            }: {
-              checked: boolean;
-              indeterminate?: boolean;
-              className?: string;
-            }) => (
-              <div
-                className={`w-5 h-5 rounded-cl-md border-2 flex items-center justify-center transition-all cursor-pointer ${
-                  checked || indeterminate
-                    ? dark
+        <DemoWrapper isDarkMode={dark}>
+          {(() => {
+            const CustomCheckboxDemo = () => {
+              const [customSelectedIds, setCustomSelectedIds] = React.useState<
+                string[]
+              >([]);
+  
+              const CustomCheck = ({
+                checked,
+                indeterminate,
+                className,
+              }: {
+                checked: boolean;
+                indeterminate?: boolean;
+                className?: string;
+              }) => (
+                <div
+                  className={`w-5 h-5 rounded-cl-md border-2 flex items-center justify-center transition-all cursor-pointer ${
+                    checked || indeterminate
                       ? "bg-cl-success border-cl-success"
-                      : "bg-cl-success border-cl-success"
-                    : dark
-                      ? "border-cl-border hover:border-cl-success"
                       : "border-cl-border-input hover:border-cl-success"
-                } ${className ?? ""}`}
-              >
-                {indeterminate ? (
-                  <svg
-                    className="w-3 h-3 text-white"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                    strokeWidth={3}
-                    strokeLinecap="round"
-                  >
-                    <path d="M5 12h14" />
-                  </svg>
-                ) : checked ? (
-                  <svg
-                    className="w-3 h-3 text-white"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                    strokeWidth={3}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M5 13l4 4L19 7" />
-                  </svg>
-                ) : null}
-              </div>
-            );
-
-            return (
-              <div className="space-y-3">
-                <div className="flex items-center gap-3">
-                  <span
-                    className={`text-sm text-cl-text-secondary`}
-                  >
-                    Selected: {customSelectedIds.length} row(s)
-                  </span>
-                  {customSelectedIds.length > 0 && (
-                    <button
-                      onClick={() => setCustomSelectedIds([])}
-                      className={`px-3 py-1 text-xs font-medium rounded transition-colors cursor-pointer text-cl-success bg-cl-success/15 hover:bg-cl-success/15 dark:text-cl-success dark:bg-cl-success/15 dark:hover:bg-cl-success/25`}
+                  } ${className ?? ""}`}
+                >
+                  {indeterminate ? (
+                    <svg
+                      className="w-3 h-3 text-white"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                      strokeWidth={3}
+                      strokeLinecap="round"
                     >
-                      Clear Selection
-                    </button>
-                  )}
+                      <path d="M5 12h14" />
+                    </svg>
+                  ) : checked ? (
+                    <svg
+                      className="w-3 h-3 text-white"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                      strokeWidth={3}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M5 13l4 4L19 7" />
+                    </svg>
+                  ) : null}
                 </div>
-                <Table
-                  columns={columns}
-                  data={sampleData.slice(0, 6)}
-                  selectionMode="multiple"
-                  selectedRowIds={customSelectedIds}
-                  onSelectionChange={setCustomSelectedIds}
-                  getRowId={(row) => row.id}
-                  CheckboxIcon={CustomCheck}
-                  classes={{
-                    ...s,
-                    ...s,
-                    selectedRow: `border-b transition-colors data-[clickable]:cursor-pointer border-cl-border bg-cl-success/15 hover:bg-cl-success/15 dark:border-cl-text/[0.04] dark:bg-cl-success/10 dark:hover:bg-cl-success/15`,
-                  }}
-                />
-              </div>
-            );
-          };
-          return <CustomCheckboxDemo />;
-        })()}
+              );
+  
+              return (
+                <div className="space-y-3">
+                  <div className="flex items-center gap-3">
+                    <span
+                      className={`text-sm text-cl-text-secondary`}
+                    >
+                      Selected: {customSelectedIds.length} row(s)
+                    </span>
+                    {customSelectedIds.length > 0 && (
+                      <Button
+                        onClick={() => setCustomSelectedIds([])}
+                        className={`px-3 py-1 text-xs font-medium rounded transition-colors cursor-pointer text-cl-text bg-cl-success/15 hover:bg-cl-success/25`}
+                      >
+                        Clear Selection
+                      </Button>
+                    )}
+                  </div>
+                  <Table
+                    columns={columns}
+                    data={sampleData.slice(0, 6)}
+                    selectionMode="multiple"
+                    selectedRowIds={customSelectedIds}
+                    onSelectedRowIdsChange={setCustomSelectedIds}
+                    getRowId={(row) => row.id}
+                    renderCheckboxIcon={(state) => <CustomCheck {...state} />}
+                    classes={{
+                      ...s,
+                      ...s,
+                    }}
+                  />
+                </div>
+              );
+            };
+            return <CustomCheckboxDemo />;
+          })()}
+        </DemoWrapper>
         <div
           className={`mt-3 text-sm space-y-2 text-cl-text-secondary`}
         >
@@ -2978,9 +3024,9 @@ import { Pagination } from "@chumlab/ui/pagination";`}
             <code
               className={`px-1 rounded bg-cl-bg-elevated`}
             >
-              CheckboxIcon
+              renderCheckboxIcon
             </code>{" "}
-            prop. The component receives{" "}
+            prop. The function receives{" "}
             <code
               className={`px-1 rounded bg-cl-bg-elevated`}
             >
@@ -3014,7 +3060,8 @@ import { Pagination } from "@chumlab/ui/pagination";`}
         </div>
       </Section>
 
-      <Section title="Star Selection (Favorites)" isDarkMode={dark}>
+      <Section title="Star Selection (Favorites)"
+        codeless="the same renderCheckboxIcon prop as Custom Checkbox Selection; only the icon differs" isDarkMode={dark}>
         {(() => {
           const StarSelectDemo = () => {
             const [starredIds, setStarredIds] = React.useState<string[]>([]);
@@ -3026,12 +3073,9 @@ import { Pagination } from "@chumlab/ui/pagination";`}
               indeterminate?: boolean;
               className?: string;
             }) => (
-              <button
-                type="button"
-                className="cursor-pointer p-0.5 transition-transform hover:scale-110"
-              >
+              <span className="inline-flex cursor-pointer p-0.5 transition-transform hover:scale-110">
                 <svg
-                  className={`w-5 h-5 transition-colors ${checked ? "text-cl-warning fill-cl-warning" : dark ? "text-cl-text-secondary fill-none hover:text-cl-warning/50" : "text-cl-text-secondary fill-none hover:text-cl-warning/50"}`}
+                  className={`w-5 h-5 transition-colors ${checked ? "text-cl-warning fill-cl-warning" : "text-cl-text-secondary fill-none hover:text-cl-warning"}`}
                   viewBox="0 0 24 24"
                   stroke="currentColor"
                   strokeWidth={1.5}
@@ -3040,7 +3084,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                 >
                   <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
                 </svg>
-              </button>
+              </span>
             );
 
             return (
@@ -3056,7 +3100,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                   {starredIds.length > 0 && (
                     <button
                       onClick={() => setStarredIds([])}
-                      className={`px-3 py-1 text-xs font-medium rounded transition-colors cursor-pointer text-cl-warning bg-cl-warning/15 hover:bg-cl-warning/15 dark:text-cl-warning dark:bg-cl-warning/15 dark:hover:bg-cl-warning/25`}
+                      className={`px-3 py-1 text-xs font-medium rounded transition-colors cursor-pointer text-cl-text bg-cl-warning/15 hover:bg-cl-warning/25`}
                     >
                       Clear All Stars
                     </button>
@@ -3067,13 +3111,12 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                   data={sampleData.slice(0, 6)}
                   selectionMode="multiple"
                   selectedRowIds={starredIds}
-                  onSelectionChange={setStarredIds}
+                  onSelectedRowIdsChange={setStarredIds}
                   getRowId={(row) => row.id}
-                  CheckboxIcon={StarCheck}
+                  renderCheckboxIcon={(state) => <StarCheck {...state} />}
                   classes={{
                     ...s,
                     ...s,
-                    selectedRow: `border-b transition-colors data-[clickable]:cursor-pointer border-cl-border bg-cl-warning/50 hover:bg-cl-warning/15 dark:border-cl-text/[0.04] dark:bg-cl-warning/5 dark:hover:bg-cl-warning/10`,
                   }}
                 />
               </div>
@@ -3089,7 +3132,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
             <code
               className={`px-1 rounded bg-cl-bg-elevated`}
             >
-              CheckboxIcon
+              renderCheckboxIcon
             </code>
             . Unselected rows show an outline star, selected rows show a filled
             amber star. Great for "favorites" or "bookmarks" patterns in SaaS
@@ -3098,7 +3141,8 @@ import { Pagination } from "@chumlab/ui/pagination";`}
         </div>
       </Section>
 
-      <Section title="Checkbox with Star Icon Inside" isDarkMode={dark}>
+      <Section title="Checkbox with Star Icon Inside"
+        codeless="the same renderCheckboxIcon prop as Custom Checkbox Selection; only the icon differs" isDarkMode={dark}>
         {(() => {
           const StarInsideCheckboxDemo = () => {
             const [selected, setSelected] = React.useState<string[]>([]);
@@ -3114,12 +3158,8 @@ import { Pagination } from "@chumlab/ui/pagination";`}
               <div
                 className={`w-5 h-5 rounded border-2 flex items-center justify-center transition-all cursor-pointer ${
                   checked || indeterminate
-                    ? dark
-                      ? "bg-cl-accent border-cl-border-input-focus"
-                      : "bg-cl-accent border-cl-border-input-focus"
-                    : dark
-                      ? "border-cl-border hover:border-cl-border-input-focus"
-                      : "border-cl-border-input hover:border-cl-border-input-focus"
+                    ? "bg-cl-accent border-cl-border-input-focus"
+                    : "border-cl-border-input hover:border-cl-border-input-focus"
                 }`}
               >
                 {indeterminate ? (
@@ -3161,13 +3201,12 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                   data={sampleData.slice(0, 5)}
                   selectionMode="multiple"
                   selectedRowIds={selected}
-                  onSelectionChange={setSelected}
+                  onSelectedRowIdsChange={setSelected}
                   getRowId={(row) => row.id}
-                  CheckboxIcon={StarCheckbox}
+                  renderCheckboxIcon={(state) => <StarCheckbox {...state} />}
                   classes={{
                     ...s,
                     ...s,
-                    selectedRow: `border-b transition-colors data-[clickable]:cursor-pointer border-cl-border bg-cl-accent/10 hover:bg-cl-accent/10 dark:border-cl-text/[0.04] dark:bg-cl-accent/10 dark:hover:bg-cl-accent/15`,
                   }}
                 />
               </div>
@@ -3186,7 +3225,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
             <code
               className={`px-1 rounded bg-cl-bg-elevated`}
             >
-              CheckboxIcon
+              renderCheckboxIcon
             </code>
             .
           </p>
@@ -3203,10 +3242,13 @@ import { Pagination } from "@chumlab/ui/pagination";`}
               const [filter, setFilter] = React.useState("");
               return (
                 <div className="space-y-3">
-                  <div className="relative w-full max-w-sm">
-                    <div
-                      className={`absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-cl-text-tertiary`}
-                    >
+                  <Input
+                    aria-label="Search people"
+                    value={filter}
+                    onValueChange={setFilter}
+                    placeholder="Search by name, email, role..."
+                    clearable
+                    startIcon={
                       <svg
                         width="16"
                         height="16"
@@ -3220,33 +3262,9 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                         <circle cx="11" cy="11" r="8" />
                         <path d="m21 21-4.3-4.3" />
                       </svg>
-                    </div>
-                    <input
-                      type="text"
-                      value={filter}
-                      onChange={(e) => setFilter(e.target.value)}
-                      placeholder="Search by name, email, role..."
-                      className={`w-full pl-9 pr-8 py-2 text-sm rounded-cl-md focus:outline-none focus:ring-2 bg-cl-bg-elevated border-cl-border text-cl-text placeholder-fg-muted focus:ring-cl-accent/40 focus:border-cl-border-input-focus/50`}
-                    />
-                    {filter && (
-                      <button
-                        onClick={() => setFilter("")}
-                        className={`absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded cursor-pointer transition-colors text-cl-text-tertiary hover:text-cl-text`}
-                      >
-                        <svg
-                          width="14"
-                          height="14"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                        >
-                          <path d="M18 6L6 18M6 6l12 12" />
-                        </svg>
-                      </button>
-                    )}
-                  </div>
+                    }
+                    classes={{ root: "w-full max-w-sm" }}
+                  />
                   <Table
                     columns={columns}
                     data={sampleData}
@@ -3280,7 +3298,8 @@ import { Pagination } from "@chumlab/ui/pagination";`}
         </DemoWrapper>
       </Section>
 
-      <Section title="Global Search (Custom Colors & Focus)" isDarkMode={dark}>
+      <Section title="Global Search (Custom Colors & Focus)"
+        codeless="the same globalFilter and onGlobalFilterChange as Global Search (Basic); only the search input's styling differs" isDarkMode={dark}>
         {(() => {
           const ColorSearchDemo = () => {
             const [filter, setFilter] = React.useState("");
@@ -3292,10 +3311,10 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                     value={filter}
                     onChange={(e) => setFilter(e.target.value)}
                     placeholder="Search with emerald focus..."
-                    className={`w-full px-4 py-2.5 text-sm border-2 rounded-cl-lg focus:outline-none bg-white border-cl-border text-cl-text placeholder-gray-400 focus:border-cl-success focus:shadow-[0_0_0_3px_rgba(16,185,129,0.15)] dark:bg-cl-bg dark:border dark:border-cl-border dark:text-cl-text dark:placeholder-gray-500 dark:focus:border-cl-success dark:focus:shadow-[0_0_0_3px_rgba(16,185,129,0.15)]`}
+                    className={`w-full px-4 py-2.5 text-sm border-2 rounded-cl-lg focus:outline-none bg-cl-bg border-cl-border text-cl-text placeholder:text-cl-text-tertiary focus:border-cl-success focus:shadow-[0_0_0_3px_rgba(16,185,129,0.15)]`}
                   />
                   <div
-                    className={`absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none ${filter ? (dark ? "text-cl-success" : "text-cl-success") : dark ? "text-cl-text-secondary" : "text-cl-text-secondary"}`}
+                    className={`absolute end-3 top-1/2 -translate-y-1/2 pointer-events-none ${filter ? ("text-cl-success") : "text-cl-text-secondary"}`}
                   >
                     <svg
                       width="18"
@@ -3328,7 +3347,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
         <p
           className={`mt-3 text-sm text-cl-text-secondary`}
         >
-          Search icon on the <strong>right side</strong>, thicker border (
+          Search icon at the <strong>inline end</strong>, thicker border (
           <code
             className={`px-1 rounded bg-cl-bg-elevated`}
           >
@@ -3339,7 +3358,8 @@ import { Pagination } from "@chumlab/ui/pagination";`}
         </p>
       </Section>
 
-      <Section title="Global Search (Minimal, No Icon)" isDarkMode={dark}>
+      <Section title="Global Search (Minimal, No Icon)"
+        codeless="the same globalFilter and onGlobalFilterChange as Global Search (Basic); only the search input's styling differs" isDarkMode={dark}>
         {(() => {
           const MinimalSearchDemo = () => {
             const [filter, setFilter] = React.useState("");
@@ -3350,7 +3370,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                   value={filter}
                   onChange={(e) => setFilter(e.target.value)}
                   placeholder="Type to filter..."
-                  className={`w-full max-w-xs px-3 py-2 text-sm border-b-2 border-t-0 border-l-0 border-r-0 rounded-none focus:outline-none bg-transparent border-cl-border text-cl-text placeholder-gray-400 focus:border-cl-border-input-focus dark:bg-transparent dark:border dark:border-cl-border dark:text-cl-text dark:placeholder-gray-600 dark:focus:border-cl-border-input-focus`}
+                  className={`w-full max-w-xs px-3 py-2 text-sm border-b-2 border-t-0 border-s-0 border-e-0 rounded-none focus:outline-none bg-transparent border-cl-border text-cl-text placeholder:text-cl-text-tertiary focus:border-cl-border-input-focus`}
                 />
                 <Table
                   columns={columns}
@@ -3374,7 +3394,8 @@ import { Pagination } from "@chumlab/ui/pagination";`}
         </p>
       </Section>
 
-      <Section title="Global Search (Pill Shape with Badge)" isDarkMode={dark}>
+      <Section title="Global Search (Pill Shape with Badge)"
+        codeless="the same globalFilter and onGlobalFilterChange as Global Search (Basic); only the search input's styling differs" isDarkMode={dark}>
         {(() => {
           const PillSearchDemo = () => {
             const [filter, setFilter] = React.useState("");
@@ -3390,7 +3411,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                 <div className="flex items-center gap-3">
                   <div className="relative flex-1 max-w-md">
                     <div
-                      className={`absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-cl-text-tertiary`}
+                      className={`absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-cl-text-tertiary`}
                     >
                       <svg
                         width="15"
@@ -3411,12 +3432,12 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                       value={filter}
                       onChange={(e) => setFilter(e.target.value)}
                       placeholder="Filter table data..."
-                      className={`w-full pl-10 pr-4 py-2.5 text-sm rounded-full focus:outline-none focus:ring-2 bg-cl-bg-hover border-cl-border text-cl-text placeholder-gray-400 focus:ring-cl-accent/20 focus:border-cl-border-input-focus dark:bg-cl-bg-hover dark:border dark:border-cl-text/[0.08] dark:text-cl-text dark:placeholder-gray-500 dark:focus:ring-cl-accent/30 dark:focus:border-cl-border-input-focus/40`}
+                      className={`w-full ps-10 pe-4 py-2.5 text-sm rounded-full focus:outline-none focus:ring-2 bg-cl-bg-hover border border-cl-border-input text-cl-text placeholder:text-cl-text-tertiary focus:ring-cl-accent-halo focus:border-cl-border-input-focus`}
                     />
                     {filter && (
-                      <button
+                      <button aria-label="Clear filter"
                         onClick={() => setFilter("")}
-                        className={`absolute right-3 top-1/2 -translate-y-1/2 p-0.5 rounded-full cursor-pointer transition-colors text-cl-text-tertiary hover:text-cl-text-secondary hover:bg-cl-bg-hover dark:text-cl-text-tertiary dark:hover:text-cl-text-secondary dark:hover:bg-cl-bg-hover`}
+                        className={`absolute end-3 top-1/2 -translate-y-1/2 p-0.5 rounded-full cursor-pointer transition-colors text-cl-text-tertiary hover:text-cl-text-secondary hover:bg-cl-bg-hover`}
                       >
                         <svg
                           width="14"
@@ -3433,7 +3454,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                     )}
                   </div>
                   <span
-                    className={`text-xs font-medium px-2.5 py-1 rounded-full shrink-0 ${filter ? (dark ? "bg-cl-accent/15 text-cl-accent" : "bg-cl-accent/10 text-cl-accent") : dark ? "bg-cl-bg-hover text-cl-text-tertiary" : "bg-cl-bg-hover text-cl-text-tertiary"}`}
+                    className={`text-xs font-medium px-2.5 py-1 rounded-full shrink-0 ${filter ? ("bg-cl-accent/10 text-cl-text") : "bg-cl-bg-hover text-cl-text-tertiary"}`}
                   >
                     {matchCount} {matchCount === 1 ? "result" : "results"}
                   </span>
@@ -3473,10 +3494,10 @@ import { Pagination } from "@chumlab/ui/pagination";`}
             data={sampleData.slice(0, 5)}
             expandable
             expandedRowIds={expandedRowIds}
-            onExpandedChange={setExpandedRowIds}
+            onExpandedRowIdsChange={setExpandedRowIds}
             renderExpandedRow={(row) => (
               <div
-                className={`p-4 bg-cl-bg-hover dark:bg-cl-text/[0.03] animate-row-expand`}
+                className={`p-4 bg-cl-bg-hover animate-row-expand`}
               >
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
@@ -3547,58 +3568,60 @@ import { Pagination } from "@chumlab/ui/pagination";`}
       </Section>
 
       <Section title="Row Expansion (Custom Chevron Icons)" isDarkMode={dark}>
-        {(() => {
-          const ChevronExpandDemo = () => {
-            const [ids, setIds] = React.useState<string[]>([]);
-            const ChevronIcon = ({
-              expanded,
-              className,
-            }: {
-              expanded: boolean;
-              className?: string;
-            }) => (
-              <svg
-                className={`${className} transition-transform duration-200 ${expanded ? "rotate-90" : ""}`}
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M9 18l6-6-6-6" />
-              </svg>
-            );
-            return (
-              <Table
-                columns={columns}
-                data={sampleData.slice(0, 5)}
-                expandable
-                expandedRowIds={ids}
-                onExpandedChange={setIds}
-                ExpandIcon={ChevronIcon}
-                renderExpandedRow={(row) => (
-                  <div
-                    className="px-6 py-4 bg-cl-accent/50 border-l-2 border-cl-border-input-focus dark:bg-cl-accent/5 dark:border-l-2 dark:border-cl-border-input-focus/30"
-                  >
-                    <p
-                      className={`text-sm text-cl-text-secondary`}
+        <DemoWrapper isDarkMode={dark}>
+          {(() => {
+            const ChevronExpandDemo = () => {
+              const [ids, setIds] = React.useState<string[]>([]);
+              const ChevronIcon = ({
+                expanded,
+                className,
+              }: {
+                expanded: boolean;
+                className?: string;
+              }) => (
+                <svg
+                  className={`${className} transition-transform duration-200 ${expanded ? "rotate-90" : ""}`}
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M9 18l6-6-6-6" />
+                </svg>
+              );
+              return (
+                <Table
+                  columns={columns}
+                  data={sampleData.slice(0, 5)}
+                  expandable
+                  expandedRowIds={ids}
+                  onExpandedRowIdsChange={setIds}
+                  renderExpandIcon={(state) => <ChevronIcon {...state} />}
+                  renderExpandedRow={(row) => (
+                    <div
+                      className="px-6 py-4 bg-cl-accent-surface border-s-2 border-cl-border-input-focus"
                     >
-                      <strong>{row.name}</strong> works in {row.department} as a{" "}
-                      {row.role}. Contact: {row.email}
-                    </p>
-                  </div>
-                )}
-                getRowId={(row) => row.id}
-                classes={{
-                  ...s,
-                  expandIcon: dark ? "text-cl-accent" : "text-cl-accent",
-                }}
-              />
-            );
-          };
-          return <ChevronExpandDemo />;
-        })()}
+                      <p
+                        className={`text-sm text-cl-text-secondary`}
+                      >
+                        <strong>{row.name}</strong> works in {row.department} as a{" "}
+                        {row.role}. Contact: {row.email}
+                      </p>
+                    </div>
+                  )}
+                  getRowId={(row) => row.id}
+                  classes={{
+                    ...s,
+                    expandTrigger: "text-cl-accent",
+                  }}
+                />
+              );
+            };
+            return <ChevronExpandDemo />;
+          })()}
+        </DemoWrapper>
         <p
           className={`mt-3 text-sm text-cl-text-secondary`}
         >
@@ -3607,13 +3630,14 @@ import { Pagination } from "@chumlab/ui/pagination";`}
           <code
             className={`px-1 rounded bg-cl-bg-elevated`}
           >
-            ExpandIcon
+            renderExpandIcon
           </code>{" "}
-          component prop. The expanded row has a left blue border accent.
+          render prop. The expanded row has a left blue border accent.
         </p>
       </Section>
 
-      <Section title="Row Expansion (Plus/Minus Icons)" isDarkMode={dark}>
+      <Section title="Row Expansion (Plus/Minus Icons)"
+        codeless="the same renderExpandIcon prop as Row Expansion (Custom Chevron Icons); only the icon differs" isDarkMode={dark}>
         {(() => {
           const PlusMinusDemo = () => {
             const [ids, setIds] = React.useState<string[]>([]);
@@ -3627,12 +3651,8 @@ import { Pagination } from "@chumlab/ui/pagination";`}
               <div
                 className={`w-5 h-5 rounded border flex items-center justify-center text-xs font-bold transition-colors ${className} ${
                   expanded
-                    ? dark
-                      ? "bg-cl-success/20 border-cl-success/40 text-cl-success"
-                      : "bg-cl-success/15 border-cl-success text-cl-success"
-                    : dark
-                      ? "bg-cl-bg-hover border-cl-border text-cl-text-tertiary"
-                      : "bg-cl-bg-hover border-cl-border-input text-cl-text-tertiary"
+                    ? "bg-cl-success/15 border-cl-success text-cl-success"
+                    : "bg-cl-bg-hover border-cl-border-input text-cl-text-tertiary"
                 }`}
               >
                 {expanded ? "−" : "+"}
@@ -3644,11 +3664,11 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                 data={sampleData.slice(0, 5)}
                 expandable
                 expandedRowIds={ids}
-                onExpandedChange={setIds}
-                ExpandIcon={PlusMinusIcon}
+                onExpandedRowIdsChange={setIds}
+                renderExpandIcon={(state) => <PlusMinusIcon {...state} />}
                 renderExpandedRow={(row) => (
                   <div
-                    className={`px-6 py-4 bg-cl-success/50 dark:bg-cl-success/5`}
+                    className={`px-6 py-4 bg-cl-success-bg`}
                   >
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                       {[
@@ -3688,92 +3708,94 @@ import { Pagination } from "@chumlab/ui/pagination";`}
         </p>
       </Section>
 
-      <Section title="Row Expansion (Right Side, Arrow Icon)" isDarkMode={dark}>
-        {(() => {
-          const RightExpandDemo = () => {
-            const [ids, setIds] = React.useState<string[]>([]);
-            const ArrowIcon = ({
-              expanded,
-              className,
-            }: {
-              expanded: boolean;
-              className?: string;
-            }) => (
-              <svg
-                className={`${className} transition-transform duration-200 ${expanded ? "rotate-180" : ""}`}
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M6 9l6 6 6-6" />
-              </svg>
-            );
-            return (
-              <Table
-                columns={columns}
-                data={sampleData.slice(0, 5)}
-                expandable
-                expandColumnPosition="right"
-                expandedRowIds={ids}
-                onExpandedChange={setIds}
-                ExpandIcon={ArrowIcon}
-                renderExpandedRow={(row) => (
-                  <div
-                    className={`px-6 py-4 bg-cl-accent/50 border-r-2 border-cl-border-input-focus dark:bg-cl-accent/5 dark:border-r-2 dark:border dark:border-cl-border-input-focus/30`}
-                  >
-                    <div className="flex items-start gap-4">
-                      <div
-                        className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold bg-cl-accent/10 text-cl-accent dark:bg-cl-accent/20 dark:text-cl-accent`}
-                      >
-                        {row.name
-                          .split(" ")
-                          .map((n) => n[0])
-                          .join("")}
-                      </div>
-                      <div>
-                        <p
-                          className={`text-sm font-medium text-cl-text`}
+      <Section title="Row Expansion (End Side, Arrow Icon)" isDarkMode={dark}>
+        <DemoWrapper isDarkMode={dark}>
+          {(() => {
+            const RightExpandDemo = () => {
+              const [ids, setIds] = React.useState<string[]>([]);
+              const ArrowIcon = ({
+                expanded,
+                className,
+              }: {
+                expanded: boolean;
+                className?: string;
+              }) => (
+                <svg
+                  className={`${className} transition-transform duration-200 ${expanded ? "rotate-180" : ""}`}
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
+              );
+              return (
+                <Table
+                  columns={columns}
+                  data={sampleData.slice(0, 5)}
+                  expandable
+                  expandColumnPosition="end"
+                  expandedRowIds={ids}
+                  onExpandedRowIdsChange={setIds}
+                  renderExpandIcon={(state) => <ArrowIcon {...state} />}
+                  renderExpandedRow={(row) => (
+                    <div
+                      className={`px-6 py-4 bg-cl-accent-surface border-e-2 border-cl-border-input-focus`}
+                    >
+                      <div className="flex items-start gap-4">
+                        <div
+                          className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold bg-cl-accent-bg text-cl-accent-hover`}
                         >
-                          {row.name}
-                        </p>
-                        <p
-                          className={`text-xs mt-0.5 text-cl-text-secondary`}
-                        >
-                          {row.role} in {row.department}
-                        </p>
-                        <p
-                          className={`text-xs mt-0.5 text-cl-text-tertiary`}
-                        >
-                          {row.email}
-                        </p>
+                          {row.name
+                            .split(" ")
+                            .map((n) => n[0])
+                            .join("")}
+                        </div>
+                        <div>
+                          <p
+                            className={`text-sm font-medium text-cl-text`}
+                          >
+                            {row.name}
+                          </p>
+                          <p
+                            className={`text-xs mt-0.5 text-cl-text-secondary`}
+                          >
+                            {row.role} in {row.department}
+                          </p>
+                          <p
+                            className={`text-xs mt-0.5 text-cl-text-tertiary`}
+                          >
+                            {row.email}
+                          </p>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                )}
-                getRowId={(row) => row.id}
-                classes={{
-                  ...s,
-                  expandIcon: dark ? "text-cl-accent" : "text-cl-accent",
-                }}
-              />
-            );
-          };
-          return <RightExpandDemo />;
-        })()}
+                  )}
+                  getRowId={(row) => row.id}
+                  classes={{
+                    ...s,
+                    expandTrigger: "text-cl-accent",
+                  }}
+                />
+              );
+            };
+            return <RightExpandDemo />;
+          })()}
+        </DemoWrapper>
         <p
           className={`mt-3 text-sm space-y-1 text-cl-text-secondary`}
         >
           <span className="block">
-            Expand column placed on the <strong>right side</strong> using{" "}
+            Expand column placed at the <strong>inline end</strong> using{" "}
             <code
               className={`px-1 rounded bg-cl-bg-elevated`}
             >
-              expandColumnPosition="right"
+              expandColumnPosition="end"
             </code>
             . Down arrow that rotates 180 degrees on expand. Expanded row shows
             an avatar card with a right border accent.
@@ -3783,26 +3805,29 @@ import { Pagination } from "@chumlab/ui/pagination";`}
 
       <Section
         title="Row Expansion (Styled Expanded Content)"
+        codeless="the same renderExpandedRow as Row Expansion; only the expanded content's styling differs"
         isDarkMode={dark}
       >
         {(() => {
           const StyledExpandDemo = () => {
             const [ids, setIds] = React.useState<string[]>([]);
+            const [expandAction, setExpandAction] = React.useState("not fired yet");
             return (
+              <>
               <Table
                 columns={columns}
                 data={sampleData.slice(0, 5)}
                 expandable
                 expandedRowIds={ids}
-                onExpandedChange={setIds}
+                onExpandedRowIdsChange={setIds}
                 renderExpandedRow={(row) => (
                   <div
-                    className={`px-6 py-5 bg-gradient-to-r from-cl-accent/10 to-transparent dark:bg-gradient-to-r dark:from-cl-accent/[0.06] dark:to-transparent`}
+                    className={`px-6 py-5 bg-gradient-to-r from-cl-accent/10 to-transparent`}
                   >
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-4">
                         <div
-                          className={`w-12 h-12 rounded-cl-lg flex items-center justify-center text-lg font-bold bg-cl-accent/10 text-cl-accent dark:bg-cl-accent/20 dark:text-cl-accent`}
+                          className={`w-12 h-12 rounded-cl-lg flex items-center justify-center text-lg font-bold bg-cl-accent-bg text-cl-accent-hover`}
                         >
                           {row.name[0]}
                         </div>
@@ -3821,14 +3846,22 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                       </div>
                       <div className="flex items-center gap-2">
                         <button
-                          className={`px-3 py-1.5 text-xs font-medium rounded-cl-md cursor-pointer transition-colors bg-cl-accent/10 text-cl-accent hover:bg-cl-accent/10 dark:bg-cl-accent/15 dark:text-cl-accent dark:hover:bg-cl-accent/25`}
-                          onClick={() => alert(`View profile: ${row.name}`)}
+                          className={`px-3 py-1.5 text-xs font-medium rounded-cl-md cursor-pointer transition-colors bg-cl-accent-bg text-cl-accent-hover hover:bg-cl-accent-bg-hover`}
+                          onClick={() =>
+                            setExpandAction(
+                              JSON.stringify({ action: "View Profile", name: row.name }),
+                            )
+                          }
                         >
                           View Profile
                         </button>
                         <button
-                          className={`px-3 py-1.5 text-xs font-medium rounded-cl-md cursor-pointer transition-colors bg-cl-bg-elevated text-cl-text-secondary hover:bg-cl-bg-elevated`}
-                          onClick={() => alert(`Send email to: ${row.email}`)}
+                          className={`px-3 py-1.5 text-xs font-medium rounded-cl-md cursor-pointer transition-colors bg-cl-bg-elevated text-cl-text-secondary border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover`}
+                          onClick={() =>
+                            setExpandAction(
+                              JSON.stringify({ action: "Send Email", email: row.email }),
+                            )
+                          }
                         >
                           Send Email
                         </button>
@@ -3839,14 +3872,16 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                 getRowId={(row) => row.id}
                 classes={{
                   ...s,
-                  expandIcon: dark
-                    ? "text-cl-accent hover:text-cl-accent"
-                    : "text-cl-accent hover:text-cl-accent",
-                  expandedRow: dark
-                    ? "border-t border-cl-text/[0.04]"
-                    : "border-t border-cl-border",
+                  expandTrigger: "text-cl-accent hover:text-cl-accent",
                 }}
               />
+              <div
+                className="mt-3 rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary"
+                data-demo-action
+              >
+                action: {expandAction}
+              </div>
+              </>
             );
           };
           return <StyledExpandDemo />;
@@ -3872,78 +3907,80 @@ import { Pagination } from "@chumlab/ui/pagination";`}
       </Section>
 
       <Section title="Row Expansion (Click Anywhere on Row)" isDarkMode={dark}>
-        {(() => {
-          const RowClickExpandDemo = () => {
-            const [ids, setIds] = React.useState<string[]>([]);
-            const SmallChevron = ({
-              expanded,
-              className,
-            }: {
-              expanded: boolean;
-              className?: string;
-            }) => (
-              <svg
-                className={`${className} transition-transform duration-200 ${expanded ? "rotate-90" : ""}`}
-                width="12"
-                height="12"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="3"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M9 18l6-6-6-6" />
-              </svg>
-            );
-            return (
-              <Table
-                columns={columns}
-                data={sampleData.slice(0, 5)}
-                expandable
-                expandOnRowClick
-                expandedRowIds={ids}
-                onExpandedChange={setIds}
-                ExpandIcon={SmallChevron}
-                renderExpandedRow={(row) => (
-                  <div
-                    className={`px-6 py-4 bg-cl-text/80 dark:bg-cl-text/[0.02]`}
-                  >
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                      {[
-                        { label: "Email", value: row.email },
-                        { label: "Role", value: row.role },
-                        { label: "Department", value: row.department },
-                        { label: "Joined", value: row.joinDate },
-                      ].map((item) => (
-                        <div key={item.label}>
-                          <span
-                            className={`text-[11px] font-semibold uppercase tracking-wider text-cl-text-tertiary`}
-                          >
-                            {item.label}
-                          </span>
-                          <p
-                            className={`text-sm mt-0.5 text-cl-text`}
-                          >
-                            {item.value}
-                          </p>
-                        </div>
-                      ))}
+        <DemoWrapper isDarkMode={dark}>
+          {(() => {
+            const RowClickExpandDemo = () => {
+              const [ids, setIds] = React.useState<string[]>([]);
+              const SmallChevron = ({
+                expanded,
+                className,
+              }: {
+                expanded: boolean;
+                className?: string;
+              }) => (
+                <svg
+                  className={`${className} transition-transform duration-200 ${expanded ? "rotate-90" : ""}`}
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M9 18l6-6-6-6" />
+                </svg>
+              );
+              return (
+                <Table
+                  columns={columns}
+                  data={sampleData.slice(0, 5)}
+                  expandable
+                  expandOnRowClick
+                  expandedRowIds={ids}
+                  onExpandedRowIdsChange={setIds}
+                  renderExpandIcon={(state) => <SmallChevron {...state} />}
+                  renderExpandedRow={(row) => (
+                    <div
+                      className={`px-6 py-4 bg-cl-bg-hover`}
+                    >
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                        {[
+                          { label: "Email", value: row.email },
+                          { label: "Role", value: row.role },
+                          { label: "Department", value: row.department },
+                          { label: "Joined", value: row.joinDate },
+                        ].map((item) => (
+                          <div key={item.label}>
+                            <span
+                              className={`text-[11px] font-semibold uppercase tracking-wider text-cl-text-tertiary`}
+                            >
+                              {item.label}
+                            </span>
+                            <p
+                              className={`text-sm mt-0.5 text-cl-text`}
+                            >
+                              {item.value}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                )}
-                getRowId={(row) => row.id}
-                classes={{
-                  ...s,
-                  ...s,
-                  row: `${s.row} select-none`,
-                  expandIcon: dark ? "text-cl-text-tertiary" : "text-cl-text-tertiary",
-                }}
-              />
-            );
-          };
-          return <RowClickExpandDemo />;
-        })()}
+                  )}
+                  getRowId={(row) => row.id}
+                  classes={{
+                    ...s,
+                    ...s,
+                    item: `${s.row} select-none`,
+                    expandTrigger: "",
+                  }}
+                />
+              );
+            };
+            return <RowClickExpandDemo />;
+          })()}
+        </DemoWrapper>
         <div
           className={`mt-3 text-sm space-y-1 text-cl-text-secondary`}
         >
@@ -4025,7 +4062,8 @@ import { Pagination } from "@chumlab/ui/pagination";`}
         </DemoWrapper>
       </Section>
 
-      <Section title="Column Visibility (Pill Toggles)" isDarkMode={dark}>
+      <Section title="Column Visibility (Pill Toggles)"
+        codeless="the same columnVisibility and onColumnVisibilityChange as Column Visibility (Toggle Checkboxes); only the toggle UI differs" isDarkMode={dark}>
         {(() => {
           const PillToggleDemo = () => {
             const allCols = [
@@ -4053,7 +4091,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
               <div className="space-y-3">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span
-                    className={`text-xs font-medium uppercase tracking-wider mr-1 text-cl-text-tertiary`}
+                    className={`text-xs font-medium uppercase tracking-wider me-1 text-cl-text-tertiary`}
                   >
                     Columns:
                   </span>
@@ -4065,19 +4103,15 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                       }
                       className={`px-3 py-1.5 text-xs font-medium rounded-full transition-all cursor-pointer ${
                         vis[col]
-                          ? dark
-                            ? "bg-cl-accent/15 text-cl-accent border-cl-border-input-focus/30"
-                            : "bg-cl-accent/10 text-cl-accent border-cl-border-input-focus"
-                          : dark
-                            ? "bg-cl-text/[0.03] text-cl-text-secondary border border-cl-text/[0.06] line-through"
-                            : "bg-cl-bg-hover text-cl-text-tertiary border-cl-border line-through"
+                          ? "bg-cl-accent/10 text-cl-text border-cl-border-input-focus"
+                          : "bg-cl-bg-hover text-cl-text-tertiary border-cl-border line-through"
                       }`}
                     >
                       {labels[col]}
                     </button>
                   ))}
                   <span
-                    className={`text-xs ml-2 text-cl-text-tertiary`}
+                    className={`text-xs ms-2 text-cl-text-tertiary`}
                   >
                     {visibleCount}/{allCols.length} visible
                   </span>
@@ -4104,7 +4138,8 @@ import { Pagination } from "@chumlab/ui/pagination";`}
         </p>
       </Section>
 
-      <Section title="Column Visibility (Dropdown Menu)" isDarkMode={dark}>
+      <Section title="Column Visibility (Dropdown Menu)"
+        codeless="the same columnVisibility and onColumnVisibilityChange as Column Visibility (Toggle Checkboxes); only the toggle UI differs" isDarkMode={dark}>
         {(() => {
           const DropdownToggleDemo = () => {
             const allCols = [
@@ -4150,7 +4185,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                   <div className="relative" ref={menuRef}>
                     <button
                       onClick={() => setOpen(!open)}
-                      className={`flex items-center gap-2 px-3.5 py-2 text-sm font-medium rounded-cl-md transition-colors cursor-pointer bg-white text-cl-text border-cl-border-input hover:bg-cl-bg-hover dark:bg-cl-bg-hover dark:text-cl-text-secondary dark:border dark:border-cl-text/[0.08] dark:hover:bg-cl-bg-hover`}
+                      className={`flex items-center gap-2 px-3.5 py-2 text-sm font-medium rounded-cl-md transition-colors cursor-pointer bg-cl-bg-hover text-cl-text-chrome border border-cl-border hover:bg-cl-text/[0.14]`}
                     >
                       <svg
                         width="16"
@@ -4161,7 +4196,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                         strokeWidth="2"
                         strokeLinecap="round"
                         strokeLinejoin="round"
-                        className={dark ? "text-cl-text-tertiary" : "text-cl-text-tertiary"}
+                        className={"text-cl-text-tertiary"}
                       >
                         <rect x="3" y="3" width="7" height="7" />
                         <rect x="14" y="3" width="7" height="7" />
@@ -4170,14 +4205,14 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                       </svg>
                       Columns
                       <span
-                        className={`text-xs px-1.5 py-0.5 rounded-full bg-cl-accent/10 text-cl-accent dark:bg-cl-accent/15 dark:text-cl-accent`}
+                        className={`text-xs px-1.5 py-0.5 rounded-full bg-cl-accent-bg text-cl-accent-hover`}
                       >
                         {visibleCount}
                       </span>
                     </button>
                     {open && (
                       <div
-                        className={`absolute top-full left-0 mt-1 rounded-cl-md border shadow-xl overflow-hidden min-w-[180px] z-50 bg-cl-bg border-cl-border`}
+                        className={`absolute top-full start-0 mt-1 rounded-cl-md border shadow-xl overflow-hidden min-w-[180px] z-50 bg-cl-bg border-cl-border`}
                       >
                         <div
                           className={`px-3 py-2 border-b border-cl-border`}
@@ -4196,7 +4231,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                                   ),
                                 )
                               }
-                              className={`text-xs cursor-pointer text-cl-accent hover:text-cl-accent dark:text-cl-accent dark:hover:text-cl-accent`}
+                              className={`text-xs cursor-pointer text-cl-accent hover:text-cl-accent`}
                             >
                               Show all
                             </button>
@@ -4208,10 +4243,10 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                             onClick={() =>
                               setVis((prev) => ({ ...prev, [col]: !prev[col] }))
                             }
-                            className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm transition-colors cursor-pointer hover:bg-cl-bg-hover dark:hover:bg-cl-bg-hover`}
+                            className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm transition-colors cursor-pointer hover:bg-cl-bg-hover`}
                           >
                             <div
-                              className={`w-4 h-4 rounded border flex items-center justify-center ${vis[col] ? (dark ? "bg-cl-accent border-cl-border-input-focus" : "bg-cl-accent border-cl-border-input-focus") : dark ? "border-cl-border" : "border-cl-border-input"}`}
+                              className={`w-4 h-4 rounded border flex items-center justify-center ${vis[col] ? ("bg-cl-accent border-cl-border-input-focus") : "border-cl-border-input"}`}
                             >
                               {vis[col] && (
                                 <svg
@@ -4231,12 +4266,8 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                             <span
                               className={
                                 vis[col]
-                                  ? dark
-                                    ? "text-cl-text"
-                                    : "text-cl-text"
-                                  : dark
-                                    ? "text-cl-text-tertiary"
-                                    : "text-cl-text-tertiary"
+                                  ? "text-cl-text"
+                                  : "text-cl-text-tertiary"
                               }
                             >
                               {labels[col]}
@@ -4277,7 +4308,8 @@ import { Pagination } from "@chumlab/ui/pagination";`}
         </p>
       </Section>
 
-      <Section title="Column Visibility (Switch Toggles)" isDarkMode={dark}>
+      <Section title="Column Visibility (Switch Toggles)"
+        codeless="the same columnVisibility and onColumnVisibilityChange as Column Visibility (Toggle Checkboxes); only the toggle UI differs" isDarkMode={dark}>
         {(() => {
           const SwitchToggleDemo = () => {
             const allCols = [
@@ -4330,7 +4362,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                             ),
                           )
                         }
-                        className={`text-xs cursor-pointer px-2 py-1 rounded text-cl-text-tertiary hover:bg-cl-bg-hover dark:text-cl-text-tertiary dark:hover:bg-cl-bg-hover`}
+                        className={`text-xs cursor-pointer px-2 py-1 rounded text-cl-text-tertiary hover:bg-cl-bg-hover`}
                       >
                         Minimal
                       </button>
@@ -4345,17 +4377,13 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                         }
                         className={`flex items-center justify-between gap-2 px-3 py-2 rounded-cl-md text-sm transition-all cursor-pointer ${
                           vis[col]
-                            ? dark
-                              ? "bg-cl-accent/10 text-cl-accent"
-                              : "bg-cl-accent/10 text-cl-accent"
-                            : dark
-                              ? "bg-cl-text/[0.02] text-cl-text-tertiary"
-                              : "bg-white text-cl-text-tertiary"
+                            ? "bg-cl-accent/10 text-cl-text"
+                            : "bg-cl-bg-panel text-cl-text-tertiary"
                         }`}
                       >
                         <span>{labels[col]}</span>
                         <div
-                          className={`w-8 h-4.5 rounded-full relative transition-colors ${vis[col] ? (dark ? "bg-cl-accent" : "bg-cl-accent") : dark ? "bg-cl-bg-elevated" : "bg-cl-bg-hover"}`}
+                          className={`w-8 h-4.5 rounded-full relative transition-colors ${vis[col] ? ("bg-cl-accent") : "bg-cl-bg-hover"}`}
                         >
                           <div
                             className={`absolute top-0.5 w-3.5 h-3.5 rounded-full bg-white shadow transition-transform ${vis[col] ? "translate-x-4" : "translate-x-0.5"}`}
@@ -4393,7 +4421,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
             columns={columns}
             data={sampleData.slice(0, 6)}
             striped
-            stripedClassName="bg-cl-bg-elevated dark:bg-cl-text/[0.03]"
+            stripedClassName="bg-cl-bg-elevated"
             getRowId={(row) => row.id}
             classes={s}
           />
@@ -4412,17 +4440,18 @@ import { Pagination } from "@chumlab/ui/pagination";`}
         </DemoWrapper>
       </Section>
 
-      <Section title="Striped Rows (Custom Colors)" isDarkMode={dark}>
+      <Section title="Striped Rows (Custom Colors)"
+        codeless="the same striped and stripedClassName as the four Striped Rows snippets; only the colours differ" isDarkMode={dark}>
         {(() => {
           // Use bracketed arbitrary opacity values (Tailwind requires
           // /[0.06] for non-preset alphas — `/0.06` is silently dropped).
           // Same alpha for both modes: a tint that reads on light and dark.
           const colors = [
-            { label: "Blue", className: "bg-cl-accent/[0.10] dark:bg-cl-accent/[0.10]" },
-            { label: "Emerald", className: "bg-cl-success/[0.12] dark:bg-cl-success/[0.10]" },
-            { label: "Amber", className: "bg-cl-warning/[0.12] dark:bg-cl-warning/[0.10]" },
-            { label: "Rose", className: "bg-cl-error/[0.10] dark:bg-cl-error/[0.10]" },
-            { label: "Violet", className: "bg-violet-500/[0.10] dark:bg-violet-500/[0.10]" },
+            { label: "Blue", className: "bg-cl-accent/[0.10]" },
+            { label: "Emerald", className: "bg-cl-success/[0.12]" },
+            { label: "Amber", className: "bg-cl-warning/[0.12]" },
+            { label: "Rose", className: "bg-cl-error/[0.10]" },
+            { label: "Violet", className: "bg-violet-500/[0.10]" },
           ];
           const CustomColorStripedDemo = () => {
             const [activeColor, setActiveColor] = React.useState(0);
@@ -4440,8 +4469,8 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                       onClick={() => setActiveColor(i)}
                       className={`px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors cursor-pointer border ${
                         activeColor === i
-                          ? "bg-cl-accent text-white border-cl-accent"
-                          : "bg-cl-bg-elevated text-cl-text-secondary border-cl-border hover:bg-cl-bg-hover dark:bg-cl-text/[0.03] dark:text-cl-text-tertiary dark:border-cl-text/[0.06]"
+                          ? "bg-cl-accent text-cl-on-accent border-cl-accent"
+                          : "bg-cl-bg-elevated text-cl-text-chrome-quiet border-cl-border hover:bg-cl-bg-hover"
                       }`}
                     >
                       {c.label}
@@ -4485,9 +4514,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
             data={sampleData.slice(0, 6)}
             striped
             stripedClassName={
-              dark
-                ? "bg-cl-accent/10 border-l-2 border-l-accent/40"
-                : "bg-cl-accent/10 border-l-2 border-l-accent"
+              "bg-cl-accent/10 border-s-2 border-s-accent"
             }
             getRowId={(row) => row.id}
             classes={s}
@@ -4506,7 +4533,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
             <code
               className={`px-1 rounded bg-cl-bg-elevated`}
             >
-              border-l-2 border-l-accent
+              border-s-2 border-s-accent
             </code>{" "}
             for visual emphasis.
           </p>
@@ -4519,15 +4546,21 @@ import { Pagination } from "@chumlab/ui/pagination";`}
             columns={columns}
             data={sampleData.slice(0, 6)}
             striped
-            stripedClassName={dark ? "bg-cl-text/[0.03]" : "bg-cl-bg-hover"}
+            stripedClassName={"bg-cl-bg-hover"}
             getRowId={(row) => row.id}
             classes={{
               ...s,
               ...s,
-              row: `border-b transition-colors data-[clickable]:cursor-pointer border-cl-border hover:bg-cl-accent/10 dark:border-cl-text/[0.04] dark:hover:bg-cl-accent/10`,
+              item: `border-b transition-colors data-[clickable]:cursor-pointer border-cl-border hover:bg-cl-accent/10`,
             }}
-            onRowClick={(row) => alert(`Clicked: ${(row as User).name}`)}
+            onRowClick={(row) => setStripedRowClick(JSON.stringify(row))}
           />
+          <div
+            className="mt-3 rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary"
+            data-demo-action
+          >
+            onRowClick: {stripedRowClick}
+          </div>
           <p
             className={`mt-3 text-sm text-cl-text-secondary`}
           >
@@ -4553,7 +4586,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
             classes={{
               ...s,
               ...s,
-              row: `border-b transition-colors border-cl-border hover:bg-cl-bg-hover [&[data-striped]]:bg-gradient-to-r [&[data-striped]]:from-cl-accent/10 [&[data-striped]]:to-transparent dark:border-cl-text/[0.04] dark:hover:bg-cl-bg-hover dark:[&[data-striped]]:bg-gradient-to-r dark:[&[data-striped]]:from-cl-accent/0.04 dark:[&[data-striped]]:to-transparent`,
+              item: `border-b transition-colors border-cl-border hover:bg-cl-bg-hover [&[data-striped]]:bg-gradient-to-r [&[data-striped]]:from-cl-accent/10 [&[data-striped]]:to-transparent`,
             }}
           />
           <p
@@ -4583,30 +4616,29 @@ import { Pagination } from "@chumlab/ui/pagination";`}
         </DemoWrapper>
       </Section>
 
-      <Section title="Density Modes" isDarkMode={dark}>
+      <Section title="Sizes" isDarkMode={dark}>
         <DemoWrapper isDarkMode={dark}>
           <div className="space-y-3">
             <div className="flex items-center gap-2">
-              {(["compact", "comfortable", "spacious"] as const).map((d) => (
-                <button
+              {(["sm", "md", "lg"] as const).map((d) => (
+                <Button
                   key={d}
-                  onClick={() => setDensity(d)}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors cursor-pointer ${
-                    density === d
-                      ? "bg-cl-accent text-white"
-                      : dark
-                        ? "bg-cl-bg-elevated text-cl-text-secondary hover:bg-cl-bg-elevated"
-                        : "bg-cl-bg-hover text-cl-text hover:bg-cl-bg-hover"
+                  size="sm"
+                  onClick={() => setSize(d)}
+                  className={`rounded-cl-md ${
+                    size === d
+                      ? "bg-cl-accent text-cl-on-accent"
+                      : "bg-cl-bg-hover text-cl-text hover:bg-cl-bg-elevated"
                   }`}
                 >
-                  {d.charAt(0).toUpperCase() + d.slice(1)}
-                </button>
+                  {d}
+                </Button>
               ))}
             </div>
             <Table
               columns={columns}
               data={sampleData.slice(0, 5)}
-              density={density}
+              size={size}
               getRowId={(row) => row.id}
               classes={s}
             />
@@ -4614,42 +4646,48 @@ import { Pagination } from "@chumlab/ui/pagination";`}
           <p
             className={`mt-3 text-sm text-cl-text-secondary`}
           >
-            Current density:{" "}
+            Current size:{" "}
             <code
               className={`px-1 rounded bg-cl-bg-elevated`}
             >
-              {density}
+              {size}
             </code>
-            . This controls cell padding: compact (tight), comfortable
-            (default), spacious (generous).
+            . This controls cell padding and text size: sm (tight), md
+            (default), lg (generous).
           </p>
         </DemoWrapper>
       </Section>
 
-      <Section title="Right Column Pinning" isDarkMode={dark}>
+      <Section title="End Column Pinning" isDarkMode={dark}>
         <DemoWrapper isDarkMode={dark}>
           <Table
             columns={rightPinColumns}
             data={sampleData.slice(0, 5)}
-            pinnedRightColumns={["actions"]}
+            pinnedEndColumns={["actions"]}
             getRowId={(row) => row.id}
             maxWidth={600}
             classes={{
               ...s,
               ...s,
-              container: `border rounded-cl-md border-cl-border`,
-              table: "w-max border-collapse",
-              pinnedRightContainer: `shrink-0 sticky right-0 z-20 border-l-2 border-cl-border-input-focus bg-cl-bg-elevated`,
+              root: `border rounded-cl-md border-cl-border`,
+              list: "w-max border-collapse",
+              pinnedEndRegion: `shrink-0 sticky end-0 z-20 border-s-2 border-cl-border-input-focus bg-cl-bg-elevated`,
             }}
           />
+          <div
+            className="mt-3 rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary"
+            data-demo-action
+          >
+            action: {rightPinAction}
+          </div>
           <p
             className={`mt-3 text-sm text-cl-text-secondary`}
           >
-            The "Actions" column is pinned to the right using{" "}
+            The "Actions" column is pinned to the inline end using{" "}
             <code
               className={`px-1 rounded bg-cl-bg-elevated`}
             >
-              pinnedRightColumns={'{["actions"]}'}
+              pinnedEndColumns={'{["actions"]}'}
             </code>
             . Scroll horizontally to see it stay fixed.
           </p>
@@ -4664,12 +4702,12 @@ import { Pagination } from "@chumlab/ui/pagination";`}
             <Table
               columns={columns}
               data={sampleData.slice(0, 5)}
-              enableColumnResizing
+              resizable
               getRowId={(row) => row.id}
               classes={{
                 ...s,
                 ...s,
-                container: "",
+                root: "",
                 cell: `${s.cell} overflow-hidden text-ellipsis`,
               }}
             />
@@ -4684,7 +4722,8 @@ import { Pagination } from "@chumlab/ui/pagination";`}
         </DemoWrapper>
       </Section>
 
-      <Section title="Column Resizing (Custom Handle Style)" isDarkMode={dark}>
+      <Section title="Column Resizing (Custom Handle Style)"
+        codeless="the same resizable as Column Resizing (Basic); only the handle's styling differs" isDarkMode={dark}>
         {(() => {
           const CustomHandleDemo = () => (
             <div
@@ -4693,12 +4732,12 @@ import { Pagination } from "@chumlab/ui/pagination";`}
               <Table
                 columns={columns}
                 data={sampleData.slice(0, 5)}
-                enableColumnResizing
+                resizable
                 getRowId={(row) => row.id}
                 classes={{
                   ...s,
                   ...s,
-                  container: "",
+                  root: "",
                   cell: `${s.cell} overflow-hidden text-ellipsis`,
                   resizeHandle:
                     "[&>div]:bg-cl-success [&>div]:opacity-100 [&>div]:w-1 [&>div]:h-full [&>div]:rounded-none",
@@ -4726,63 +4765,65 @@ import { Pagination } from "@chumlab/ui/pagination";`}
         title="Column Resizing (Controlled with Size Display)"
         isDarkMode={dark}
       >
-        {(() => {
-          const ControlledResizeDemo = () => {
-            const [sizing, setSizing] = React.useState<Record<string, number>>(
-              {},
-            );
-            const colNames = [
-              "name",
-              "email",
-              "role",
-              "status",
-              "department",
-              "joinDate",
-            ];
-            return (
-              <div className="space-y-3">
-                <div className="flex flex-wrap gap-2">
-                  {colNames.map((col) => (
-                    <span
-                      key={col}
-                      className={`text-xs px-2 py-1 rounded-cl-md font-mono bg-cl-bg-hover text-cl-text-secondary dark:bg-cl-bg-hover dark:text-cl-text-tertiary`}
-                    >
-                      {col}:{" "}
-                      {sizing[col] ? `${Math.round(sizing[col])}px` : "auto"}
-                    </span>
-                  ))}
-                  {Object.keys(sizing).length > 0 && (
-                    <button
-                      onClick={() => setSizing({})}
-                      className={`text-xs px-2 py-1 rounded-cl-md cursor-pointer text-cl-accent hover:bg-cl-bg-elevated`}
-                    >
-                      Reset
-                    </button>
-                  )}
+        <DemoWrapper isDarkMode={dark}>
+          {(() => {
+            const ControlledResizeDemo = () => {
+              const [sizing, setSizing] = React.useState<Record<string, number>>(
+                {},
+              );
+              const colNames = [
+                "name",
+                "email",
+                "role",
+                "status",
+                "department",
+                "joinDate",
+              ];
+              return (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap gap-2">
+                    {colNames.map((col) => (
+                      <span
+                        key={col}
+                        className={`text-xs px-2 py-1 rounded-cl-md font-mono bg-cl-bg-hover text-cl-text-chrome-quiet`}
+                      >
+                        {col}:{" "}
+                        {sizing[col] ? `${Math.round(sizing[col])}px` : "auto"}
+                      </span>
+                    ))}
+                    {Object.keys(sizing).length > 0 && (
+                      <Button
+                        onClick={() => setSizing({})}
+                        className={`text-xs px-2 py-1 rounded-cl-md cursor-pointer text-cl-accent hover:bg-cl-bg-elevated`}
+                      >
+                        Reset
+                      </Button>
+                    )}
+                  </div>
+                  <div
+                    className={`overflow-x-auto rounded-cl-md border-cl-border`}
+                  >
+                    <Table
+                      columns={columns}
+                      data={sampleData.slice(0, 5)}
+                      resizable
+                      columnSizing={sizing}
+                      onColumnSizingChange={setSizing}
+                      getRowId={(row) => row.id}
+                      classes={{
+                        ...s,
+                        ...s,
+                        root: "",
+                        cell: `${s.cell} overflow-hidden text-ellipsis`,
+                      }}
+                    />
+                  </div>
                 </div>
-                <div
-                  className={`overflow-x-auto rounded-cl-md border-cl-border`}
-                >
-                  <Table
-                    columns={columns}
-                    data={sampleData.slice(0, 5)}
-                    enableColumnResizing
-                    columnSizing={sizing}
-                    onColumnSizingChange={setSizing}
-                    getRowId={(row) => row.id}
-                    classes={{
-                      ...s,
-                      ...s,
-                      container: "",
-                      cell: `${s.cell} overflow-hidden text-ellipsis`,
-                    }}
-                  />
-                </div>
-              </div>
-            );
-          };
-          return <ControlledResizeDemo />;
-        })()}
+              );
+            };
+            return <ControlledResizeDemo />;
+          })()}
+        </DemoWrapper>
         <p
           className={`mt-3 text-sm text-cl-text-secondary`}
         >
@@ -4805,73 +4846,74 @@ import { Pagination } from "@chumlab/ui/pagination";`}
       </Section>
 
       <Section title="Column Resizing (With Initial Sizes)" isDarkMode={dark}>
-        {(() => {
-          const InitialSizeDemo = () => {
-            const sized = useMemo<ColumnDef<User>[]>(
-              () => [
-                {
-                  accessorKey: "name",
-                  header: () => <span>Name</span>,
-                  size: 200,
-                  minSize: 100,
-                  maxSize: 400,
-                  cell: ({ row }) => (
-                    <span className="font-medium">{row.getValue("name")}</span>
-                  ),
-                },
-                {
-                  accessorKey: "email",
-                  header: () => <span>Email</span>,
-                  size: 250,
-                  minSize: 150,
-                },
-                {
-                  accessorKey: "role",
-                  header: () => <span>Role</span>,
-                  size: 100,
-                  minSize: 80,
-                  maxSize: 200,
-                },
-                {
-                  accessorKey: "status",
-                  header: () => <span>Status</span>,
-                  size: 120,
-                  enableResizing: false,
-                  cell: ({ row }) => (
-                    <StatusBadge status={row.getValue("status")} dark={dark} />
-                  ),
-                },
-                {
-                  accessorKey: "department",
-                  header: () => <span>Department</span>,
-                  size: 150,
-                },
-              ],
-              // eslint-disable-next-line react-hooks/exhaustive-deps -- dark triggers theme-aware column re-creation
-              [dark],
-            );
-
-            return (
-              <div
-                className={`overflow-x-auto rounded-cl-md border-cl-border`}
-              >
-                <Table
-                  columns={sized}
-                  data={sampleData.slice(0, 5)}
-                  enableColumnResizing
-                  getRowId={(row) => row.id}
-                  classes={{
-                    ...s,
-                    ...s,
-                    container: "",
-                    cell: `${s.cell} overflow-hidden text-ellipsis`,
-                  }}
-                />
-              </div>
-            );
-          };
-          return <InitialSizeDemo />;
-        })()}
+        <DemoWrapper isDarkMode={dark}>
+          {(() => {
+            const InitialSizeDemo = () => {
+              const sized = useMemo<ColumnDef<User>[]>(
+                () => [
+                  {
+                    accessorKey: "name",
+                    header: () => <span>Name</span>,
+                    size: 200,
+                    minSize: 100,
+                    maxSize: 400,
+                    cell: ({ row }) => (
+                      <span className="font-medium">{row.getValue("name")}</span>
+                    ),
+                  },
+                  {
+                    accessorKey: "email",
+                    header: () => <span>Email</span>,
+                    size: 250,
+                    minSize: 150,
+                  },
+                  {
+                    accessorKey: "role",
+                    header: () => <span>Role</span>,
+                    size: 100,
+                    minSize: 80,
+                    maxSize: 200,
+                  },
+                  {
+                    accessorKey: "status",
+                    header: () => <span>Status</span>,
+                    size: 120,
+                    enableResizing: false,
+                    cell: ({ row }) => (
+                      <StatusBadge status={row.getValue("status")} />
+                    ),
+                  },
+                  {
+                    accessorKey: "department",
+                    header: () => <span>Department</span>,
+                    size: 150,
+                  },
+                ],
+                [],
+              );
+  
+              return (
+                <div
+                  className={`overflow-x-auto rounded-cl-md border-cl-border`}
+                >
+                  <Table
+                    columns={sized}
+                    data={sampleData.slice(0, 5)}
+                    resizable
+                    getRowId={(row) => row.id}
+                    classes={{
+                      ...s,
+                      ...s,
+                      root: "",
+                      cell: `${s.cell} overflow-hidden text-ellipsis`,
+                    }}
+                  />
+                </div>
+              );
+            };
+            return <InitialSizeDemo />;
+          })()}
+        </DemoWrapper>
         <div
           className={`mt-3 text-sm space-y-1 text-cl-text-secondary`}
         >
@@ -4931,7 +4973,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                 className={`text-sm text-cl-text-secondary`}
               >
                 <p className="font-medium">Edited cells:</p>
-                <ul className="list-disc list-inside ml-2">
+                <ul className="list-disc list-inside ms-2">
                   {editedCells.slice(-5).map((c, i) => (
                     <li key={i}>
                       Row {c.rowId}, column "{c.columnId}" = "{String(c.value)}"
@@ -4945,7 +4987,8 @@ import { Pagination } from "@chumlab/ui/pagination";`}
             className={`mt-3 text-sm text-cl-text-secondary`}
           >
             Double-click a cell in the Name, Email, or Role columns to edit
-            inline. Press Enter to save, Escape to cancel.
+            inline, or focus it and press Enter or F2. Press Enter to save,
+            Escape to cancel.
           </p>
         </DemoWrapper>
       </Section>
@@ -4953,14 +4996,15 @@ import { Pagination } from "@chumlab/ui/pagination";`}
       <Section title="CSV Export" isDarkMode={dark}>
         <DemoWrapper isDarkMode={dark}>
           <div className="space-y-3">
-            <button
+            <Button
+              size="md"
               onClick={() =>
                 exportTableToCSV(sampleData, columns, "users-export")
               }
-              className={`px-4 py-2 text-sm font-medium rounded-cl-md transition-colors cursor-pointer text-cl-bg bg-cl-success hover:bg-cl-success dark:text-cl-bg dark:bg-cl-success dark:hover:bg-cl-success/30`}
+              className="rounded-cl-md text-cl-bg bg-cl-success hover:bg-cl-success/95"
             >
               Export to CSV
-            </button>
+            </Button>
             <Table
               columns={columns}
               data={sampleData}
@@ -4987,7 +5031,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
           <Table
             columns={columns}
             data={dragDropData}
-            enableRowDragDrop
+            reorderable
             onRowReorder={(fromIndex, toIndex) => {
               setDragDropData((prev) => {
                 const updated = [...prev];
@@ -5002,89 +5046,89 @@ import { Pagination } from "@chumlab/ui/pagination";`}
           <p
             className={`mt-3 text-sm text-cl-text-secondary`}
           >
-            Drag rows using the grip handle on the left to reorder. Current
+            Drag rows using the grip handle at the inline start to reorder. Current
             order: {dragDropData.map((d) => d.name).join(", ")}
           </p>
         </DemoWrapper>
       </Section>
 
       <Section title="Row Drag & Drop (Custom Arrow Icons)" isDarkMode={dark}>
-        {(() => {
-          const ArrowDragDemo = () => {
-            const [data, setData] = React.useState(sampleData.slice(0, 5));
-            const ArrowHandle = ({ className }: { className?: string }) => (
-              <div
-                className={`flex flex-col items-center gap-0.5 ${className}`}
-              >
-                <svg
-                  width="10"
-                  height="10"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="3"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className={dark ? "text-cl-text-tertiary" : "text-cl-text-tertiary"}
-                >
-                  <path d="M12 5l-5 5h10z" />
-                </svg>
-                <svg
-                  width="10"
-                  height="10"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="3"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className={dark ? "text-cl-text-tertiary" : "text-cl-text-tertiary"}
-                >
-                  <path d="M12 19l5-5H7z" />
-                </svg>
-              </div>
-            );
-            return (
-              <div className="space-y-3">
-                <Table
-                  columns={columns}
-                  data={data}
-                  enableRowDragDrop
-                  DragHandleIcon={ArrowHandle}
-                  onRowReorder={(from, to) => {
-                    setData((prev) => {
-                      const u = [...prev];
-                      const [m] = u.splice(from, 1);
-                      u.splice(to, 0, m);
-                      return u;
-                    });
-                  }}
-                  getRowId={(row) => row.id}
-                  classes={{
-                    ...s,
-                    dragHandle: dark
-                      ? "text-cl-text-tertiary hover:text-cl-text-secondary"
-                      : "text-cl-text-tertiary hover:text-cl-text-secondary",
-                  }}
-                />
+        <DemoWrapper isDarkMode={dark}>
+          {(() => {
+            const ArrowDragDemo = () => {
+              const [data, setData] = React.useState(sampleData.slice(0, 5));
+              const ArrowHandle = ({ className }: { className?: string }) => (
                 <div
-                  className={`flex items-center gap-2 text-xs text-cl-text-tertiary`}
+                  className={`flex flex-col items-center gap-0.5 ${className}`}
                 >
-                  <span className="font-medium">Order:</span>
-                  {data.map((d, i) => (
-                    <span
-                      key={d.id}
-                      className={`px-2 py-0.5 rounded bg-cl-bg-hover dark:bg-cl-bg-hover`}
-                    >
-                      {i + 1}. {d.name}
-                    </span>
-                  ))}
+                  <svg
+                    width="10"
+                    height="10"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className={"text-cl-text-tertiary"}
+                  >
+                    <path d="M12 5l-5 5h10z" />
+                  </svg>
+                  <svg
+                    width="10"
+                    height="10"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className={"text-cl-text-tertiary"}
+                  >
+                    <path d="M12 19l5-5H7z" />
+                  </svg>
                 </div>
-              </div>
-            );
-          };
-          return <ArrowDragDemo />;
-        })()}
+              );
+              return (
+                <div className="space-y-3">
+                  <Table
+                    columns={columns}
+                    data={data}
+                    reorderable
+                    dragHandleIcon={<ArrowHandle className="w-4 h-4" />}
+                    onRowReorder={(from, to) => {
+                      setData((prev) => {
+                        const u = [...prev];
+                        const [m] = u.splice(from, 1);
+                        u.splice(to, 0, m);
+                        return u;
+                      });
+                    }}
+                    getRowId={(row) => row.id}
+                    classes={{
+                      ...s,
+                      dragHandle: "text-cl-text-tertiary hover:text-cl-text-secondary",
+                    }}
+                  />
+                  <div
+                    className={`flex items-center gap-2 text-xs text-cl-text-tertiary`}
+                  >
+                    <span className="font-medium">Order:</span>
+                    {data.map((d, i) => (
+                      <span
+                        key={d.id}
+                        className={`px-2 py-0.5 rounded bg-cl-bg-hover`}
+                      >
+                        {i + 1}. {d.name}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              );
+            };
+            return <ArrowDragDemo />;
+          })()}
+        </DemoWrapper>
         <p
           className={`mt-3 text-sm text-cl-text-secondary`}
         >
@@ -5092,7 +5136,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
           <code
             className={`px-1 rounded bg-cl-bg-elevated`}
           >
-            DragHandleIcon
+            dragHandleIcon
           </code>{" "}
           prop. Styled via{" "}
           <code
@@ -5106,6 +5150,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
 
       <Section
         title="Row Drag & Drop (Number Handle with Reorder History)"
+        codeless="the same dragHandleIcon and onRowReorder as Row Drag & Drop (Custom Arrow Icons); only the handle and the history readout differ"
         isDarkMode={dark}
       >
         {(() => {
@@ -5115,7 +5160,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
             const NumberHandle = ({ className }: { className?: string }) => {
               return (
                 <div
-                  className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${className} bg-cl-accent/10 text-cl-accent border-cl-border-input-focus dark:bg-cl-accent/20 dark:text-cl-accent dark:border dark:border-cl-border-input-focus/30`}
+                  className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold ${className} bg-cl-accent-surface text-cl-text border border-cl-border-input-focus`}
                 >
                   ≡
                 </div>
@@ -5126,8 +5171,8 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                 <Table
                   columns={columns}
                   data={data}
-                  enableRowDragDrop
-                  DragHandleIcon={NumberHandle}
+                  reorderable
+                  dragHandleIcon={<NumberHandle className="w-4 h-4" />}
                   onRowReorder={(from, to) => {
                     const name = data[from].name;
                     setHistory((prev) => [
@@ -5165,7 +5210,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                       {history.map((h, i) => (
                         <span
                           key={i}
-                          className={`text-xs px-2 py-1 rounded-cl-md bg-cl-accent/10 text-cl-accent dark:bg-cl-accent/10 dark:text-cl-accent`}
+                          className={`text-xs px-2 py-1 rounded-cl-md bg-cl-accent-bg text-cl-accent-hover`}
                         >
                           {h}
                         </span>
@@ -5186,7 +5231,8 @@ import { Pagination } from "@chumlab/ui/pagination";`}
         </p>
       </Section>
 
-      <Section title="Row Drag & Drop (Styled Drag State)" isDarkMode={dark}>
+      <Section title="Row Drag & Drop (Styled Drag State)"
+        codeless="the same reorderable as Row Drag & Drop (Default); only the drag-state styling differs" isDarkMode={dark}>
         {(() => {
           const StyledDragDemo = () => {
             const [data, setData] = React.useState(sampleData.slice(0, 5));
@@ -5194,7 +5240,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
               <Table
                 columns={columns}
                 data={data}
-                enableRowDragDrop
+                reorderable
                 onRowReorder={(from, to) => {
                   setData((prev) => {
                     const u = [...prev];
@@ -5206,8 +5252,8 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                 getRowId={(row) => row.id}
                 classes={{
                   ...s,
-                  row: `border-b transition-all data-[clickable]:cursor-pointer border-cl-border hover:bg-cl-bg-hover dark:border-cl-text/[0.04] dark:hover:bg-cl-bg-hover [&[draggable]]:cursor-grab [&[draggable]]:active:cursor-grabbing`,
-                  dragHandle: `text-cl-accent hover:text-cl-accent dark:text-cl-accent dark:hover:text-cl-accent transition-colors`,
+                  item: `border-b transition-all data-[clickable]:cursor-pointer border-cl-border hover:bg-cl-bg-hover [&[draggable]]:cursor-grab [&[draggable]]:active:cursor-grabbing`,
+                  dragHandle: `text-cl-accent hover:text-cl-accent transition-colors`,
                 }}
               />
             );
@@ -5234,7 +5280,8 @@ import { Pagination } from "@chumlab/ui/pagination";`}
         </p>
       </Section>
 
-      <Section title="Row Drag & Drop (With Row Numbers)" isDarkMode={dark}>
+      <Section title="Row Drag & Drop (With Row Numbers)"
+        codeless="the same reorderable and onRowReorder as Row Drag & Drop (Default); the number column is ordinary column markup" isDarkMode={dark}>
         {(() => {
           const NumberedDragDemo = () => {
             const [data, setData] = React.useState(sampleData.slice(0, 5));
@@ -5245,7 +5292,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                   header: () => <span>#</span>,
                   cell: ({ row }) => (
                     <span
-                      className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold bg-cl-warning/15 text-cl-warning dark:bg-cl-warning/15 dark:text-cl-warning`}
+                      className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold bg-cl-warning/15 text-cl-text`}
                     >
                       {row.index + 1}
                     </span>
@@ -5255,15 +5302,14 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                 },
                 ...columns,
               ],
-              // eslint-disable-next-line react-hooks/exhaustive-deps -- dark triggers theme-aware column re-creation
-              [dark],
+              [],
             );
 
             return (
               <Table
                 columns={numberedColumns}
                 data={data}
-                enableRowDragDrop
+                reorderable
                 onRowReorder={(from, to) => {
                   setData((prev) => {
                     const u = [...prev];
@@ -5288,46 +5334,46 @@ import { Pagination } from "@chumlab/ui/pagination";`}
         </p>
       </Section>
 
-      <Section title="Row Drag & Drop (Handle on Right)" isDarkMode={dark}>
-        {(() => {
-          const RightDragDemo = () => {
-            const [data, setData] = React.useState(sampleData.slice(0, 5));
-            return (
-              <Table
-                columns={columns}
-                data={data}
-                enableRowDragDrop
-                dragColumnPosition="right"
-                onRowReorder={(from, to) => {
-                  setData((prev) => {
-                    const u = [...prev];
-                    const [m] = u.splice(from, 1);
-                    u.splice(to, 0, m);
-                    return u;
-                  });
-                }}
-                getRowId={(row) => row.id}
-                classes={{
-                  ...s,
-                  dragHandle: dark
-                    ? "text-cl-text-tertiary hover:text-cl-text-secondary"
-                    : "text-cl-text-tertiary hover:text-cl-text-secondary",
-                }}
-              />
-            );
-          };
-          return <RightDragDemo />;
-        })()}
+      <Section title="Row Drag & Drop (Handle at End)" isDarkMode={dark}>
+        <DemoWrapper isDarkMode={dark}>
+          {(() => {
+            const RightDragDemo = () => {
+              const [data, setData] = React.useState(sampleData.slice(0, 5));
+              return (
+                <Table
+                  columns={columns}
+                  data={data}
+                  reorderable
+                  dragColumnPosition="end"
+                  onRowReorder={(from, to) => {
+                    setData((prev) => {
+                      const u = [...prev];
+                      const [m] = u.splice(from, 1);
+                      u.splice(to, 0, m);
+                      return u;
+                    });
+                  }}
+                  getRowId={(row) => row.id}
+                  classes={{
+                    ...s,
+                    dragHandle: "text-cl-text-tertiary hover:text-cl-text-secondary",
+                  }}
+                />
+              );
+            };
+            return <RightDragDemo />;
+          })()}
+        </DemoWrapper>
         <p
           className={`mt-3 text-sm text-cl-text-secondary`}
         >
-          Drag handle placed on the <strong>right side</strong> using{" "}
+          Drag handle placed at the <strong>inline end</strong> using{" "}
           <code
             className={`px-1 rounded bg-cl-bg-elevated`}
           >
-            dragColumnPosition="right"
+            dragColumnPosition="end"
           </code>
-          . Useful when the left side is reserved for selection checkboxes or
+          . Useful when the inline start is reserved for selection checkboxes or
           row numbers.
         </p>
       </Section>
@@ -5340,7 +5386,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
             showFooter
             footerContent={
               <tr
-                className={`border-t-2 border-cl-border-input bg-cl-bg-hover dark:border dark:border-cl-text/[0.1] dark:bg-cl-text/[0.03]`}
+                className={`border-t-2 border-cl-border-input bg-cl-bg-hover`}
               >
                 <td
                   colSpan={100}
@@ -5401,79 +5447,81 @@ import { Pagination } from "@chumlab/ui/pagination";`}
       </Section>
 
       <Section title="Footer (Column-Aligned Totals)" isDarkMode={dark}>
-        {(() => {
-          const data = sampleData.slice(0, 6);
-          return (
-            <Table
-              columns={columns}
-              data={data}
-              showFooter
-              footerContent={
-                <>
-                  <tr
-                    className={`border-t-2 border-cl-border-input bg-cl-bg-hover dark:border dark:border-cl-text/[0.1] dark:bg-cl-text/[0.03]`}
-                  >
-                    <td
-                      className={`px-4 py-2.5 text-sm font-semibold text-cl-text`}
+        <DemoWrapper isDarkMode={dark}>
+          {(() => {
+            const data = sampleData.slice(0, 6);
+            return (
+              <Table
+                columns={columns}
+                data={data}
+                showFooter
+                footerContent={
+                  <>
+                    <tr
+                      className={`border-t-2 border-cl-border-input bg-cl-bg-hover`}
                     >
-                      Totals
-                    </td>
-                    <td
-                      className={`px-4 py-2.5 text-sm text-cl-text-secondary`}
-                    >
-                      {data.length} rows
-                    </td>
-                    <td
-                      className={`px-4 py-2.5 text-sm text-cl-text-secondary`}
-                    >
-                      {new Set(data.map((d) => d.role)).size} roles
-                    </td>
-                    <td
-                      className={`px-4 py-2.5 text-sm font-semibold text-cl-success`}
-                    >
-                      {data.filter((d) => d.status === "active").length} active
-                    </td>
-                    <td
-                      className={`px-4 py-2.5 text-sm text-cl-text-secondary`}
-                    >
-                      {new Set(data.map((d) => d.department)).size} depts
-                    </td>
-                    <td
-                      className={`px-4 py-2.5 text-sm text-cl-text-secondary`}
-                    ></td>
-                  </tr>
-                  <tr className={dark ? "bg-cl-text/[0.02]" : "bg-cl-text/50"}>
-                    <td
-                      className={`px-4 py-2 text-xs text-cl-text-tertiary`}
-                    >
-                      Summary
-                    </td>
-                    <td
-                      className={`px-4 py-2 text-xs text-cl-text-tertiary`}
-                    ></td>
-                    <td
-                      className={`px-4 py-2 text-xs text-cl-text-tertiary`}
-                    ></td>
-                    <td
-                      className={`px-4 py-2 text-xs text-cl-text-tertiary`}
-                    >
-                      {data.filter((d) => d.status === "inactive").length}{" "}
-                      inactive
-                    </td>
-                    <td
-                      className={`px-4 py-2 text-xs text-cl-text-tertiary`}
-                    ></td>
-                    <td
-                      className={`px-4 py-2 text-xs text-cl-text-tertiary`}
-                    ></td>
-                  </tr>
-                </>
-              }
-              getRowId={(row) => row.id}
-              classes={s}
-            />
-          );
-        })()}
+                      <td
+                        className={`px-4 py-2.5 text-sm font-semibold text-cl-text`}
+                      >
+                        Totals
+                      </td>
+                      <td
+                        className={`px-4 py-2.5 text-sm text-cl-text-secondary`}
+                      >
+                        {data.length} rows
+                      </td>
+                      <td
+                        className={`px-4 py-2.5 text-sm text-cl-text-secondary`}
+                      >
+                        {new Set(data.map((d) => d.role)).size} roles
+                      </td>
+                      <td
+                        className={`px-4 py-2.5 text-sm font-semibold text-cl-success`}
+                      >
+                        {data.filter((d) => d.status === "active").length} active
+                      </td>
+                      <td
+                        className={`px-4 py-2.5 text-sm text-cl-text-secondary`}
+                      >
+                        {new Set(data.map((d) => d.department)).size} depts
+                      </td>
+                      <td
+                        className={`px-4 py-2.5 text-sm text-cl-text-secondary`}
+                      ></td>
+                    </tr>
+                    <tr className={"bg-cl-bg-hover"}>
+                      <td
+                        className={`px-4 py-2 text-xs text-cl-text-tertiary`}
+                      >
+                        Summary
+                      </td>
+                      <td
+                        className={`px-4 py-2 text-xs text-cl-text-tertiary`}
+                      ></td>
+                      <td
+                        className={`px-4 py-2 text-xs text-cl-text-tertiary`}
+                      ></td>
+                      <td
+                        className={`px-4 py-2 text-xs text-cl-text-tertiary`}
+                      >
+                        {data.filter((d) => d.status === "inactive").length}{" "}
+                        inactive
+                      </td>
+                      <td
+                        className={`px-4 py-2 text-xs text-cl-text-tertiary`}
+                      ></td>
+                      <td
+                        className={`px-4 py-2 text-xs text-cl-text-tertiary`}
+                      ></td>
+                    </tr>
+                  </>
+                }
+                getRowId={(row) => row.id}
+                classes={s}
+              />
+            );
+          })()}
+        </DemoWrapper>
         <p
           className={`mt-3 text-sm text-cl-text-secondary`}
         >
@@ -5489,81 +5537,96 @@ import { Pagination } from "@chumlab/ui/pagination";`}
       </Section>
 
       <Section title="Footer (Styled Summary Card)" isDarkMode={dark}>
-        <Table
-          columns={columns}
-          data={sampleData.slice(0, 6)}
-          showFooter
-          footerContent={
-            <tr>
-              <td colSpan={100} className="p-0">
-                <div
-                  className={`px-5 py-4 flex items-center justify-between bg-gradient-to-r from-cl-accent/15 to-cl-accent/10 border-t-2 border-cl-border-input-focus dark:bg-gradient-to-r dark:from-cl-accent/150/[0.06] dark:to-cl-accent/0.04 dark:border-t-2 dark:border dark:border-cl-border-input-focus/20`}
-                >
-                  <div className="flex items-center gap-6">
-                    <div>
-                      <p
-                        className={`text-xs font-medium uppercase tracking-wider text-cl-text-tertiary`}
-                      >
-                        Total Rows
-                      </p>
-                      <p
-                        className={`text-xl font-bold text-cl-text`}
-                      >
-                        {sampleData.slice(0, 6).length}
-                      </p>
-                    </div>
-                    <div
-                      className={`w-px h-10 bg-cl-bg-elevated`}
-                    />
-                    <div>
-                      <p
-                        className={`text-xs font-medium uppercase tracking-wider text-cl-text-tertiary`}
-                      >
-                        Active
-                      </p>
-                      <p
-                        className={`text-xl font-bold text-cl-success`}
-                      >
-                        {
-                          sampleData
-                            .slice(0, 6)
-                            .filter((d) => d.status === "active").length
-                        }
-                      </p>
-                    </div>
-                    <div
-                      className={`w-px h-10 bg-cl-bg-elevated`}
-                    />
-                    <div>
-                      <p
-                        className={`text-xs font-medium uppercase tracking-wider text-cl-text-tertiary`}
-                      >
-                        Departments
-                      </p>
-                      <p
-                        className={`text-xl font-bold text-cl-accent`}
-                      >
-                        {
-                          new Set(
-                            sampleData.slice(0, 6).map((d) => d.department),
-                          ).size
-                        }
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    className={`px-4 py-2 text-sm font-medium rounded-cl-md cursor-pointer transition-colors bg-cl-accent text-white hover:bg-cl-accent/90 dark:bg-cl-accent/15 dark:text-cl-accent dark:hover:bg-cl-accent/25`}
-                    onClick={() => alert("Export triggered")}
+        <DemoWrapper isDarkMode={dark}>
+          <Table
+            columns={columns}
+            data={sampleData.slice(0, 6)}
+            showFooter
+            footerContent={
+              <tr>
+                <td colSpan={100} className="p-0">
+                  <div
+                    className={`px-5 py-4 flex items-center justify-between bg-gradient-to-r from-cl-accent/15 to-cl-accent/10 border-t-2 border-cl-border-input-focus`}
                   >
-                    Export Report
-                  </button>
-                </div>
-              </td>
-            </tr>
-          }
-          getRowId={(row) => row.id}
-          classes={s}
-        />
+                    <div className="flex items-center gap-6">
+                      <div>
+                        <p
+                          className={`text-xs font-medium uppercase tracking-wider text-cl-text-tertiary`}
+                        >
+                          Total Rows
+                        </p>
+                        <p
+                          className={`text-xl font-bold text-cl-text`}
+                        >
+                          {sampleData.slice(0, 6).length}
+                        </p>
+                      </div>
+                      <div
+                        className={`w-px h-10 bg-cl-bg-elevated`}
+                      />
+                      <div>
+                        <p
+                          className={`text-xs font-medium uppercase tracking-wider text-cl-text-tertiary`}
+                        >
+                          Active
+                        </p>
+                        <p
+                          className={`text-xl font-bold text-cl-success`}
+                        >
+                          {
+                            sampleData
+                              .slice(0, 6)
+                              .filter((d) => d.status === "active").length
+                          }
+                        </p>
+                      </div>
+                      <div
+                        className={`w-px h-10 bg-cl-bg-elevated`}
+                      />
+                      <div>
+                        <p
+                          className={`text-xs font-medium uppercase tracking-wider text-cl-text-tertiary`}
+                        >
+                          Departments
+                        </p>
+                        <p
+                          className={`text-xl font-bold text-cl-accent`}
+                        >
+                          {
+                            new Set(
+                              sampleData.slice(0, 6).map((d) => d.department),
+                            ).size
+                          }
+                        </p>
+                      </div>
+                    </div>
+                    <Button
+                      className={`px-4 py-2 text-sm font-medium rounded-cl-md cursor-pointer transition-colors bg-cl-accent text-cl-on-accent hover:bg-cl-accent/90`}
+                      onClick={() =>
+                        setFooterExportAction(
+                          JSON.stringify({
+                            action: "Export Report",
+                            rows: sampleData.slice(0, 6).map((d) => d.id),
+                          }),
+                        )
+                      }
+                    >
+                      Export Report
+                    </Button>
+                  </div>
+                </td>
+              </tr>
+            }
+            getRowId={(row) => row.id}
+            classes={s}
+          />
+          <div
+            className="mt-3 rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary"
+            data-demo-action
+          >
+            action: {footerExportAction}
+          </div>
+        </DemoWrapper>
         <p
           className={`mt-3 text-sm text-cl-text-secondary`}
         >
@@ -5579,33 +5642,35 @@ import { Pagination } from "@chumlab/ui/pagination";`}
       </Section>
 
       <Section title="Footer (Sticky Footer)" isDarkMode={dark}>
-        <Table
-          columns={columns}
-          data={sampleData}
-          maxHeight={250}
-          showFooter
-          footerContent={
-            <tr
-              className={`bg-cl-bg-hover border-t-2 border-cl-border-input dark:bg-cl-bg-elevated dark:border-t-2 dark:border dark:border-cl-text/[0.1]`}
-            >
-              <td
-                colSpan={100}
-                className={`px-4 py-3 text-sm font-medium text-cl-text-secondary`}
+        <DemoWrapper isDarkMode={dark}>
+          <Table
+            columns={columns}
+            data={sampleData}
+            maxHeight={250}
+            showFooter
+            footerContent={
+              <tr
+                className={`bg-cl-bg-hover border-t-2 border-cl-border-input`}
               >
-                <div className="flex items-center justify-between">
-                  <span>Showing {sampleData.length} rows total</span>
-                  <span
-                    className={`text-xs text-cl-text-tertiary`}
-                  >
-                    Scroll to see all data
-                  </span>
-                </div>
-              </td>
-            </tr>
-          }
-          getRowId={(row) => row.id}
-          classes={{ ...s, footer: "sticky bottom-0 z-10" }}
-        />
+                <td
+                  colSpan={100}
+                  className={`px-4 py-3 text-sm font-medium text-cl-text-secondary`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span>Showing {sampleData.length} rows total</span>
+                    <span
+                      className={`text-xs text-cl-text-tertiary`}
+                    >
+                      Scroll to see all data
+                    </span>
+                  </div>
+                </td>
+              </tr>
+            }
+            getRowId={(row) => row.id}
+            classes={{ ...s, footer: "sticky bottom-0 z-10" }}
+          />
+        </DemoWrapper>
         <p
           className={`mt-3 text-sm text-cl-text-secondary`}
         >
@@ -5633,82 +5698,82 @@ import { Pagination } from "@chumlab/ui/pagination";`}
       </Section>
 
       <Section title="Footer (Multi-Row with Styling)" isDarkMode={dark}>
-        <Table
-          columns={columns}
-          data={sampleData.slice(0, 5)}
-          showFooter
-          footerContent={
-            <>
-              <tr
-                className={
-                  dark
-                    ? "border-t border-cl-text/[0.06]"
-                    : "border-t border-cl-border"
-                }
-              >
-                <td
-                  colSpan={100}
-                  className={`px-4 py-2.5 text-cl-text-secondary`}
+        <DemoWrapper isDarkMode={dark}>
+          <Table
+            columns={columns}
+            data={sampleData.slice(0, 5)}
+            showFooter
+            footerContent={
+              <>
+                <tr
+                  className={
+                    "border-t border-cl-border"
+                  }
                 >
-                  <div className="flex items-center gap-4 text-xs">
-                    <span
-                      className={`flex items-center gap-1.5 text-cl-success`}
-                    >
-                      <span className={`w-2 h-2 rounded-full bg-cl-success/30`} />
-                      {
-                        sampleData
-                          .slice(0, 5)
-                          .filter((d) => d.status === "active").length
-                      }{" "}
-                      Active
-                    </span>
-                    <span
-                      className={`flex items-center gap-1.5 text-cl-text-secondary`}
-                    >
+                  <td
+                    colSpan={100}
+                    className={`px-4 py-2.5 text-cl-text-secondary`}
+                  >
+                    <div className="flex items-center gap-4 text-xs">
                       <span
-                        className={`w-2 h-2 rounded-full bg-cl-text/10 dark:bg-cl-text/10`}
-                      />
-                      {
-                        sampleData
-                          .slice(0, 5)
-                          .filter((d) => d.status === "inactive").length
-                      }{" "}
-                      Inactive
-                    </span>
-                    <span
-                      className={`flex items-center gap-1.5 text-cl-warning dark:text-cl-warning`}
-                    >
-                      <span className={`w-2 h-2 rounded-full bg-cl-warning dark:bg-cl-warning/30`} />
-                      {
-                        sampleData
-                          .slice(0, 5)
-                          .filter((d) => d.status === "pending").length
-                      }{" "}
-                      Pending
-                    </span>
-                  </div>
-                </td>
-              </tr>
-              <tr className={dark ? "bg-cl-text/[0.02]" : "bg-cl-bg-hover"}>
-                <td
-                  colSpan={100}
-                  className={`px-4 py-2 text-[11px] text-cl-text-disabled`}
-                >
-                  Last updated:{" "}
-                  {new Date().toLocaleDateString("en-US", {
-                    month: "short",
-                    day: "numeric",
-                    year: "numeric",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                </td>
-              </tr>
-            </>
-          }
-          getRowId={(row) => row.id}
-          classes={s}
-        />
+                        className={`flex items-center gap-1.5 text-cl-success`}
+                      >
+                        <span className={`w-2 h-2 rounded-full bg-cl-success/30`} />
+                        {
+                          sampleData
+                            .slice(0, 5)
+                            .filter((d) => d.status === "active").length
+                        }{" "}
+                        Active
+                      </span>
+                      <span
+                        className={`flex items-center gap-1.5 text-cl-text-secondary`}
+                      >
+                        <span
+                          className={`w-2 h-2 rounded-full bg-cl-text/10`}
+                        />
+                        {
+                          sampleData
+                            .slice(0, 5)
+                            .filter((d) => d.status === "inactive").length
+                        }{" "}
+                        Inactive
+                      </span>
+                      <span
+                        className={`flex items-center gap-1.5 text-cl-text`}
+                      >
+                        <span className={`w-2 h-2 rounded-full bg-cl-warning`} />
+                        {
+                          sampleData
+                            .slice(0, 5)
+                            .filter((d) => d.status === "pending").length
+                        }{" "}
+                        Pending
+                      </span>
+                    </div>
+                  </td>
+                </tr>
+                <tr className={"bg-cl-bg-hover"}>
+                  <td
+                    colSpan={100}
+                    className={`px-4 py-2 text-[11px] text-cl-text-tertiary`}
+                  >
+                    Last updated:{" "}
+                    {new Date().toLocaleDateString("en-US", {
+                      month: "short",
+                      day: "numeric",
+                      year: "numeric",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </td>
+                </tr>
+              </>
+            }
+            getRowId={(row) => row.id}
+            classes={s}
+          />
+        </DemoWrapper>
         <p
           className={`mt-3 text-sm text-cl-text-secondary`}
         >
@@ -5744,12 +5809,12 @@ import { Pagination } from "@chumlab/ui/pagination";`}
             />
             {contextMenuInfo && (
               <div
-                className={`p-3 rounded-cl-md text-sm bg-cl-warning/15 text-cl-warning border border-cl-warning dark:bg-cl-warning/10 dark:text-cl-warning dark:border dark:border-cl-warning/20`}
+                className={`p-3 rounded-cl-md text-sm bg-cl-warning/15 text-cl-text border border-cl-warning`}
               >
                 {contextMenuInfo}
                 <button
                   onClick={() => setContextMenuInfo(null)}
-                  className={`ml-3 underline text-xs text-cl-warning dark:text-cl-warning`}
+                  className={`ms-3 underline text-xs text-cl-text cursor-pointer`}
                 >
                   Dismiss
                 </button>
@@ -5776,7 +5841,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
             <Table
               columns={columns}
               data={sampleData.slice(0, 5)}
-              enableCopyOnClick
+              copyOnClick
               onCellCopy={(value, rowId, columnId) => {
                 setLastCopied(
                   `"${value}" from row ${rowId}, column "${columnId}"`,
@@ -5788,7 +5853,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
             />
             {lastCopied && (
               <div
-                className={`p-3 rounded-cl-md text-sm bg-cl-success/15 text-cl-success border border-cl-success dark:bg-cl-success/10 dark:text-cl-success dark:border dark:border-cl-success/20`}
+                className={`p-3 rounded-cl-md text-sm bg-cl-success-bg text-cl-text border border-cl-success`}
               >
                 Copied: {lastCopied}
               </div>
@@ -5801,7 +5866,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
             <code
               className={`px-1 rounded bg-cl-bg-elevated`}
             >
-              enableCopyOnClick
+              copyOnClick
             </code>{" "}
             and{" "}
             <code
@@ -5820,7 +5885,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
             ref={infiniteScrollTableRef}
             columns={columns}
             data={infiniteData}
-            enableInfiniteScroll
+            infiniteScroll
             hasMore={infiniteHasMore}
             loadingMore={infiniteLoading}
             onLoadMore={handleLoadMore}
@@ -5862,7 +5927,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
             classes={{
               ...s,
               ...s,
-              container: `w-full border rounded-cl-md border-cl-border`,
+              root: `w-full border rounded-cl-md border-cl-border`,
             }}
           />
           <div
@@ -5872,7 +5937,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
               Loaded {infiniteData.length} of {allInfiniteData.length} rows.{" "}
               {!infiniteHasMore && (
                 <span
-                  className={dark ? "text-cl-success" : "text-cl-success"}
+                  className={"text-cl-success"}
                 >
                   All data loaded.
                 </span>
@@ -5902,7 +5967,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
             ref={inf2Ref}
             columns={columns}
             data={inf2Data}
-            enableInfiniteScroll
+            infiniteScroll
             hasMore={inf2HasMore}
             loadingMore={inf2Loading}
             onLoadMore={handleLoadMore2}
@@ -5916,19 +5981,19 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                     className={`flex items-center gap-4 ${i > 1 ? "opacity-60" : ""}`}
                   >
                     <div
-                      className={`h-3 rounded-full animate-pulse bg-cl-bg-hover dark:bg-cl-bg-hover`}
+                      className={`h-3 rounded-full animate-pulse bg-cl-bg-hover`}
                       style={{ width: "25%" }}
                     />
                     <div
-                      className={`h-3 rounded-full animate-pulse bg-cl-bg-hover dark:bg-cl-bg-hover`}
+                      className={`h-3 rounded-full animate-pulse bg-cl-bg-hover`}
                       style={{ width: "35%" }}
                     />
                     <div
-                      className={`h-3 rounded-full animate-pulse bg-cl-bg-hover dark:bg-cl-bg-hover`}
+                      className={`h-3 rounded-full animate-pulse bg-cl-bg-hover`}
                       style={{ width: "15%" }}
                     />
                     <div
-                      className={`h-3 rounded-full animate-pulse bg-cl-bg-hover dark:bg-cl-text/[0.03]`}
+                      className={`h-3 rounded-full animate-pulse bg-cl-bg-hover`}
                       style={{ width: "20%" }}
                     />
                   </div>
@@ -5960,7 +6025,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
             classes={{
               ...s,
               ...s,
-              container: `w-full border rounded-cl-md border-cl-border`,
+              root: `w-full border rounded-cl-md border-cl-border`,
             }}
           />
           <div
@@ -6008,7 +6073,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
             ref={inf3Ref}
             columns={columns}
             data={inf3Data}
-            enableInfiniteScroll
+            infiniteScroll
             hasMore={inf3HasMore}
             loadingMore={inf3Loading}
             onLoadMore={handleLoadMore3}
@@ -6017,10 +6082,10 @@ import { Pagination } from "@chumlab/ui/pagination";`}
             loadingMoreContent={
               <div className="w-full px-4 py-4 space-y-2">
                 <div
-                  className={`w-full h-1 rounded-full overflow-hidden bg-cl-bg-hover dark:bg-cl-bg-hover`}
+                  className={`w-full h-1 rounded-full overflow-hidden bg-cl-bg-hover`}
                 >
                   <div
-                    className={`h-full rounded-full animate-pulse bg-cl-accent dark:bg-cl-accent`}
+                    className={`h-full rounded-full animate-pulse bg-cl-accent`}
                     style={{
                       width: "60%",
                       animation: "pulse 1s ease-in-out infinite",
@@ -6045,7 +6110,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
             classes={{
               ...s,
               ...s,
-              container: `w-full border rounded-cl-md border-cl-border`,
+              root: `w-full border rounded-cl-md border-cl-border`,
             }}
           />
           <div
@@ -6084,7 +6149,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
             ref={inf4Ref}
             columns={columns}
             data={inf4Data}
-            enableInfiniteScroll
+            infiniteScroll
             hasMore={inf4HasMore}
             loadingMore={inf4Loading}
             onLoadMore={handleLoadMore4}
@@ -6093,7 +6158,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
             classes={{
               ...s,
               ...s,
-              container: `w-full border rounded-cl-md border-cl-border`,
+              root: `w-full border rounded-cl-md border-cl-border`,
             }}
           />
           <div
@@ -6179,45 +6244,47 @@ import { Pagination } from "@chumlab/ui/pagination";`}
       </Section>
 
       <Section title="Built-in Search (Rose Theme)" isDarkMode={dark}>
-        {(() => {
-          const RoseSearchDemo = () => {
-            const [filter, setFilter] = React.useState("");
-            return (
-              <Table
-                columns={columns}
-                data={sampleData}
-                showSearch
-                searchPlaceholder="Find team members..."
-                globalFilter={filter}
-                onGlobalFilterChange={setFilter}
-                onSearchClear={() => setFilter("")}
-                getRowId={(row) => row.id}
-                classes={{
-                  ...s,
-                  searchInput:
-                    "rounded-cl-lg focus:!ring-rose-500/25 focus:!border-rose-500/60",
-                }}
-                SearchIcon={({ className }) => (
-                  <svg
-                    className={className}
-                    width="16"
-                    height="16"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke={dark ? "#fb7185" : "#e11d48"}
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <circle cx="11" cy="11" r="8" />
-                    <path d="m21 21-4.3-4.3" />
-                  </svg>
-                )}
-              />
-            );
-          };
-          return <RoseSearchDemo />;
-        })()}
+        <DemoWrapper isDarkMode={dark}>
+          {(() => {
+            const RoseSearchDemo = () => {
+              const [filter, setFilter] = React.useState("");
+              return (
+                <Table
+                  columns={columns}
+                  data={sampleData}
+                  showSearch
+                  searchPlaceholder="Find team members..."
+                  globalFilter={filter}
+                  onGlobalFilterChange={setFilter}
+                  onSearchClear={() => setFilter("")}
+                  getRowId={(row) => row.id}
+                  classes={{
+                    ...s,
+                    searchInput:
+                      "rounded-cl-lg focus:!ring-rose-500/25 focus:!border-rose-500/60",
+                  }}
+                  searchIcon={
+                    <svg
+                      className="w-4 h-4"
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke={"var(--cl-error)"}
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    >
+                      <circle cx="11" cy="11" r="8" />
+                      <path d="m21 21-4.3-4.3" />
+                    </svg>
+                  }
+                />
+              );
+            };
+            return <RoseSearchDemo />;
+          })()}
+        </DemoWrapper>
         <p
           className={`mt-3 text-sm text-cl-text-secondary`}
         >
@@ -6225,47 +6292,50 @@ import { Pagination } from "@chumlab/ui/pagination";`}
           <code
             className={`px-1 rounded bg-cl-bg-elevated`}
           >
-            SearchIcon
+            searchIcon
           </code>
           , thicker border, and a rose focus glow effect.
         </p>
       </Section>
 
-      <Section title="Built-in Search (Icon on Right)" isDarkMode={dark}>
-        {(() => {
-          const RightIconDemo = () => {
-            const [filter, setFilter] = React.useState("");
-            return (
-              <Table
-                columns={columns}
-                data={sampleData}
-                showSearch
-                searchIconPosition="right"
-                searchPlaceholder="Search users..."
-                globalFilter={filter}
-                onGlobalFilterChange={setFilter}
-                onSearchClear={() => setFilter("")}
-                getRowId={(row) => row.id}
-                classes={s}
-              />
-            );
-          };
-          return <RightIconDemo />;
-        })()}
+      <Section title="Built-in Search (Icon at End)" isDarkMode={dark}>
+        <DemoWrapper isDarkMode={dark}>
+          {(() => {
+            const RightIconDemo = () => {
+              const [filter, setFilter] = React.useState("");
+              return (
+                <Table
+                  columns={columns}
+                  data={sampleData}
+                  showSearch
+                  searchIconPosition="end"
+                  searchPlaceholder="Search users..."
+                  globalFilter={filter}
+                  onGlobalFilterChange={setFilter}
+                  onSearchClear={() => setFilter("")}
+                  getRowId={(row) => row.id}
+                  classes={s}
+                />
+              );
+            };
+            return <RightIconDemo />;
+          })()}
+        </DemoWrapper>
         <p
           className={`mt-3 text-sm text-cl-text-secondary`}
         >
-          Search icon on the <strong>right side</strong> via{" "}
+          Search icon at the <strong>inline end</strong> via{" "}
           <code
             className={`px-1 rounded bg-cl-bg-elevated`}
           >
-            searchIconPosition="right"
+            searchIconPosition="end"
           </code>
           . The clear button shifts left when a right icon is present.
         </p>
       </Section>
 
-      <Section title="Built-in Search (No Icon)" isDarkMode={dark}>
+      <Section title="Built-in Search (No Icon)"
+        codeless="a third value of searchIconPosition, shown in Built-in Search (Icon on Right)" isDarkMode={dark}>
         {(() => {
           const NoIconDemo = () => {
             const [filter, setFilter] = React.useState("");
@@ -6305,6 +6375,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
 
       <Section
         title="Built-in Search (Emerald Underline Style)"
+        codeless="the same built-in search props as Built-in Search (Icon on Right); only the colours differ"
         isDarkMode={dark}
       >
         {(() => {
@@ -6340,7 +6411,8 @@ import { Pagination } from "@chumlab/ui/pagination";`}
       </Section>
 
       <Section
-        title="Built-in Search (Custom Filter Icon on Right)"
+        title="Built-in Search (Custom Filter Icon at End)"
+        codeless="searchIcon and searchIconPosition together; each has its own snippet (Rose Theme, Icon on Right)"
         isDarkMode={dark}
       >
         {(() => {
@@ -6351,25 +6423,25 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                 columns={columns}
                 data={sampleData}
                 showSearch
-                searchIconPosition="right"
+                searchIconPosition="end"
                 searchPlaceholder="Filter by any column..."
                 globalFilter={filter}
                 onGlobalFilterChange={setFilter}
                 onSearchClear={() => setFilter("")}
                 getRowId={(row) => row.id}
-                SearchIcon={({ className }) => (
+                searchIcon={
                   <svg
-                    className={className}
+                    className="w-4 h-4"
                     viewBox="0 0 24 24"
                     fill="none"
-                    stroke={dark ? "#a78bfa" : "#7c3aed"}
+                    stroke={"var(--cl-accent)"}
                     strokeWidth="2"
                     strokeLinecap="round"
                     strokeLinejoin="round"
                   >
                     <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
                   </svg>
-                )}
+                }
                 classes={{
                   ...s,
                   searchInput:
@@ -6383,37 +6455,145 @@ import { Pagination } from "@chumlab/ui/pagination";`}
         <p
           className={`mt-3 text-sm text-cl-text-secondary`}
         >
-          A funnel/filter icon on the right via{" "}
+          A funnel/filter icon at the inline end via{" "}
           <code
             className={`px-1 rounded bg-cl-bg-elevated`}
           >
-            SearchIcon
+            searchIcon
           </code>{" "}
           +{" "}
           <code
             className={`px-1 rounded bg-cl-bg-elevated`}
           >
-            searchIconPosition="right"
+            searchIconPosition="end"
           </code>
           . Violet theme with thick border and focus glow.
         </p>
       </Section>
 
       <Section title="Column Header Filters (Default)" isDarkMode={dark}>
-        {(() => {
-          const HeaderFilterDemo = () => {
-            const [filters, setFilters] = React.useState<
-              { id: string; value: unknown }[]
-            >([]);
-            return (
-              <div className="space-y-3">
+        <DemoWrapper isDarkMode={dark}>
+          {(() => {
+            const HeaderFilterDemo = () => {
+              const [filters, setFilters] = React.useState<
+                { id: string; value: unknown }[]
+              >([]);
+              return (
+                <div className="space-y-3">
+                  <Table
+                    columns={columns}
+                    data={sampleData}
+                    getRowId={(row) => row.id}
+                    filterable
+                    columnFilters={filters}
+                    onColumnFiltersChange={setFilters}
+                    filterableColumns={{
+                      role: {
+                        options: [
+                          { label: "Admin", value: "Admin" },
+                          { label: "Manager", value: "Manager" },
+                          { label: "Developer", value: "Developer" },
+                          { label: "Designer", value: "Designer" },
+                        ],
+                      },
+                      status: {
+                        options: [
+                          { label: "Active", value: "active" },
+                          { label: "Inactive", value: "inactive" },
+                          { label: "Pending", value: "pending" },
+                        ],
+                      },
+                      department: {
+                        options: [
+                          { label: "Engineering", value: "Engineering" },
+                          { label: "Marketing", value: "Marketing" },
+                          { label: "Design", value: "Design" },
+                        ],
+                      },
+                    }}
+                    classes={s}
+                  />
+                  {filters.length > 0 && (
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span
+                        className={`text-xs text-cl-text-tertiary`}
+                      >
+                        Active filters:
+                      </span>
+                      {filters.map((f) => (
+                        <span
+                          key={f.id}
+                          className={`text-xs px-2 py-1 rounded-full bg-cl-accent-bg text-cl-accent-hover`}
+                        >
+                          {f.id}:{" "}
+                          {Array.isArray(f.value)
+                            ? (f.value as string[]).join(", ")
+                            : String(f.value)}
+                        </span>
+                      ))}
+                      <Button
+                        onClick={() => setFilters([])}
+                        className={`text-xs cursor-pointer text-cl-text-tertiary hover:text-cl-text`}
+                      >
+                        Clear all
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              );
+            };
+            return <HeaderFilterDemo />;
+          })()}
+        </DemoWrapper>
+        <p
+          className={`mt-3 text-sm text-cl-text-secondary`}
+        >
+          Click the filter icon in Role, Status, or Department headers to open a
+          multi-select dropdown. Active filters show a filled icon. Uses{" "}
+          <code
+            className={`px-1 rounded bg-cl-bg-elevated`}
+          >
+            filterableColumns
+          </code>{" "}
+          with options arrays.
+        </p>
+      </Section>
+
+      <Section title="Column Header Filters (Custom Icon)" isDarkMode={dark}>
+        <DemoWrapper isDarkMode={dark}>
+          {(() => {
+            const CustomFilterIconDemo = () => {
+              const [filters, setFilters] = React.useState<
+                { id: string; value: unknown }[]
+              >([]);
+              const DownChevronFilter = ({
+                active,
+                className,
+              }: {
+                active: boolean;
+                className?: string;
+              }) => (
+                <svg
+                  className={className}
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={active ? "2.5" : "2"}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
+              );
+              return (
                 <Table
                   columns={columns}
                   data={sampleData}
                   getRowId={(row) => row.id}
-                  enableColumnFilters
+                  filterable
                   columnFilters={filters}
                   onColumnFiltersChange={setFilters}
+                  renderFilterIcon={(state) => <DownChevronFilter {...state} />}
                   filterableColumns={{
                     role: {
                       options: [
@@ -6430,121 +6610,17 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                         { label: "Pending", value: "pending" },
                       ],
                     },
-                    department: {
-                      options: [
-                        { label: "Engineering", value: "Engineering" },
-                        { label: "Marketing", value: "Marketing" },
-                        { label: "Design", value: "Design" },
-                      ],
-                    },
                   }}
-                  classes={s}
+                  classes={{
+                    ...s,
+                    filterTrigger: "text-cl-accent",
+                  }}
                 />
-                {filters.length > 0 && (
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span
-                      className={`text-xs text-cl-text-tertiary`}
-                    >
-                      Active filters:
-                    </span>
-                    {filters.map((f) => (
-                      <span
-                        key={f.id}
-                        className={`text-xs px-2 py-1 rounded-full bg-cl-accent/10 text-cl-accent dark:bg-cl-accent/15 dark:text-cl-accent`}
-                      >
-                        {f.id}:{" "}
-                        {Array.isArray(f.value)
-                          ? (f.value as string[]).join(", ")
-                          : String(f.value)}
-                      </span>
-                    ))}
-                    <button
-                      onClick={() => setFilters([])}
-                      className={`text-xs cursor-pointer text-cl-text-tertiary hover:text-cl-text`}
-                    >
-                      Clear all
-                    </button>
-                  </div>
-                )}
-              </div>
-            );
-          };
-          return <HeaderFilterDemo />;
-        })()}
-        <p
-          className={`mt-3 text-sm text-cl-text-secondary`}
-        >
-          Click the filter icon in Role, Status, or Department headers to open a
-          multi-select dropdown. Active filters show a filled icon. Uses{" "}
-          <code
-            className={`px-1 rounded bg-cl-bg-elevated`}
-          >
-            filterableColumns
-          </code>{" "}
-          with options arrays.
-        </p>
-      </Section>
-
-      <Section title="Column Header Filters (Custom Icon)" isDarkMode={dark}>
-        {(() => {
-          const CustomFilterIconDemo = () => {
-            const [filters, setFilters] = React.useState<
-              { id: string; value: unknown }[]
-            >([]);
-            const DownChevronFilter = ({
-              active,
-              className,
-            }: {
-              active: boolean;
-              className?: string;
-            }) => (
-              <svg
-                className={className}
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={active ? "2.5" : "2"}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <path d="M6 9l6 6 6-6" />
-              </svg>
-            );
-            return (
-              <Table
-                columns={columns}
-                data={sampleData}
-                getRowId={(row) => row.id}
-                enableColumnFilters
-                columnFilters={filters}
-                onColumnFiltersChange={setFilters}
-                FilterIcon={DownChevronFilter}
-                filterableColumns={{
-                  role: {
-                    options: [
-                      { label: "Admin", value: "Admin" },
-                      { label: "Manager", value: "Manager" },
-                      { label: "Developer", value: "Developer" },
-                      { label: "Designer", value: "Designer" },
-                    ],
-                  },
-                  status: {
-                    options: [
-                      { label: "Active", value: "active" },
-                      { label: "Inactive", value: "inactive" },
-                      { label: "Pending", value: "pending" },
-                    ],
-                  },
-                }}
-                classes={{
-                  ...s,
-                  filterIcon: dark ? "text-cl-accent" : "text-cl-accent",
-                }}
-              />
-            );
-          };
-          return <CustomFilterIconDemo />;
-        })()}
+              );
+            };
+            return <CustomFilterIconDemo />;
+          })()}
+        </DemoWrapper>
         <p
           className={`mt-3 text-sm text-cl-text-secondary`}
         >
@@ -6552,7 +6628,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
           <code
             className={`px-1 rounded bg-cl-bg-elevated`}
           >
-            FilterIcon
+            renderFilterIcon
           </code>{" "}
           prop. Styled in violet via{" "}
           <code
@@ -6568,114 +6644,108 @@ import { Pagination } from "@chumlab/ui/pagination";`}
         title="Column Header Filters (Custom Dropdown Content)"
         isDarkMode={dark}
       >
-        {(() => {
-          const CustomDropdownDemo = () => {
-            const [filters, setFilters] = React.useState<
-              { id: string; value: unknown }[]
-            >([]);
-            return (
-              <Table
-                columns={columns}
-                data={sampleData}
-                getRowId={(row) => row.id}
-                enableColumnFilters
-                columnFilters={filters}
-                onColumnFiltersChange={setFilters}
-                filterableColumns={{
-                  status: {
-                    options: [
-                      { label: "Active", value: "active" },
-                      { label: "Inactive", value: "inactive" },
-                      { label: "Pending", value: "pending" },
-                    ],
-                  },
-                }}
-                renderColumnFilter={(columnId, currentValues, setValues) => (
-                  <div className="p-3 space-y-2">
-                    <p
-                      className={`text-xs font-semibold uppercase tracking-wider text-cl-text-secondary`}
-                    >
-                      Filter by {columnId}
-                    </p>
-                    <div className="space-y-1">
-                      {[
-                        {
-                          label: "Active",
-                          value: "active",
-                          color: dark
-                            ? "text-cl-success bg-cl-success/10"
-                            : "text-cl-success bg-cl-success/15",
-                        },
-                        {
-                          label: "Inactive",
-                          value: "inactive",
-                          color: dark
-                            ? "text-cl-text-tertiary bg-cl-text/10"
-                            : "text-cl-text-secondary bg-cl-bg-hover",
-                        },
-                        {
-                          label: "Pending",
-                          value: "pending",
-                          color: dark
-                            ? "text-cl-warning bg-cl-warning/10"
-                            : "text-cl-warning bg-cl-warning/15",
-                        },
-                      ].map((opt) => {
-                        const selected = currentValues.includes(opt.value);
-                        return (
-                          <button
-                            key={opt.value}
-                            onClick={() =>
-                              setValues(
-                                selected
-                                  ? currentValues.filter((v) => v !== opt.value)
-                                  : [...currentValues, opt.value],
-                              )
-                            }
-                            className={`w-full flex items-center gap-2 px-3 py-2 rounded-cl-md text-sm cursor-pointer transition-all ${selected ? opt.color + " font-medium" : dark ? "text-cl-text-tertiary hover:bg-cl-bg-hover" : "text-cl-text-secondary hover:bg-cl-bg-hover"}`}
-                          >
-                            <span
-                              className={`w-2 h-2 rounded-full ${opt.value === "active" ? "bg-cl-success" : opt.value === "pending" ? "bg-cl-warning" : dark ? "bg-cl-text/10" : "bg-cl-text/10"}`}
-                            />
-                            {opt.label}
-                            {selected && (
-                              <svg
-                                className="w-4 h-4 ml-auto"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="2.5"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                              >
-                                <path d="M5 13l4 4L19 7" />
-                              </svg>
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    {currentValues.length > 0 && (
-                      <button
-                        onClick={() => setValues([])}
-                        className={`w-full text-center text-xs py-1.5 rounded cursor-pointer text-cl-text-tertiary hover:text-cl-text-secondary hover:bg-cl-bg-hover dark:text-cl-text-tertiary dark:hover:text-cl-text-secondary dark:hover:bg-cl-bg-hover`}
+        <DemoWrapper isDarkMode={dark}>
+          {(() => {
+            const CustomDropdownDemo = () => {
+              const [filters, setFilters] = React.useState<
+                { id: string; value: unknown }[]
+              >([]);
+              return (
+                <Table
+                  columns={columns}
+                  data={sampleData}
+                  getRowId={(row) => row.id}
+                  filterable
+                  columnFilters={filters}
+                  onColumnFiltersChange={setFilters}
+                  filterableColumns={{
+                    status: {
+                      options: [
+                        { label: "Active", value: "active" },
+                        { label: "Inactive", value: "inactive" },
+                        { label: "Pending", value: "pending" },
+                      ],
+                    },
+                  }}
+                  renderColumnFilter={(columnId, currentValues, setValues) => (
+                    <div className="p-3 space-y-2">
+                      <p
+                        className={`text-xs font-semibold uppercase tracking-wider text-cl-text-secondary`}
                       >
-                        Clear filter
-                      </button>
-                    )}
-                  </div>
-                )}
-                classes={{
-                  ...s,
-                  filterDropdown: dark
-                    ? "bg-cl-bg border-cl-text/[0.08]"
-                    : "bg-white border-cl-border",
-                }}
-              />
-            );
-          };
-          return <CustomDropdownDemo />;
-        })()}
+                        Filter by {columnId}
+                      </p>
+                      <div className="space-y-1">
+                        {[
+                          {
+                            label: "Active",
+                            value: "active",
+                            color: "text-cl-text bg-cl-success/15",
+                          },
+                          {
+                            label: "Inactive",
+                            value: "inactive",
+                            color: "text-cl-text-secondary bg-cl-bg-hover",
+                          },
+                          {
+                            label: "Pending",
+                            value: "pending",
+                            color: "text-cl-text bg-cl-warning/15",
+                          },
+                        ].map((opt) => {
+                          const selected = currentValues.includes(opt.value);
+                          return (
+                            <Button
+                              key={opt.value}
+                              onClick={() =>
+                                setValues(
+                                  selected
+                                    ? currentValues.filter((v) => v !== opt.value)
+                                    : [...currentValues, opt.value],
+                                )
+                              }
+                              className={`w-full flex items-center gap-2 px-3 py-2 rounded-cl-md text-sm cursor-pointer transition-all ${selected ? opt.color + " font-medium" : "text-cl-text-secondary hover:bg-cl-bg-hover"}`}
+                            >
+                              <span
+                                className={`w-2 h-2 rounded-full ${opt.value === "active" ? "bg-cl-success" : opt.value === "pending" ? "bg-cl-warning" : "bg-cl-text/10"}`}
+                              />
+                              {opt.label}
+                              {selected && (
+                                <svg
+                                  className="w-4 h-4 ms-auto"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  strokeWidth="2.5"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                >
+                                  <path d="M5 13l4 4L19 7" />
+                                </svg>
+                              )}
+                            </Button>
+                          );
+                        })}
+                      </div>
+                      {currentValues.length > 0 && (
+                        <Button
+                          onClick={() => setValues([])}
+                          className={`w-full text-center text-xs py-1.5 rounded cursor-pointer text-cl-text-tertiary hover:text-cl-text-secondary hover:bg-cl-bg-hover`}
+                        >
+                          Clear filter
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                  classes={{
+                    ...s,
+                    filterContent: "bg-cl-bg-panel border-cl-border",
+                  }}
+                />
+              );
+            };
+            return <CustomDropdownDemo />;
+          })()}
+        </DemoWrapper>
         <p
           className={`mt-3 text-sm text-cl-text-secondary`}
         >
@@ -6708,7 +6778,8 @@ import { Pagination } from "@chumlab/ui/pagination";`}
         </p>
       </Section>
 
-      <Section title="Column Filters + Sorting Combined" isDarkMode={dark}>
+      <Section title="Column Filters + Sorting Combined"
+        codeless="filterable and sortable together; each has its own snippet" isDarkMode={dark}>
         {(() => {
           const FilterSortDemo = () => {
             const [filters, setFilters] = React.useState<
@@ -6721,7 +6792,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                   data={sampleData}
                   getRowId={(row) => row.id}
                   sortable
-                  enableColumnFilters
+                  filterable
                   columnFilters={filters}
                   onColumnFiltersChange={setFilters}
                   filterableColumns={{
@@ -6764,7 +6835,8 @@ import { Pagination } from "@chumlab/ui/pagination";`}
         })()}
       </Section>
 
-      <Section title="Column Filters (Styled Dropdown)" isDarkMode={dark}>
+      <Section title="Column Filters (Styled Dropdown)"
+        codeless="the same renderColumnFilter as Column Header Filters (Custom Dropdown Content); only the styling differs" isDarkMode={dark}>
         {(() => {
           const StyledFilterDemo = () => {
             const [filters, setFilters] = React.useState<
@@ -6775,7 +6847,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                 columns={columns}
                 data={sampleData}
                 getRowId={(row) => row.id}
-                enableColumnFilters
+                filterable
                 columnFilters={filters}
                 onColumnFiltersChange={setFilters}
                 filterableColumns={{
@@ -6796,7 +6868,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                   },
                 }}
                 renderColumnFilter={(columnId, currentValues, setValues) => (
-                  <div className={`p-2 bg-white dark:bg-cl-bg`}>
+                  <div className={`p-2 bg-cl-bg`}>
                     <div
                       className={`px-2 py-1.5 mb-1 flex items-center justify-between`}
                     >
@@ -6808,7 +6880,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                       {currentValues.length > 0 && (
                         <button
                           onClick={() => setValues([])}
-                          className={`text-[10px] px-1.5 py-0.5 rounded cursor-pointer text-cl-text-tertiary hover:text-cl-text-secondary hover:bg-cl-bg-hover dark:text-cl-text-tertiary dark:hover:text-cl-text-secondary dark:hover:bg-cl-bg-hover`}
+                          className={`text-[10px] px-1.5 py-0.5 rounded cursor-pointer text-cl-text-tertiary hover:text-cl-text-secondary hover:bg-cl-bg-hover`}
                         >
                           Reset
                         </button>
@@ -6824,7 +6896,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                           {
                             label: "Inactive",
                             value: "inactive",
-                            dot: dark ? "bg-cl-text/10" : "bg-cl-text/10",
+                            dot: "bg-cl-text/10",
                           },
                           {
                             label: "Pending",
@@ -6864,18 +6936,14 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                           }
                           className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-cl-md text-sm cursor-pointer transition-all mb-0.5 ${
                             selected
-                              ? dark
-                                ? "bg-cl-accent/15 text-cl-accent"
-                                : "bg-cl-accent/10 text-cl-accent"
-                              : dark
-                                ? "text-cl-text-secondary hover:bg-cl-bg-hover"
-                                : "text-cl-text hover:bg-cl-bg-hover"
+                              ? "bg-cl-accent/10 text-cl-text"
+                              : "text-cl-text hover:bg-cl-bg-hover"
                           }`}
                         >
                           <span
                             className={`w-2.5 h-2.5 rounded-full shrink-0 ${opt.dot}`}
                           />
-                          <span className="flex-1 text-left">{opt.label}</span>
+                          <span className="flex-1 text-start">{opt.label}</span>
                           {selected && (
                             <svg
                               width="14"
@@ -6887,7 +6955,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                               strokeLinecap="round"
                               strokeLinejoin="round"
                               className={
-                                dark ? "text-cl-accent" : "text-cl-accent"
+                                "text-cl-accent"
                               }
                             >
                               <path d="M5 13l4 4L19 7" />
@@ -6898,7 +6966,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                     })}
                     {currentValues.length > 0 && (
                       <div
-                        className={`mt-1 px-2 py-1 text-[11px] text-cl-text-disabled`}
+                        className={`mt-1 px-2 py-1 text-[11px] text-cl-text-tertiary`}
                       >
                         {currentValues.length} selected
                       </div>
@@ -6907,8 +6975,8 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                 )}
                 classes={{
                   ...s,
-                  filterIcon: dark ? "text-cl-accent" : "text-cl-accent",
-                  filterDropdown: `rounded-cl-lg border shadow-2xl bg-white border-cl-border-input-focus dark:bg-cl-bg dark:border dark:border-cl-border-input-focus/20`,
+                  filterTrigger: "text-cl-accent",
+                  filterContent: `rounded-cl-lg border shadow-2xl bg-cl-bg border-cl-border-input-focus`,
                 }}
               />
             );
@@ -6935,7 +7003,8 @@ import { Pagination } from "@chumlab/ui/pagination";`}
         </p>
       </Section>
 
-      <Section title="Column Filters (Chip Tags Style)" isDarkMode={dark}>
+      <Section title="Column Filters (Chip Tags Style)"
+        codeless="renderColumnFilter and renderFilterIcon together; each has its own snippet" isDarkMode={dark}>
         {(() => {
           const ChipFilterDemo = () => {
             const [filters, setFilters] = React.useState<
@@ -6947,7 +7016,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                   columns={columns}
                   data={sampleData}
                   getRowId={(row) => row.id}
-                  enableColumnFilters
+                  filterable
                   columnFilters={filters}
                   onColumnFiltersChange={setFilters}
                   filterableColumns={{
@@ -7010,12 +7079,8 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                                 }
                                 className={`px-3 py-1.5 rounded-full text-xs font-medium cursor-pointer transition-all ${
                                   selected
-                                    ? dark
-                                      ? "bg-cl-accent/20 text-cl-accent border-cl-border-input-focus/40"
-                                      : "bg-cl-accent/10 text-cl-accent border-cl-border-input-focus"
-                                    : dark
-                                      ? "bg-cl-bg-hover text-cl-text-tertiary border border-cl-text/[0.08] hover:border-cl-border-input-focus/30"
-                                      : "bg-cl-bg-hover text-cl-text-secondary border-cl-border hover:border-cl-border-input-focus"
+                                    ? "bg-cl-accent/10 text-cl-text border-cl-border-input-focus"
+                                    : "bg-cl-bg-hover text-cl-text-secondary border-cl-border hover:border-cl-border-input-focus"
                                 }`}
                               >
                                 {opt.label}
@@ -7026,7 +7091,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                         {currentValues.length > 0 && (
                           <button
                             onClick={() => setValues([])}
-                            className={`mt-2 text-xs cursor-pointer text-cl-text-disabled hover:text-cl-text-secondary`}
+                            className={`mt-2 text-xs cursor-pointer text-cl-text-tertiary hover:text-cl-text-secondary`}
                           >
                             Clear
                           </button>
@@ -7034,13 +7099,13 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                       </div>
                     );
                   }}
-                  FilterIcon={({ active, className }) => (
+                  renderFilterIcon={({ active, className }) => (
                     <svg
                       className={className}
                       viewBox="0 0 24 24"
                       fill="none"
                       stroke={
-                        active ? (dark ? "#22d3ee" : "#0891b2") : "currentColor"
+                        active ? ("var(--cl-accent)") : "currentColor"
                       }
                       strokeWidth="2"
                       strokeLinecap="round"
@@ -7052,7 +7117,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                   )}
                   classes={{
                     ...s,
-                    filterDropdown: `rounded-cl-lg border shadow-2xl bg-white border-cl-border-input-focus dark:bg-cl-bg dark:border dark:border-cl-border-input-focus/20`,
+                    filterContent: `rounded-cl-lg border shadow-2xl bg-cl-bg border-cl-border-input-focus`,
                   }}
                 />
                 {filters.length > 0 && (
@@ -7065,13 +7130,13 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                     {filters.map((f) => (
                       <span
                         key={f.id}
-                        className={`inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full bg-cl-accent/10 text-cl-accent border-cl-border-input-focus dark:bg-cl-accent/10 dark:text-cl-accent dark:border dark:border-cl-border-input-focus/20`}
+                        className={`inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full bg-cl-accent-bg text-cl-accent-hover border border-cl-border-input-focus`}
                       >
                         {f.id}:{" "}
                         {Array.isArray(f.value)
                           ? (f.value as string[]).join(", ")
                           : String(f.value)}
-                        <button
+                        <button aria-label={`Remove ${f.id} filter`}
                           onClick={() =>
                             setFilters((prev) =>
                               prev.filter((pf) => pf.id !== f.id),
@@ -7095,7 +7160,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                     ))}
                     <button
                       onClick={() => setFilters([])}
-                      className={`text-xs cursor-pointer text-cl-text-disabled hover:text-cl-text-secondary`}
+                      className={`text-xs cursor-pointer text-cl-text-tertiary hover:text-cl-text-secondary`}
                     >
                       Clear all
                     </button>
@@ -7132,7 +7197,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
               onSortingChange={handleServerSortingChange}
               manualSorting
               loading={serverLoading}
-              shimmerRowCount={5}
+              shimmerCount={5}
               getRowId={(row) => row.id}
               classes={s}
             />
@@ -7147,7 +7212,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
                   ? `${serverSorting[0].id} (${serverSorting[0].desc ? "desc" : "asc"})`
                   : "none"}
               </code>
-              {serverLoading && <span className="ml-2 italic">Loading...</span>}
+              {serverLoading && <span className="ms-2 italic">Loading...</span>}
             </p>
           </div>
           <p
@@ -7178,8 +7243,9 @@ import { Pagination } from "@chumlab/ui/pagination";`}
         </DemoWrapper>
       </Section>
 
-      <Section title="Server-Side (Real API: dummyjson.com)" isDarkMode={dark}>
-        <ServerApiDemo dark={dark} s={s} />
+      <Section title="Server-Side (Real API: dummyjson.com)"
+        codeless="it fetches a live third-party API (dummyjson.com), which a pasted snippet should not depend on; Server-Side Mode shows the same props without one" isDarkMode={dark}>
+        <ServerApiDemo s={s} />
         <div
           className={`mt-3 text-sm space-y-2 text-cl-text-secondary`}
         >
@@ -7188,7 +7254,7 @@ import { Pagination } from "@chumlab/ui/pagination";`}
             <strong>dummyjson.com</strong> products API. All operations happen
             on the server:
           </p>
-          <ul className="list-disc list-inside space-y-1 ml-2 text-xs">
+          <ul className="list-disc list-inside space-y-1 ms-2 text-xs">
             <li>
               <strong>Server-side pagination</strong>:{" "}
               <code
@@ -7259,105 +7325,107 @@ import { Pagination } from "@chumlab/ui/pagination";`}
       </Section>
 
       <Section title="Column Reordering" isDarkMode={dark}>
-        {(() => {
-          const ColumnReorderDemo = () => {
-            const [colOrder, setColOrder] = React.useState<string[]>([
-              "name",
-              "email",
-              "role",
-              "status",
-              "department",
-              "joinDate",
-            ]);
-            return (
-              <div className="space-y-3">
-                <div className="flex flex-wrap gap-2">
-                  {colOrder.map((col, i) => (
-                    <div
-                      key={col}
-                      className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-cl-md text-xs font-medium bg-cl-bg-hover text-cl-text dark:bg-cl-bg-hover dark:text-cl-text-secondary`}
-                    >
-                      <span>{i + 1}.</span>
-                      <span className="capitalize">{col}</span>
-                      {i > 0 && (
-                        <button
-                          onClick={() => {
-                            const next = [...colOrder];
-                            [next[i - 1], next[i]] = [next[i], next[i - 1]];
-                            setColOrder(next);
-                          }}
-                          className={`p-0.5 rounded cursor-pointer hover:bg-cl-bg-hover text-cl-text-tertiary hover:text-cl-text-secondary dark:hover:bg-cl-text/10 dark:text-cl-text-tertiary dark:hover:text-cl-text-secondary`}
-                          title="Move left"
-                        >
-                          <svg
-                            width="12"
-                            height="12"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
+        <DemoWrapper isDarkMode={dark}>
+          {(() => {
+            const ColumnReorderDemo = () => {
+              const [colOrder, setColOrder] = React.useState<string[]>([
+                "name",
+                "email",
+                "role",
+                "status",
+                "department",
+                "joinDate",
+              ]);
+              return (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap gap-2">
+                    {colOrder.map((col, i) => (
+                      <div
+                        key={col}
+                        className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-cl-md text-xs font-medium bg-cl-bg-hover text-cl-text-chrome`}
+                      >
+                        <span>{i + 1}.</span>
+                        <span className="capitalize">{col}</span>
+                        {i > 0 && (
+                          <Button aria-label="Move left"
+                            onClick={() => {
+                              const next = [...colOrder];
+                              [next[i - 1], next[i]] = [next[i], next[i - 1]];
+                              setColOrder(next);
+                            }}
+                            className={`p-0.5 rounded cursor-pointer hover:bg-cl-bg-hover text-cl-text-tertiary hover:text-cl-text-secondary`}
+                            title="Move left"
                           >
-                            <path d="M15 18l-6-6 6-6" />
-                          </svg>
-                        </button>
-                      )}
-                      {i < colOrder.length - 1 && (
-                        <button
-                          onClick={() => {
-                            const next = [...colOrder];
-                            [next[i], next[i + 1]] = [next[i + 1], next[i]];
-                            setColOrder(next);
-                          }}
-                          className={`p-0.5 rounded cursor-pointer hover:bg-cl-bg-hover text-cl-text-tertiary hover:text-cl-text-secondary dark:hover:bg-cl-text/10 dark:text-cl-text-tertiary dark:hover:text-cl-text-secondary`}
-                          title="Move right"
-                        >
-                          <svg
-                            width="12"
-                            height="12"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
+                            <svg
+                              width="12"
+                              height="12"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <path d="M15 18l-6-6 6-6" />
+                            </svg>
+                          </Button>
+                        )}
+                        {i < colOrder.length - 1 && (
+                          <Button aria-label="Move right"
+                            onClick={() => {
+                              const next = [...colOrder];
+                              [next[i], next[i + 1]] = [next[i + 1], next[i]];
+                              setColOrder(next);
+                            }}
+                            className={`p-0.5 rounded cursor-pointer hover:bg-cl-bg-hover text-cl-text-tertiary hover:text-cl-text-secondary`}
+                            title="Move right"
                           >
-                            <path d="M9 18l6-6-6-6" />
-                          </svg>
-                        </button>
-                      )}
-                    </div>
-                  ))}
+                            <svg
+                              width="12"
+                              height="12"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            >
+                              <path d="M9 18l6-6-6-6" />
+                            </svg>
+                          </Button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                  <Table
+                    columns={columns}
+                    data={sampleData.slice(0, 5)}
+                    columnOrder={colOrder}
+                    onColumnOrderChange={setColOrder}
+                    getRowId={(row) => row.id}
+                    classes={s}
+                  />
+                  <Button
+                    onClick={() =>
+                      setColOrder([
+                        "name",
+                        "email",
+                        "role",
+                        "status",
+                        "department",
+                        "joinDate",
+                      ])
+                    }
+                    className={`text-xs cursor-pointer text-cl-accent hover:text-cl-accent`}
+                  >
+                    Reset order
+                  </Button>
                 </div>
-                <Table
-                  columns={columns}
-                  data={sampleData.slice(0, 5)}
-                  columnOrder={colOrder}
-                  onColumnOrderChange={setColOrder}
-                  getRowId={(row) => row.id}
-                  classes={s}
-                />
-                <button
-                  onClick={() =>
-                    setColOrder([
-                      "name",
-                      "email",
-                      "role",
-                      "status",
-                      "department",
-                      "joinDate",
-                    ])
-                  }
-                  className={`text-xs cursor-pointer text-cl-accent hover:text-cl-accent dark:text-cl-accent dark:hover:text-cl-accent`}
-                >
-                  Reset order
-                </button>
-              </div>
-            );
-          };
-          return <ColumnReorderDemo />;
-        })()}
+              );
+            };
+            return <ColumnReorderDemo />;
+          })()}
+        </DemoWrapper>
         <p
           className={`mt-3 text-sm text-cl-text-secondary`}
         >
@@ -7384,53 +7452,53 @@ import { Pagination } from "@chumlab/ui/pagination";`}
       </Section>
 
       <Section title="Row Grouping" isDarkMode={dark}>
-        {(() => {
-          const GroupByDemo = () => {
-            const [groupCols, setGroupCols] = React.useState<string[]>([
-              "department",
-            ]);
-            const toggleGroup = (col: string) =>
-              setGroupCols((prev) =>
-                prev.includes(col)
-                  ? prev.filter((c) => c !== col)
-                  : [...prev, col],
-              );
-            return (
-              <div className="space-y-3">
-                <div className="flex items-center gap-2">
-                  <span
-                    className={`text-xs text-cl-text-tertiary`}
-                  >
-                    Group by:
-                  </span>
-                  {["department", "role", "status"].map((col) => (
-                    <button
-                      key={col}
-                      onClick={() => toggleGroup(col)}
-                      className={`px-2.5 py-1 rounded-cl-md text-xs cursor-pointer transition-colors ${groupCols.includes(col) ? (dark ? "bg-cl-accent/20 text-cl-accent" : "bg-cl-accent/10 text-cl-accent") : dark ? "bg-cl-bg-hover text-cl-text-tertiary hover:bg-cl-bg-hover" : "bg-cl-bg-hover text-cl-text-secondary hover:bg-cl-bg-hover"}`}
+        <DemoWrapper isDarkMode={dark}>
+          {(() => {
+            const GroupByDemo = () => {
+              const [groupCols, setGroupCols] = React.useState<string[]>([
+                "department",
+              ]);
+              const toggleGroup = (col: string) =>
+                setGroupCols((prev) =>
+                  prev.includes(col)
+                    ? prev.filter((c) => c !== col)
+                    : [...prev, col],
+                );
+              return (
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`text-xs text-cl-text-tertiary`}
                     >
-                      <span className="capitalize">{col}</span>
-                    </button>
-                  ))}
+                      Group by:
+                    </span>
+                    {["department", "role", "status"].map((col) => (
+                      <Button
+                        key={col}
+                        onClick={() => toggleGroup(col)}
+                        className={`px-2.5 py-1 rounded-cl-md text-xs cursor-pointer transition-colors ${groupCols.includes(col) ? ("bg-cl-accent/10 text-cl-text") : "bg-cl-bg-hover text-cl-text-secondary hover:bg-cl-bg-hover"}`}
+                      >
+                        <span className="capitalize">{col}</span>
+                      </Button>
+                    ))}
+                  </div>
+                  <Table
+                    columns={columns}
+                    data={sampleData}
+                    groupBy={groupCols}
+                    getRowId={(row) => row.id}
+                    classes={{
+                      ...s,
+                      ...s,
+                      groupLabel: "bg-cl-bg-hover font-semibold text-cl-text",
+                    }}
+                  />
                 </div>
-                <Table
-                  columns={columns}
-                  data={sampleData}
-                  groupBy={groupCols}
-                  getRowId={(row) => row.id}
-                  classes={{
-                    ...s,
-                    ...s,
-                    groupHeader: dark
-                      ? "bg-cl-bg-hover font-semibold text-cl-text-secondary"
-                      : "bg-cl-bg-hover font-semibold text-cl-text",
-                  }}
-                />
-              </div>
-            );
-          };
-          return <GroupByDemo />;
-        })()}
+              );
+            };
+            return <GroupByDemo />;
+          })()}
+        </DemoWrapper>
         <p
           className={`mt-3 text-sm text-cl-text-secondary`}
         >
@@ -7451,63 +7519,65 @@ import { Pagination } from "@chumlab/ui/pagination";`}
       </Section>
 
       <Section title="Mobile Card Layout" isDarkMode={dark}>
-        {(() => {
-          const MobileCardDemo = () => (
-            <div className="space-y-3">
-              <p
-                className={`text-xs text-cl-text-tertiary`}
-              >
-                Resize below 768px to see cards, or view the forced preview
-                below.
-              </p>
-              <div
-                className="max-w-[360px] border-cl-border rounded-cl-lg overflow-hidden mx-auto"
-                style={{
-                  borderColor: dark ? "rgba(255,255,255,0.06)" : "#e5e7eb",
-                }}
-              >
-                <Table
-                  columns={columns}
-                  data={sampleData.slice(0, 3)}
-                  getRowId={(row) => row.id}
-                  responsiveBreakpoint={9999}
-                  renderMobileCard={(row) => (
-                    <div
-                      className={`p-4 border-b last:border-b-0 border-cl-border`}
-                    >
-                      <div className="flex items-center justify-between mb-2">
-                        <span
-                          className={`font-semibold text-sm text-cl-text`}
-                        >
-                          {row.name}
-                        </span>
-                        <span
-                          className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${row.status === "active" ? (dark ? "bg-cl-success/15 text-cl-success" : "bg-cl-success/15 text-cl-success") : row.status === "pending" ? (dark ? "bg-cl-warning/15 text-cl-warning" : "bg-cl-warning/15 text-cl-warning") : dark ? "bg-cl-text/15 text-cl-text-tertiary" : "bg-cl-bg-hover text-cl-text-secondary"}`}
-                        >
-                          {row.status}
-                        </span>
-                      </div>
-                      <div
-                        className={`space-y-1 text-xs text-cl-text-secondary`}
-                      >
-                        <p>{row.email}</p>
-                        <p>
-                          {row.role} &middot; {row.department}
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                  classes={{
-                    ...s,
-                    ...s,
-                    mobileCard: dark ? "bg-cl-bg" : "bg-white",
+        <DemoWrapper isDarkMode={dark}>
+          {(() => {
+            const MobileCardDemo = () => (
+              <div className="space-y-3">
+                <p
+                  className={`text-xs text-cl-text-tertiary`}
+                >
+                  Resize below 768px to see cards, or view the forced preview
+                  below.
+                </p>
+                <div
+                  className="max-w-[360px] border-cl-border rounded-cl-lg overflow-hidden mx-auto"
+                  style={{
+                    borderColor: "var(--cl-border)",
                   }}
-                />
+                >
+                  <Table
+                    columns={columns}
+                    data={sampleData.slice(0, 3)}
+                    getRowId={(row) => row.id}
+                    responsiveBreakpoint={9999}
+                    renderMobileCard={(row) => (
+                      <div
+                        className={`p-4 border-b last:border-b-0 border-cl-border`}
+                      >
+                        <div className="flex items-center justify-between mb-2">
+                          <span
+                            className={`font-semibold text-sm text-cl-text`}
+                          >
+                            {row.name}
+                          </span>
+                          <span
+                            className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${row.status === "active" ? ("bg-cl-success/15 text-cl-text") : row.status === "pending" ? ("bg-cl-warning/15 text-cl-text") : "bg-cl-bg-hover text-cl-text-secondary"}`}
+                          >
+                            {row.status}
+                          </span>
+                        </div>
+                        <div
+                          className={`space-y-1 text-xs text-cl-text-secondary`}
+                        >
+                          <p>{row.email}</p>
+                          <p>
+                            {row.role} &middot; {row.department}
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                    classes={{
+                      ...s,
+                      ...s,
+                      mobileCard: "bg-cl-bg-panel",
+                    }}
+                  />
+                </div>
               </div>
-            </div>
-          );
-          return <MobileCardDemo />;
-        })()}
+            );
+            return <MobileCardDemo />;
+          })()}
+        </DemoWrapper>
         <p
           className={`mt-3 text-sm text-cl-text-secondary`}
         >
@@ -7528,57 +7598,59 @@ import { Pagination } from "@chumlab/ui/pagination";`}
       </Section>
 
       <Section title="Select All Mode (Page vs All)" isDarkMode={dark}>
-        {(() => {
-          const SelectAllDemo = () => {
-            const [selectedPage, setSelectedPage] = React.useState<string[]>(
-              [],
-            );
-            const [selectedAll, setSelectedAll] = React.useState<string[]>([]);
-            return (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div className="space-y-2">
-                  <p
-                    className={`text-xs font-medium text-cl-text-secondary`}
-                  >
-                    selectAllMode=&quot;page&quot; (default) —{" "}
-                    {selectedPage.length} selected
-                  </p>
-                  <Table
-                    columns={columns}
-                    data={sampleData.slice(0, 5)}
-                    getRowId={(row) => row.id}
-                    selectionMode="multiple"
-                    selectedRowIds={selectedPage}
-                    onSelectionChange={setSelectedPage}
-                    selectAllMode="page"
-                    classes={s}
-                    density="compact"
-                  />
+        <DemoWrapper isDarkMode={dark}>
+          {(() => {
+            const SelectAllDemo = () => {
+              const [selectedPage, setSelectedPage] = React.useState<string[]>(
+                [],
+              );
+              const [selectedAll, setSelectedAll] = React.useState<string[]>([]);
+              return (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  <div className="space-y-2">
+                    <p
+                      className={`text-xs font-medium text-cl-text-secondary`}
+                    >
+                      selectAllMode=&quot;page&quot; (default) —{" "}
+                      {selectedPage.length} selected
+                    </p>
+                    <Table
+                      columns={columns}
+                      data={sampleData.slice(0, 5)}
+                      getRowId={(row) => row.id}
+                      selectionMode="multiple"
+                      selectedRowIds={selectedPage}
+                      onSelectedRowIdsChange={setSelectedPage}
+                      selectAllMode="page"
+                      classes={s}
+                      size="sm"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <p
+                      className={`text-xs font-medium text-cl-text-secondary`}
+                    >
+                      selectAllMode=&quot;all&quot; — {selectedAll.length}{" "}
+                      selected
+                    </p>
+                    <Table
+                      columns={columns}
+                      data={sampleData}
+                      getRowId={(row) => row.id}
+                      selectionMode="multiple"
+                      selectedRowIds={selectedAll}
+                      onSelectedRowIdsChange={setSelectedAll}
+                      selectAllMode="all"
+                      classes={s}
+                      size="sm"
+                    />
+                  </div>
                 </div>
-                <div className="space-y-2">
-                  <p
-                    className={`text-xs font-medium text-cl-text-secondary`}
-                  >
-                    selectAllMode=&quot;all&quot; — {selectedAll.length}{" "}
-                    selected
-                  </p>
-                  <Table
-                    columns={columns}
-                    data={sampleData}
-                    getRowId={(row) => row.id}
-                    selectionMode="multiple"
-                    selectedRowIds={selectedAll}
-                    onSelectionChange={setSelectedAll}
-                    selectAllMode="all"
-                    classes={s}
-                    density="compact"
-                  />
-                </div>
-              </div>
-            );
-          };
-          return <SelectAllDemo />;
-        })()}
+              );
+            };
+            return <SelectAllDemo />;
+          })()}
+        </DemoWrapper>
         <p
           className={`mt-3 text-sm text-cl-text-secondary`}
         >
@@ -7594,90 +7666,92 @@ import { Pagination } from "@chumlab/ui/pagination";`}
       </Section>
 
       <Section title="Save View (Presets)" isDarkMode={dark}>
-        {(() => {
-          const SaveViewDemo = () => {
-            const [savedViews, setSavedViews] = React.useState<
-              { name: string; view: Record<string, unknown> }[]
-            >([]);
-            const [sortState, setSortState] = React.useState<SortingState>([]);
-            const [visState, setVisState] = React.useState<
-              Record<string, boolean>
-            >({
-              name: true,
-              email: true,
-              role: true,
-              status: true,
-              department: true,
-              joinDate: true,
-            });
-            return (
-              <div className="space-y-3">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <button
-                    onClick={() =>
-                      setSavedViews((prev) => [
-                        ...prev,
-                        {
-                          name: `View ${prev.length + 1}`,
-                          view: {
-                            sorting: sortState,
-                            columnVisibility: visState,
+        <DemoWrapper isDarkMode={dark}>
+          {(() => {
+            const SaveViewDemo = () => {
+              const [savedViews, setSavedViews] = React.useState<
+                { name: string; view: Record<string, unknown> }[]
+              >([]);
+              const [sortState, setSortState] = React.useState<SortingState>([]);
+              const [visState, setVisState] = React.useState<
+                Record<string, boolean>
+              >({
+                name: true,
+                email: true,
+                role: true,
+                status: true,
+                department: true,
+                joinDate: true,
+              });
+              return (
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Button
+                      onClick={() =>
+                        setSavedViews((prev) => [
+                          ...prev,
+                          {
+                            name: `View ${prev.length + 1}`,
+                            view: {
+                              sorting: sortState,
+                              columnVisibility: visState,
+                            },
                           },
-                        },
-                      ])
-                    }
-                    className={`px-3 py-1.5 text-xs rounded-cl-md cursor-pointer transition-colors bg-cl-accent/10 text-cl-accent hover:bg-cl-accent/10 dark:bg-cl-accent/20 dark:text-cl-accent dark:hover:bg-cl-accent/30`}
-                  >
-                    Save current view
-                  </button>
-                  {savedViews.map((sv, i) => (
-                    <button
-                      key={i}
-                      onClick={() => {
-                        setSortState((sv.view.sorting as SortingState) || []);
-                        setVisState(
-                          (sv.view.columnVisibility as Record<
-                            string,
-                            boolean
-                          >) || {
-                            name: true,
-                            email: true,
-                            role: true,
-                            status: true,
-                            department: true,
-                            joinDate: true,
-                          },
-                        );
-                      }}
-                      className={`px-2.5 py-1 text-xs rounded-cl-md cursor-pointer bg-cl-bg-hover text-cl-text-secondary hover:bg-cl-bg-hover dark:bg-cl-bg-hover dark:text-cl-text-secondary dark:hover:bg-cl-bg-hover`}
+                        ])
+                      }
+                      className={`px-3 py-1.5 text-xs rounded-cl-md cursor-pointer transition-colors bg-cl-accent-bg text-cl-accent-hover hover:bg-cl-accent-bg-hover`}
                     >
-                      {sv.name}
-                    </button>
-                  ))}
+                      Save current view
+                    </Button>
+                    {savedViews.map((sv, i) => (
+                      <Button
+                        key={i}
+                        onClick={() => {
+                          setSortState((sv.view.sorting as SortingState) || []);
+                          setVisState(
+                            (sv.view.columnVisibility as Record<
+                              string,
+                              boolean
+                            >) || {
+                              name: true,
+                              email: true,
+                              role: true,
+                              status: true,
+                              department: true,
+                              joinDate: true,
+                            },
+                          );
+                        }}
+                        className={`px-2.5 py-1 text-xs rounded-cl-md cursor-pointer bg-cl-bg-hover text-cl-text-secondary hover:bg-cl-bg-hover`}
+                      >
+                        {sv.name}
+                      </Button>
+                    ))}
+                  </div>
+                  <Table
+                    columns={sortableColumns}
+                    data={sampleData.slice(0, 5)}
+                    getRowId={(row) => row.id}
+                    sortable
+                    sorting={sortState}
+                    onSortingChange={setSortState}
+                    columnVisibility={visState}
+                    onColumnVisibilityChange={setVisState}
+                    classes={s}
+                  />
+                  <p
+                    className={`text-xs text-cl-text-tertiary`}
+                  >
+                    {savedViews.length === 0
+                      ? 'Sort or hide columns, then click "Save current view".'
+                      : `${savedViews.length} view(s) saved. Click to restore.`}
+                  </p>
                 </div>
-                <Table
-                  columns={sortableColumns}
-                  data={sampleData.slice(0, 5)}
-                  getRowId={(row) => row.id}
-                  sortable
-                  sorting={sortState}
-                  onSortingChange={setSortState}
-                  columnVisibility={visState}
-                  onColumnVisibilityChange={setVisState}
-                  classes={s}
-                />
-                <p
-                  className={`text-xs text-cl-text-tertiary`}
-                >
-                  {savedViews.length === 0
-                    ? 'Sort or hide columns, then click "Save current view".'
-                    : `${savedViews.length} view(s) saved. Click to restore.`}
-                </p>
-              </div>
-            );
-          };
-          return <SaveViewDemo />;
-        })()}
+              );
+            };
+            return <SaveViewDemo />;
+          })()}
+        </DemoWrapper>
         <p
           className={`mt-3 text-sm text-cl-text-secondary`}
         >
@@ -7697,1130 +7771,46 @@ import { Pagination } from "@chumlab/ui/pagination";`}
         </p>
       </Section>
 
-      <Section title="Table Props" isDarkMode={dark}>
-        <div className={c.card}>
-        <PropsTable isDarkMode={dark}>
-          <PropRow
-            name="columns"
-            type="ColumnDef[]"
-            description="TanStack table column definitions"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="data"
-            type="TData[]"
-            description="Table data array"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="loading"
-            type="boolean"
-            defaultVal="false"
-            description="Show loading shimmer state"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="showHeader"
-            type="boolean"
-            defaultVal="true"
-            description="Show/hide table header"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="maxWidth"
-            type="string | number"
-            description="Maximum width with horizontal scroll"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="maxHeight"
-            type="string | number"
-            description="Maximum height with vertical scroll"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="minHeight"
-            type="string | number"
-            description="Minimum height of the table"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="hideVerticalScrollbar"
-            type="boolean"
-            defaultVal="false"
-            description="Hide vertical scrollbar while keeping scroll"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="hideHorizontalScrollbar"
-            type="boolean"
-            defaultVal="false"
-            description="Hide horizontal scrollbar while keeping scroll"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="stickyHeader"
-            type="boolean"
-            defaultVal="false"
-            description="Make header sticky during vertical scroll"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="pinnedColumns"
-            type="string[]"
-            defaultVal="[]"
-            description="Column IDs to pin left"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="onPinColumn"
-            type="(columnId, isPinned) => void"
-            description="Handler when column is pinned/unpinned"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="pinnableColumns"
-            type="string[]"
-            defaultVal="all"
-            description="Columns that can be pinned"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="maxPinnedColumns"
-            type="number"
-            defaultVal="3"
-            description="Maximum pinnable columns (1-5)"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="getRowId"
-            type="(row) => string"
-            description="Get unique row ID for selection"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="selectedRowId"
-            type="string | null"
-            description="Currently selected row ID"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="onRowClick"
-            type="(row) => void"
-            description="Row click handler"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="onRowHover"
-            type="(index, ref) => void"
-            description="Row hover handler for floating actions"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="floatingActions"
-            type="ReactNode"
-            description="Floating action buttons component"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="isFloatingActionsHovered"
-            type="boolean"
-            defaultVal="false"
-            description="Whether floating actions are hovered"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="isPopupOpen"
-            type="boolean"
-            defaultVal="false"
-            description="Whether a popup is open (prevents hover reset)"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="emptyContent"
-            type="ReactNode"
-            description="Custom empty state content"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="ariaLabel"
-            type="string"
-            defaultVal='"Data table"'
-            description="Accessibility label for the table"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="shimmerRowCount"
-            type="number"
-            defaultVal="10"
-            description="Number of shimmer rows when loading"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="PinIcon"
-            type="ComponentType"
-            defaultVal="default"
-            description="Custom icon for unpinned state"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="PinnedIcon"
-            type="ComponentType"
-            defaultVal="PinIcon"
-            description="Custom icon for pinned state"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="onCursorPosition"
-            type="(pos) => void"
-            description="Cursor position callback"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="onCursorOverHeader"
-            type="(bool) => void"
-            description="Cursor over header callback"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="children"
-            type="ReactNode"
-            description="Children rendered before table"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="sortable"
-            type="boolean"
-            defaultVal="false"
-            description="Enable column sorting on click"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="sorting"
-            type="SortingState"
-            description="Controlled sorting state array"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="onSortingChange"
-            type="(sorting) => void"
-            description="Callback when sorting changes"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="manualSorting"
-            type="boolean"
-            defaultVal="false"
-            description="Disable local sorting (server-side mode)"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="selectionMode"
-            type='"single" | "multiple" | "none"'
-            defaultVal='"none"'
-            description="Row selection mode with checkboxes"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="selectedRowIds"
-            type="string[]"
-            description="Controlled selected row IDs"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="onSelectionChange"
-            type="(ids) => void"
-            description="Callback when selection changes"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="selectAllMode"
-            type='"page" | "all"'
-            defaultVal='"page"'
-            description="Whether select-all applies to current page or all rows"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="globalFilter"
-            type="string"
-            description="Global search filter value"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="onGlobalFilterChange"
-            type="(value) => void"
-            description="Callback when global filter changes"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="columnFilters"
-            type="ColumnFiltersState"
-            description="Controlled column filter state"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="onColumnFiltersChange"
-            type="(filters) => void"
-            description="Callback when column filters change"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="enableColumnFilters"
-            type="boolean"
-            defaultVal="false"
-            description="Enable per-column filter inputs"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="expandable"
-            type="boolean"
-            defaultVal="false"
-            description="Enable row expansion"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="expandedRowIds"
-            type="string[]"
-            description="Controlled expanded row IDs"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="onExpandedChange"
-            type="(ids) => void"
-            description="Callback when expanded rows change"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="renderExpandedRow"
-            type="(row) => ReactNode"
-            description="Render function for expanded row content"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="columnVisibility"
-            type="Record<string, boolean>"
-            description="Controlled column visibility map"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="onColumnVisibilityChange"
-            type="(vis) => void"
-            description="Callback when column visibility changes"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="striped"
-            type="boolean"
-            defaultVal="false"
-            description="Alternate row background colors"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="density"
-            type='"compact" | "comfortable" | "spacious"'
-            defaultVal='"comfortable"'
-            description="Controls cell padding density"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="pinnedRightColumns"
-            type="string[]"
-            defaultVal="[]"
-            description="Column IDs to pin to the right"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="editable"
-            type="boolean"
-            defaultVal="false"
-            description="Enable inline cell editing on double-click"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="editableColumns"
-            type="string[]"
-            description="Column IDs that are editable (all if not set)"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="onCellEdit"
-            type="(rowId, columnId, value) => void"
-            description="Callback when a cell is edited"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="enableColumnResizing"
-            type="boolean"
-            defaultVal="false"
-            description="Enable column resizing via drag handles"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="columnSizing"
-            type="ColumnSizingState"
-            description="Controlled column sizing state"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="onColumnSizingChange"
-            type="(sizing) => void"
-            description="Callback when column sizing changes"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="manualPagination"
-            type="boolean"
-            defaultVal="false"
-            description="Disable local pagination (server-side mode)"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="manualFiltering"
-            type="boolean"
-            defaultVal="false"
-            description="Disable local filtering (server-side mode)"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="enableRowDragDrop"
-            type="boolean"
-            defaultVal="false"
-            description="Enable row drag-and-drop reordering"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="onRowReorder"
-            type="(fromIndex, toIndex) => void"
-            description="Callback when a row is reordered"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="showFooter"
-            type="boolean"
-            defaultVal="false"
-            description="Show the table footer (tfoot)"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="footerContent"
-            type="ReactNode"
-            description="Custom content for the footer"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="onContextMenu"
-            type="(event, row) => void"
-            description="Right-click handler for rows"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="enableCopyOnClick"
-            type="boolean"
-            defaultVal="false"
-            description="Enable single-click cell copy to clipboard"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="onCellCopy"
-            type="(value, rowId, columnId) => void"
-            description="Callback after cell value is copied"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="enableInfiniteScroll"
-            type="boolean"
-            defaultVal="false"
-            description="Enable infinite scroll loading"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="onLoadMore"
-            type="() => void"
-            description="Callback when user scrolls near bottom"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="hasMore"
-            type="boolean"
-            defaultVal="false"
-            description="Whether more data is available to load"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="loadingMore"
-            type="boolean"
-            defaultVal="false"
-            description="Whether more data is currently loading"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="showSearch"
-            type="boolean"
-            defaultVal="false"
-            description="Show built-in search bar above table"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="searchPlaceholder"
-            type="string"
-            defaultVal='"Search..."'
-            description="Placeholder text for the search bar"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="responsiveBreakpoint"
-            type="number"
-            description="Viewport width for mobile card layout"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="renderMobileCard"
-            type="(row) => ReactNode"
-            description="Render function for mobile card layout"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="groupBy"
-            type="string[]"
-            description="Column IDs to group rows by"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="onGroupByChange"
-            type="(groupBy) => void"
-            description="Callback when group-by changes"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="classes"
-            type="TableClasses"
-            description="Slot class overrides for all table sub-elements (preferred over individual className props)"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="unstyled"
-            type="boolean"
-            defaultVal="false"
-            description="Remove all default styling"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="style"
-            type="CSSProperties"
-            description="Inline styles for root container"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="columnOrder"
-            type="string[]"
-            description="Controlled column order (array of column IDs)"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="onColumnOrderChange"
-            type="(order) => void"
-            description="Callback when column order changes"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="expandColumnPosition"
-            type={'"left" | "right"'}
-            defaultVal='"left"'
-            description="Place the expand toggle on the left or right side"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="expandOnRowClick"
-            type="boolean"
-            defaultVal="false"
-            description="Make the entire row clickable to toggle expansion"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="dragColumnPosition"
-            type={'"left" | "right"'}
-            defaultVal='"left"'
-            description="Place the drag handle on the left or right side"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="filterableColumns"
-            type="Record<string, { options, multi? }>"
-            description="Columns with filter options shown via header icon"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="renderColumnFilter"
-            type="(columnId, values, setValues) => ReactNode"
-            description="Custom filter dropdown content per column"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="searchIconPosition"
-            type={'"left" | "right" | "none"'}
-            defaultVal='"left"'
-            description="Position of the search icon in built-in search bar"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="stripedClassName"
-            type="string"
-            description="Custom class for striped alternating rows"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="checkboxColor"
-            type="string"
-            description="Accent color for the default selection checkbox"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="CheckboxIcon"
-            type="ComponentType"
-            description="Custom checkbox icon for multi-row selection"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="ExpandIcon"
-            type="ComponentType"
-            description="Custom expand/collapse icon component"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="FilterIcon"
-            type="ComponentType"
-            description="Custom filter icon shown in filterable column headers"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="DragHandleIcon"
-            type="ComponentType"
-            description="Custom drag handle icon for row reordering"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="SearchIcon"
-            type="ComponentType"
-            description="Custom search icon for built-in search bar"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="onSearchClear"
-            type="() => void"
-            description="Callback when search clear button is clicked"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="infiniteEndContent"
-            type="ReactNode"
-            description="Content shown when all infinite scroll data is loaded"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="loadingMoreContent"
-            type="ReactNode"
-            description="Custom loading indicator for infinite scroll"
-            isDarkMode={dark}
-          />
-        </PropsTable>
-        </div>
-      </Section>
-
-      <Section title="Pagination Props" isDarkMode={dark}>
-        <div className={c.card}>
-        <PropsTable isDarkMode={dark}>
-          <PropRow
-            name="value"
-            type="number"
-            description="Current active page (1-indexed, controlled)"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="defaultValue"
-            type="number"
-            defaultVal="1"
-            description="Initial page for uncontrolled usage"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="totalPages"
-            type="number"
-            description="Total number of pages"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="rowsPerPage"
-            type="number"
-            description="Current rows per page"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="rowOptions"
-            type="number[]"
-            defaultVal="[5,10,25,50]"
-            description="Available rows per page options"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="onValueChange"
-            type="(page) => void"
-            description="Page change handler"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="onRowsPerPageChange"
-            type="(rows) => void"
-            description="Rows per page change handler"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="showRowsPerPage"
-            type="boolean"
-            defaultVal="true"
-            description="Show rows per page selector"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="rowsPerPageLabel"
-            type="string"
-            defaultVal='"rows"'
-            description="Label after row count"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="classes"
-            type="PaginationClasses"
-            defaultVal="{}"
-            description="Slot class overrides (17 slots: root, nav, pageButtons, pageButton, activePageButton, navButton, ellipsis, selector, selectorButton, selectorDropdown, selectorOption, label, etc.)"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="unstyled"
-            type="boolean"
-            defaultVal="false"
-            description="Strip all default classes"
-            isDarkMode={dark}
-          />
-        </PropsTable>
-        </div>
-      </Section>
-
-      <Section title="Table Styling Props" isDarkMode={dark}>
-        <div className={c.card}>
-        <PropsTable isDarkMode={dark}>
-          <PropRow
-            name="containerClassName"
-            type="string"
-            description="Root container wrapper"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="tableClassName"
-            type="string"
-            description="Table element (default for both pinned/unpinned)"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="pinnedTableClassName"
-            type="string"
-            description="Pinned columns table element"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="unpinnedTableClassName"
-            type="string"
-            description="Unpinned columns table element"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="headerClassName"
-            type="string"
-            description="thead element"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="headerRowClassName"
-            type="string"
-            description="Header row (tr) element"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="headerCellClassName"
-            type="string"
-            description="th elements"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="headerCellHoverClassName"
-            type="string"
-            description="th hover state"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="headerCellContentClassName"
-            type="string"
-            description="Header cell content wrapper"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="bodyClassName"
-            type="string"
-            description="tbody element"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="rowClassName"
-            type="string"
-            description="tr elements (unselected)"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="selectedRowClassName"
-            type="string"
-            description="tr elements (selected)"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="cellClassName"
-            type="string"
-            description="td elements"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="pinnedContainerClassName"
-            type="string"
-            description="Pinned columns container"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="unpinnedContainerClassName"
-            type="string"
-            description="Scrollable columns container"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="emptyClassName"
-            type="string"
-            description="Empty state container"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="pinButtonClassName"
-            type="string"
-            description="Pin button (unpinned state)"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="pinnedPinButtonClassName"
-            type="string"
-            description="Pin button (pinned state)"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="pinIconClassName"
-            type="string"
-            description="Pin icon (unpinned state)"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="pinIconHoverClassName"
-            type="string"
-            description="Pin icon hover (unpinned)"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="pinnedPinIconClassName"
-            type="string"
-            description="Pin icon (pinned state)"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="pinnedPinIconHoverClassName"
-            type="string"
-            description="Pin icon hover (pinned)"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="shimmerClassName"
-            type="string"
-            description="Shimmer container class"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="shimmerRowClassName"
-            type="string"
-            description="Shimmer row wrapper class"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="shimmerCellClassName"
-            type="string"
-            description="Shimmer cell wrapper class"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="shimmerBarClassName"
-            type="string"
-            description="Shimmer bar element class"
-            isDarkMode={dark}
-          />
-        </PropsTable>
-        </div>
-      </Section>
-
-      <Section title="TableShimmer Props" isDarkMode={dark}>
-        <div className={c.card}>
-        <PropsTable isDarkMode={dark}>
-          <PropRow
-            name="rowCount"
-            type="number"
-            defaultVal="10"
-            description="Number of shimmer rows"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="className"
-            type="string"
-            defaultVal="default"
-            description="Container class (via shimmerClassName on Table)"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="rowClassName"
-            type="string"
-            defaultVal="default"
-            description="Row wrapper class (via shimmerRowClassName)"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="cellClassName"
-            type="string"
-            defaultVal="default"
-            description="Cell wrapper class (via shimmerCellClassName)"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="shimmerClassName"
-            type="string"
-            defaultVal="default"
-            description="Shimmer bar class (via shimmerBarClassName)"
-            isDarkMode={dark}
-          />
-        </PropsTable>
-        <p
-          className={`mt-3 text-sm text-cl-text-secondary`}
-        >
-          Note: When using Table component, pass these props with the "shimmer"
-          prefix (e.g.,{" "}
-          <code
-            className={`px-1 rounded bg-cl-bg-elevated`}
-          >
-            shimmerClassName
-          </code>
-          ,{" "}
-          <code
-            className={`px-1 rounded bg-cl-bg-elevated`}
-          >
-            shimmerRowClassName
-          </code>
-          , etc.)
-        </p>
-        </div>
-      </Section>
-
+      {/* ─── When loading fails ──────────────────────────────────────────── */}
       <Section
-        title="Core API (PropsTable)"
-        description="Shared documentation layout for primary Table props."
+        title="When loading fails"
+        description="Server-side data the page fetches itself: while it loads, loading shows the shimmer rows; when the fetch rejects, emptyContent carries the error, announced, with a Try again button. Make the next load fail, be slow or return nothing, then reload."
         isDarkMode={dark}
       >
-        <div className={c.card}>
-        <PropsTable isDarkMode={dark}>
-          <PropRow
-            name="columns"
-            type="ColumnDef[]"
-            description="TanStack column definitions"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="data"
-            type="TData[]"
-            description="Row data"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="loading"
-            type="boolean"
-            defaultVal="false"
-            description="Shimmer loading state"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="ariaLabel"
-            type="string"
-            defaultVal='"Data table"'
-            description="Accessible name for the table"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="getRowId"
-            type="(row) => string"
-            description="Stable row id for selection and keys"
-            isDarkMode={dark}
-          />
-          <PropRow
-            name="emptyContent"
-            type="ReactNode"
-            description="Custom empty state when data is empty"
-            isDarkMode={dark}
-          />
-        </PropsTable>
-        </div>
+        <DemoWrapper isDarkMode={dark} layout="block">
+          <div className="w-full space-y-4" data-demo-loading={ordersLoading || undefined}>
+            <Table
+              columns={orderColumns}
+              data={orderRows}
+              loading={ordersLoading}
+              shimmerCount={3}
+              getRowId={(row) => row.id}
+              emptyContent={
+                orders.error ? (
+                  <div role="alert" className="space-y-3 py-4 text-center">
+                    <p className="text-sm text-cl-text">{orders.error}</p>
+                    <Button onClick={reloadOrders} className="border border-cl-border bg-cl-bg-elevated text-cl-text">
+                      Try again
+                    </Button>
+                  </div>
+                ) : (
+                  "No orders yet."
+                )
+              }
+            />
+            <div className="flex flex-wrap items-start gap-4">
+              <NextLoadControl loader={orders} />
+              <Button onClick={reloadOrders} className="border border-cl-border bg-cl-bg-elevated text-cl-text">
+                Reload
+              </Button>
+            </div>
+          </div>
+        </DemoWrapper>
       </Section>
 
-      {/* ─── Data Attributes ──────────────────────────────────────────── */}
-      <Section
-        title="Data Attributes"
-        description="Use for CSS-based state styling."
-        isDarkMode={dark}
-      >
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="data-table-container"
-              type="root"
-              description="Always present on the scrollable container"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-testid"
-              type="root"
-              description="Test identifier for integration tests"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-pinned"
-              type="cell, header"
-              description='Present on pinned columns ("left" or "right")'
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-column-index"
-              type="cell, header"
-              description="Zero-based column index for CSS targeting"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-selected"
-              type="row"
-              description="Present on selected rows"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-clickable"
-              type="row"
-              description="Present when onRowClick is provided"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-focused"
-              type="cell"
-              description="Present on the keyboard-focused cell"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-sorted"
-              type="header"
-              description="Present on sorted column headers ('asc' or 'desc')"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-expanded"
-              type="row"
-              description="Present on expanded rows"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-striped"
-              type="row"
-              description="Present on alternating rows when striped is enabled"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-editable"
-              type="cell"
-              description="Present on editable cells"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-dragging"
-              type="row"
-              description="Present on a row being dragged"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-group-header"
-              type="row"
-              description="Present on group header rows"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
+      <ComponentDocs name="Table" />
 
       {/* ─── Accessibility ────────────────────────────────────────────── */}
-      <Section
-        title="Accessibility"
-        description="Built-in accessibility features."
-        isDarkMode={dark}
-      >
-        <div className={c.card}>
-          <div
-            className={`space-y-2 text-sm text-cl-text-secondary`}
-          >
-            {[
-              'Table uses role="grid" with role="row", role="gridcell", and role="columnheader" for proper structure',
-              "aria-label on the table element provides an accessible name for the grid landmark",
-              "aria-sort on sortable column headers announces current sort direction",
-              "aria-selected on focused cells indicates the active cell to screen readers",
-              "aria-rowindex on each row for virtual scrolling context",
-              "Full keyboard grid navigation between cells, rows, and headers",
-              "Pin button includes aria-label describing the pin action and target column",
-            ].map((text) => (
-              <p key={text} className="flex items-start gap-2">
-                <span
-                  className={`mt-0.5 shrink-0 text-cl-success`}
-                >
-                  &#10003;
-                </span>
-                <span>{text}</span>
-              </p>
-            ))}
-          </div>
-        </div>
-        <div className={`${c.card} mt-3`}>
-          <p
-            className={`text-xs font-semibold mb-3 text-cl-text-secondary`}
-          >
-            Keyboard Reference
-          </p>
-          <div
-            className={`space-y-2 text-sm text-cl-text-secondary`}
-          >
-            {[
-              ["Arrow keys", "Navigate between cells in the grid"],
-              ["Escape", "Clear cell focus and exit grid navigation"],
-              ["Tab", "Exit the grid and move to next focusable element"],
-            ].map(([key, desc]) => (
-              <div key={key} className="flex items-center gap-3">
-                <kbd className={c.kbd}>
-                  {key}
-                </kbd>
-                <span>{desc}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </Section>
 
       <DocControlledPattern
         isDarkMode={dark}
@@ -8847,6 +7837,8 @@ import { Pagination } from "@chumlab/ui/pagination";`}
           "Do not omit text alternatives for icon-only actions.",
         ]}
       />
+
+      <CopyPasteBlock name="Table" />
     </div>
   );
 };

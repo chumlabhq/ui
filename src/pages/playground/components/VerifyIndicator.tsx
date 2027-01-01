@@ -1,4 +1,4 @@
-import type { VerifyError } from "../types";
+import type { VerifyError } from "../types.js";
 
 // Driven entirely by the frozen verify SSE events (round/pass/fixing/
 // exhausted/errors) plus the client-side render gate - no parallel channel.
@@ -45,7 +45,6 @@ function serverGates(state: VerifyUIState): { lint: GateStatus; types: GateStatu
   const kinds = new Set(state.errors.map((e) => e.kind));
   if (kinds.has("lint")) return { lint: "failed", types: "pending" };
   if (kinds.has("type")) return { lint: "passed", types: "failed" };
-  // render-only failure: the server gates passed before delivery
   return { lint: "passed", types: "passed" };
 }
 

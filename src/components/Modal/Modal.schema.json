@@ -10,7 +10,8 @@
     },
     "onOpenChange": {
       "type": "object",
-      "description": "(open: boolean) => void - Callback when the modal's open state changes."
+      "description": "(open: boolean) => void - Callback when the modal's open state changes.",
+      "x-tsType": "((open: boolean) => void) | undefined"
     },
     "defaultOpen": {
       "type": "boolean",
@@ -19,19 +20,23 @@
     },
     "children": {
       "type": "object",
-      "description": "React.ReactNode - Modal body content. Use ModalHeader, ModalBody, ModalFooter for structure."
+      "description": "React.ReactNode - Modal body content. Use ModalHeader, ModalBody, ModalFooter for structure.",
+      "x-tsType": "ReactNode"
     },
     "title": {
       "type": "object",
-      "description": "React.ReactNode - Title rendered in the modal header."
+      "description": "React.ReactNode - Title rendered in the modal header.",
+      "x-tsType": "ReactNode"
     },
     "description": {
       "type": "object",
-      "description": "React.ReactNode - Description rendered below the title in the header."
+      "description": "React.ReactNode - Description rendered below the title in the header.",
+      "x-tsType": "ReactNode"
     },
     "icon": {
       "type": "object",
-      "description": "React.ReactNode - Icon rendered in the modal header."
+      "description": "React.ReactNode - Icon rendered in the modal header.",
+      "x-tsType": "ReactNode"
     },
     "showIcon": {
       "type": "boolean",
@@ -45,7 +50,8 @@
     },
     "closeIcon": {
       "type": "object",
-      "description": "React.ReactNode - Custom close button icon."
+      "description": "React.ReactNode - Custom close button icon.",
+      "x-tsType": "ReactNode"
     },
     "showHeader": {
       "type": "boolean",
@@ -57,10 +63,10 @@
       "description": "Whether to render the backdrop overlay.",
       "default": true
     },
-    "preventOutsideClick": {
+    "closeOnOverlayClick": {
       "type": "boolean",
-      "description": "Prevents closing when clicking outside the modal content.",
-      "default": false
+      "description": "Closes the modal when the overlay is clicked. `false` keeps it open until an explicit action.",
+      "default": true
     },
     "closeOnEscape": {
       "type": "boolean",
@@ -84,7 +90,8 @@
     },
     "initialFocus": {
       "type": "object",
-      "description": "RefObject<HTMLElement | null> - Element to focus when the modal opens."
+      "description": "RefObject<HTMLElement | null> - Element to focus when the modal opens.",
+      "x-tsType": "RefObject<HTMLElement | null> | undefined"
     },
     "keepMounted": {
       "type": "boolean",
@@ -136,18 +143,13 @@
     },
     "overlayOpacity": {
       "type": "number",
-      "description": "Overlay background opacity (0-1).",
+      "description": "How strongly `overlayColor` tints the page (0-1), applied as the background's alpha; the overlay element stays opaque so its blur is not diluted.",
       "default": 0.32
     },
     "animationDuration": {
       "type": "number",
       "description": "Open/close animation duration in milliseconds.",
       "default": 200
-    },
-    "disableAnimation": {
-      "type": "boolean",
-      "description": "Disables open/close animations entirely.",
-      "default": false
     },
     "reduceMotion": {
       "type": [
@@ -180,7 +182,7 @@
         "overlay": {
           "type": "string"
         },
-        "container": {
+        "positioner": {
           "type": "string"
         },
         "content": {
@@ -198,7 +200,7 @@
         "icon": {
           "type": "string"
         },
-        "closeButton": {
+        "closeTrigger": {
           "type": "string"
         },
         "closeIcon": {
@@ -207,7 +209,8 @@
         "body": {
           "type": "string"
         }
-      }
+      },
+      "x-tsType": "ModalClasses | undefined"
     },
     "unstyled": {
       "type": "boolean",
@@ -216,12 +219,22 @@
     },
     "className": {
       "type": "string",
-      "description": "Additional CSS class for the dialog content panel.",
+      "description": "Additional classes for the root, the outer fixed layer, with `classes.root`. Style the dialog surface with `classes.content`.",
       "default": ""
+    },
+    "style": {
+      "type": "object",
+      "description": "Inline styles for the root, the outer fixed layer.",
+      "x-tsType": "CSSProperties | undefined"
     },
     "contentStyle": {
       "type": "object",
-      "description": "Inline styles for the dialog content panel."
+      "description": "Inline styles for the dialog content panel.",
+      "x-tsType": "CSSProperties | undefined"
+    },
+    "id": {
+      "type": "string",
+      "description": "The dialog element's id."
     },
     "aria-label": {
       "type": "string",
@@ -238,5 +251,49 @@
   },
   "required": [
     "children"
-  ]
+  ],
+  "subComponents": {
+    "ModalHeader": {
+      "type": "object",
+      "properties": {
+        "children": {
+          "type": "ReactNode",
+          "description": "Content rendered inside this element."
+        },
+        "className": {
+          "type": "string | undefined",
+          "description": "Additional classes for the root element.",
+          "default": ""
+        }
+      }
+    },
+    "ModalBody": {
+      "type": "object",
+      "properties": {
+        "children": {
+          "type": "ReactNode",
+          "description": "Content rendered inside this element."
+        },
+        "className": {
+          "type": "string | undefined",
+          "description": "Additional classes for the root element.",
+          "default": ""
+        }
+      }
+    },
+    "ModalFooter": {
+      "type": "object",
+      "properties": {
+        "children": {
+          "type": "ReactNode",
+          "description": "Content rendered inside this element."
+        },
+        "className": {
+          "type": "string | undefined",
+          "description": "Additional classes for the root element.",
+          "default": ""
+        }
+      }
+    }
+  }
 }

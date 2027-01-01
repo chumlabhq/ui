@@ -1,7 +1,7 @@
 import { memo } from "react";
-import type { Tab } from "../utils/types";
-import { useTabPanelContext } from "../utils/context";
-import { cn } from "../../../utils/cn";
+import type { Tab } from "../utils/types.js";
+import { useTabPanelContext } from "../utils/context.js";
+import { cn } from "../../../utils/scopedCn.js";
 
 interface TabButtonProps {
   tab: Tab;
@@ -29,9 +29,9 @@ const TabButton = memo(function TabButton({
   const iconElement = tab.icon != null && (
     <span
       className={cn(
-        classNames.icon,
-        isActive ? classNames.iconActive : classNames.iconInactive,
+        classNames.itemIcon,
       ) || undefined}
+      data-state={isActive ? "active" : "inactive"}
       aria-hidden="true"
     >
       {tab.icon}
@@ -41,9 +41,9 @@ const TabButton = memo(function TabButton({
   const labelElement = showLabel && (
     <span
       className={cn(
-        classNames.label,
-        isActive ? classNames.labelActive : classNames.labelInactive,
+        classNames.itemText,
       ) || undefined}
+      data-state={isActive ? "active" : "inactive"}
     >
       {tab.label}
     </span>
@@ -53,8 +53,9 @@ const TabButton = memo(function TabButton({
     <span
       className={cn(
         classNames.count,
-        isActive ? classNames.countActive : classNames.countInactive,
       ) || undefined}
+      data-state={isActive ? "active" : "inactive"}
+      role="img"
       aria-label={`${count} items`}
     >
       {count}
@@ -71,24 +72,22 @@ const TabButton = memo(function TabButton({
       role="tab"
       aria-selected={isActive}
       aria-controls={`${ctx.tabListId}-panel-${tab.id}`}
+      disabled={isDisabled}
       aria-disabled={isDisabled || undefined}
       aria-label={!showLabel ? tab.label : undefined}
       tabIndex={isTabbable ? 0 : -1}
       onClick={() => !isDisabled && ctx.onSelect(tab.id)}
       onKeyDown={(e) => ctx.onKeyDown(e, index)}
       className={cn(
-        classNames.tabFocus,
-        classNames.tab,
-        isActive ? classNames.tabActive : classNames.tabInactive,
-        isDisabled && classNames.tabDisabled,
+        classNames.item,
       ) || undefined}
       data-state={isActive ? "active" : "inactive"}
       data-disabled={isDisabled || undefined}
       data-orientation={ctx.orientation}
     >
-      {ctx.iconPosition === "left" && iconElement}
+      {ctx.iconPosition === "start" && iconElement}
       {labelElement}
-      {ctx.iconPosition === "right" && iconElement}
+      {ctx.iconPosition === "end" && iconElement}
       {countElement}
       {isActive && classNames.indicator && (
         <span className={classNames.indicator} aria-hidden="true" />

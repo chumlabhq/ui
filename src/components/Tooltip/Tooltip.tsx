@@ -7,29 +7,37 @@ import {
   useId,
   forwardRef,
   isValidElement,
+  cloneElement,
 } from "react";
 import type { ReactElement, Ref } from "react";
+
+type Naming = Partial<Record<"id" | "aria-label" | "aria-labelledby" | "aria-describedby", string>>;
 import { createPortal } from "react-dom";
-import { cn } from "../../utils/cn";
-import { useIsomorphicLayoutEffect } from "../../utils/useIsomorphicLayoutEffect";
-import { useControllableState } from "../../utils/useControllableState";
-import type { TooltipProps } from "./utils/types";
+import { LAYERS } from "../../utils/layers.js";
+import { cn } from "../../utils/scopedCn.js";
+import { mergeSlot } from "../../utils/mergeSlot.js";
+import { useIsomorphicLayoutEffect } from "../../utils/useIsomorphicLayoutEffect.js";
+import { useControllableState } from "../../utils/useControllableState.js";
+import type { TooltipProps } from "./utils/types.js";
 import {
   shadowPresets,
   isPresetShadow,
   wordWrapStyles,
   DEFAULT_TOOLTIP_CLASSES,
   UNSTYLED_TOOLTIP_CLASSES,
-} from "./utils/constants";
+} from "./utils/constants.js";
 import {
   mergeTooltipRefs,
   hasInteractiveChild,
   calculatePosition,
   type Position,
-} from "./utils/helpers";
-import { TooltipAsChildTrigger } from "./components/TooltipAsChildTrigger";
-import { isBrowser } from "../../utils/isBrowser";
+} from "./utils/helpers.js";
+import { TooltipAsChildTrigger } from "./components/TooltipAsChildTrigger.js";
+import { isBrowser, isRtl, returnFocusAfterOutsidePress } from "../../utils/isBrowser.js";
+import { useHydrated } from "../../utils/useHydrated.js";
 
+import { motionSafeClasses } from "../../utils/classLayers.js";
+import { useReducedMotion } from "../../utils/useReducedMotion.js";
 const INTERACTIVE_ELEMENT_TYPES = new Set([
   "button",
   "a",
@@ -37,6 +45,16 @@ const INTERACTIVE_ELEMENT_TYPES = new Set([
   "textarea",
   "select",
 ]);
+
+const TOOLTIP_FOCUSABLE = "a[href],button,input,select,textarea,[tabindex]:not([tabindex='-1'])";
+
+const isFocusVisible = (element: EventTarget): boolean => {
+  try {
+    return (element as Element).matches(":focus-visible");
+  } catch {
+    return true;
+  }
+};
 
 /**
  * Component: Tooltip
@@ -65,7 +83,7 @@ const Tooltip = forwardRef<HTMLDivElement, TooltipProps>(
       wordWrap = "break-word",
       delayDuration = 200,
       hideDelayDuration = 100,
-      disableHoverableContent = false,
+      hoverableContent = true,
       open: controlledOpen,
       defaultOpen = false,
       onOpenChange,
@@ -76,12 +94,17 @@ const Tooltip = forwardRef<HTMLDivElement, TooltipProps>(
       truncate = false,
       truncateWidth,
       shadow = "lg",
-      zIndex = 9999,
+      zIndex = LAYERS.tooltip,
       portal = true,
       portalContainer,
       asChild = false,
       triggerDisplay = "inline-flex",
       className,
+      style,
+      id,
+      "aria-label": ariaLabel,
+      "aria-labelledby": ariaLabelledBy,
+      "aria-describedby": ariaDescribedBy,
       classes: classesProp,
       unstyled = false,
       contentStyle,
@@ -93,12 +116,16 @@ const Tooltip = forwardRef<HTMLDivElement, TooltipProps>(
     const generatedId = useId();
     const tooltipId = `tooltip-${generatedId}`;
 
-    const baseClasses = unstyled ? UNSTYLED_TOOLTIP_CLASSES : DEFAULT_TOOLTIP_CLASSES;
+    const prefersReducedMotionForClasses = useReducedMotion();
+
+    const baseClassesRaw = unstyled ? UNSTYLED_TOOLTIP_CLASSES : DEFAULT_TOOLTIP_CLASSES;
+
+    const baseClasses = motionSafeClasses(baseClassesRaw, prefersReducedMotionForClasses);
     const mergedClasses = useMemo(() => ({
-      trigger: classesProp?.trigger ?? baseClasses.trigger,
-      content: classesProp?.content ?? baseClasses.content,
-      arrow: classesProp?.arrow ?? baseClasses.arrow,
-      baseArrow: classesProp?.baseArrow ?? baseClasses.baseArrow,
+      trigger: mergeSlot(baseClasses.trigger, classesProp?.trigger),
+      content: mergeSlot(baseClasses.content, classesProp?.content),
+      arrow: mergeSlot(baseClasses.arrow, classesProp?.arrow),
+      baseArrow: mergeSlot(baseClasses.arrow, classesProp?.arrow),
     }), [classesProp, baseClasses]);
 
     const [triggerNode, setTriggerNode] = useState<HTMLElement | null>(null);
@@ -115,8 +142,9 @@ const Tooltip = forwardRef<HTMLDivElement, TooltipProps>(
     });
 
     const [isTruncated, setIsTruncated] = useState(false);
-    const [position, setPosition] = useState<Position>({ top: 0, left: 0 });
+    const [position, setPosition] = useState<Position>({ top: 0, inlineStart: 0 });
     const [isPositioned, setIsPositioned] = useState(false);
+    const hydrated = useHydrated();
 
     const childIsInteractiveElement = useMemo(() => {
       if (asChild || truncate) return false;
@@ -176,8 +204,9 @@ const Tooltip = forwardRef<HTMLDivElement, TooltipProps>(
 
     const updatePosition = useCallback(() => {
       if (isOpen && triggerNode && tooltipRef.current) {
+        const tooltip = tooltipRef.current;
         const triggerRect = triggerNode.getBoundingClientRect();
-        const tooltipRect = tooltipRef.current.getBoundingClientRect();
+        const tooltipRect = tooltip.getBoundingClientRect();
         const newPosition = calculatePosition(
           triggerRect,
           tooltipRect,
@@ -185,8 +214,14 @@ const Tooltip = forwardRef<HTMLDivElement, TooltipProps>(
           align,
           sideOffset,
           alignOffset,
+          isRtl(triggerNode),
+          isRtl(tooltip),
         );
-        setPosition(newPosition);
+        setPosition({
+          ...newPosition,
+          arrowLeft: newPosition.arrowLeft === undefined ? undefined : newPosition.arrowLeft - tooltip.clientLeft,
+          arrowTop: newPosition.arrowTop === undefined ? undefined : newPosition.arrowTop - tooltip.clientTop,
+        });
         setIsPositioned(true);
       } else {
         setIsPositioned(false);
@@ -270,6 +305,23 @@ const Tooltip = forwardRef<HTMLDivElement, TooltipProps>(
       }
     }, [disabled, delayDuration, setOpen]);
 
+    const focusIsInBubble = useCallback(
+      () => !!tooltipRef.current?.contains(tooltipRef.current.ownerDocument.activeElement),
+      [],
+    );
+
+    const handOffFocus = useRef(false);
+
+    const triggerControl = useCallback(
+      () => triggerNode?.querySelector<HTMLElement>(TOOLTIP_FOCUSABLE) ?? triggerNode,
+      [triggerNode],
+    );
+
+    const focusTrigger = useCallback(() => {
+      handOffFocus.current = true;
+      triggerControl()?.focus();
+    }, [triggerControl]);
+
     const handleMouseLeave = useCallback(() => {
       if (delayTimeoutRef.current) {
         clearTimeout(delayTimeoutRef.current);
@@ -277,11 +329,10 @@ const Tooltip = forwardRef<HTMLDivElement, TooltipProps>(
       }
 
       hideTimeoutRef.current = setTimeout(() => {
-        setOpen(false);
+        if (!focusIsInBubble()) setOpen(false);
       }, hideDelayDuration);
-    }, [setOpen, hideDelayDuration]);
+    }, [setOpen, hideDelayDuration, focusIsInBubble]);
 
-    // Touch support: long-press to show, tap elsewhere to dismiss
     const touchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const handleTouchStart = useCallback(() => {
@@ -325,39 +376,93 @@ const Tooltip = forwardRef<HTMLDivElement, TooltipProps>(
     }, []);
 
     const handleTooltipMouseEnter = useCallback(() => {
-      if (disableHoverableContent) return;
+      if (!hoverableContent) return;
       if (hideTimeoutRef.current) {
         clearTimeout(hideTimeoutRef.current);
         hideTimeoutRef.current = null;
       }
-    }, [disableHoverableContent]);
+    }, [hoverableContent]);
 
     const handleTooltipMouseLeave = useCallback(() => {
-      setOpen(false);
-    }, [setOpen]);
+      if (!focusIsInBubble()) setOpen(false);
+    }, [setOpen, focusIsInBubble]);
 
-    const handleFocus = useCallback(() => {
-      if (disabled) return;
-      setOpen(true);
-    }, [disabled, setOpen]);
-
-    const handleBlur = useCallback(() => {
-      setOpen(false);
-    }, [setOpen]);
-
-    const handleKeyDown = useCallback(
-      (event: React.KeyboardEvent) => {
-        if (event.key === "Escape" && isOpen) {
-          // stopPropagation prevents Escape from bubbling up and dismissing
-          // an enclosing Modal / Drawer / Dropdown when the user only meant
-          // to close this tooltip.
-          event.stopPropagation();
-          event.preventDefault();
-          setOpen(false);
-        }
+    const handleTooltipKeyDown = useCallback(
+      (event: React.KeyboardEvent<HTMLDivElement>) => {
+        if (event.key !== "Tab") return;
+        const items = event.currentTarget.querySelectorAll<HTMLElement>(TOOLTIP_FOCUSABLE);
+        const edge = items[event.shiftKey ? 0 : items.length - 1];
+        if (edge && event.currentTarget.ownerDocument.activeElement !== edge) return;
+        focusTrigger();
+        if (event.shiftKey) event.preventDefault();
       },
-      [isOpen, setOpen],
+      [focusTrigger],
     );
+
+    // Focus opens the tip only when the browser would draw a focus ring for
+    // it. A click, a tap, or focus a closing dialog hands back to its trigger
+    // is not a request for the tip, and `:focus-visible` is the browser's own
+    // answer to which one this was — the same one every ring in the library
+    // is painted from. An engine without the selector keeps opening on focus.
+    const handleFocus = useCallback(
+      (event: React.FocusEvent) => {
+        if (disabled) return;
+        if (handOffFocus.current) {
+          handOffFocus.current = false;
+          return;
+        }
+        if (!isFocusVisible(event.target)) return;
+        setOpen(true);
+      },
+      [disabled, setOpen],
+    );
+
+    const handleBlur = useCallback(
+      (event: React.FocusEvent) => {
+        const to = event.relatedTarget as Node | null;
+        if (hoverableContent && to && tooltipRef.current?.contains(to)) return;
+        setOpen(false);
+      },
+      [hoverableContent, setOpen],
+    );
+
+    const handleTooltipBlur = useCallback(
+      (event: React.FocusEvent) => {
+        const to = event.relatedTarget as Node | null;
+        if (to && (tooltipRef.current?.contains(to) || triggerNode?.contains(to))) return;
+        setOpen(false);
+      },
+      [setOpen, triggerNode],
+    );
+
+    // Escape dismisses an open tooltip wherever focus is (WCAG 1.4.13), and only
+    // the tooltip. This was a handler on the trigger, so a tooltip opened by hover
+    // with focus anywhere else ignored the key, and inside an open Modal the
+    // Modal's capture listener on document closed the dialog first. Listening on
+    // window in the capture phase runs ahead of every document listener, and
+    // stopping the key there keeps the Modal or Drawer under the tooltip, and a
+    // toast under that, from seeing it. Only while open: a closed tooltip lets
+    // Escape through to whatever is underneath.
+    useEffect(() => {
+      if (!isOpen || !isBrowser) return;
+      const handleEscape = (event: KeyboardEvent) => {
+        if (event.key !== "Escape") return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (focusIsInBubble()) focusTrigger();
+        setOpen(false);
+      };
+      const handlePress = (event: MouseEvent) => {
+        if (!focusIsInBubble() || tooltipRef.current?.contains(event.target as Node)) return;
+        returnFocusAfterOutsidePress(triggerControl(), event);
+      };
+      window.addEventListener("keydown", handleEscape, true);
+      window.addEventListener("mousedown", handlePress, true);
+      return () => {
+        window.removeEventListener("keydown", handleEscape, true);
+        window.removeEventListener("mousedown", handlePress, true);
+      };
+    }, [isOpen, setOpen, focusIsInBubble, focusTrigger, triggerControl]);
 
     const computedMaxWidth =
       typeof maxWidth === "number" ? `${maxWidth}px` : maxWidth;
@@ -374,7 +479,7 @@ const Tooltip = forwardRef<HTMLDivElement, TooltipProps>(
     const triggerContent = truncate ? (
       <span
         ref={textRef}
-        className={cn("block truncate", mergedClasses.trigger)}
+        className={cn(mergedClasses.trigger)}
         style={truncateStyle}
       >
         {children}
@@ -385,7 +490,16 @@ const Tooltip = forwardRef<HTMLDivElement, TooltipProps>(
 
     if (!shouldShowTooltip) {
       return truncate ? (
-        <span className={className || undefined}>{triggerContent}</span>
+        <span
+          id={id}
+          className={className || undefined}
+          style={style}
+          aria-label={ariaLabel}
+          aria-labelledby={ariaLabelledBy}
+          aria-describedby={ariaDescribedBy}
+        >
+          {triggerContent}
+        </span>
       ) : (
         <>{children}</>
       );
@@ -399,6 +513,24 @@ const Tooltip = forwardRef<HTMLDivElement, TooltipProps>(
     const resolvedSide = position.resolvedSide ?? side;
     const svgWidth = arrowSizeProp * 2;
     const svgHeight = arrowSizeProp;
+
+    /**
+     * The rotation moves the arrow's footprint, so the rotated sides need it
+     * back.
+     *
+     * The SVG's layout box is `svgWidth x svgHeight` (12x6 at the default
+     * size) whatever the side, and `rotate(90deg)` spins it about its own
+     * centre: the painted triangle ends up 6 wide and 12 tall, but the box the
+     * offsets are measured from did not change. On `left` and `right` that put
+     * only about 3px of the 6px arrow outside the bubble and left the other 3
+     * lying ON it — where both stroked edges are visible against the card, so
+     * the arrow read as a closed diamond overlapping the bubble instead of a
+     * point growing out of it. Measured before this: a right-placed arrow sat
+     * at dx -2 where top/bottom sit 5 to 6px clear.
+     *
+     * Half the difference between the two dimensions is exactly the shift.
+     */
+    const rotationInset = (svgWidth - svgHeight) / 2;
 
     const getArrowPosition = (): React.CSSProperties => {
       const style: React.CSSProperties = {
@@ -426,19 +558,19 @@ const Tooltip = forwardRef<HTMLDivElement, TooltipProps>(
             style.transform += " translateX(-50%)";
           break;
         case "left":
-          style.right = -svgHeight;
+          style.right = -svgHeight - rotationInset;
           style.top =
             position.arrowTop !== undefined
-              ? position.arrowTop - svgHeight
+              ? position.arrowTop - svgHeight / 2
               : "50%";
           if (position.arrowTop === undefined)
             style.transform += " translateY(-50%)";
           break;
         case "right":
-          style.left = -svgHeight;
+          style.left = -svgHeight - rotationInset;
           style.top =
             position.arrowTop !== undefined
-              ? position.arrowTop - svgHeight
+              ? position.arrowTop - svgHeight / 2
               : "50%";
           if (position.arrowTop === undefined)
             style.transform += " translateY(-50%)";
@@ -476,7 +608,12 @@ const Tooltip = forwardRef<HTMLDivElement, TooltipProps>(
       </svg>
     ) : null;
 
-    const portalTarget = portalContainer ?? (isBrowser ? document.body : null);
+    // Until hydration the target is null, which renders the tip inline — the
+    // same tree the server sent. It moves to the portal on the render after.
+    // Nothing reported this one: React deletes an unmatched trailing node
+    // without a recoverable error, so the server shipped a tooltip inside
+    // `<main>` and the client silently relocated it.
+    const portalTarget = portalContainer ?? (hydrated ? document.body : null);
 
     const tooltipElement = isOpen && (
       <div
@@ -487,7 +624,7 @@ const Tooltip = forwardRef<HTMLDivElement, TooltipProps>(
         style={{
           position: "fixed",
           top: position.top,
-          left: position.left,
+          insetInlineStart: position.inlineStart,
           maxWidth: computedMaxWidth,
           ...wordWrapStyles[wordWrap],
           visibility: isPositioned ? "visible" : "hidden",
@@ -497,18 +634,36 @@ const Tooltip = forwardRef<HTMLDivElement, TooltipProps>(
           ...shadowStyle,
           ...contentStyle,
         }}
+        tabIndex={hoverableContent ? -1 : undefined}
         onMouseEnter={handleTooltipMouseEnter}
         onMouseLeave={handleTooltipMouseLeave}
+        onBlur={hoverableContent ? handleTooltipBlur : undefined}
+        onKeyDown={hoverableContent ? handleTooltipKeyDown : undefined}
       >
         {truncate ? children : content}
         {arrowElement}
       </div>
     );
 
-    const tooltipContent =
-      portal && portalTarget
-        ? tooltipElement && createPortal(tooltipElement, portalTarget)
-        : tooltipElement;
+    // Nothing at all until the portal target exists, rather than falling back
+    // to rendering inline: a server has no target, so the fallback shipped the
+    // tip inside `<main>` and the client moved it to the body on hydration. No
+    // hydration error was reported — React deletes an unmatched trailing node
+    // silently — which is why this one was found by comparing the HTML on disk
+    // with the DOM afterwards rather than by the error channel.
+    const tooltipContent = portal
+      ? portalTarget && tooltipElement
+        ? createPortal(tooltipElement, portalTarget)
+        : null
+      : tooltipElement;
+
+    const naming = (own: Naming): Naming => ({
+      id: id ?? own.id,
+      "aria-label": ariaLabel ?? own["aria-label"],
+      "aria-labelledby": ariaLabelledBy ?? own["aria-labelledby"],
+      "aria-describedby":
+        [own["aria-describedby"], ariaDescribedBy, isOpen && tooltipId].filter(Boolean).join(" ") || undefined,
+    });
 
     if (asChild && isValidElement(children)) {
       return (
@@ -519,16 +674,16 @@ const Tooltip = forwardRef<HTMLDivElement, TooltipProps>(
           onMouseLeave={handleMouseLeave}
           onFocus={handleFocus}
           onBlur={handleBlur}
-          onKeyDown={handleKeyDown}
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
-          isOpen={isOpen}
-          tooltipId={tooltipId}
+          naming={naming((children as ReactElement<Naming>).props)}
           triggerClassName={mergedClasses.trigger}
           tooltipContent={tooltipContent}
         />
       );
     }
+
+    const onChild = triggerIsInteractive && !truncate && isValidElement(children);
 
     return (
       <>
@@ -542,14 +697,15 @@ const Tooltip = forwardRef<HTMLDivElement, TooltipProps>(
           onMouseLeave={handleMouseLeave}
           onFocus={handleFocus}
           onBlur={handleBlur}
-          onKeyDown={handleKeyDown}
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
           tabIndex={triggerIsInteractive ? undefined : 0}
-          style={{ display: triggerDisplay }}
-          aria-describedby={isOpen ? tooltipId : undefined}
+          style={{ display: triggerDisplay, ...style }}
+          {...(onChild ? {} : naming({}))}
         >
-          {triggerContent}
+          {onChild
+            ? cloneElement(children as ReactElement<Naming>, naming((children as ReactElement<Naming>).props))
+            : triggerContent}
         </span>
         {tooltipContent}
       </>

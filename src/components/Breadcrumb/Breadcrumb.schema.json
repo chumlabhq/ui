@@ -33,11 +33,11 @@
           "iconPosition": {
             "type": "string",
             "enum": [
-              "left",
-              "right"
+              "start",
+              "end"
             ],
-            "description": "Position of the icon relative to the label.",
-            "default": "left"
+            "description": "Which end of the label the icon sits at.",
+            "default": "start"
           },
           "disabled": {
             "type": "boolean",
@@ -107,18 +107,20 @@
         ]
       }
     },
-    "maxVisibleItems": {
+    "maxVisible": {
       "type": "number",
       "description": "Maximum visible items before collapsing into an ellipsis dropdown.",
       "default": 4
     },
     "separator": {
       "type": "object",
-      "description": "React.ReactNode — Custom separator between breadcrumb items."
+      "description": "ReactNode — Replaces the default chevron between items: text or an icon, rendered as given. `iconSize` sizes the default one.",
+      "x-tsType": "ReactNode"
     },
     "onItemClick": {
       "type": "object",
-      "description": "(item: BreadcrumbItem) => void — Called when a breadcrumb item is clicked."
+      "description": "(item: BreadcrumbItem) => void — Called when a breadcrumb item is clicked.",
+      "x-tsType": "((item: BreadcrumbItem) => void) | undefined"
     },
     "aria-label": {
       "type": "string",
@@ -137,37 +139,29 @@
         "item": {
           "type": "string"
         },
-        "itemActive": {
-          "type": "string"
-        },
-        "itemDisabled": {
-          "type": "string"
-        },
         "link": {
           "type": "string"
         },
         "separator": {
           "type": "string"
         },
-        "icon": {
+        "itemIcon": {
           "type": "string"
         },
         "ellipsis": {
           "type": "string"
         },
-        "ellipsisButton": {
+        "ellipsisTrigger": {
           "type": "string"
         },
-        "dropdown": {
+        "content": {
           "type": "string"
         },
-        "dropdownItem": {
-          "type": "string"
-        },
-        "dropdownItemDisabled": {
+        "collapsedItem": {
           "type": "string"
         }
-      }
+      },
+      "x-tsType": "BreadcrumbClasses | undefined"
     },
     "unstyled": {
       "type": "boolean",
@@ -180,15 +174,13 @@
     },
     "style": {
       "type": "object",
-      "description": "CSSProperties — Inline styles for the root element."
-    },
-    "separatorIcon": {
-      "type": "object",
-      "description": "React.ComponentType<{ className?: string; style?: CSSProperties }> — Custom separator icon component."
+      "description": "CSSProperties — Inline styles for the root element.",
+      "x-tsType": "CSSProperties | undefined"
     },
     "ellipsisIcon": {
       "type": "object",
-      "description": "React.ComponentType<{ className?: string; style?: CSSProperties }> — Custom ellipsis icon component."
+      "description": "ReactNode — Replaces the collapsed-items button's glyph. Rendered as given; `iconSize` sizes the default one.",
+      "x-tsType": "ReactNode"
     },
     "iconSize": {
       "oneOf": [
@@ -207,7 +199,7 @@
       "description": "Enables tooltips on breadcrumb items.",
       "default": true
     },
-    "tooltipPosition": {
+    "tooltipSide": {
       "type": "string",
       "enum": [
         "top",
@@ -270,17 +262,20 @@
           "type": "object",
           "description": "CSSProperties"
         }
-      }
+      },
+      "x-tsType": "BreadcrumbTooltipProps | undefined"
     },
     "ellipsisTooltip": {
       "type": "object",
-      "description": "React.ReactNode — Tooltip content for the ellipsis button."
+      "description": "React.ReactNode — Tooltip content for the ellipsis button.",
+      "x-tsType": "ReactNode"
     },
     "ellipsisTooltipProps": {
       "type": "object",
-      "description": "Tooltip configuration for the ellipsis button."
+      "description": "Tooltip configuration for the ellipsis button.",
+      "x-tsType": "BreadcrumbTooltipProps | undefined"
     },
-    "dropdownPosition": {
+    "dropdownSide": {
       "type": "string",
       "enum": [
         "top",
@@ -298,7 +293,13 @@
     },
     "portalContainer": {
       "type": "object",
-      "description": "HTMLElement | null — Portal container for the dropdown."
+      "description": "HTMLElement | null — Portal container for the dropdown.",
+      "x-tsType": "HTMLElement | null | undefined"
+    },
+    "keepMounted": {
+      "type": "boolean",
+      "description": "Keeps the collapsed-items menu mounted while closed.",
+      "default": false
     },
     "ellipsisAriaLabel": {
       "type": "string",
@@ -307,7 +308,8 @@
     },
     "onDropdownOpenChange": {
       "type": "object",
-      "description": "(open: boolean) => void — Called when the dropdown open state changes."
+      "description": "(open: boolean) => void — Called when the dropdown open state changes.",
+      "x-tsType": "((open: boolean) => void) | undefined"
     }
   },
   "required": [

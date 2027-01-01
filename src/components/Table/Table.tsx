@@ -4,11 +4,19 @@ import {
   useMemo,
   useRef,
   useEffect,
+  useId,
   memo,
   forwardRef,
+  Fragment,
+  isValidElement,
+  type CSSProperties,
 } from "react";
 import { createPortal } from "react-dom";
-import { isBrowser } from "../../utils/isBrowser";
+import { isBrowser, isRtl, readDirection, MIRROR_IN_RTL, TEXT_DIRECTION_FROM_CONTENT, type Direction } from "../../utils/isBrowser.js";
+import { useIsomorphicLayoutEffect } from "../../utils/useIsomorphicLayoutEffect.js";
+import { useLazyComponent } from "../../utils/useLazyComponent.js";
+import { cn } from "../../utils/scopedCn.js";
+import { mergeSlot } from "../../utils/mergeSlot.js";
 import {
   useReactTable,
   getCoreRowModel,
@@ -19,6 +27,7 @@ import {
   flexRender,
   type Row,
   type Cell,
+  type Column,
   type Header,
   type SortingState,
   type ColumnFiltersState,
@@ -30,18 +39,35 @@ import {
   type GroupingState,
   type ColumnOrderState,
 } from "@tanstack/react-table";
-import type { TableProps } from "./utils/types";
+import type { TableProps } from "./utils/types.js";
 import {
   getColumnId,
   getSortDirection,
   isInteractiveElement,
   copyToClipboard,
-} from "./utils";
-import TableShimmer from "./TableShimmer";
+} from "./utils.js";
+import TableShimmer from "./TableShimmer.js";
+import Checkbox from "../Checkbox/Checkbox.js";
+import { MessageRegionsContext } from "../../utils/FormValue.js";
+import { focusAndReveal } from "../../utils/focusAndReveal.js";
+import type { FilterPanelProps } from "./FilterPanel.js";
 import {
   DEFAULT_TABLE_CLASSES,
   UNSTYLED_TABLE_CLASSES,
-} from "./constants";
+  TABLE_DRAG_HANDLE,
+  TABLE_ROW_CONTROL,
+  TABLE_PART_LINE,
+  TABLE_CHECKBOX_SIZE,
+  TABLE_SELECT_BOX,
+  TABLE_SELECTION_CELL_STYLE,
+  TABLE_SYNTHETIC_COLUMN_IDS,
+  TABLE_EXPAND_ICON_SIZE,
+  TABLE_FILTER_ICON_SIZE,
+  TABLE_CUSTOM_CHECKBOX,
+  TABLE_CUSTOM_CHECKBOX_DISABLED,
+  TABLE_CUSTOM_CHECKBOX_INPUT,
+  TABLE_CUSTOM_CHECKBOX_ICON,
+} from "./constants.js";
 import {
   PinIcon,
   SortAscIcon,
@@ -52,24 +78,39 @@ import {
   DragHandleIcon,
   SearchIcon,
   FilterIcon as DefaultFilterIcon,
-} from "./icons";
+} from "./icons.js";
+
+const SERVICE_COLUMN_NAMES: Record<string, string> = {
+  __expand: "Row details",
+  __dragHandle: "Reorder",
+};
 
 const EMPTY_DATA: unknown[] = [];
 
-const densityPaddingMap = {
-  compact: "px-2 py-1 text-xs",
-  comfortable: "px-3 py-2.5 text-sm",
-  spacious: "px-5 py-4 text-base",
+const sizePaddingMap = {
+  sm: "px-2 py-1 text-xs",
+  md: "px-3 py-2.5 text-sm",
+  lg: "px-5 py-4 text-base",
 } as const;
 
-/** Hook to track viewport width for responsive breakpoint. */
+/** What a server assumes, and therefore what the first client render must say. */
+const SERVER_VIEWPORT_WIDTH = 1024;
+
+/**
+ * Viewport width for the responsive breakpoint.
+ *
+ * Seeded with the server's assumption rather than the real width: a
+ * `window.innerWidth` read in the initializer runs during hydration, and with
+ * `responsiveBreakpoint` and `renderMobileCard` set it decides between a table
+ * and a list of cards — two different trees for one page. Measured in a layout
+ * effect instead, so the correction lands before paint.
+ */
 function useViewportWidth(): number {
-  const [width, setWidth] = useState(() =>
-    isBrowser ? window.innerWidth : 1024,
-  );
+  const [width, setWidth] = useState(SERVER_VIEWPORT_WIDTH);
   const rafId = useRef(0);
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (!isBrowser) return;
+    setWidth(window.innerWidth);
     const handler = () => {
       cancelAnimationFrame(rafId.current);
       rafId.current = requestAnimationFrame(() => {
@@ -85,8 +126,24 @@ function useViewportWidth(): number {
   return width;
 }
 
+/** Module-scope constant: an inline arrow would miss the cache every render. */
+const loadFilterPanel = () =>
+  import("./FilterPanel.js").then((m) => m.default);
+
 const FALLBACK_COLUMNS: never[] = [];
 const FALLBACK_DATA: never[] = [];
+
+/**
+ * Only `<tr>`s: one, a fragment of them, or an array — what `<tfoot>` takes
+ * directly. A footer of rows renders as it is; wrapping it in our own full-width
+ * row nested each `<tr>` in a `<td>`, which the browser reports on load and the
+ * HTML parser rearranges, so server markup and the client disagree.
+ */
+const isRows = (node: React.ReactNode): boolean =>
+  Array.isArray(node)
+    ? node.length > 0 && node.every(isRows)
+    : isValidElement<{ children?: React.ReactNode }>(node) &&
+      (node.type === "tr" || (node.type === Fragment && isRows(node.props.children)));
 
 /**
  * Component: Table
@@ -118,21 +175,24 @@ function TableInner<TData>(
     loading = false,
     showHeader = true,
     pinnedColumns = [],
-    onPinColumn,
+    onPinnedColumnsChange,
     pinnableColumns,
     maxPinnedColumns = 3,
-    onCursorPosition,
-    onCursorOverHeader,
+    onCursorPositionChange,
+    onHeaderHoverChange,
     emptyContent,
-    ariaLabel = "Data table",
+    "aria-label": tableLabel = "Data table",
+    id,
+    "aria-labelledby": ariaLabelledBy,
+    "aria-describedby": ariaDescribedBy,
     caption,
     getRowId,
     selectedRowId,
     onRowClick,
     onRowHover,
     floatingActions,
-    isFloatingActionsHovered = false,
-    isPopupOpen = false,
+    floatingActionsHovered = false,
+    popupOpen = false,
     maxWidth,
     maxHeight,
     minHeight,
@@ -142,65 +202,55 @@ function TableInner<TData>(
     classes: classesProp,
     unstyled = false,
     style: styleProp,
-    PinIcon: CustomPinIcon,
-    PinnedIcon: CustomPinnedIcon,
-    shimmerRowCount = 10,
+    pinIcon,
+    pinnedIcon,
+    shimmerCount = 10,
     className,
     children,
 
-    // Sorting
     sortable = false,
     onSortingChange,
     sorting: sortingProp,
     manualSorting = false,
 
-    // Selection
     selectionMode = "none",
     selectedRowIds: selectedRowIdsProp,
-    onSelectionChange,
+    onSelectedRowIdsChange,
     selectAllMode = "page",
 
-    // Global filter
     globalFilter: globalFilterProp,
     onGlobalFilterChange,
 
-    // Column filters
     columnFilters: columnFiltersProp,
     onColumnFiltersChange,
-    enableColumnFilters = false,
+    filterable = false,
     filterableColumns,
-    FilterIcon: CustomFilterIcon,
+    renderFilterIcon,
     renderColumnFilter,
 
-    // Expansion
     expandable = false,
     expandedRowIds: expandedRowIdsProp,
-    onExpandedChange,
+    onExpandedRowIdsChange,
     renderExpandedRow,
-    ExpandIcon: CustomExpandIcon,
-    expandColumnPosition = "left",
+    renderExpandIcon,
+    expandColumnPosition = "start",
     expandOnRowClick = false,
 
-    // Column visibility
     columnVisibility: columnVisibilityProp,
     onColumnVisibilityChange,
 
-    // Striped
     striped = false,
     stripedClassName: stripedClassNameProp,
 
-    // Density
-    density = "comfortable",
+    size = "md",
 
-    // Right pinned
-    pinnedRightColumns = [],
-
+    pinnedEndColumns = [],
 
     editable = false,
     editableColumns,
     onCellEdit,
 
-    enableColumnResizing = false,
+    resizable = false,
     columnSizing: columnSizingProp,
     onColumnSizingChange,
 
@@ -210,19 +260,19 @@ function TableInner<TData>(
     columnOrder: columnOrderProp,
     onColumnOrderChange,
 
-    enableRowDragDrop = false,
+    reorderable = false,
     onRowReorder,
-    dragColumnPosition = "left",
+    dragColumnPosition = "start",
 
     showFooter = false,
     footerContent,
 
     onContextMenu,
 
-    enableCopyOnClick = false,
+    copyOnClick = false,
     onCellCopy,
 
-    enableInfiniteScroll = false,
+    infiniteScroll = false,
     onLoadMore,
     hasMore = false,
     loadingMore = false,
@@ -234,69 +284,105 @@ function TableInner<TData>(
     groupBy: groupByProp,
     onGroupByChange,
 
-
     showSearch = false,
     searchPlaceholder = "Search...",
-    searchIconPosition = "left",
+    searchIconPosition = "start",
 
-    // Customizable icons / components
-    CheckboxIcon: CustomCheckboxIcon,
+    renderCheckboxIcon,
     checkboxColor,
-    DragHandleIcon: CustomDragHandleIcon,
-    SearchIcon: CustomSearchIcon,
+    dragHandleIcon,
+    searchIcon,
     onSearchClear,
     loadingMoreContent,
   }: TableProps<TData>,
   ref: React.Ref<HTMLDivElement>,
 ) {
-  // Per-slot resolution: a supplied slot replaces the default for that slot
-  // only, so a partial `classes` object keeps defaults everywhere else.
-  const base = unstyled ? UNSTYLED_TABLE_CLASSES : DEFAULT_TABLE_CLASSES;
+  const prefersReducedMotion = useReducedMotion();
+  const baseRaw = unstyled ? UNSTYLED_TABLE_CLASSES : DEFAULT_TABLE_CLASSES;
+  const base = motionSafeClasses(baseRaw, prefersReducedMotion);
 
-  const containerClassName = classesProp?.container ?? base.container;
-  const tableClassName = classesProp?.table ?? base.table;
-  const headerClassName = classesProp?.header ?? base.header;
-  const headerRowClassName = classesProp?.headerRow ?? base.headerRow;
-  const headerCellClassName = classesProp?.headerCell ?? base.headerCell;
-  const headerCellHoverClassName = classesProp?.headerCellHover ?? base.headerCellHover;
-  const headerCellContentClassName = classesProp?.headerCellContent ?? base.headerCellContent;
-  const bodyClassName = classesProp?.body ?? base.body;
-  const rowClassName = classesProp?.row ?? base.row;
-  const cellClassName = classesProp?.cell ?? base.cell;
-  const selectedRowClassName = classesProp?.selectedRow ?? base.selectedRow;
-  const pinnedContainerClassName = classesProp?.pinnedContainer ?? base.pinnedContainer;
-  const pinnedTableClassName = classesProp?.pinnedTable ?? base.pinnedTable;
-  const unpinnedContainerClassName = classesProp?.unpinnedContainer ?? base.unpinnedContainer;
-  const unpinnedTableClassName = classesProp?.unpinnedTable ?? base.unpinnedTable;
-  const emptyClassName = classesProp?.empty ?? base.empty;
-  const pinIconClassName = classesProp?.pinIcon ?? base.pinIcon;
-  const pinIconHoverClassName = classesProp?.pinIconHover ?? base.pinIconHover;
-  const pinnedPinIconClassName = classesProp?.pinnedPinIcon ?? base.pinnedPinIcon;
-  const pinnedPinIconHoverClassName = classesProp?.pinnedPinIconHover ?? base.pinnedPinIconHover;
-  const pinButtonClassName = classesProp?.pinButton ?? base.pinButton;
-  const pinnedPinButtonClassName = classesProp?.pinnedPinButton ?? base.pinnedPinButton;
-  const shimmerClassName = classesProp?.shimmer ?? base.shimmer;
-  const shimmerRowClassName = classesProp?.shimmerRow ?? base.shimmerRow;
-  const shimmerCellClassName = classesProp?.shimmerCell ?? base.shimmerCell;
-  const shimmerBarClassName = classesProp?.shimmerBar ?? base.shimmerBar;
-  const checkboxClassName = classesProp?.checkbox ?? base.checkbox;
-  const checkboxCellClassName = classesProp?.checkboxCell ?? base.checkboxCell;
-  const sortIconClassName = classesProp?.sortIcon ?? base.sortIcon;
-  const expandIconClassName = classesProp?.expandIcon ?? base.expandIcon;
-  const expandedRowClassName = classesProp?.expandedRow ?? base.expandedRow;
-  const pinnedRightContainerClassName = classesProp?.pinnedRightContainer ?? base.pinnedRightContainer;
-  const pinnedRightTableClassName = classesProp?.pinnedRightTable ?? base.pinnedRightTable;
-  const editInputClassName = classesProp?.editInput ?? base.editInput;
-  const dragHandleClassName = classesProp?.dragHandle ?? base.dragHandle;
-  const footerClassName = classesProp?.footer ?? base.footer;
-  const searchBarClassName = classesProp?.searchBar ?? base.searchBar;
-  const mobileCardClassName = classesProp?.mobileCard ?? base.mobileCard;
-  const groupHeaderClassName = classesProp?.groupHeader ?? base.groupHeader;
-  const resizeHandleClassName = classesProp?.resizeHandle ?? base.resizeHandle;
-  const filterIconClassName = classesProp?.filterIcon ?? base.filterIcon;
-  const filterDropdownClassName = classesProp?.filterDropdown ?? base.filterDropdown;
-  const loadingMoreClassName = classesProp?.loadingMore ?? base.loadingMore;
-  const searchInputClassName = classesProp?.searchInput ?? base.searchInput;
+  const containerClassName = mergeSlot(base.root, classesProp?.root);
+  const tableClassName = mergeSlot(base.list, classesProp?.list);
+  const headerClassName = mergeSlot(base.header, classesProp?.header);
+  const headerRowClassName = mergeSlot(base.headerRow, classesProp?.headerRow);
+  // Padding and type size only, nothing structural: `unstyled` drops it like
+  // every other decorative class (run J).
+  //
+  // Merged INTO the cell's library classes, not appended beside them. Appended,
+  // the base cell's `px-4 py-3 text-sm` and the size's classes were both on the
+  // element, and Tailwind's stylesheet order decided: `px-4` beat sm's `px-2`
+  // and md's `px-3`, `py-3` beat `py-1` and `py-2.5`, and `text-sm` beat lg's
+  // `text-base`, so sm, md and lg painted 16 / 16 / 20 px of padding and lg
+  // 14 px type (run K, item 2b). Merged, the size replaces the base's padding
+  // and type, and a consumer's `classes.cell` still replaces both.
+  const sizeClass = unstyled ? "" : sizePaddingMap[size] || "";
+  // A pinned part's rows match the scrolling part's: see TABLE_PART_LINE.
+  const partLine =
+    !unstyled &&
+    (pinnedColumns.length > 0 || pinnedEndColumns.length > 0) &&
+    (selectionMode === "multiple" || expandable || reorderable)
+      ? TABLE_PART_LINE
+      : "";
+  const headerCellClassName = mergeSlot(cn(base.headerCell, sizeClass, partLine), classesProp?.headerCell);
+  const headerCellContentClassName = mergeSlot(base.headerCellText, classesProp?.headerCellText);
+  const bodyClassName = mergeSlot(base.body, classesProp?.body);
+  const rowClassName = mergeSlot(base.item, classesProp?.item);
+  const cellClassName = mergeSlot(cn(base.cell, sizeClass, partLine), classesProp?.cell);
+  const pinnedContainerClassName = mergeSlot(base.pinnedRegion, classesProp?.pinnedRegion);
+  const pinnedTableClassName = mergeSlot(base.pinnedList, classesProp?.pinnedList);
+  const unpinnedContainerClassName = mergeSlot(base.scrollRegion, classesProp?.scrollRegion);
+  const unpinnedTableClassName = mergeSlot(base.list, classesProp?.list);
+  const emptyClassName = mergeSlot(base.empty, classesProp?.empty);
+  const pinIconClassName = mergeSlot(base.pinIcon, classesProp?.pinIcon);
+  const pinButtonClassName = mergeSlot(base.pinTrigger, classesProp?.pinTrigger);
+  const shimmerClassName = mergeSlot(base.loading, classesProp?.loading);
+  const shimmerRowClassName = mergeSlot(base.loadingRow, classesProp?.loadingRow);
+  const shimmerCellClassName = mergeSlot(base.loadingItem, classesProp?.loadingItem);
+  const shimmerBarClassName = mergeSlot(base.loadingBar, classesProp?.loadingBar);
+  const checkboxClassName = mergeSlot(base.control, classesProp?.control);
+  const checkboxCellClassName = mergeSlot(cn(base.cell, sizeClass, partLine), classesProp?.cell);
+  const sortIconClassName = mergeSlot(base.sortIcon, classesProp?.sortIcon);
+  const expandIconClassName = mergeSlot(base.expandTrigger, classesProp?.expandTrigger);
+  const pinnedRightContainerClassName = mergeSlot(base.pinnedEndRegion, classesProp?.pinnedEndRegion);
+  const pinnedRightTableClassName = mergeSlot(base.pinnedEndList, classesProp?.pinnedEndList);
+  const editInputClassName = mergeSlot(base.input, classesProp?.input);
+  const dragHandleClassName = mergeSlot(base.dragHandle, classesProp?.dragHandle);
+  const footerClassName = mergeSlot(base.footer, classesProp?.footer);
+  const searchBarClassName = mergeSlot(base.searchControl, classesProp?.searchControl);
+  const mobileCardClassName = mergeSlot(base.mobileCard, classesProp?.mobileCard);
+  const groupHeaderClassName = mergeSlot(base.groupLabel, classesProp?.groupLabel);
+  const resizeHandleClassName = mergeSlot(base.resizeHandle, classesProp?.resizeHandle);
+  const resizeIndicatorClassName = mergeSlot(base.resizeIndicator, classesProp?.resizeIndicator);
+  const filterIconClassName = mergeSlot(base.filterTrigger, classesProp?.filterTrigger);
+  const filterDropdownClassName = mergeSlot(base.filterContent, classesProp?.filterContent);
+  const loadingMoreClassName = mergeSlot(base.loadingFooter, classesProp?.loadingFooter);
+  const searchInputClassName = mergeSlot(base.searchInput, classesProp?.searchInput);
+  const searchIconClassName = mergeSlot(base.searchIcon, classesProp?.searchIcon);
+  const filterHeaderClassName = mergeSlot(base.filterHeader, classesProp?.filterHeader);
+  const filterLabelClassName = mergeSlot(base.filterLabel, classesProp?.filterLabel);
+  const filterClearTriggerClassName = mergeSlot(base.filterClearTrigger, classesProp?.filterClearTrigger);
+  const filterItemClassName = mergeSlot(base.filterItem, classesProp?.filterItem);
+  const filterItemControlClassName = mergeSlot(base.filterItemControl, classesProp?.filterItemControl);
+  const clearTriggerClassName = mergeSlot(base.clearTrigger, classesProp?.clearTrigger);
+
+  const filterPanelClasses = useMemo(
+    () => ({
+      content: filterDropdownClassName,
+      header: filterHeaderClassName,
+      label: filterLabelClassName,
+      clearTrigger: filterClearTriggerClassName,
+      item: filterItemClassName,
+      itemControl: filterItemControlClassName,
+    }),
+    [
+      filterDropdownClassName,
+      filterHeaderClassName,
+      filterLabelClassName,
+      filterClearTriggerClassName,
+      filterItemClassName,
+      filterItemControlClassName,
+    ],
+  );
 
   const columns = columnsProp ?? FALLBACK_COLUMNS;
   const data = dataProp ?? FALLBACK_DATA;
@@ -307,89 +393,46 @@ function TableInner<TData>(
   } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // ── Editing state ──────────────────────────────────────────────────────
   const [editingCell, setEditingCell] = useState<{
     rowId: string;
     columnId: string;
   } | null>(null);
   const [editValue, setEditValue] = useState<string>("");
+  const [resizeDirection, setResizeDirection] = useState<Direction>();
+  // The cell an Enter or Escape left, focused again once the editor is gone.
+  const editReturnRef = useRef<HTMLElement | null>(null);
 
-  // ── Drag & drop state ──────────────────────────────────────────────────
   const [dragRowIndex, setDragRowIndex] = useState<number | null>(null);
 
-  // ── Column filter dropdown state ──────────────────────────────────────
   const [filterDropdownState, setFilterDropdownState] = useState<{
     columnId: string;
-    top: number;
-    left: number;
   } | null>(null);
   const openFilterColumn = filterDropdownState?.columnId ?? null;
-  const filterDropdownRef = useRef<HTMLDivElement>(null);
-
-  // The filter icon button ref for repositioning
+  const filterDropdownId = `${useId()}-column-filter`;
+  // The filter icon button, so the panel can tell its own trigger from an
+  // outside click.
   const filterTriggerRef = useRef<HTMLButtonElement | null>(null);
 
-  // Close filter dropdown on click outside; close on any scroll.
-  // Tolerates portals spawned from within the filter content (e.g. nested dropdowns)
-  // by checking for the data-table-filter-content attribute on ancestors.
-  useEffect(() => {
-    if (!filterDropdownState) return;
+  const FilterPanel = useLazyComponent<FilterPanelProps>(
+    filterDropdownState !== null,
+    loadFilterPanel,
+  );
 
-    const handleClickOutside = (e: MouseEvent) => {
-      const target = e.target as Node;
-      // Click inside the filter dropdown itself
-      if (filterDropdownRef.current?.contains(target)) return;
-      // Click on the trigger button
-      if (filterTriggerRef.current?.contains(target)) return;
-      // Click inside a portal spawned from within the filter content (e.g. MultiSelectSearchableDropdown
-      // renders its own portal with data-dropdown-id). Check for our marker OR any dropdown portal.
-      if (target instanceof HTMLElement || target instanceof SVGElement) {
-        const el = (target as Element).closest("[data-table-filter-content], [data-dropdown-id]");
-        if (el) return;
-      }
-      setFilterDropdownState(null);
-    };
-
-    // Close on scroll, but NOT when scrolling inside the dropdown or its child portals
-    const handleScroll = (e: Event) => {
-      const target = e.target as Node;
-      if (filterDropdownRef.current?.contains(target)) return;
-      if (target instanceof HTMLElement && target.closest("[data-table-filter-content], [data-dropdown-id]")) return;
-      setFilterDropdownState(null);
-    };
-
-    document.addEventListener("mousedown", handleClickOutside);
-    window.addEventListener("scroll", handleScroll, true);
-
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-      window.removeEventListener("scroll", handleScroll, true);
-    };
-  }, [filterDropdownState]);
-
-  // After the filter dropdown portal renders, check if it overflows the viewport
-  // and adjust position if needed (more accurate than the estimated width above).
-  useEffect(() => {
-    if (!filterDropdownState || !filterDropdownRef.current) return;
-    const el = filterDropdownRef.current;
-    const rect = el.getBoundingClientRect();
-    const vw = window.innerWidth;
-    if (rect.right > vw - 8) {
-      // Shift left so it stays within viewport with 8px padding
-      const shift = rect.right - vw + 8;
-      el.style.left = `${filterDropdownState.left - shift}px`;
-    }
-  }, [filterDropdownState]);
+  // Stable: the panel subscribes its outside-click and scroll listeners to
+  // this, and a new identity every render would re-subscribe both on every
+  // hover the table re-renders for.
+  const closeFilterPanel = useCallback(() => {
+    setFilterDropdownState(null);
+    filterTriggerRef.current?.focus({ preventScroll: true });
+  }, []);
 
   const [internalSorting, setInternalSorting] = useState<SortingState>([]);
   const sorting = sortingProp ?? internalSorting;
 
-  // Internal column filters state (uncontrolled mode)
   const [internalColumnFilters, setInternalColumnFilters] =
     useState<ColumnFiltersState>([]);
   const columnFilters = columnFiltersProp ?? internalColumnFilters;
 
-  // Helper to get/set filter values for a column
   const getColumnFilterValues = useCallback(
     (colId: string): string[] => {
       const filter = columnFilters.find((f) => f.id === colId);
@@ -416,7 +459,6 @@ function TableInner<TData>(
   const [internalGlobalFilter, setInternalGlobalFilter] = useState<string>("");
   const globalFilter = globalFilterProp ?? internalGlobalFilter;
 
-  // Internal column visibility state (uncontrolled mode)
   const [internalColumnVisibility, setInternalColumnVisibility] =
     useState<VisibilityState>({});
   const columnVisibility = columnVisibilityProp ?? internalColumnVisibility;
@@ -464,24 +506,49 @@ function TableInner<TData>(
     [editableColumns],
   );
 
-  // Build augmented columns with checkbox, expand, and drag handle columns
+  // Read at render time: an inline icon as a column dependency remounted the focused checkbox.
+  // The expand and drag-handle icons are inline elements and functions too, so the same applies.
+  const checkboxIconRef = useRef(renderCheckboxIcon);
+  checkboxIconRef.current = renderCheckboxIcon;
+  const hasCustomCheckboxIcon = Boolean(renderCheckboxIcon);
+  const expandIconRef = useRef(renderExpandIcon);
+  expandIconRef.current = renderExpandIcon;
+  const hasCustomExpandIcon = Boolean(renderExpandIcon);
+  const dragHandleIconRef = useRef(dragHandleIcon);
+  dragHandleIconRef.current = dragHandleIcon;
+  const hasCustomDragHandleIcon = dragHandleIcon != null;
+
   const augmentedColumns = useMemo(() => {
     const cols: ColumnDef<TData, unknown>[] = [];
 
-    // Drag handle column
-    const DragHandleIconComponent = CustomDragHandleIcon || DragHandleIcon;
-    const dragCol: ColumnDef<TData, unknown> | null = enableRowDragDrop
+    const dragCol: ColumnDef<TData, unknown> | null = reorderable
       ? ({
           id: "__dragHandle",
           header: () => null,
-          cell: () => (
-            <span
-              className={`cursor-grab select-none ${dragHandleClassName}`}
+          // SC 2.5.7: a button that moves the row with the arrow keys is the
+          // alternative the criterion asks for — a route that is not a drag,
+          // rather than a larger drag target.
+          cell: ({ row }) => (
+            <button
+              type="button"
+              className={`${TABLE_DRAG_HANDLE} ${dragHandleClassName}`}
               data-drag-handle
-              aria-label="Drag to reorder"
+              aria-label={`Reorder row ${row.index + 1}. Use the arrow keys to move it.`}
+              onKeyDown={(e) => {
+                const to =
+                  e.key === "ArrowUp"
+                    ? row.index - 1
+                    : e.key === "ArrowDown"
+                      ? row.index + 1
+                      : null;
+                if (to === null) return;
+                e.preventDefault();
+                if (to < 0 || to >= data.length) return;
+                onRowReorder?.(row.index, to);
+              }}
             >
-              <DragHandleIconComponent className="w-4 h-4" />
-            </span>
+              {hasCustomDragHandleIcon ? dragHandleIconRef.current : <DragHandleIcon className="w-4 h-4" />}
+            </button>
           ),
           size: 40,
           enableSorting: false,
@@ -490,81 +557,95 @@ function TableInner<TData>(
         } as ColumnDef<TData, unknown>)
       : null;
 
-    if (dragCol && dragColumnPosition === "left") {
+    if (dragCol && dragColumnPosition === "start") {
       cols.push(dragCol);
     }
 
-    // Checkbox column for multi-select
     if (selectionMode === "multiple") {
+      // The default is the library's Checkbox, so it paints the theme. It was a
+      // native <input type="checkbox">, which paints the OS accent: run G found
+      // Table/selectable's box in macOS's Graphite grey on one machine and blue
+      // on CI (G-D9a), the one native control in the library left unthemed.
+      // With a custom icon a native input is visually hidden inside a label
+      // beside the icon, which is presentational, so nothing native is painted.
+      const selectBox = (
+        checked: boolean,
+        indeterminate: boolean,
+        disabled: boolean,
+        onChange: (event: unknown) => void,
+        label: string,
+        iconClassName?: string,
+      ) => {
+        const renderIcon = hasCustomCheckboxIcon ? checkboxIconRef.current : undefined;
+        if (!renderIcon) {
+          return (
+            // A row shows no message, so its box mounts no empty live regions.
+            <MessageRegionsContext.Provider value={false}>
+              <Checkbox
+                // 24px, the native box's drawn size (w-6 h-6) and SC 2.5.8's floor.
+                size={TABLE_SELECT_BOX}
+                checked={checked}
+                indeterminate={indeterminate}
+                disabled={disabled}
+                onCheckedChange={(next) => onChange({ target: { checked: next } })}
+                aria-label={label}
+                unstyled={unstyled}
+                classes={checkboxClassName ? { control: checkboxClassName } : undefined}
+                // `checkboxColor` was the native box's accent-color; it is the
+                // theme's accent here, the token every filled box paints from.
+                style={
+                  checkboxColor
+                    ? ({ "--cl-accent": checkboxColor, "--cl-border-input-focus": checkboxColor } as CSSProperties)
+                    : undefined
+                }
+              />
+            </MessageRegionsContext.Provider>
+          );
+        }
+        const input = (
+          <input
+            type="checkbox"
+            className={TABLE_CUSTOM_CHECKBOX_INPUT}
+            checked={checked}
+            ref={(el) => {
+              if (el) {
+                el.indeterminate = indeterminate;
+              }
+            }}
+            disabled={disabled}
+            onChange={onChange}
+            aria-label={label}
+          />
+        );
+        return (
+          <label data-interactive className={cn(TABLE_CUSTOM_CHECKBOX, disabled && TABLE_CUSTOM_CHECKBOX_DISABLED)}>
+            {input}
+            <span aria-hidden="true" className={TABLE_CUSTOM_CHECKBOX_ICON}>
+              {renderIcon({ checked, indeterminate, className: iconClassName })}
+            </span>
+          </label>
+        );
+      };
       cols.push({
         id: "__selection",
-        header: ({ table: t }) => {
-          const checked = selectAllMode === "all" ? t.getIsAllRowsSelected() : t.getIsAllPageRowsSelected();
-          const indeterminate = selectAllMode === "all" ? t.getIsSomeRowsSelected() : t.getIsSomePageRowsSelected();
-          const toggleHandler = selectAllMode === "all" ? t.getToggleAllRowsSelectedHandler() : t.getToggleAllPageRowsSelectedHandler();
-          if (CustomCheckboxIcon) {
-            return (
-              <span
-                onClick={toggleHandler}
-                role="checkbox"
-                aria-checked={indeterminate ? "mixed" : checked}
-                aria-label="Select all rows"
-                className="cursor-pointer"
-              >
-                <CustomCheckboxIcon
-                  checked={checked}
-                  indeterminate={indeterminate}
-                  className={checkboxClassName}
-                />
-              </span>
-            );
-          }
-          return (
-            <input
-              type="checkbox"
-              className={checkboxClassName}
-              style={checkboxColor ? { accentColor: checkboxColor } : undefined}
-              checked={checked}
-              ref={(el) => {
-                if (el) {
-                  el.indeterminate = indeterminate;
-                }
-              }}
-              onChange={toggleHandler}
-              aria-label="Select all rows"
-            />
-          );
-        },
-        cell: ({ row }) => {
-          const checked = row.getIsSelected();
-          if (CustomCheckboxIcon) {
-            return (
-              <span
-                onClick={row.getToggleSelectedHandler()}
-                role="checkbox"
-                aria-checked={checked}
-                aria-label={`Select row ${row.id}`}
-                className="cursor-pointer"
-              >
-                <CustomCheckboxIcon
-                  checked={checked}
-                  className={checkboxClassName}
-                />
-              </span>
-            );
-          }
-          return (
-            <input
-              type="checkbox"
-              className={checkboxClassName}
-              style={checkboxColor ? { accentColor: checkboxColor } : undefined}
-              checked={checked}
-              disabled={!row.getCanSelect()}
-              onChange={row.getToggleSelectedHandler()}
-              aria-label={`Select row ${row.id}`}
-            />
-          );
-        },
+        header: ({ table: t }) =>
+          selectBox(
+            selectAllMode === "all" ? t.getIsAllRowsSelected() : t.getIsAllPageRowsSelected(),
+            selectAllMode === "all" ? t.getIsSomeRowsSelected() : t.getIsSomePageRowsSelected(),
+            false,
+            selectAllMode === "all" ? t.getToggleAllRowsSelectedHandler() : t.getToggleAllPageRowsSelectedHandler(),
+            "Select all rows",
+            `${TABLE_CHECKBOX_SIZE} ${checkboxClassName ?? ""}`,
+          ),
+        cell: ({ row }) =>
+          selectBox(
+            row.getIsSelected(),
+            false,
+            !row.getCanSelect(),
+            row.getToggleSelectedHandler(),
+            `Select row ${row.id}`,
+            checkboxClassName,
+          ),
         size: 40,
         maxSize: 40,
         minSize: 40,
@@ -587,16 +668,17 @@ function TableInner<TData>(
                   e.stopPropagation();
                   row.toggleExpanded();
                 }}
-                className={`shrink-0 transition-transform cursor-pointer ${expandIconClassName}`}
+                className={`${TABLE_ROW_CONTROL} shrink-0 transition-transform cursor-pointer ${expandIconClassName}`}
                 aria-label={isExpanded ? "Collapse row" : "Expand row"}
+                aria-expanded={isExpanded}
                 data-expanded={isExpanded || undefined}
               >
-                {CustomExpandIcon ? (
-                  <CustomExpandIcon expanded={isExpanded} className="w-4 h-4" />
+                {hasCustomExpandIcon && expandIconRef.current ? (
+                  expandIconRef.current({ expanded: isExpanded, className: TABLE_EXPAND_ICON_SIZE })
                 ) : isExpanded ? (
                   <CollapseIcon className="w-4 h-4" />
                 ) : (
-                  <ExpandIcon className="w-4 h-4" />
+                  <ExpandIcon className={cn(MIRROR_IN_RTL, "w-4 h-4")} />
                 )}
               </button>
             );
@@ -608,11 +690,10 @@ function TableInner<TData>(
         } as ColumnDef<TData, unknown>)
       : null;
 
-    if (expandCol && expandColumnPosition === "left") {
+    if (expandCol && expandColumnPosition === "start") {
       cols.push(expandCol);
     }
 
-    // Push user columns, setting filterFn for filterable columns
     const userCols = (columns as ColumnDef<TData, unknown>[]).map((col) => {
       if (!filterableColumns) return col;
       const colId =
@@ -625,39 +706,41 @@ function TableInner<TData>(
     });
     cols.push(...(userCols as unknown as typeof cols));
 
-    if (expandCol && expandColumnPosition === "right") {
+    if (expandCol && expandColumnPosition === "end") {
       cols.push(expandCol);
     }
 
-    if (dragCol && dragColumnPosition === "right") {
+    if (dragCol && dragColumnPosition === "end") {
       cols.push(dragCol);
     }
 
     return cols;
   }, [
+    // The drag handle's keyboard reorder closes over both; without them the
+    // memoised column would keep calling the first `onRowReorder` it saw.
+    data.length,
+    onRowReorder,
     columns,
     selectionMode,
     expandable,
     checkboxClassName,
     expandIconClassName,
-    enableRowDragDrop,
+    reorderable,
     dragHandleClassName,
-    CustomCheckboxIcon,
+    hasCustomCheckboxIcon,
     checkboxColor,
-    CustomDragHandleIcon,
-    CustomExpandIcon,
+    unstyled,
+    hasCustomDragHandleIcon,
+    hasCustomExpandIcon,
     expandColumnPosition,
     dragColumnPosition,
     filterableColumns,
     selectAllMode,
   ]);
 
-  const densityClass = densityPaddingMap[density] || "";
-
-  // Determine if we need filtering model
   const needsFiltering =
     globalFilter !== undefined ||
-    enableColumnFilters ||
+    filterable ||
     showSearch ||
     !!filterableColumns;
 
@@ -667,7 +750,6 @@ function TableInner<TData>(
     getCoreRowModel: getCoreRowModel(),
     autoResetPageIndex: false,
     manualPagination,
-    // Custom filter function for multi-value column filters
     filterFns: {
       multiValue: (row, columnId, filterValue) => {
         if (!Array.isArray(filterValue) || filterValue.length === 0)
@@ -676,9 +758,8 @@ function TableInner<TData>(
         return filterValue.some((v: string) => cellValue === v.toLowerCase());
       },
     },
-    ...(filterableColumns ? { enableColumnFilters: true } : {}),
+    ...(filterableColumns ? { filterable: true } : {}),
 
-    // Sorting
     ...(sortable
       ? {
           getSortedRowModel: manualSorting ? undefined : getSortedRowModel(),
@@ -700,12 +781,11 @@ function TableInner<TData>(
       ...(expandable || grouping.length > 0 ? { expanded } : {}),
       columnVisibility,
       ...(selectionMode !== "none" ? { rowSelection } : {}),
-      ...(enableColumnResizing ? { columnSizing } : {}),
+      ...(resizable ? { columnSizing } : {}),
       ...(columnOrder.length > 0 ? { columnOrder } : {}),
       ...(grouping.length > 0 ? { grouping } : {}),
     },
 
-    // Filtering
     ...(needsFiltering
       ? {
           getFilteredRowModel: manualFiltering
@@ -724,7 +804,7 @@ function TableInner<TData>(
             setInternalColumnFilters(newFilters);
             onColumnFiltersChange?.(newFilters);
           },
-          enableColumnFilters,
+          filterable,
         }
       : {}),
 
@@ -737,8 +817,8 @@ function TableInner<TData>(
             const newExpanded =
               typeof updater === "function" ? updater(expanded) : updater;
             setInternalExpanded(newExpanded);
-            if (onExpandedChange && typeof newExpanded === "object") {
-              onExpandedChange(
+            if (onExpandedRowIdsChange && typeof newExpanded === "object") {
+              onExpandedRowIdsChange(
                 Object.keys(newExpanded).filter(
                   (k) => (newExpanded as Record<string, boolean>)[k],
                 ),
@@ -749,7 +829,6 @@ function TableInner<TData>(
         }
       : {}),
 
-    // Column visibility
     onColumnVisibilityChange: (updater) => {
       const newVisibility =
         typeof updater === "function" ? updater(columnVisibility) : updater;
@@ -757,7 +836,6 @@ function TableInner<TData>(
       onColumnVisibilityChange?.(newVisibility);
     },
 
-    // Row selection
     ...(selectionMode !== "none"
       ? {
           enableRowSelection: true,
@@ -766,21 +844,27 @@ function TableInner<TData>(
             const newSelection =
               typeof updater === "function" ? updater(rowSelection) : updater;
             setInternalRowSelection(newSelection);
-            onSelectionChange?.(
-              Object.keys(newSelection).filter((k) => newSelection[k]),
+            // Data rows only: selecting a group row (or select-all over
+            // grouped rows) put its synthetic "column:value" id in the state,
+            // and it reached the consumer as if it were one of theirs.
+            onSelectedRowIdsChange?.(
+              Object.keys(newSelection).filter(
+                // rowsById, not getRow: a selected id can name a row that is
+                // not in `data` (server paging), and getRow throws for it.
+                (k) => newSelection[k] && !table.getPrePaginationRowModel().rowsById[k]?.getIsGrouped(),
+              ),
             );
           },
         }
       : {}),
 
-    // Row ID
     ...(getRowId ? { getRowId: (row: TData) => getRowId(row) } : {}),
 
-    // Column resizing
-    ...(enableColumnResizing
+    ...(resizable
       ? {
-          enableColumnResizing: true,
+          resizable: true,
           columnResizeMode: "onChange" as const,
+          columnResizeDirection: resizeDirection,
           onColumnSizingChange: (updater) => {
             const newSizing =
               typeof updater === "function" ? updater(columnSizing) : updater;
@@ -790,27 +874,21 @@ function TableInner<TData>(
         }
       : {}),
 
-    // Column order
-    ...(columnOrder.length > 0
-      ? {
-          onColumnOrderChange: (updater) => {
-            const newOrder =
-              typeof updater === "function" ? updater(columnOrder) : updater;
-            setInternalColumnOrder(newOrder);
-            onColumnOrderChange?.(newOrder);
-          },
-        }
-      : {}),
+    onColumnOrderChange: (updater) => {
+      const newOrder =
+        typeof updater === "function" ? updater(columnOrder) : updater;
+      setInternalColumnOrder(newOrder);
+      onColumnOrderChange?.(newOrder);
+    },
 
-    // Grouping
+    onGroupingChange: (updater) => {
+      const newGrouping = typeof updater === "function" ? updater(grouping) : updater;
+      onGroupByChange?.(newGrouping);
+    },
     ...(grouping.length > 0
       ? {
           getGroupedRowModel: getGroupedRowModel(),
           enableGrouping: true,
-          onGroupingChange: (updater) => {
-            const newGrouping = typeof updater === "function" ? updater(grouping) : updater;
-            onGroupByChange?.(newGrouping);
-          },
         }
       : {}),
   });
@@ -821,12 +899,28 @@ function TableInner<TData>(
   );
 
   const pinnedRightColumnIds = useMemo(
-    () => new Set(pinnedRightColumns),
-    [pinnedRightColumns],
+    () => new Set(pinnedEndColumns),
+    [pinnedEndColumns],
   );
 
   const hasPinnedColumns = pinnedColumns.length > 0;
-  const hasPinnedRightColumns = pinnedRightColumns.length > 0;
+  const hasPinnedRightColumns = pinnedEndColumns.length > 0;
+  /**
+   * The column of the grid's first tab stop, before anything has been focused.
+   *
+   * The first cell, unless it is an expand or drag cell: those give their tab
+   * stop to the control inside (see the cell's `tabIndex`), and a grid whose
+   * entry cell takes none has no cell a keyboard user can Tab to. Synthetic
+   * columns live in the scrolling part only, so with a pinned part the entry
+   * is that part's first cell; they lead the column order, so the count stops
+   * at the first other column.
+   */
+  let entryColumn = 0;
+  if (!hasPinnedColumns)
+    for (const column of table.getVisibleLeafColumns()) {
+      if (column.id !== "__expand" && column.id !== "__dragHandle") break;
+      entryColumn += 1;
+    }
 
   const containerStyle = useMemo(() => {
     const style: React.CSSProperties & {
@@ -863,13 +957,9 @@ function TableInner<TData>(
         typeof minHeight === "number" ? `${minHeight}px` : minHeight;
     }
 
-    // Hide scrollbars while keeping scroll functionality
-    // Firefox
     if (hideVerticalScrollbar || hideHorizontalScrollbar) {
       style.scrollbarWidth = "none";
-      // IE and Edge
       style.msOverflowStyle = "none";
-      // Smooth scrolling on iOS
       style.WebkitOverflowScrolling = "touch";
     }
 
@@ -909,14 +999,10 @@ function TableInner<TData>(
   const needsHoistedScroll =
     !!maxHeight && (stickyHeader || hasStickyFooter);
 
-  // ── Responsive breakpoint ─────────────────────────────────────────────
   const viewportWidth = useViewportWidth();
   const isMobileView =
     responsiveBreakpoint !== undefined && viewportWidth < responsiveBreakpoint;
 
-  // ── Infinite scroll ───────────────────────────────────────────────────
-  // scrollSentinelRef removed - using scroll event listener instead
-  // ── Infinite scroll via scroll event (more reliable than IntersectionObserver) ──
   const loadingMoreRef = useRef(loadingMore);
   loadingMoreRef.current = loadingMore;
   const hasMoreRef = useRef(hasMore);
@@ -925,7 +1011,7 @@ function TableInner<TData>(
   onLoadMoreRef.current = onLoadMore;
 
   useEffect(() => {
-    if (!enableInfiniteScroll) return;
+    if (!infiniteScroll) return;
 
     const container = containerRef.current;
     if (!container) return;
@@ -939,7 +1025,6 @@ function TableInner<TData>(
         return;
 
       const { scrollTop, scrollHeight, clientHeight } = container;
-      // Trigger when user is within 100px of the bottom
       if (scrollHeight - scrollTop - clientHeight < 100) {
         onLoadMoreRef.current();
       }
@@ -947,24 +1032,38 @@ function TableInner<TData>(
 
     container.addEventListener("scroll", handleScroll, { passive: true });
     return () => container.removeEventListener("scroll", handleScroll);
-  }, [enableInfiniteScroll]);
+  }, [infiniteScroll]);
+
+  const hoveredRowRef = useRef<number | null>(null);
+  const headerHoveredRef = useRef(false);
+  const reportHeaderHover = useCallback(
+    (isOverHeader: boolean) => {
+      if (headerHoveredRef.current === isOverHeader) return;
+      headerHoveredRef.current = isOverHeader;
+      onHeaderHoverChange?.(isOverHeader);
+    },
+    [onHeaderHoverChange],
+  );
 
   const handleRowHover = useCallback(
     (
       rowIndex: number | null,
       rowRef?: React.RefObject<HTMLTableRowElement>,
     ) => {
-      if ((isFloatingActionsHovered || isPopupOpen) && rowIndex === null) {
+      if ((floatingActionsHovered || popupOpen) && rowIndex === null) {
         return;
       }
+      if (hoveredRowRef.current === rowIndex) return;
+      hoveredRowRef.current = rowIndex;
       onRowHover?.(rowIndex, rowRef);
     },
-    [onRowHover, isFloatingActionsHovered, isPopupOpen],
+    [onRowHover, floatingActionsHovered, popupOpen],
   );
 
   const handleRowClick = useCallback(
-    (row: Row<TData>, event: React.MouseEvent) => {
+    (row: Row<TData>, event: React.MouseEvent | React.KeyboardEvent) => {
       if (isInteractiveElement(event.target)) return;
+      if (selectionMode === "single" && row.getCanSelect()) row.toggleSelected();
       if (expandOnRowClick && expandable) {
         event.stopPropagation();
         row.toggleExpanded();
@@ -974,7 +1073,7 @@ function TableInner<TData>(
       event.stopPropagation();
       onRowClick(row.original);
     },
-    [onRowClick, expandOnRowClick, expandable],
+    [onRowClick, expandOnRowClick, expandable, selectionMode],
   );
 
   const handleKeyDown = useCallback(
@@ -983,18 +1082,15 @@ function TableInner<TData>(
       const totalCols = table.getAllLeafColumns().length;
 
       switch (event.key) {
-        case "ArrowRight":
-          event.preventDefault();
-          if (colIndex < totalCols - 1) {
-            setFocusedCell({ row: rowIndex, col: colIndex + 1 });
-          }
-          break;
         case "ArrowLeft":
+        case "ArrowRight": {
           event.preventDefault();
-          if (colIndex > 0) {
-            setFocusedCell({ row: rowIndex, col: colIndex - 1 });
+          const col = colIndex + ((event.key === "ArrowRight") !== isRtl(event.currentTarget) ? 1 : -1);
+          if (col >= 0 && col < totalCols) {
+            setFocusedCell({ row: rowIndex, col });
           }
           break;
+        }
         case "ArrowDown":
           event.preventDefault();
           if (rowIndex < totalRows - 1) {
@@ -1007,23 +1103,47 @@ function TableInner<TData>(
             setFocusedCell({ row: rowIndex - 1, col: colIndex });
           }
           break;
-        case "Escape":
+        case "Home":
+        case "End": {
+          // APG grid: the first or last cell in the row, or with Ctrl the
+          // first or last cell in the grid.
           event.preventDefault();
+          const col = event.key === "Home" ? 0 : totalCols - 1;
+          setFocusedCell({ row: event.ctrlKey ? (col ? totalRows - 1 : 0) : rowIndex, col });
+          break;
+        }
+        case "Enter":
+          if (event.target === event.currentTarget) handleRowClick(table.getRowModel().rows[rowIndex], event);
+          break;
+        case "Escape":
+          // Not marked: this only resets the roving tab stop and tells the
+          // consumer no row is hovered. Nothing closes, so the key is still
+          // free for a toast or an enclosing dialog.
           handleRowHover(null);
           setFocusedCell(null);
           break;
       }
     },
-    [table, handleRowHover],
+    [table, handleRowHover, handleRowClick],
   );
 
   // Arrow keys move `focusedCell`, but DOM focus has to follow or the
   // roving tabindex never actually moves the caret for keyboard users.
+  // Not when focus is already inside the cell: the inline editor's own focus
+  // bubbles to the cell's onFocus and moves focusedCell, and taking focus back
+  // blurred the editor, which commits and closes it in the frame it opened.
   useEffect(() => {
     if (!focusedCell) return;
-    containerRef.current
-      ?.querySelector<HTMLElement>('td[data-focused="true"]')
-      ?.focus({ preventScroll: true });
+    const td = containerRef.current?.querySelector<HTMLElement>(
+      'td[data-highlighted="true"]',
+    );
+    if (td && !td.contains(document.activeElement)) {
+      // The expand and drag cells' control holds their focus: the one cell
+      // the tab stop can be on and still carry tabIndex -1 (see the cell's
+      // tabIndex; an editing cell holds focus in its editor, so it never gets
+      // here). Every other cell takes focus itself.
+      focusAndReveal((td.tabIndex < 0 && td.querySelector("button")) || td);
+    }
   }, [focusedCell]);
 
   const isRowSelected = useCallback(
@@ -1051,24 +1171,28 @@ function TableInner<TData>(
       if (!isPinned && !canPinMore) {
         return;
       }
-      onPinColumn?.(columnId, !isPinned);
+      onPinnedColumnsChange?.(
+        isPinned ? pinnedColumns.filter((id) => id !== columnId) : [...pinnedColumns, columnId],
+      );
     },
-    [onPinColumn, canPinMore],
+    [onPinnedColumnsChange, canPinMore, pinnedColumns],
   );
 
-  // ── Inline editing handlers ───────────────────────────────────────────
-  const handleCellDoubleClick = useCallback(
+  const editStartValueRef = useRef("");
+  const startEdit = useCallback(
     (rowId: string, columnId: string, currentValue: unknown) => {
       if (!editable) return;
       if (editableColumnSet && !editableColumnSet.has(columnId)) return;
+      const text = currentValue != null ? String(currentValue) : "";
       setEditingCell({ rowId, columnId });
-      setEditValue(currentValue != null ? String(currentValue) : "");
+      setEditValue(text);
+      editStartValueRef.current = text;
     },
     [editable, editableColumnSet],
   );
 
   const commitEdit = useCallback(() => {
-    if (editingCell && onCellEdit) {
+    if (editingCell && onCellEdit && editValue !== editStartValueRef.current) {
       onCellEdit(editingCell.rowId, editingCell.columnId, editValue);
     }
     setEditingCell(null);
@@ -1080,17 +1204,21 @@ function TableInner<TData>(
     setEditValue("");
   }, []);
 
-  // ── Cell copy handler ─────────────────────────────────────────────────
+  useEffect(() => {
+    if (editingCell) return;
+    editReturnRef.current?.focus({ preventScroll: true });
+    editReturnRef.current = null;
+  }, [editingCell]);
+
   const handleCellClick = useCallback(
     async (cellText: string, rowId: string, columnId: string) => {
-      if (!enableCopyOnClick) return;
+      if (!copyOnClick) return;
       await copyToClipboard(cellText);
       onCellCopy?.(cellText, rowId, columnId);
     },
-    [enableCopyOnClick, onCellCopy],
+    [copyOnClick, onCellCopy],
   );
 
-  // ── Drag & drop handlers ──────────────────────────────────────────────
   const handleDragStart = useCallback(
     (e: React.DragEvent, rowIndex: number) => {
       setDragRowIndex(rowIndex);
@@ -1120,19 +1248,90 @@ function TableInner<TData>(
     setDragRowIndex(null);
   }, []);
 
-  // ── Search bar handler ────────────────────────────────────────────────
   const handleSearchChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
-      const value = e.target.value;
-      setInternalGlobalFilter(value);
-      onGlobalFilterChange?.(value);
-      table.setGlobalFilter(value);
+      table.setGlobalFilter(e.target.value);
     },
-    [onGlobalFilterChange, table],
+    [table],
   );
 
-  const UnpinnedIconComponent = CustomPinIcon || PinIcon;
-  const PinnedIconComponent = CustomPinnedIcon || CustomPinIcon || PinIcon;
+
+  /**
+   * Keyboard resizing for a column, so the function is not drag-only.
+   *
+   * SC 2.5.7 Dragging Movements asks for a single-pointer alternative that is
+   * not a drag; a keyboard route satisfies it and serves more people than a
+   * click target would. The step and the Shift multiplier match
+   * ResizablePanel's separator, which is the other resize surface in the
+   * package, so the two behave the same way.
+   */
+  const handleResizeKeyDown = useCallback(
+    (event: React.KeyboardEvent, columnId: string) => {
+      const step = event.shiftKey ? COLUMN_RESIZE_STEP * 5 : COLUMN_RESIZE_STEP;
+      const current =
+        columnSizing[columnId] ??
+        table.getColumn(columnId)?.getSize() ??
+        COLUMN_MIN_WIDTH;
+
+      let next: number | undefined;
+      switch (event.key) {
+        case "ArrowLeft":
+        case "ArrowRight":
+          next = current + ((event.key === "ArrowRight") !== isRtl(event.currentTarget) ? step : -step);
+          break;
+        case "Home":
+          next = COLUMN_MIN_WIDTH;
+          break;
+        case "End":
+          next = COLUMN_MAX_WIDTH;
+          break;
+        default:
+          return;
+      }
+
+      event.preventDefault();
+      const clamped = Math.max(COLUMN_MIN_WIDTH, Math.min(COLUMN_MAX_WIDTH, next));
+      const updated = { ...columnSizing, [columnId]: clamped };
+      setInternalColumnSizing(updated);
+      onColumnSizingChange?.(updated);
+    },
+    [columnSizing, onColumnSizingChange, table],
+  );
+
+  // A resizable table is `table-fixed`, and a column with no width took all
+  // the spare width: the selection column, ~670 px around its box at 1024, and
+  // the expand and drag columns the same way. They have a width now
+  // (TABLE_SELECTION_CELL_STYLE), so when every other column of their part can
+  // resize, those columns share the table in proportion to their sizes, as they
+  // do in a table with no synthetic column; otherwise a column with no width
+  // still takes the spare.
+  const centerColumns = table
+    .getVisibleLeafColumns()
+    .filter((c) => !pinnedColumnIds.has(c.id) && !pinnedRightColumnIds.has(c.id));
+  const shareTotal =
+    resizable &&
+    centerColumns.some((c) => TABLE_SYNTHETIC_COLUMN_IDS.has(c.id)) &&
+    centerColumns.every((c) => TABLE_SYNTHETIC_COLUMN_IDS.has(c.id) || c.getCanResize())
+      ? centerColumns.reduce((t, c) => (TABLE_SYNTHETIC_COLUMN_IDS.has(c.id) ? t : t + c.getSize()), 0)
+      : 0;
+  /** A sized column's width: its share of the table beside the selection column, or its size held fixed. */
+  const columnWidth = useCallback(
+    (column: Column<TData, unknown>): React.CSSProperties => {
+      const size = column.getSize();
+      return shareTotal && !pinnedColumnIds.has(column.id) && !pinnedRightColumnIds.has(column.id)
+        ? { width: `${(size / shareTotal) * 100}%` }
+        : { width: size, minWidth: size, maxWidth: size };
+    },
+    [shareTotal, pinnedColumnIds, pinnedRightColumnIds],
+  );
+
+  const startResize = useCallback(
+    (header: Header<TData, unknown>) => (event: React.MouseEvent | React.TouchEvent) => {
+      setResizeDirection(readDirection(event.currentTarget));
+      header.getResizeHandler()(event);
+    },
+    [],
+  );
 
   const renderHeaderCell = useCallback(
     (header: Header<TData, unknown>, index: number) => {
@@ -1141,7 +1340,7 @@ function TableInner<TData>(
           <th
             key={header.id}
             colSpan={header.colSpan}
-            className={`${headerCellClassName} ${densityClass}`}
+            className={headerCellClassName}
             role="columnheader"
             data-column-index={index}
           />
@@ -1154,25 +1353,21 @@ function TableInner<TData>(
       const isPinned = pinnedColumnIds.has(columnId);
       const isColumnPinnable =
         pinnableColumnIds.size === 0 || pinnableColumnIds.has(columnId);
-      const canShowPinButton = onPinColumn && isColumnPinnable;
+      const canShowPinButton = onPinnedColumnsChange && isColumnPinnable;
       const isDisabled = !isPinned && !canPinMore;
 
       const isSortableColumn = sortable && header.column.getCanSort();
       const sortDir = header.column.getIsSorted();
 
-      const isCheckboxColumn = columnId === "__selection";
-      const isExpandColumn = columnId === "__expand";
-      const isDragColumn = columnId === "__dragHandle";
-
-      const headerStyle: React.CSSProperties = {};
+      const isSyntheticHeader = TABLE_SYNTHETIC_COLUMN_IDS.has(header.column.id);
+      // A synthetic column never resizes (enableResizing: false).
+      const headerStyle: React.CSSProperties = isSyntheticHeader
+        ? { ...TABLE_SELECTION_CELL_STYLE }
+        : resizable && header.column.getCanResize()
+          ? columnWidth(header.column)
+          : {};
       const hasFilter = filterableColumns && filterableColumns[columnId];
-      if (enableColumnResizing && header.column.getCanResize()) {
-        const size = header.getSize();
-        headerStyle.width = size;
-        headerStyle.minWidth = size;
-        headerStyle.maxWidth = size;
-      }
-      if ((enableColumnResizing && header.column.getCanResize()) || hasFilter) {
+      if ((resizable && header.column.getCanResize()) || hasFilter) {
         headerStyle.position = "relative";
       }
 
@@ -1180,8 +1375,9 @@ function TableInner<TData>(
         <th
           key={header.id}
           colSpan={header.colSpan > 1 ? header.colSpan : undefined}
-          className={`group/header ${headerCellClassName} ${isCheckboxColumn || isExpandColumn || isDragColumn ? checkboxCellClassName : ""} ${headerCellHoverClassName ? `hover:${headerCellHoverClassName}` : ""} ${densityClass}`}
+          className={`group/header ${headerCellClassName}`}
           role="columnheader"
+          aria-label={SERVICE_COLUMN_NAMES[header.column.id]}
           aria-sort={getSortDirection(header.column.getIsSorted())}
           data-pinned={isPinned || undefined}
           data-column-index={index}
@@ -1189,10 +1385,11 @@ function TableInner<TData>(
           style={Object.keys(headerStyle).length > 0 ? headerStyle : undefined}
         >
           <div
-            className={`flex items-center ${enableColumnResizing ? "overflow-hidden pr-3" : ""} ${headerCellContentClassName}`}
+            // pe-3 keeps the label clear of the resize handle; a synthetic column has none.
+            className={`${resizable && !isSyntheticHeader ? "overflow-hidden pe-3" : ""} ${headerCellContentClassName}`}
           >
             <span
-              className={`flex items-center gap-1 ${enableColumnResizing ? "truncate" : ""}`}
+              className={`flex items-center gap-1 ${resizable ? "truncate" : ""}`}
             >
               {flexRender(header.column.columnDef.header, header.getContext())}
               {/* Sort indicator - click only on icon to sort */}
@@ -1203,7 +1400,7 @@ function TableInner<TData>(
                     e.stopPropagation();
                     header.column.toggleSorting();
                   }}
-                  className={`shrink-0 cursor-pointer select-none rounded p-0.5 transition-colors text-cl-text-tertiary hover:text-cl-text hover:bg-black/5 dark:hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent ${sortIconClassName}`}
+                  className={sortIconClassName}
                   aria-label={`Sort by ${columnId}`}
                   title={
                     sortDir === "asc"
@@ -1237,31 +1434,36 @@ function TableInner<TData>(
                   if (openFilterColumn === columnId) {
                     setFilterDropdownState(null);
                   } else {
-                    const rect = e.currentTarget.getBoundingClientRect();
                     filterTriggerRef.current = e.currentTarget;
-                    // Check if dropdown would overflow viewport on the right.
-                    // If so, align to the right edge of the trigger instead.
-                    const dropdownWidth = 220; // estimated min-w
-                    const spaceRight = window.innerWidth - rect.left;
-                    const left = spaceRight < dropdownWidth
-                      ? rect.right - dropdownWidth
-                      : rect.left;
-                    setFilterDropdownState({
-                      columnId,
-                      top: rect.bottom + 4,
-                      left: Math.max(8, left), // keep 8px minimum from left edge
-                    });
+                    setFilterDropdownState({ columnId });
                   }
                 }}
-                className={`shrink-0 ml-1 cursor-pointer transition-opacity opacity-50 hover:opacity-100 ${filterIconClassName} ${getColumnFilterValues(columnId).length > 0 ? "opacity-100" : ""}`}
+                // Escape while the panel's chunk is still loading: focus is
+                // still here, the panel's own Escape does not exist yet, and
+                // the panel opened after the key (release-gates 53093595365,
+                // WebKit). Closing here keeps the key's meaning.
+                onKeyDown={(e) => {
+                  if (e.key !== "Escape" || openFilterColumn !== columnId) return;
+                  e.stopPropagation();
+                  closeFilterPanel();
+                }}
+                className={filterIconClassName}
+                data-active={getColumnFilterValues(columnId).length > 0 || undefined}
                 aria-label={`Filter ${columnId}`}
+                aria-haspopup="dialog"
+                aria-expanded={openFilterColumn === columnId}
+                aria-controls={
+                  openFilterColumn === columnId && FilterPanel
+                    ? filterDropdownId
+                    : undefined
+                }
                 title="Filter column"
               >
-                {CustomFilterIcon ? (
-                  <CustomFilterIcon
-                    active={getColumnFilterValues(columnId).length > 0}
-                    className="w-3.5 h-3.5"
-                  />
+                {renderFilterIcon ? (
+                  renderFilterIcon({
+                    active: getColumnFilterValues(columnId).length > 0,
+                    className: TABLE_FILTER_ICON_SIZE,
+                  })
                 ) : (
                   <DefaultFilterIcon
                     active={getColumnFilterValues(columnId).length > 0}
@@ -1274,12 +1476,13 @@ function TableInner<TData>(
             {canShowPinButton && (
               <button
                 type="button"
+                data-state={isPinned ? "active" : undefined}
                 onClick={(e) => handlePinClick(columnId, isPinned, e)}
                 disabled={isDisabled}
-                className={`shrink-0 transition-all ${
+                className={`${
                   isPinned
-                    ? `opacity-100 ${pinnedPinButtonClassName} ${pinnedPinIconHoverClassName ? `hover:${pinnedPinIconHoverClassName}` : ""}`
-                    : `opacity-0 group-hover/header:opacity-100 ${pinButtonClassName} ${pinIconHoverClassName ? `hover:${pinIconHoverClassName}` : ""} ${isDisabled ? "cursor-not-allowed opacity-50" : ""}`
+                    ? `opacity-100 ${pinButtonClassName}`
+                    : `opacity-0 group-hover/header:opacity-100 group-focus-within/header:opacity-100 [@media(hover:none)]:opacity-100 ${pinButtonClassName} ${isDisabled ? "cursor-not-allowed opacity-50" : ""}`
                 }`}
                 aria-label={
                   isPinned
@@ -1296,34 +1499,34 @@ function TableInner<TData>(
                       : "Pin column"
                 }
               >
-                {isPinned ? (
-                  <PinnedIconComponent
-                    className={`w-4 h-4 ${pinnedPinIconClassName}`}
-                  />
-                ) : (
-                  <UnpinnedIconComponent
-                    className={`w-4 h-4 ${pinIconClassName}`}
-                  />
-                )}
+                {isPinned
+                  ? (pinnedIcon ?? pinIcon ?? <PinIcon className={cn( pinIconClassName)} />)
+                  : (pinIcon ?? <PinIcon className={cn( pinIconClassName)} />)}
               </button>
             )}
           </div>
           {/* Column resize handle - positioned inside th, outside content div */}
-          {enableColumnResizing && header.column.getCanResize() && (
+          {resizable && header.column.getCanResize() && (
             <div
-              onMouseDown={header.getResizeHandler()}
-              onTouchStart={header.getResizeHandler()}
-              className={`absolute right-0 top-0 h-full w-4 cursor-col-resize select-none touch-none z-10 flex items-center justify-center group/resize ${resizeHandleClassName}`}
+              onMouseDown={startResize(header)}
+              onTouchStart={startResize(header)}
+              onKeyDown={(e) => handleResizeKeyDown(e, header.column.id)}
+              className={`absolute end-0 top-0 h-full w-4 cursor-col-resize select-none touch-none z-10 flex items-center justify-center group/resize ${resizeHandleClassName}`}
               data-resize-handle
               role="separator"
               aria-orientation="vertical"
+              // SC 2.5.7: a keyboard route to the same resize, which is what
+              // the criterion asks for rather than a bigger drag target.
+              tabIndex={0}
+              aria-label={`Resize ${typeof header.column.columnDef.header === "string" ? header.column.columnDef.header : header.column.id} column`}
+              aria-valuenow={Math.round(header.getSize())}
+              aria-valuemin={COLUMN_MIN_WIDTH}
+              aria-valuemax={COLUMN_MAX_WIDTH}
+              aria-valuetext={`${Math.round(header.getSize())} pixels`}
             >
               <div
-                className={`w-0.5 h-3/5 rounded-full transition-colors ${
-                  header.column.getIsResizing()
-                    ? "bg-cl-accent"
-                    : "bg-transparent group-hover/resize:bg-gray-400 dark:group-hover/resize:bg-gray-500"
-                }`}
+                className={resizeIndicatorClassName}
+                data-resizing={header.column.getIsResizing() || undefined}
               />
             </div>
           )}
@@ -1331,34 +1534,34 @@ function TableInner<TData>(
       );
     },
     [
+      filterDropdownId,
+      handleResizeKeyDown,
+      resizeIndicatorClassName,
+      startResize,
       headerCellClassName,
-      headerCellHoverClassName,
       headerCellContentClassName,
       pinnedColumnIds,
       pinnableColumnIds,
-      onPinColumn,
+      onPinnedColumnsChange,
       handlePinClick,
       pinIconClassName,
-      pinIconHoverClassName,
-      pinnedPinIconClassName,
-      pinnedPinIconHoverClassName,
       pinButtonClassName,
-      pinnedPinButtonClassName,
       canPinMore,
       effectiveMaxPinnedColumns,
-      UnpinnedIconComponent,
-      PinnedIconComponent,
+      pinIcon,
+      pinnedIcon,
       sortable,
       sortIconClassName,
-      checkboxCellClassName,
-      densityClass,
-      enableColumnResizing,
+      resizable,
       resizeHandleClassName,
       filterableColumns,
-      CustomFilterIcon,
+      renderFilterIcon,
       filterIconClassName,
       openFilterColumn,
+      closeFilterPanel,
       getColumnFilterValues,
+      FilterPanel,
+      columnWidth,
     ],
   );
 
@@ -1370,7 +1573,7 @@ function TableInner<TData>(
       // focused, otherwise every cell is -1 and the grid is unreachable.
       const isTabStop = focusedCell
         ? isFocused
-        : rowIndex === 0 && colIndex === 0;
+        : rowIndex === 0 && colIndex === entryColumn;
       const columnId = getColumnId(
         cell.column.columnDef as { accessorKey?: string; id?: string },
       );
@@ -1380,14 +1583,12 @@ function TableInner<TData>(
       const isSyntheticColumn =
         isCheckboxColumn || isExpandColumn || isDragColumn;
 
-      // Check for rowSpan/colSpan in column meta
       const meta = cell.column.columnDef.meta as
         | { rowSpan?: number; colSpan?: number }
         | undefined;
       const rowSpan = meta?.rowSpan;
       const colSpan = meta?.colSpan;
 
-      // Inline editing
       const rowId = cell.row.id;
       const isEditing =
         editingCell?.rowId === rowId && editingCell?.columnId === columnId;
@@ -1395,26 +1596,28 @@ function TableInner<TData>(
         editable &&
         !isSyntheticColumn &&
         (!editableColumnSet || editableColumnSet.has(columnId));
+      const edit = canEdit
+        ? () => startEdit(rowId, columnId, cell.getValue())
+        : undefined;
 
-      // Column sizing
-      const cellStyle: React.CSSProperties = {};
-      if (enableColumnResizing) {
-        const size = cell.column.getSize();
-        cellStyle.width = size;
-        cellStyle.minWidth = size;
-        cellStyle.maxWidth = size;
-      }
+      // A share is only ever on when every other column in the part can resize.
+      const cellStyle: React.CSSProperties = isSyntheticColumn
+        ? { ...TABLE_SELECTION_CELL_STYLE }
+        : resizable
+          ? columnWidth(cell.column)
+          : {};
 
-      // Grouped cell rendering
       const isGrouped = cell.getIsGrouped();
       const isAggregated = cell.getIsAggregated();
       const isPlaceholder = cell.getIsPlaceholder();
+      const cellHoldsControl =
+        (isExpandColumn || isDragColumn) && !isGrouped && !isAggregated && !isPlaceholder;
 
       if (isPlaceholder) {
         return (
           <td
             key={cell.id}
-            className={`${cellClassName} ${densityClass}`}
+            className={cellClassName}
             role="gridcell"
             style={Object.keys(cellStyle).length > 0 ? cellStyle : undefined}
           />
@@ -1428,10 +1631,18 @@ function TableInner<TData>(
           onChange={(e) => setEditValue(e.target.value)}
           onBlur={commitEdit}
           onKeyDown={(e) => {
-            if (e.key === "Enter") commitEdit();
-            if (e.key === "Escape") cancelEdit();
+            // The editor's keys are its own: grid navigation would take the
+            // caret's arrows, and its Escape would drop the roving tab stop.
+            e.stopPropagation();
+            if (e.key === "Enter" || e.key === "Escape") {
+              e.preventDefault();
+              editReturnRef.current = e.currentTarget.parentElement;
+              if (e.key === "Enter") commitEdit();
+              else cancelEdit();
+            }
           }}
           className={`w-full border rounded px-1 py-0.5 ${editInputClassName}`}
+          aria-label={`Edit ${columnId}`}
           data-edit-input
           autoFocus
         />
@@ -1442,12 +1653,12 @@ function TableInner<TData>(
             e.stopPropagation();
             cell.row.toggleExpanded();
           }}
-          className="flex items-center gap-1"
+          className="flex items-center gap-1 cursor-pointer min-h-6"
         >
           {cell.row.getIsExpanded() ? (
             <CollapseIcon className="w-4 h-4" />
           ) : (
-            <ExpandIcon className="w-4 h-4" />
+            <ExpandIcon className={cn(MIRROR_IN_RTL, "w-4 h-4")} />
           )}
           {flexRender(cell.column.columnDef.cell, cell.getContext())} (
           {cell.row.subRows.length})
@@ -1461,17 +1672,29 @@ function TableInner<TData>(
         flexRender(cell.column.columnDef.cell, cell.getContext())
       );
 
-      // Get text content for copy
       const cellTextValue = cell.getValue();
       const cellText = cellTextValue != null ? String(cellTextValue) : "";
 
       return (
         <td
           key={cell.id}
-          className={`${cellClassName} ${isSyntheticColumn ? checkboxCellClassName : ""} ${densityClass}`}
+          className={`${cellClassName} ${isSyntheticColumn ? checkboxCellClassName : ""}`}
           role="gridcell"
-          tabIndex={isTabStop ? 0 : -1}
-          onKeyDown={(e) => handleKeyDown(e, rowIndex, colIndex)}
+          // While it edits, the editor holds the tab stop: a focusable cell under
+          // it is a target the editor obscures (axe target-size). The expand and
+          // drag cells hold one control each, and it holds the tab stop the same
+          // way (APG grid: a cell with a single widget gives focus to the widget):
+          // sized to that control (run K), the cell around it was a 48 px target
+          // the control obscured to a 12 px strip.
+          tabIndex={isTabStop && !isEditing && !cellHoldsControl ? 0 : -1}
+          onKeyDown={(e) => {
+            // Enter and F2 open the editor from the cell itself, the keyboard
+            // equal of the double-click (APG grid, SC 2.1.1).
+            if (edit && e.target === e.currentTarget && (e.key === "Enter" || e.key === "F2")) {
+              e.preventDefault();
+              edit();
+            } else handleKeyDown(e, rowIndex, colIndex);
+          }}
           onFocus={() =>
             setFocusedCell((prev) =>
               prev?.row === rowIndex && prev?.col === colIndex
@@ -1479,16 +1702,12 @@ function TableInner<TData>(
                 : { row: rowIndex, col: colIndex },
             )
           }
-          data-focused={isFocused || undefined}
+          data-highlighted={isFocused || undefined}
           data-editing={isEditing || undefined}
           data-grouped={isGrouped || undefined}
-          onDoubleClick={
-            canEdit
-              ? () => handleCellDoubleClick(rowId, columnId, cell.getValue())
-              : undefined
-          }
+          onDoubleClick={edit}
           onClick={
-            enableCopyOnClick && !isSyntheticColumn
+            copyOnClick && !isSyntheticColumn
               ? () => handleCellClick(cellText, rowId, columnId)
               : undefined
           }
@@ -1503,20 +1722,21 @@ function TableInner<TData>(
     [
       cellClassName,
       focusedCell,
+      entryColumn,
       handleKeyDown,
       checkboxCellClassName,
-      densityClass,
       editingCell,
       editValue,
       editable,
       editableColumnSet,
-      handleCellDoubleClick,
+      startEdit,
       commitEdit,
       cancelEdit,
       editInputClassName,
-      enableCopyOnClick,
+      copyOnClick,
       handleCellClick,
-      enableColumnResizing,
+      resizable,
+      columnWidth,
     ],
   );
 
@@ -1525,6 +1745,7 @@ function TableInner<TData>(
       row: Row<TData>,
       rowIndex: number,
       filterFn?: (columnId: string) => boolean,
+      colOffset = 0,
     ) => {
       const selected = isRowSelected(row);
       const cells = row.getVisibleCells();
@@ -1541,10 +1762,9 @@ function TableInner<TData>(
       const isExpanded = expandable && row.getIsExpanded();
       const totalCols = filteredCells.length;
 
-      // Check if this is a group header row
       const isGroupRow = grouping.length > 0 && row.getIsGrouped();
 
-      const rowDragProps = enableRowDragDrop
+      const rowDragProps = reorderable
         ? {
             draggable: true,
             onDragStart: (e: React.DragEvent<HTMLTableRowElement>) =>
@@ -1556,11 +1776,18 @@ function TableInner<TData>(
           }
         : {};
 
+      const rowIsActionable = Boolean(onRowClick) || Boolean(expandOnRowClick && expandable) || selectionMode === "single";
+
       return (
         <React.Fragment key={row.id}>
           <tr
-            className={`${selected ? selectedRowClassName : rowClassName} ${isStriped ? stripedClassNameProp || "bg-gray-50 dark:bg-white/[0.04]" : ""} ${isGroupRow ? groupHeaderClassName : ""} ${dragRowIndex === rowIndex ? "opacity-50" : ""} ${expandOnRowClick && expandable ? "cursor-pointer" : ""}`}
-            onClick={(e) => handleRowClick(row, e)}
+            className={`${rowClassName} ${isStriped ? stripedClassNameProp || "bg-cl-bg-item-hover" : ""} ${isGroupRow ? groupHeaderClassName : ""} ${dragRowIndex === rowIndex ? "opacity-50" : ""} ${rowIsActionable ? "cursor-pointer" : ""}`}
+            // Bound only when the row actually does something. It used to be
+            // bound always and early-return inside, so every row in every table
+            // looked clickable to anything reading handlers — and the rows that
+            // WERE clickable via `onRowClick` still showed the default cursor,
+            // because only the expand case carried one.
+            onClick={rowIsActionable ? (e) => handleRowClick(row, e) : undefined}
             onMouseEnter={(e) =>
               handleRowHover(rowIndex, { current: e.currentTarget })
             }
@@ -1575,22 +1802,23 @@ function TableInner<TData>(
             }
             role="row"
             aria-rowindex={rowIndex + 1}
-            aria-selected={selected}
+            aria-selected={selectionMode !== "none" || selectedRowId !== undefined ? selected : undefined}
             data-selected={selected || undefined}
             data-clickable={onRowClick ? true : undefined}
             data-striped={isStriped || undefined}
             data-expanded={isExpanded || undefined}
+            data-state={isExpanded ? "open" : "closed"}
             data-group-row={isGroupRow || undefined}
             data-dragging={dragRowIndex === rowIndex || undefined}
             {...rowDragProps}
           >
             {filteredCells.map((cell, colIndex) =>
-              renderCell(cell, rowIndex, colIndex),
+              renderCell(cell, rowIndex, colOffset + colIndex),
             )}
           </tr>
           {isExpanded && renderExpandedRow && !isGroupRow && (
             <tr data-expanded-content role="row">
-              <td colSpan={totalCols} className={expandedRowClassName}>
+              <td colSpan={totalCols} className={""}>
                 {renderExpandedRow(row.original)}
               </td>
             </tr>
@@ -1601,7 +1829,6 @@ function TableInner<TData>(
     // eslint-disable-next-line react-hooks/exhaustive-deps -- React (Fragment) is a stable module import
     [
       isRowSelected,
-      selectedRowClassName,
       rowClassName,
       handleRowClick,
       handleRowHover,
@@ -1610,8 +1837,7 @@ function TableInner<TData>(
       striped,
       expandable,
       renderExpandedRow,
-      expandedRowClassName,
-      enableRowDragDrop,
+      reorderable,
       handleDragStart,
       handleDragOver,
       handleDrop,
@@ -1625,7 +1851,8 @@ function TableInner<TData>(
     ],
   );
 
-  // Need React in scope for Fragment
+  // The automatic JSX runtime leaves React out of scope, but keyed
+  // multi-element rows below are emitted as <React.Fragment key=…>.
   const React = { Fragment: __Fragment };
 
   const renderTable = useCallback(
@@ -1634,6 +1861,7 @@ function TableInner<TData>(
       tableClass: string,
       containerClass: string,
       tableAriaLabel: string,
+      colOffset?: number,
     ) => {
       const headerGroups = table.getHeaderGroups();
       const rows = table.getRowModel().rows;
@@ -1641,11 +1869,11 @@ function TableInner<TData>(
       return (
         <div className={containerClass}>
           <table
-            className={`${enableColumnResizing ? "table-fixed min-w-full" : "w-full"} ${tableClass}`}
+            className={`${resizable ? "table-fixed min-w-full" : "w-full"} ${tableClass}`}
             role="grid"
             aria-label={tableAriaLabel}
             style={
-              enableColumnResizing
+              resizable
                 ? {
                     width: Math.max(table.getCenterTotalSize(), 0) || undefined,
                   }
@@ -1697,7 +1925,7 @@ function TableInner<TData>(
               </thead>
             )}
             <tbody className={bodyClassName} role="rowgroup">
-              {rows.map((row, index) => renderRow(row, index, filterFn))}
+              {rows.map((row, index) => renderRow(row, index, filterFn, colOffset))}
             </tbody>
             {showFooter && (
               <tfoot
@@ -1705,9 +1933,21 @@ function TableInner<TData>(
                 role="rowgroup"
                 data-table-footer
               >
-                {footerContent
-                  ? footerContent
-                  : table.getFooterGroups().map((footerGroup) => (
+                {footerContent ? (
+                  isRows(footerContent) ? (
+                    footerContent
+                  ) : (
+                    // A text node cannot be a child of <tfoot>: the parser hoists
+                    // it out of the table, so the server's markup and the client's
+                    // first render disagree and hydration reports a mismatch.
+                    <tr role="row">
+                      <td colSpan={table.getVisibleLeafColumns().length}>
+                        {footerContent}
+                      </td>
+                    </tr>
+                  )
+                ) : (
+                  table.getFooterGroups().map((footerGroup) => (
                       <tr key={footerGroup.id} role="row">
                         {footerGroup.headers
                           .filter((header) => {
@@ -1736,7 +1976,8 @@ function TableInner<TData>(
                             </td>
                           ))}
                       </tr>
-                    ))}
+                  ))
+                )}
               </tfoot>
             )}
           </table>
@@ -1755,14 +1996,14 @@ function TableInner<TData>(
       showFooter,
       footerContent,
       footerClassName,
-      enableColumnResizing,
+      resizable,
       caption,
     ],
   );
 
   const handleMouseMove = useCallback(
     (event: React.MouseEvent) => {
-      if (isFloatingActionsHovered || isPopupOpen) {
+      if (floatingActionsHovered || popupOpen) {
         return;
       }
 
@@ -1772,31 +2013,29 @@ function TableInner<TData>(
       const x = (event as unknown as { clientX: number }).clientX - rect.left;
       const y = (event as unknown as { clientY: number }).clientY - rect.top;
 
-      const isOverHeader = shouldShowHeader && y < 60;
-      onCursorOverHeader?.(isOverHeader);
-      onCursorPosition?.({ x, y });
+      reportHeaderHover(!!(event.target as Element).closest?.("thead"));
+      onCursorPositionChange?.({ x, y });
     },
     [
-      onCursorPosition,
-      isFloatingActionsHovered,
-      isPopupOpen,
-      shouldShowHeader,
-      onCursorOverHeader,
+      onCursorPositionChange,
+      floatingActionsHovered,
+      popupOpen,
+      reportHeaderHover,
     ],
   );
 
   const handleMouseLeave = useCallback(() => {
-    onRowHover?.(null);
-    if (!isFloatingActionsHovered && !isPopupOpen) {
-      onCursorPosition?.(null);
-      onCursorOverHeader?.(false);
+    handleRowHover(null);
+    if (!floatingActionsHovered && !popupOpen) {
+      onCursorPositionChange?.(null);
+      reportHeaderHover(false);
     }
   }, [
-    onRowHover,
-    isFloatingActionsHovered,
-    isPopupOpen,
-    onCursorPosition,
-    onCursorOverHeader,
+    handleRowHover,
+    floatingActionsHovered,
+    popupOpen,
+    onCursorPositionChange,
+    reportHeaderHover,
   ]);
 
   if (loading) {
@@ -1809,7 +2048,7 @@ function TableInner<TData>(
         style={{ overflow: "hidden", ...containerStyle, ...styleProp }}
       >
         <TableShimmer
-          rowCount={shimmerRowCount}
+          rowCount={shimmerCount}
           className={shimmerClassName}
           rowClassName={shimmerRowClassName}
           cellClassName={shimmerCellClassName}
@@ -1822,7 +2061,6 @@ function TableInner<TData>(
   const rows = table.getRowModel().rows;
   const isEmpty = rows.length === 0;
 
-  // ── Mobile card view ──────────────────────────────────────────────────
   if (isMobileView && renderMobileCard) {
     return (
       <div
@@ -1839,41 +2077,43 @@ function TableInner<TData>(
           `${containerClassName} ${className ?? ""}`.trim() || undefined
         }
         style={{ overflow: "hidden", ...containerStyle, ...styleProp }}
+        id={id}
         role="region"
-        aria-label={ariaLabel}
+        aria-label={tableLabel}
+        aria-labelledby={ariaLabelledBy}
+        aria-describedby={ariaDescribedBy}
         data-table-container
         data-mobile-view
       >
         {/* Search bar for mobile */}
         {showSearch && (
           <div className={`mb-2 ${searchBarClassName}`} data-table-search>
-            <div className="relative">
-              {CustomSearchIcon ? (
-                <CustomSearchIcon className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
+            <div className="relative group/search" data-side="start">
+              {searchIcon != null ? (
+                <span className={searchIconClassName || undefined}>{searchIcon}</span>
               ) : (
-                <SearchIcon className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                <SearchIcon className={searchIconClassName} />
               )}
               <input
                 type="text"
                 value={globalFilter ?? ""}
                 onChange={handleSearchChange}
                 placeholder={searchPlaceholder}
-                className={`w-full pl-8 pr-8 py-2 border rounded bg-inherit text-inherit border-gray-300 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 ${searchInputClassName}`}
+                className={`w-full ps-8 pe-8 py-2 border rounded bg-cl-bg-input text-cl-text border-cl-border-input placeholder:text-cl-text-tertiary ${TEXT_DIRECTION_FROM_CONTENT} ${searchInputClassName}`}
                 aria-label="Search table"
               />
               {globalFilter && (
                 <button
                   type="button"
                   onClick={() => {
-                    setInternalGlobalFilter("");
-                    onGlobalFilterChange?.("");
                     table.setGlobalFilter("");
                     onSearchClear?.();
                   }}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+                  className={clearTriggerClassName}
                   aria-label="Clear search"
                 >
                   <svg
+                    aria-hidden="true"
                     viewBox="0 0 16 16"
                     fill="currentColor"
                     className="w-3.5 h-3.5"
@@ -1915,9 +2155,9 @@ function TableInner<TData>(
               </div>
             ))}
         {/* Infinite scroll loading for mobile */}
-        {enableInfiniteScroll && loadingMore && (
+        {infiniteScroll && loadingMore && (
           <div
-            className={`text-center flex items-center justify-center py-3 text-gray-400 ${loadingMoreClassName}`}
+            className={`text-center flex items-center justify-center py-3 ${loadingMoreClassName}`}
             data-loading-more
           >
             {loadingMoreContent ?? "Loading more..."}
@@ -1933,12 +2173,20 @@ function TableInner<TData>(
       getColumnId(col.columnDef as { accessorKey?: string; id?: string }),
     );
 
-  // Synthetic columns (__selection, __expand, __dragHandle) should always appear in the unpinned/main section
-  const syntheticColumnIds = new Set([
-    "__selection",
-    "__expand",
-    "__dragHandle",
-  ]);
+  const syntheticColumnIds = TABLE_SYNTHETIC_COLUMN_IDS;
+
+  // Pinned columns are tables of their own, but the body is one grid: each
+  // part's cells continue the column index where the part before it stopped,
+  // so there is one tab stop and the keys cross from one part into the next.
+  const visibleColumnIds = table
+    .getVisibleLeafColumns()
+    .map((col) => getColumnId(col.columnDef as { accessorKey?: string; id?: string }));
+  const pinnedCount = visibleColumnIds.filter(
+    (id) => pinnedColumnIds.has(id) && !syntheticColumnIds.has(id),
+  ).length;
+  const unpinnedCount = visibleColumnIds.filter(
+    (id) => !pinnedColumnIds.has(id) && !pinnedRightColumnIds.has(id),
+  ).length;
 
   const hasUnpinnedColumns = allColumnIds.some(
     (id) => !pinnedColumnIds.has(id) && !pinnedRightColumnIds.has(id),
@@ -1976,7 +2224,7 @@ function TableInner<TData>(
   const finalPinnedContainerClass = allColumnsPinned
     ? "w-full"
     : stripOverflow(
-        pinnedContainerClassName || "shrink-0 sticky left-0 z-20 bg-inherit",
+        pinnedContainerClassName || "shrink-0 sticky start-0 z-20 bg-inherit",
       );
 
   const finalPinnedTableClass = allColumnsPinned
@@ -1984,7 +2232,7 @@ function TableInner<TData>(
     : pinnedTableClassName || tableClassName;
 
   const finalPinnedRightContainerClass = stripOverflow(
-    pinnedRightContainerClassName || "shrink-0 sticky right-0 z-20 bg-inherit",
+    pinnedRightContainerClassName || "shrink-0 sticky end-0 z-20 bg-inherit",
   );
 
   const finalPinnedRightTableClass =
@@ -2005,57 +2253,62 @@ function TableInner<TData>(
         undefined
       }
       style={{ overflow: "hidden", ...containerStyle, ...styleProp }}
+      id={id}
       role="region"
-      aria-label={ariaLabel}
+      aria-label={tableLabel}
+      aria-labelledby={ariaLabelledBy}
+      aria-describedby={ariaDescribedBy}
       data-table-container
       data-striped={striped || undefined}
-      data-density={density}
+      data-size={size}
     >
       {/* Search bar */}
       {showSearch &&
         (() => {
           const iconPos = searchIconPosition;
           const showIcon = iconPos !== "none";
-          const iconLeft = iconPos === "left";
-          const IconComponent = CustomSearchIcon || SearchIcon;
-          const inputPl = showIcon && iconLeft ? "pl-9" : "pl-3";
+          const iconAtStart = iconPos === "start";
+          const inputPl = showIcon && iconAtStart ? "ps-9" : "ps-3";
           const inputPr = globalFilter
-            ? showIcon && !iconLeft
-              ? "pr-16"
-              : "pr-9"
-            : showIcon && !iconLeft
-              ? "pr-9"
-              : "pr-3";
+            ? showIcon && !iconAtStart
+              ? "pe-16"
+              : "pe-9"
+            : showIcon && !iconAtStart
+              ? "pe-9"
+              : "pe-3";
 
           return (
             <div className={`mb-3 ${searchBarClassName}`} data-table-search>
-              <div className="relative">
-                {showIcon && (
-                  <IconComponent
-                    className={`w-4 h-4 absolute top-1/2 -translate-y-1/2 text-cl-text-tertiary pointer-events-none ${iconLeft ? "left-3" : "right-3"}`}
-                  />
-                )}
+              <div
+                className="relative group/search"
+                data-side={showIcon ? (iconAtStart ? "start" : "end") : undefined}
+              >
+                {showIcon &&
+                  (searchIcon != null ? (
+                    <span className={searchIconClassName || undefined}>{searchIcon}</span>
+                  ) : (
+                    <SearchIcon className={searchIconClassName} />
+                  ))}
                 <input
                   type="text"
                   value={globalFilter ?? ""}
                   onChange={handleSearchChange}
                   placeholder={searchPlaceholder}
-                  className={`w-full ${inputPl} ${inputPr} py-2 text-sm rounded-cl-md border bg-cl-bg-elevated text-cl-text border-cl-border placeholder:text-cl-text-tertiary focus:outline-none focus:ring-2 focus:ring-cl-accent/30 focus:border-cl-border-input-focus ${searchInputClassName}`}
+                  className={`w-full ${inputPl} ${inputPr} py-2 text-sm rounded-cl-md border bg-cl-bg-elevated text-cl-text border-cl-border-input placeholder:text-cl-text-tertiary focus:outline-none focus:ring-2 focus:ring-cl-accent/30 focus:border-cl-border-input-focus ${TEXT_DIRECTION_FROM_CONTENT} ${searchInputClassName}`}
                   aria-label="Search table"
                 />
                 {globalFilter && (
                   <button
                     type="button"
                     onClick={() => {
-                      setInternalGlobalFilter("");
-                      onGlobalFilterChange?.("");
                       table.setGlobalFilter("");
                       onSearchClear?.();
                     }}
-                    className={`absolute top-1/2 -translate-y-1/2 p-0.5 rounded text-cl-text-tertiary hover:text-cl-text hover:bg-black/[0.04] dark:hover:bg-white/[0.06] cursor-pointer ${showIcon && !iconLeft ? "right-9" : "right-2.5"}`}
+                    className={clearTriggerClassName}
                     aria-label="Clear search"
                   >
                     <svg
+                      aria-hidden="true"
                       viewBox="0 0 16 16"
                       fill="currentColor"
                       className="w-3.5 h-3.5"
@@ -2127,8 +2380,8 @@ function TableInner<TData>(
               : undefined
         }
         data-testid="table-container"
-        onMouseMove={onCursorPosition ? handleMouseMove : undefined}
-        onMouseLeave={onCursorPosition ? handleMouseLeave : undefined}
+        onMouseMove={onCursorPositionChange || onHeaderHoverChange ? handleMouseMove : undefined}
+        onMouseLeave={onCursorPositionChange || onHeaderHoverChange || onRowHover ? handleMouseLeave : undefined}
       >
         {hasPinnedColumns &&
           renderTable(
@@ -2137,7 +2390,7 @@ function TableInner<TData>(
               !syntheticColumnIds.has(columnId),
             finalPinnedTableClass,
             finalPinnedContainerClass,
-            `${ariaLabel} - Pinned columns`,
+            `${tableLabel} - Pinned columns`,
           )}
 
         {hasUnpinnedColumns &&
@@ -2152,8 +2405,9 @@ function TableInner<TData>(
               unpinnedContainerClassName || defaultUnpinnedContainerClass,
             ),
             hasPinnedColumns || hasPinnedRightColumns
-              ? `${ariaLabel} - Scrollable columns`
-              : ariaLabel,
+              ? `${tableLabel} - Scrollable columns`
+              : tableLabel,
+            pinnedCount,
           )}
 
         {hasPinnedRightColumns &&
@@ -2163,7 +2417,8 @@ function TableInner<TData>(
               !syntheticColumnIds.has(columnId),
             finalPinnedRightTableClass,
             finalPinnedRightContainerClass,
-            `${ariaLabel} - Right pinned columns`,
+            `${tableLabel} - Right pinned columns`,
+            pinnedCount + unpinnedCount,
           )}
 
         {floatingActions && (
@@ -2178,17 +2433,17 @@ function TableInner<TData>(
       </div>
 
       {/* Infinite scroll loading indicator */}
-      {enableInfiniteScroll && loadingMore && (
+      {infiniteScroll && loadingMore && (
         <div
-          className={`w-full text-center flex items-center justify-center py-3 text-gray-400 ${loadingMoreClassName}`}
+          className={`w-full text-center flex items-center justify-center py-3 ${loadingMoreClassName}`}
           data-loading-more
         >
           {loadingMoreContent ?? "Loading more..."}
         </div>
       )}
-      {enableInfiniteScroll && !hasMore && infiniteEndContent !== undefined && (
+      {infiniteScroll && !hasMore && infiniteEndContent !== undefined && (
         <div
-          className={`w-full text-center py-3 text-gray-500 text-sm ${loadingMoreClassName}`}
+          className={`w-full text-center py-3 text-sm ${loadingMoreClassName}`}
         >
           {infiniteEndContent}
         </div>
@@ -2201,112 +2456,41 @@ function TableInner<TData>(
           </div>
         ))}
 
-      {/* Column filter dropdown portal */}
+      {/* Column filter dialog — its own chunk; see FilterPanel. */}
       {filterDropdownState &&
         filterableColumns &&
         filterableColumns[filterDropdownState.columnId] &&
+        FilterPanel &&
         createPortal(
-          <div
-            ref={filterDropdownRef}
-            data-table-filter-content
-            className={`fixed rounded-cl-md border shadow-xl overflow-hidden min-w-[160px] sm:min-w-[180px] max-w-[calc(100vw-32px)] z-[9999] ${renderColumnFilter ? "" : "max-h-[250px] overflow-y-auto"} ${filterDropdownClassName || "bg-white dark:bg-gray-900 border-gray-200 dark:border-white/[0.08]"}`}
-            style={{
-              top: filterDropdownState.top,
-              left: filterDropdownState.left,
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            {renderColumnFilter ? (
-              renderColumnFilter(
-                filterDropdownState.columnId,
-                getColumnFilterValues(filterDropdownState.columnId),
-                (values) =>
-                  setColumnFilterValues(filterDropdownState.columnId, values),
-              )
-            ) : (
-              <>
-                <div className="px-3 py-2 border-b border-gray-100 dark:border-white/[0.06] flex items-center justify-between">
-                  <span className="text-xs font-medium text-gray-500 dark:text-gray-400">
-                    Filter {filterDropdownState.columnId}
-                  </span>
-                  {getColumnFilterValues(filterDropdownState.columnId).length >
-                    0 && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setColumnFilterValues(filterDropdownState.columnId, [])
-                      }
-                      className="text-xs text-cl-accent hover:text-cl-accent-hover cursor-pointer"
-                    >
-                      Clear
-                    </button>
-                  )}
-                </div>
-                {filterableColumns[filterDropdownState.columnId].options.map(
-                  (opt) => {
-                    const currentVals = getColumnFilterValues(
-                      filterDropdownState.columnId,
-                    );
-                    const isSelected = currentVals.includes(opt.value);
-                    return (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        className={`w-full flex items-center gap-2.5 px-3 py-2 text-sm cursor-pointer transition-colors ${isSelected ? "bg-cl-accent-bg text-cl-accent" : "text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-white/[0.04]"}`}
-                        onClick={() => {
-                          if (
-                            filterableColumns[filterDropdownState.columnId]
-                              .multi !== false
-                          ) {
-                            setColumnFilterValues(
-                              filterDropdownState.columnId,
-                              isSelected
-                                ? currentVals.filter((v) => v !== opt.value)
-                                : [...currentVals, opt.value],
-                            );
-                          } else {
-                            setColumnFilterValues(
-                              filterDropdownState.columnId,
-                              isSelected ? [] : [opt.value],
-                            );
-                            setFilterDropdownState(null);
-                          }
-                        }}
-                      >
-                        <div
-                          className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${isSelected ? "bg-cl-accent border-cl-accent" : "border-gray-300 dark:border-gray-600"}`}
-                        >
-                          {isSelected && (
-                            <svg
-                              width="10"
-                              height="10"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="white"
-                              strokeWidth="3"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                            >
-                              <path d="M5 13l4 4L19 7" />
-                            </svg>
-                          )}
-                        </div>
-                        {opt.label}
-                      </button>
-                    );
-                  },
-                )}
-              </>
-            )}
-          </div>,
+          // Module-cached identity — see `useLazyComponent`.
+          <FilterPanel
+            triggerRef={filterTriggerRef}
+            id={filterDropdownId}
+            columnId={filterDropdownState.columnId}
+            options={filterableColumns[filterDropdownState.columnId].options}
+            multi={filterableColumns[filterDropdownState.columnId].multi}
+            values={getColumnFilterValues(filterDropdownState.columnId)}
+            onValuesChange={(values) =>
+              setColumnFilterValues(filterDropdownState.columnId, values)
+            }
+            onClose={closeFilterPanel}
+            renderColumnFilter={renderColumnFilter}
+            classes={filterPanelClasses}
+          />,
           document.body,
         )}
     </div>
   );
 }
 
-// Import Fragment for use inside renderRow
 import { Fragment as __Fragment } from "react";
+
+import { motionSafeClasses } from "../../utils/classLayers.js";
+import { useReducedMotion } from "../../utils/useReducedMotion.js";
+/** Bounds and step for keyboard column resizing (SC 2.5.7). */
+const COLUMN_MIN_WIDTH = 40;
+const COLUMN_MAX_WIDTH = 800;
+const COLUMN_RESIZE_STEP = 8;
 
 const Table = forwardRef(TableInner) as <TData>(
   props: TableProps<TData> & { ref?: React.Ref<HTMLDivElement> },

@@ -1,0 +1,520 @@
+# The slow gates. Not on every push — these are minutes to tens of minutes each.
+#
+# THERE IS NO PUBLISH STEP HERE, DELIBERATELY. Provenance publishing needs a
+# workflow with `id-token: write` and an `npm publish --provenance`; neither is
+# below, and nothing in this file can push to a registry. Adding that is a
+# separate, reviewed change.
+name: Release gates
+
+on:
+  push:
+    branches: ["release/**"]
+    tags: ["v*"]
+  workflow_dispatch:
+
+concurrency:
+  group: release-gates-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  PLAYWRIGHT_BROWSERS_PATH: "0"
+
+jobs:
+  # ── the browser matrix, one project per job ─────────────────────────────
+  #
+  # One macOS job holding all seven projects ran into GitHub's 1h30 limit and was
+  # cancelled with no verdict (run 41801071572). The durations below are the
+  # local ones from runs B to E on an 8-core Mac; the runner has 3 cores, so each
+  # shard count leaves room for a slower machine, and each job's timeout is 45.
+  # Nothing here is expected past 40 minutes.
+  #
+  # Five macOS jobs at a time, in waves: webkit + visual, then Mobile Safari +
+  # a11y-full (one shard at a time), then chromium, firefox, Mobile Chrome. The
+  # account runs five macOS jobs at once: release-gates 42048760472 asked for 23
+  # together and never had more than five running (the job timeline, peak 5),
+  # so 18 sat in GitHub's queue, and during GitHub's macOS capacity notice one,
+  # chromium 3/4, waited 62 minutes and failed with "The job was not acquired by
+  # Runner of type hosted even after multiple attempts". A wave asks for no
+  # more runners than the account has, so no job waits in that queue. Each wave
+  # starts when the one before has finished, red or green (`!cancelled()`), and
+  # every job keeps its own name, command, timeout and artifacts. Not a single
+  # matrix with `max-parallel`: `scripts/assert-ci-runners.mjs` reads each
+  # job's `playwright install` and `playwright test --project` literally.
+  #
+  # The last job, `reconcile`, sums what every shard says it collected and fails
+  # if a shard is missing or the sum falls short of `playwright test --list`.
+  #
+  # macOS 26 by name: `e2e/visual.spec.ts-snapshots` holds 920 baselines named
+  # `-visual-darwin.png`, recorded on macOS 26 (local 26.6.1). The name holds the
+  # platform and no version, and the files carry no metadata, so the first run
+  # here is what says whether this runner's rasteriser matches: `visual` reds on
+  # its own and no other job waits for it.
+
+  e2e-chromium:
+    name: e2e chromium (${{ matrix.shard }}/4)
+    needs: [e2e-mobile-safari, e2e-a11y-full]
+    if: ${{ !cancelled() }}
+    # 72.8 min on one worker (2026-10-31), 2 workers here, the same four weighted shards as ci.yml. Run G, from run 42048760472's firefox logs: 3/4 took 44.0 of its 45 min at equal counts; weighted (run G 10:12:6:12), the slowest firefox shard modelled at 30.0 min; run H re-weighted to 172:730:176:248 after splitting aria and icon-bounds into per-row tests: 36.2 min on release-gates 52718648823's firefox durations, 35.7 on run F's (see ci.yml).
+    runs-on: macos-26
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache@v6
+        id: browsers
+        with:
+          path: node_modules/playwright-core/.local-browsers
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - if: steps.browsers.outputs.cache-hit != 'true'
+        run: npx playwright install chromium
+      - run: npx playwright test --project="chromium" --shard=${{ matrix.shard }}/4
+        env:
+          E2E_RECONCILE_JSON: reconcile.json
+          # Shard sizes by measured duration, not equal counts: see ci.yml's e2e job.
+          PWTEST_SHARD_WEIGHTS: "172:730:176:248"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: reconcile-e2e-chromium-${{ matrix.shard }}
+          path: reconcile.json
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: report-e2e-chromium-${{ matrix.shard }}
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 14
+
+  e2e-firefox:
+    name: e2e firefox (${{ matrix.shard }}/4)
+    needs: [e2e-chromium]
+    if: ${{ !cancelled() }}
+    # 59 min to 1.1 h on 2 workers (run D, three full runs): 15 to 25 min a shard.
+    runs-on: macos-26
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache@v6
+        id: browsers
+        with:
+          path: node_modules/playwright-core/.local-browsers
+          key: playwright-firefox-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - if: steps.browsers.outputs.cache-hit != 'true'
+        run: npx playwright install firefox
+      - run: npx playwright test --project="firefox" --shard=${{ matrix.shard }}/4
+        env:
+          E2E_RECONCILE_JSON: reconcile.json
+          # Shard sizes by measured duration, not equal counts: see ci.yml's e2e job. Run I: refitted on Playwright's own cut of run I's tree, firefox 2/4's durations (release-gates 52779179582) over run H's: slowest shard 32.1 min on two workers (172:730:176:248 models 41.7).
+          PWTEST_SHARD_WEIGHTS: "205:712:186:250"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: reconcile-e2e-firefox-${{ matrix.shard }}
+          path: reconcile.json
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: report-e2e-firefox-${{ matrix.shard }}
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 14
+
+  e2e-webkit:
+    name: e2e webkit (${{ matrix.shard }}/4)
+    # 1.2 h on 1 worker (run B): 18 to 30 min a shard.
+    runs-on: macos-26
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache@v6
+        id: browsers
+        with:
+          path: node_modules/playwright-core/.local-browsers
+          key: playwright-webkit-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - if: steps.browsers.outputs.cache-hit != 'true'
+        run: npx playwright install webkit
+      - run: npx playwright test --project="webkit" --shard=${{ matrix.shard }}/4
+        env:
+          E2E_RECONCILE_JSON: reconcile.json
+          # Shard sizes by measured duration, not equal counts: see ci.yml's e2e job. Run I: one worker (ONE_AT_A_TIME), so a shard is the sum of its tests; fitted on Playwright's own cut of run I's tree and webkit 1/4, 2/4, 4/4's durations (release-gates 52779179582, model within 0.8 min of each), Mobile Chrome's scaled 0.87 for 3/4: slowest shard 32.3 min (172:730:176:248 models 42.6).
+          # Run J: refitted on webkit's own durations for all four shards (release-gates 52828800882: 1/4, 2/4, 4/4 within 0.5 min of the model; 3/4, killed at 45 min after pointer-affordance's retry and rtl-surfaces' failures, from its first passing attempts) and on Playwright's cut of run J's tree, 1361 tests: 206:788:110:249 models 40.4 / 22.8 / 28.6 / 25.1 min there, this 30.8 / 30.8 / 30.2 / 25.2. The weights sum to the test count, so they are the cut's exact counts until tests are added.
+          # Run K: webkit's four shards on a37b7425 ran 34.3 / 31.8 / 29.6 / 23.5 min of tests (release-gates 52952396185), under 40, but run K's tree adds 57 tests (1418) and 206:753:150:252 models 44.3 / 22.4 / 29.6 / 21.8 on its cut; refitted on those durations: 27.4 / 34.2 / 34.2 / 22.4 (runs/realfit-webkit-K.log in the run K report).
+          # Run L: webkit's four shards on 1c69fa07 ran within the 45 min (release-gates 53093595365, slowest job 34.6 min), but run L's tree adds 66 tests (e2e/site-layout.spec.ts, 1484) and 212:711:220:275 models 43.9 / 18.7 / 33.5 / 29.7 min on its cut (that run's webkit durations; the new tests from local chromium scaled to CI by demo-contrast's 390/204 s, then by webkit's median ratio 0.88); refitted: 27.4 / 33.6 / 33.6 / 31.2 (runs/shards/fit.log in the run L report).
+          PWTEST_SHARD_WEIGHTS: "212:724:242:306"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: reconcile-e2e-webkit-${{ matrix.shard }}
+          path: reconcile.json
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: report-e2e-webkit-${{ matrix.shard }}
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 14
+
+  e2e-mobile-chrome:
+    name: e2e Mobile Chrome (${{ matrix.shard }}/4)
+    needs: [e2e-firefox]
+    if: ${{ !cancelled() }}
+    # The chromium tests in a phone viewport, so chromium's estimate: 25 min at worst.
+    runs-on: macos-26
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache@v6
+        id: browsers
+        with:
+          path: node_modules/playwright-core/.local-browsers
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - if: steps.browsers.outputs.cache-hit != 'true'
+        run: npx playwright install chromium
+      - run: npx playwright test --project="Mobile Chrome" --shard=${{ matrix.shard }}/4
+        env:
+          E2E_RECONCILE_JSON: reconcile.json
+          # Shard sizes by measured duration, not equal counts: see ci.yml's e2e job.
+          PWTEST_SHARD_WEIGHTS: "172:730:176:248"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: reconcile-e2e-mobile-chrome-${{ matrix.shard }}
+          path: reconcile.json
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: report-e2e-mobile-chrome-${{ matrix.shard }}
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 14
+
+  e2e-mobile-safari:
+    name: e2e Mobile Safari (${{ matrix.shard }}/4)
+    needs: [e2e-webkit, e2e-visual]
+    if: ${{ !cancelled() }}
+    # 1.2 h on 1 worker (4400 s, run B): 18 to 30 min a shard.
+    runs-on: macos-26
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache@v6
+        id: browsers
+        with:
+          path: node_modules/playwright-core/.local-browsers
+          key: playwright-webkit-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - if: steps.browsers.outputs.cache-hit != 'true'
+        run: npx playwright install webkit
+      - run: npx playwright test --project="Mobile Safari" --shard=${{ matrix.shard }}/4
+        env:
+          E2E_RECONCILE_JSON: reconcile.json
+          # Shard sizes by measured duration, not equal counts: see ci.yml's e2e job. Run I: one worker (ONE_AT_A_TIME), so a shard is the sum of its tests; fitted on Playwright's own cut of run I's tree, Mobile Safari 4/4's durations (release-gates 52779179582) and webkit's scaled 1.06 elsewhere: slowest shard 34.5 min (172:730:176:248 models 45.6).
+          # Run K: 3/4 was cancelled at the 45 min timeout on release-gates 52952396185 (rtl-surfaces failed after 13.5 min, then its retry), and 205:786:114:248 models 41.7 / 24.3 / 33.4 / 22.5 min on run K's tree (1418 tests) from that run's Mobile Safari durations, the failing walk's 13.5 min included; refitted: 30.9 / 34.3 / 34.3 / 22.6 (runs/realfit-msafari-K.log in the run K report).
+          # Run L: run L's tree adds 66 tests (e2e/site-layout.spec.ts, 1484) and 214:807:136:261 models 43.8 / 32.4 / 17.7 / 28.8 min on its cut from release-gates 53093595365's Mobile Safari durations (slowest job there 36.1 min; the new tests estimated as for webkit, ratio 0.79); refitted: 33.8 / 31.3 / 28.8 / 28.8 (runs/shards/fit.log in the run L report).
+          PWTEST_SHARD_WEIGHTS: "213:848:150:273"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: reconcile-e2e-mobile-safari-${{ matrix.shard }}
+          path: reconcile.json
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: report-e2e-mobile-safari-${{ matrix.shard }}
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 14
+
+  e2e-visual:
+    name: visual baselines
+    # 550 tests, 5.0 min on 4 local workers (run C): 15 min on 2 here; 11.8 min
+    # of tests in release-gates 52952396185 (19.1 test-minutes). Run K made each
+    # theme its own test: 1011 tests, 920 of them one screenshot each. The 449
+    # two-theme tests that passed there averaged 1.85 s (13.9 test-minutes);
+    # at 0.8 to 1.0 of that each, the 920 sum 23 to 28 test-minutes, plus 5.3
+    # for the rest, so the job models 14 to 17 min of tests on 2 workers, about
+    # 16 to 19 with setup, inside the 30 below.
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache@v6
+        id: browsers
+        with:
+          path: node_modules/playwright-core/.local-browsers
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - if: steps.browsers.outputs.cache-hit != 'true'
+        run: npx playwright install chromium
+      - run: npx playwright test --project="visual"
+        env:
+          E2E_RECONCILE_JSON: reconcile.json
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: reconcile-e2e-visual-1
+          path: reconcile.json
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: report-e2e-visual-1
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 14
+
+  e2e-a11y-full:
+    name: a11y-full (${{ matrix.shard }}/2)
+    needs: [e2e-webkit, e2e-visual]
+    if: ${{ !cancelled() }}
+    # 22 tests, 22.2 min on 2 workers (run C), three of them most of it: 20 min a shard here.
+    runs-on: macos-26
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache@v6
+        id: browsers
+        with:
+          path: node_modules/playwright-core/.local-browsers
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - if: steps.browsers.outputs.cache-hit != 'true'
+        run: npx playwright install chromium
+      - run: npx playwright test --project="a11y-full" --shard=${{ matrix.shard }}/2
+        env:
+          E2E_RECONCILE_JSON: reconcile.json
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: reconcile-e2e-a11y-full-${{ matrix.shard }}
+          path: reconcile.json
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: report-e2e-a11y-full-${{ matrix.shard }}
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 14
+
+  reconcile:
+    name: e2e matrix reconcile (every shard, every test)
+    needs: [e2e-chromium, e2e-firefox, e2e-webkit, e2e-mobile-chrome, e2e-mobile-safari, e2e-visual, e2e-a11y-full]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: reconcile-*
+          path: shards
+      - run: node scripts/reconcile-shards.mjs --self-check
+      - run: node scripts/reconcile-shards.mjs shards
+
+  # ── the scroll lock against a classic scrollbar ─────────────────────────
+  #
+  # Only a classic scrollbar has a side for the lock to pad, and no other job
+  # has one: macOS draws overlay bars, and the Linux jobs run Chromium, whose
+  # bar is on the right in both directions. Firefox on Windows draws a classic
+  # bar, so this is where the padded side is measured rather than assumed. The
+  # floor fails the job if that stops being true: a gutter of 0 passes the test
+  # with nothing measured.
+  scroll-lock-windows:
+    name: scroll lock (Windows, Firefox)
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - uses: actions/cache@v6
+        id: browsers
+        with:
+          path: node_modules/playwright-core/.local-browsers
+          key: playwright-firefox-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - if: steps.browsers.outputs.cache-hit != 'true'
+        run: npx playwright install firefox
+
+      # What each switch does, printed before the test that needs the result:
+      # run 41801071572 measured a gutter of 0 here in both directions, and
+      # nothing said why. No pref of Playwright's forces overlay bars (its
+      # playwright.cfg has no `overlay` or `scrollbar` line), so what draws them
+      # is Windows' own setting and Firefox's reading of it.
+      - run: node scripts/measure-scrollbar-gutter.mjs none
+      - run: node scripts/measure-scrollbar-gutter.mjs prefs-only
+      - name: Windows "Always show scrollbars"
+        shell: pwsh
+        run: Set-ItemProperty -Path 'HKCU:\Control Panel\Accessibility' -Name DynamicScrollbars -Value 0
+      - run: node scripts/measure-scrollbar-gutter.mjs registry-only
+      - run: node scripts/measure-scrollbar-gutter.mjs both
+
+      - run: npx playwright test --project=firefox e2e/open-close.spec.ts -g "scroll lock never moves the page"
+        env:
+          SCROLL_LOCK_GUTTER_FLOOR: "1"
+          E2E_FIREFOX_CLASSIC_SCROLLBARS: "1"
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: scroll-lock-windows-report
+          path: |
+            test-results/
+            playwright-report/
+          retention-days: 14
+
+  # ── the package, read from outside the repo ─────────────────────────────
+  consumers:
+    name: consumer matrix
+    # Pinned for the reason ci.yml's e2e job is: verify:consumers launches
+    # Chromium, and ubuntu-latest is Ubuntu 26.04, which Playwright 1.58 has
+    # no Chromium build for.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      # A second, wider npm cache on top of setup-node's.
+      #
+      # setup-node keys ~/.npm on this repo's lockfile, which says nothing about
+      # what the six throwaway consumer apps install — Next, React Router, two
+      # React majors and their toolchains, none of which appear in it. Without a
+      # warm cache those installs dominate: identical code has run in 60s and in
+      # 2068s, and next-app alone went from 13s to 1137s between two runs. The
+      # restore-keys fallback is what makes it survive a template edit.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.npm
+          key: npm-consumers-${{ runner.os }}-${{ hashFiles('scripts/consumers/*/package.json') }}
+          restore-keys: |
+            npm-consumers-${{ runner.os }}-
+
+      - run: npm ci
+
+      # The matrix renders and hydrates every consumer app in Chromium
+      # (verify-consumer-matrix.mjs and verify-consumer-runtime.mjs call
+      # `chromium.launch()`), and nothing else here installs it. The same
+      # steps as ci.yml's e2e job, for the same reasons.
+      - uses: actions/cache@v6
+        id: browsers
+        with:
+          path: node_modules/playwright-core/.local-browsers
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - if: steps.browsers.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+      - if: steps.browsers.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+
+      # Packs the library (which runs prepack, so this builds it too), installs
+      # the tarball into nine framework apps, renders all thirty components in
+      # the five general ones and hydrates each on its own route. It writes
+      # docs/adr/003-ssr-hydration.json from what it measured.
+      - run: npm run verify:consumers
+      # Which `ai/component-index.json` then has to agree with. Runs here rather
+      # than in the unit tier because the record it reads is only fresh
+      # immediately after the matrix above.
+      - run: npm run verify:ssr-record
+      - run: npm run verify:ssr-record:self-check
+
+  # ── the tarball itself ──────────────────────────────────────────────────
+  #
+  # `postbuild:lib` already runs this on every library build, so the consumers
+  # job above covers it. It is a separate job so that a packaging failure is
+  # legible on its own rather than being reported as "the consumer matrix
+  # failed", and so the self-check runs — which the build-time invocation does
+  # not, because planting defects on every build is not worth the minutes.
+  packaging:
+    name: packaging gate (publint, attw, shipped links)
+    # Pinned: every job names its image (scripts/assert-ci-runners.mjs).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:lib
+      - run: npm run verify:packaging:self-check

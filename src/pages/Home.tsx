@@ -1,25 +1,22 @@
 import { Link } from "react-router-dom";
 import { forwardRef, useEffect, useRef, useState } from "react";
-import { BLOG_POSTS } from "./blog/blogData";
-import { useDocumentTitle } from "../hooks/useDocumentTitle";
-import AIPlaygroundSection from "./playground/AIPlaygroundSection";
-import { SiteHeader } from "../components/SiteHeader";
-import { SiteFooter } from "../components/SiteFooter";
-import { WhyChumlabSection } from "../components/WhyChumlabSection";
-import { GetStartedSection } from "../components/GetStartedSection";
-import { CatalogSection } from "../components/CatalogSection";
-import { ChumlabComparisonSection } from "../components/ChumlabComparisonSection";
-import Reveal from "../components/Reveal/Reveal";
-import { Button } from "../components/ui";
-
-// ─── FAQ preview (subset of full FAQ data) ─────────────────────────────────
+import { BLOG_POSTS } from "./blog/blogData.js";
+import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
+import { SiteHeader } from "../components/SiteHeader.js";
+import { SiteFooter } from "../components/SiteFooter.js";
+import { WhyChumlabSection } from "../components/WhyChumlabSection.js";
+import { GetStartedSection } from "../components/GetStartedSection.js";
+import { CatalogSection } from "../components/CatalogSection.js";
+import { ChumlabComparisonSection } from "../components/ChumlabComparisonSection.js";
+import Reveal from "../components/Reveal/Reveal.js";
+import { Button } from "../components/ui/index.js";
 
 const HOME_FAQS: Array<{ id: string; question: string; answer: string }> = [
   {
     id: "free",
     question: "Is Chumlab free to use?",
     answer:
-      "Yes. Chumlab is fully open source under the MIT license. Use it in personal projects, side hustles, and commercial products without paying a cent or asking permission. The components, the docs, and the AI Playground are all free.",
+      "Yes. Chumlab is fully open source under the MIT license. Use it in personal projects, side hustles, and commercial products without paying a cent or asking permission. The components and the docs are all free.",
   },
   {
     id: "nextjs",
@@ -46,8 +43,6 @@ const HOME_FAQS: Array<{ id: string; question: string; answer: string }> = [
       "Currently 30+ primitives covering forms (Input, Select, Combobox, OTPInput, InternationalPhoneInput), overlays (Modal, Drawer, Popover, Tooltip), data (Table, DataGrid, Pagination), feedback (Toast, Alert, Banner), and layout (Card, Divider, Tabs, Accordion). The catalog grows every release — see our roadmap on GitHub.",
   },
 ];
-
-// ─── Typed rotator ──────────────────────────────────────────────────────────
 
 const TYPED_WORDS = [
   "developers",
@@ -114,8 +109,6 @@ function TypedRotator() {
   );
 }
 
-// ─── Page ───────────────────────────────────────────────────────────────────
-
 const Home = () => {
   useDocumentTitle("Components that ship at the speed of thought");
   const [randomBlogs] = useState(() => {
@@ -123,16 +116,6 @@ const Home = () => {
     return shuffled.slice(0, 3);
   });
   const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    if (window.location.hash === "#ai-playground") {
-      window.setTimeout(() => {
-        document
-          .getElementById("ai-playground")
-          ?.scrollIntoView({ behavior: "smooth", block: "start" });
-      }, 250);
-    }
-  }, []);
 
   const copyInstall = () => {
     navigator.clipboard.writeText("npm i @chumlab/ui");
@@ -147,227 +130,146 @@ const Home = () => {
     <div className="min-h-screen bg-bg-base text-fg">
       <SiteHeader />
 
-      {/* ══════════════════════════════════════════════════════════════════
-          SECTION 1 — HERO (full viewport, vertically centered)
-          The header above is `position: fixed` so the hero is the first
-          in-flow block. `min-height: 100dvh` + `padding-top: header-height`
-          gives the hero exactly the viewport height; the inner flex column
-          centers within the visible area below the fixed header.
-      ══════════════════════════════════════════════════════════════════ */}
-      <section className="hero-section">
-        <div
-          className="flex flex-col items-center w-full text-center gap-6 sm:gap-8"
-          style={{ maxWidth: 1100, padding: "0 24px" }}
-        >
-          {/* Announcement pill — chip-inside-a-pill. On screens below
-              640px the message text collapses, leaving just the chip + arrow
-              so the pill never wraps. */}
-          <Link
-            to="/?openPlayground=1#ai-playground"
-            className="hero-pill group inline-flex items-center transition-colors max-w-full"
-            data-track-event="cta_click"
-            data-track-location="home_hero_pill"
-            data-track-target="ai_playground"
-            style={{
-              gap: 10,
-              padding: "4px 16px 4px 4px",
-              border: "0.5px solid var(--border-soft)",
-              borderRadius: 100,
-            }}
-            onMouseEnter={(e) =>
-              (e.currentTarget.style.borderColor = "var(--border-active)")
-            }
-            onMouseLeave={(e) =>
-              (e.currentTarget.style.borderColor = "var(--border-soft)")
-            }
+      <main id="main">
+        <section className="hero-section">
+          <div
+            className="flex flex-col items-center w-full text-center gap-6 sm:gap-8"
+            style={{ maxWidth: 1100, padding: "0 24px" }}
           >
-            <span
-              className="inline-flex items-center shrink-0"
+            {/* Announcement pill — chip-inside-a-pill. On screens below
+                640px the message text collapses, leaving just the chip + arrow
+                so the pill never wraps. */}
+
+            {/* Headline — mixed weights + opacity hierarchy. Mobile allows
+                natural wrapping (2-3 lines is fine); on `sm:` and up the lines
+                stay locked via `sm:whitespace-nowrap` so the intended 2-line
+                composition holds. */}
+            <h1
+              className="font-sans text-center mx-auto text-fg"
               style={{
-                background: "var(--accent)",
-                color: "var(--bg-base)",
-                padding: "4px 11px",
-                borderRadius: 100,
-                fontSize: 10.5,
-                fontWeight: 500,
-                letterSpacing: "0.08em",
-                textTransform: "uppercase",
-                gap: 5,
+                fontSize: "clamp(40px, 9vw, 104px)",
+                lineHeight: 0.98,
+                letterSpacing: "-0.045em",
+                maxWidth: 1100,
               }}
             >
-              <SparkleGlyph />
-              AI Playground
-            </span>
-            <span
-              className="hidden sm:inline text-fg whitespace-nowrap"
-              style={{ fontSize: 13, fontWeight: 500 }}
-            >
-              Skip writing components from scratch
-            </span>
-            <span
-              aria-hidden
-              className="transition-all duration-150 group-hover:translate-x-1 group-hover:[color:var(--text-primary)]"
-              style={{ color: "var(--text-tertiary)", fontSize: 14 }}
-            >
-              &rarr;
-            </span>
-          </Link>
+              <span className="hero-h1-line1 block sm:whitespace-nowrap">
+                <span className="font-semibold text-fg">Components</span>{" "}
+                <span className="font-light text-fg/55">that ship</span>
+              </span>
+              <span className="hero-h1-line2 block sm:whitespace-nowrap">
+                <span className="font-light text-fg/55">at the</span>{" "}
+                <span className="font-semibold text-fg">speed</span>{" "}
+                <span className="font-light text-fg/55">of</span>{" "}
+                <em className="font-serif italic font-normal text-accent text-[1.02em]">
+                  thought.
+                </em>
+              </span>
+            </h1>
 
-          {/* Headline — mixed weights + opacity hierarchy. Mobile allows
-              natural wrapping (2-3 lines is fine); on `sm:` and up the lines
-              stay locked via `sm:whitespace-nowrap` so the intended 2-line
-              composition holds. */}
-          <h1
-            className="font-sans text-center mx-auto text-fg"
-            style={{
-              fontSize: "clamp(40px, 9vw, 104px)",
-              lineHeight: 0.98,
-              letterSpacing: "-0.045em",
-              maxWidth: 1100,
-            }}
-          >
-            <span className="hero-h1-line1 block sm:whitespace-nowrap">
-              <span className="font-semibold text-fg">Components</span>{" "}
-              <span className="font-light text-fg/55">that ship</span>
-            </span>
-            <span className="hero-h1-line2 block sm:whitespace-nowrap">
-              <span className="font-light text-fg/55">at the</span>{" "}
-              <span className="font-semibold text-fg">speed</span>{" "}
-              <span className="font-light text-fg/55">of</span>{" "}
-              <em className="font-serif italic font-normal text-accent text-[1.02em]">
-                thought.
-              </em>
-            </span>
-          </h1>
-
-          {/* Subheading */}
-          <p
-            className="hero-descriptor mx-auto"
-            style={{
-              fontSize: 18,
-              fontWeight: 400,
-              lineHeight: 1.5,
-              color: "var(--text-secondary)",
-              maxWidth: 580,
-            }}
-          >
-            A component library for <TypedRotator /> who care about craft.
-            Customisable, accessible, and fast.
-          </p>
-
-          {/* CTAs: primary button + inline npm pill. Stack on mobile and
-              switch to inline at sm+. The Button component owns the
-              w-full sm:w-auto rule — the wrapper just needs to allow
-              stacking. The `max-w-[320px]` keeps each button capped on
-              narrow screens so they don't span the full hero width. */}
-          <div className="hero-ctas flex flex-col sm:flex-row items-center justify-center gap-3 w-full max-w-[320px] sm:max-w-none mx-auto sm:mx-0">
-            <Button
-              variant="primary"
-              size="lg"
-              as="a"
-              href="/accordion"
-              className="group"
-              data-track-event="cta_click"
-              data-track-location="home_hero"
-              data-track-target="browse_components"
-              endIcon={
-                <span
-                  aria-hidden
-                  className="transition-transform duration-150 group-hover:translate-x-1"
-                >
-                  →
-                </span>
-              }
+            <p
+              className="hero-descriptor mx-auto"
+              style={{
+                fontSize: 18,
+                fontWeight: 400,
+                lineHeight: 1.5,
+                color: "var(--text-secondary)",
+                maxWidth: 580,
+              }}
             >
-              Browse components
-            </Button>
+              A component library for <TypedRotator /> who care about craft.
+              Customisable, accessible, and fast.
+            </p>
 
-            <Button
-              variant="secondary"
-              size="lg"
-              type="button"
-              onClick={copyInstall}
-              aria-label="Copy npm install command"
-              className="font-mono"
-              data-track-event="cta_click"
-              data-track-location="home_hero"
-              data-track-target="copy_npm_install"
-            >
-              {copied ? (
-                <span className="inline-flex items-center gap-2 text-[13px]">
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
+            {/* CTAs: primary button + inline npm pill. Stack on mobile and
+                switch to inline at sm+. The Button component owns the
+                w-full sm:w-auto rule — the wrapper just needs to allow
+                stacking. The `max-w-[320px]` keeps each button capped on
+                narrow screens so they don't span the full hero width. */}
+            <div className="hero-ctas flex flex-col sm:flex-row items-center justify-center gap-3 w-full max-w-[320px] sm:max-w-none mx-auto sm:mx-0">
+              <Button
+                variant="primary"
+                size="lg"
+                as="a"
+                href="/accordion"
+                className="group"
+                data-track-event="cta_click"
+                data-track-location="home_hero"
+                data-track-target="browse_components"
+                endIcon={
+                  <span
                     aria-hidden
+                    className="transition-transform duration-150 group-hover:translate-x-1"
                   >
-                    <path d="M20 6 9 17l-5-5" />
-                  </svg>
-                  <span style={{ color: "var(--accent)" }}>Copied</span>
-                </span>
-              ) : (
-                <>
-                  <span className="inline-flex items-baseline gap-1.5 text-[13px]">
-                    <span style={{ color: "var(--text-tertiary)" }}>$</span>
-                    <span style={{ color: "var(--text-primary)" }}>npm i</span>
-                    <span style={{ color: "var(--accent)" }}>@chumlab/ui</span>
+                    →
                   </span>
-                  <CopyIcon />
-                </>
-              )}
-            </Button>
+                }
+              >
+                Browse components
+              </Button>
+
+              <Button
+                variant="secondary"
+                size="lg"
+                type="button"
+                onClick={copyInstall}
+                aria-label="Copy npm install command"
+                className="font-mono"
+                data-track-event="cta_click"
+                data-track-location="home_hero"
+                data-track-target="copy_npm_install"
+              >
+                {copied ? (
+                  <span className="inline-flex items-center gap-2 text-[13px]">
+                    <svg
+                      width="14"
+                      height="14"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden
+                    >
+                      <path d="M20 6 9 17l-5-5" />
+                    </svg>
+                    <span style={{ color: "var(--accent)" }}>Copied</span>
+                  </span>
+                ) : (
+                  <>
+                    <span className="inline-flex items-baseline gap-1.5 text-[13px]">
+                      <span style={{ color: "var(--text-tertiary)" }}>$</span>
+                      <span style={{ color: "var(--text-primary)" }}>npm i</span>
+                      <span style={{ color: "var(--accent)" }}>@chumlab/ui</span>
+                    </span>
+                    <CopyIcon />
+                  </>
+                )}
+              </Button>
+            </div>
+
           </div>
+        </section>
 
-        </div>
-      </section>
+        <WhyChumlabSection />
 
-      {/* ══════════════════════════════════════════════════════════════════
-          SECTION 2 — AI PLAYGROUND (moved up: was slot 5)
-      ══════════════════════════════════════════════════════════════════ */}
-      <AIPlaygroundSection />
+        <GetStartedSection />
 
-      {/* ══════════════════════════════════════════════════════════════════
-          SECTION 3 — WHY CHUMLAB
-      ══════════════════════════════════════════════════════════════════ */}
-      <WhyChumlabSection />
+        <CatalogSection />
 
-      {/* ══════════════════════════════════════════════════════════════════
-          SECTION 4 — GET STARTED
-      ══════════════════════════════════════════════════════════════════ */}
-      <GetStartedSection />
+        <ChumlabComparisonSection />
 
-      {/* ══════════════════════════════════════════════════════════════════
-          SECTION 5 — THE CATALOG
-      ══════════════════════════════════════════════════════════════════ */}
-      <CatalogSection />
+        <FaqSection />
 
-      {/* ══════════════════════════════════════════════════════════════════
-          SECTION 6 — CHUMLAB VS. THE TYPICAL SETUP
-      ══════════════════════════════════════════════════════════════════ */}
-      <ChumlabComparisonSection />
+        <BlogSection featured={featured} stackedPosts={stackedPosts} />
 
-      {/* ══════════════════════════════════════════════════════════════════
-          SECTION 7 — FAQ
-      ══════════════════════════════════════════════════════════════════ */}
-      <FaqSection />
-
-
-      {/* ══════════════════════════════════════════════════════════════════
-          SECTION 8 — FROM THE BLOG
-      ══════════════════════════════════════════════════════════════════ */}
-      <BlogSection featured={featured} stackedPosts={stackedPosts} />
+      </main>
 
       <SiteFooter />
     </div>
   );
 };
-
-// ─── Small helpers ──────────────────────────────────────────────────────────
 
 function CopyIcon() {
   return (
@@ -389,28 +291,6 @@ function CopyIcon() {
     </svg>
   );
 }
-
-function SparkleGlyph() {
-  return (
-    <svg
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="currentColor"
-      aria-hidden
-    >
-      <path d="M12 3l1.6 4.4 4.4 1.6-4.4 1.6L12 15l-1.6-4.4L6 9l4.4-1.6L12 3zM18.5 14l.6 1.7 1.7.6-1.7.6-.6 1.7-.6-1.7-1.7-.6 1.7-.6.6-1.7z" />
-    </svg>
-  );
-}
-
-/* ─── FAQ section ──────────────────────────────────────────────────────────
-   Hand-rolled single-open accordion. Single useState owns the currently-open
-   id, the panel uses the CSS-Grid rows trick (0fr → 1fr) for a smooth
-   measured-free expand, and arrow-up/down keys move focus between rows.
-   IntersectionObserver fades in the title block, items (60ms stagger), and
-   CTA on first scroll-into-view; reduced-motion short-circuits to the
-   visible state with no transition. */
 
 function FaqSection() {
   const [openId, setOpenId] = useState<string | null>(null);
@@ -441,7 +321,7 @@ function FaqSection() {
   return (
     <section
       aria-labelledby="faq-heading"
-      className="relative py-8 sm:py-10 md:py-12 lg:py-14 xl:py-16 bg-bg-base"
+      className="relative py-8 sm:py-10 md:py-12 lg:py-14 xl:py-16"
     >
       <div className="mx-auto max-w-[1200px] px-4 sm:px-5 md:px-6 lg:px-8">
         {/* Title row — H2 + subtitle on the left, desktop CTA on the right.
@@ -586,7 +466,7 @@ const FaqItem = forwardRef<HTMLButtonElement, FaqItemProps>(
           aria-controls={answerId}
           onClick={onToggle}
           onKeyDown={onKeyNav}
-          className="w-full flex items-start justify-between gap-3 sm:gap-6 py-5 sm:py-6 text-left transition-colors duration-200 hover:bg-fg/[0.015] focus-visible:outline-none focus-visible:bg-accent/[0.04] -mx-4 sm:-mx-5 px-4 sm:px-5 rounded-md cursor-pointer"
+          className="w-full flex items-start justify-between gap-3 sm:gap-6 py-5 sm:py-6 text-left transition-colors duration-200 hover:bg-fg/[0.015] focus-visible:outline-none focus-visible:bg-accent/[0.04] rounded-md cursor-pointer"
           data-track-event="faq_question_toggle"
           data-track-location="home"
           data-track-question={question}
@@ -637,8 +517,6 @@ const FaqItem = forwardRef<HTMLButtonElement, FaqItemProps>(
         {/* Grid-rows trick: smooth height animation without measuring DOM. */}
         <div
           id={answerId}
-          role="region"
-          aria-labelledby={answerId + "-trigger"}
           className="grid transition-[grid-template-rows] duration-300 ease-out"
           style={{
             gridTemplateRows: isOpen ? "1fr" : "0fr",
@@ -656,12 +534,6 @@ const FaqItem = forwardRef<HTMLButtonElement, FaqItemProps>(
     );
   },
 );
-
-/* ─── Blog section ─────────────────────────────────────────────────────────
-   Three random posts: a featured card spans 2×2 on lg, two smaller cards
-   stack on the right. Covers are inline-SVG typographic treatments per
-   category — never images. Hover lifts the card (gap grows), tints the
-   cover, recolors the title + Read link. */
 
 interface BlogPostLite {
   id: string;
@@ -694,7 +566,7 @@ function BlogSection({
   return (
     <section
       aria-labelledby="blog-heading"
-      className="relative py-8 sm:py-10 md:py-12 lg:py-14 xl:py-16 bg-bg-base"
+      className="relative py-8 sm:py-10 md:py-12 lg:py-14 xl:py-16"
     >
       <div className="mx-auto max-w-[1200px] px-4 sm:px-5 md:px-6 lg:px-8">
         {/* Title row — H2 + subtitle on the left, desktop CTA on the right. */}
@@ -849,6 +721,5 @@ function BlogCard({
     </Link>
   );
 }
-
 
 export default Home;

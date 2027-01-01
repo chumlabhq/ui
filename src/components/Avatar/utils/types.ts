@@ -1,4 +1,4 @@
-import type { ReactNode, HTMLAttributes, ImgHTMLAttributes, CSSProperties } from "react";
+import type { ReactNode, HTMLAttributes, ImgHTMLAttributes, CSSProperties, SyntheticEvent } from "react";
 
 export type TooltipSide = "top" | "right" | "bottom" | "left";
 export type TooltipAlign = "start" | "center" | "end";
@@ -12,17 +12,20 @@ export type AvatarSize = "xs" | "sm" | "md" | "lg" | "xl" | number;
 /** Online presence status indicator. */
 export type AvatarStatus = "online" | "offline" | "away" | "busy";
 
-/** Text direction for RTL-aware layouts. */
+/** Text direction. Inherited from the page when omitted. */
 export type Direction = "ltr" | "rtl";
 
 /** Corner placement for status indicators and badges. */
-export type CornerPosition = "top-right" | "top-left" | "bottom-right" | "bottom-left";
+export type CornerPosition = "top-end" | "top-start" | "bottom-end" | "bottom-start";
 
 /** Preset sizes for badge elements. */
 export type BadgeSize = "xs" | "sm" | "md" | "lg";
 
 /** Visual style variant for badges. */
 export type BadgeVariant = "solid" | "outline" | "soft";
+
+/** Token family a badge draws from. */
+export type BadgeTone = "accent" | "error";
 
 /** Shape of the element the badge overlaps. */
 export type BadgeOverlap = "rectangular" | "circular";
@@ -31,22 +34,22 @@ export type BadgeOverlap = "rectangular" | "circular";
 export type CountVariant = "solid" | "outline" | "ghost";
 
 /** Layout mode for grouped avatars. */
-export type GroupVariant = "stack" | "grid" | "inline";
+export type AvatarGroupLayout = "stack" | "grid" | "inline";
 
 /** CSS class overrides for avatar sub-elements. */
 export interface AvatarClasses {
   /** Root container. */
   root?: string;
   /** Inner wrapper around image/initials/fallback. */
-  inner?: string;
+  control?: string;
   /** The `<img>` element. */
   image?: string;
   /** Initials text element. */
-  initials?: string;
-  /** Fallback content wrapper. */
   fallback?: string;
   /** Status indicator dot. */
   status?: string;
+  /** The skeleton's own bag — `AvatarShimmer` is a component, not a part. */
+  loading?: AvatarShimmerClasses;
 }
 
 /** CSS class overrides for AvatarGroup sub-elements. */
@@ -164,10 +167,10 @@ export interface AvatarProps extends Omit<HTMLAttributes<HTMLDivElement>, "onLoa
   loading?: boolean;
   /** Controls motion preferences. `"auto"` respects the user's OS setting. */
   reduceMotion?: boolean | "auto";
-  /** Fires when the avatar image finishes loading. */
-  onLoad?: () => void;
-  /** Fires when the avatar image fails to load. */
-  onError?: () => void;
+  /** Fires when the avatar image finishes loading, with the image's native load event. */
+  onLoad?: (event: SyntheticEvent<HTMLImageElement>) => void;
+  /** Fires when the avatar image fails to load, with the image's native error event. */
+  onError?: (event: SyntheticEvent<HTMLImageElement>) => void;
   /** Merges avatar props onto the child element via Slot. */
   asChild?: boolean;
 }
@@ -176,8 +179,8 @@ export interface AvatarProps extends Omit<HTMLAttributes<HTMLDivElement>, "onLoa
 export interface AvatarGroupProps extends HTMLAttributes<HTMLDivElement> {
   /** Avatar elements to group. */
   children?: ReactNode;
-  /** Maximum visible avatars before showing a surplus count. */
-  max?: number;
+  /** How many avatars to show before the rest collapse into a surplus count. */
+  maxVisible?: number;
   /** Default size for all avatars in the group. */
   size?: AvatarSize;
   /** Default shape for all avatars in the group. */
@@ -192,15 +195,15 @@ export interface AvatarGroupProps extends HTMLAttributes<HTMLDivElement> {
   showTooltip?: boolean;
   /** Total count for surplus calculation (when not all items are rendered). */
   total?: number;
-  /** Layout variant: stacked overlap, grid, or inline. Default: `"stack"`. */
-  variant?: GroupVariant;
+  /** How the avatars are laid out: stacked overlap, grid, or inline. Default: `"stack"`. */
+  layout?: AvatarGroupLayout;
   /** Reverses the visual stacking order. */
   reverseOrder?: boolean;
   /** Custom render function for the surplus count indicator. */
   renderSurplus?: (count: number) => ReactNode;
   /** Click handler for individual avatars within the group. */
   onAvatarClick?: (info: { index: number; name?: string }, event: React.MouseEvent) => void;
-  /** Text direction for RTL-aware layouts. */
+  /** Text direction. Omitted, the group inherits it from the page; set, it overrides that and sets `dir` on the group. */
   dir?: Direction;
   /** CSS class overrides for group sub-elements. */
   classes?: AvatarGroupClasses;
@@ -216,7 +219,11 @@ export interface AvatarGroupCountProps extends HTMLAttributes<HTMLDivElement> {
   size?: AvatarSize;
   /** Shape matching the group's avatar shape. */
   shape?: AvatarShape;
-  /** Maximum count before showing `max+`. */
+  /**
+   * Maximum count before showing `max+`. Inside an `AvatarGroup` this defaults
+   * to 99 and renders as `+99`, because three digits do not fit an
+   * avatar-sized circle; standalone there is no ceiling unless you set one.
+   */
   max?: number;
   /** Whether to show a `+` prefix. Default: `true`. */
   showPlus?: boolean;
@@ -258,16 +265,21 @@ export interface AvatarBadgeProps extends HTMLAttributes<HTMLSpanElement> {
   showZero?: boolean;
   /** Renders a small dot instead of a count. */
   dot?: boolean;
-  /** Corner position for the badge. Default: `"top-right"`. */
+  /** Corner position for the badge. Default: `"top-end"`. */
   position?: CornerPosition;
   /** Pixel offset from the default corner position. */
   offset?: BadgeOffset;
   /** Background color of the badge. */
   color?: string;
-  /** Badge size preset. Default: `"sm"`. */
+  /** Badge size preset. Default: `"md"`. */
   size?: BadgeSize;
   /** Visual style variant. Default: `"solid"`. */
   variant?: BadgeVariant;
+  /**
+   * Token family the badge draws from. Default: `"accent"` — a count is a
+   * notification, not a fault. Use `"error"` for a badge that reports one.
+   */
+  tone?: BadgeTone;
   /** Shape of the element the badge overlaps. */
   overlap?: BadgeOverlap;
   /** Adds a pulsing animation to the badge. */
@@ -280,8 +292,20 @@ export interface AvatarBadgeProps extends HTMLAttributes<HTMLSpanElement> {
   asChild?: boolean;
 }
 
-/** Props for the avatar loading placeholder. */
+/**
+ * Class slots for `AvatarShimmer`, which you render yourself while an avatar
+ * loads, so it carries its own bag rather than a second route into Avatar's.
+ */
+export interface AvatarShimmerClasses {
+  /** The placeholder element itself, which carries the size, shape and pulse. */
+  root?: string;
+}
+
 export interface AvatarShimmerProps extends HTMLAttributes<HTMLDivElement> {
+  /** Class overrides for this component's slots. */
+  classes?: AvatarShimmerClasses;
+  /** Drops the decorative default classes and keeps the structural ones, along with focus, keyboard and ARIA wiring. */
+  unstyled?: boolean;
   /** Shimmer size matching the avatar size. */
   size?: AvatarSize;
   /** Shimmer shape matching the avatar shape. */
@@ -290,8 +314,6 @@ export interface AvatarShimmerProps extends HTMLAttributes<HTMLDivElement> {
   animate?: boolean;
   /** Controls motion preferences. `"auto"` respects the user's OS setting. */
   reduceMotion?: boolean | "auto";
-  /** Merges shimmer props onto the child element via Slot. */
-  asChild?: boolean;
 }
 
 /** Props for the avatar group loading placeholder. */

@@ -26,19 +26,23 @@ import type { ModalProps, ModalClasses } from "@chumlab/ui/modal";
 
 ```tsx
 import { useState } from "react";
-import { Modal } from "@chumlab/ui/modal";
+import { Modal, ModalHeader, ModalBody, ModalFooter } from "@chumlab/ui/modal";
+import { Button } from "@chumlab/ui/button";
 
 export default function Example() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button onClick={() => setOpen(true)}>Open Modal</button>
-      <Modal open={open} onOpenChange={setOpen} title="Welcome Back">
-        <p>Your session has been restored.</p>
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 16 }}>
-          <button onClick={() => setOpen(false)}>Cancel</button>
-          <button onClick={() => setOpen(false)}>Continue</button>
-        </div>
+      <Button onClick={() => setOpen(true)}>Open Modal</Button>
+      <Modal open={open} onOpenChange={setOpen}>
+        <ModalHeader>Welcome Back</ModalHeader>
+        <ModalBody>
+          <p>Your session has been restored.</p>
+        </ModalBody>
+        <ModalFooter>
+          <Button onClick={() => setOpen(false)}>Cancel</Button>
+          <Button onClick={() => setOpen(false)}>Continue</Button>
+        </ModalFooter>
       </Modal>
     </>
   );
@@ -57,7 +61,7 @@ export default function Example() {
 | `maxNestingLevel` | Prevents infinite nesting. Default: `5`. Exceeding logs a warning in dev. |
 | `trapFocus` | Default `true`. Set `false` only for non-modal dialogs. |
 | `fullScreen` | Overrides maxWidth/maxHeight. Sets `w-full h-full` on content. |
-| `preventOutsideClick` + `closeOnEscape={false}` | Combine for mandatory action modals. Must provide explicit close buttons. |
+| `closeOnOverlayClick={false}` + `closeOnEscape={false}` | Combine for mandatory action modals. Must provide explicit close buttons. |
 | `showHeader={false}` | Hides title, description, and close button. Must provide your own close mechanism. |
 | `keepMounted` | Content stays in DOM when closed. Useful for preserving form state. |
 | `initialFocus` | Requires a `RefObject<HTMLElement>`. Focus is set after a 10ms delay. |
@@ -74,8 +78,8 @@ export default function Example() {
 
 **Other elements:**
 - `data-modal-overlay` — backdrop element
-- `data-modal-container` — scroll/centering wrapper
-- `data-modal-content` — the `role="dialog"` panel
+- `data-modal-container` — scroll/centering wrapper; it carries `data-centered` when `centered`
+- `data-modal-content` — the `role="dialog"` panel; it carries `data-fullscreen` when `fullScreen`
 - `data-modal-header` — header section
 - `data-modal-body` — body content area
 - `data-modal-footer` — footer (when using `ModalFooter` sub-component)
@@ -102,7 +106,7 @@ DOM nesting: `root > overlay + container > content(role="dialog") > header(icon 
 | `closeIcon` | object | — | React.ReactNode - Custom close button icon. |
 | `showHeader` | boolean | `true` | Whether to render the built-in header section. |
 | `showOverlay` | boolean | `true` | Whether to render the backdrop overlay. |
-| `preventOutsideClick` | boolean | `false` | Prevents closing when clicking outside the modal content. |
+| `closeOnOverlayClick` | boolean | `true` | Closes the modal when the overlay is clicked. `false` keeps it open until an explicit action. |
 | `closeOnEscape` | boolean | `true` | Enables closing via the Escape key. |
 | `lockScroll` | boolean | `true` | Locks body scroll when the modal is open. |
 | `trapFocus` | boolean | `true` | Traps keyboard focus within the modal. |
@@ -116,17 +120,18 @@ DOM nesting: `root > overlay + container > content(role="dialog") > header(icon 
 | `fullScreen` | boolean | `false` | Expands the modal to fill the viewport. |
 | `centered` | boolean | `true` | Vertically centers the modal in the viewport. |
 | `overlayColor` | string | `"black"` | Custom overlay background color. |
-| `overlayOpacity` | number | `0.32` | Overlay background opacity (0-1). |
+| `overlayOpacity` | number | `0.32` | How strongly `overlayColor` tints the page (0-1), applied as the background's alpha; the overlay element stays opaque so its blur is not diluted. |
 | `animationDuration` | number | `200` | Open/close animation duration in milliseconds. |
-| `disableAnimation` | boolean | `false` | Disables open/close animations entirely. |
 | `reduceMotion` | boolean \| string | `"auto"` | Controls motion preferences. 'auto' respects the user's OS setting. |
 | `nestingLevel` | number | — | Current nesting depth for stacked modals. Managed automatically. |
 | `maxNestingLevel` | number | `5` | Maximum allowed nesting depth for stacked modals. |
 | `zIndex` | number | — | CSS z-index for the modal layer. |
 | `classes` | object | — | CSS class overrides for modal sub-elements. |
 | `unstyled` | boolean | `false` | Removes all default styling, rendering a plain dialog. |
-| `className` | string | `""` | Additional CSS class for the dialog content panel. |
+| `className` | string | `""` | Additional classes for the root, the outer fixed layer, with `classes.root`. Style the dialog surface with `classes.content`. |
+| `style` | object | — | Inline styles for the root, the outer fixed layer. |
 | `contentStyle` | object | — | Inline styles for the dialog content panel. |
+| `id` | string | — | The dialog element's id. |
 | `aria-label` | string | — | Accessible label for the modal dialog. |
 | `aria-labelledby` | string | — | ID of the element that labels the modal dialog. |
 | `aria-describedby` | string | — | ID of the element that describes the modal dialog. |
@@ -149,12 +154,46 @@ modalRef.current?.focus();
 
 ---
 
+## Sub-component Props
+
+Generated from the types by `scripts/build-subcomponent-schemas.mjs`.
+
+### ModalHeader
+
+| Prop | Type | Description |
+| --- | --- | --- |
+| `children` | `ReactNode` | Content rendered inside this element. |
+| `className` | `string \| undefined` | Additional classes for the root element. |
+
+### ModalBody
+
+| Prop | Type | Description |
+| --- | --- | --- |
+| `children` | `ReactNode` | Content rendered inside this element. |
+| `className` | `string \| undefined` | Additional classes for the root element. |
+
+### ModalFooter
+
+| Prop | Type | Description |
+| --- | --- | --- |
+| `children` | `ReactNode` | Content rendered inside this element. |
+| `className` | `string \| undefined` | Additional classes for the root element. |
+
+---
+
 ## Styling Guide
+
+> **A plain utility replaces the library's for that property, in every state.**
+> `classes={{ slot: "text-red-500" }}` drops the library's `hover:text-…` and
+> `data-[state=…]:text-…` on that slot as well — otherwise they would sit beside
+> your class and win in their own state, leaving your override in the DOM and
+> inert. Pass your own variant to keep one: `"text-red-500 hover:text-red-400"`.
+> A variant YOU pass is never dropped.
 
 ### How class merging works
 
 1. **Default** (no `classes`, no `unstyled`) — uses `DEFAULT_MODAL_CLASSES`
-2. **Partial override** (`classes` without `unstyled`) — **replaces** per slot, not additive
+2. **Partial override** (`classes` without `unstyled`) — your classes compose with that slot's defaults; slots you don't name keep theirs.
 3. **Unstyled** (`unstyled={true}`) — all slots empty, you provide everything via `classes`
 
 ### Slot → visual mapping
@@ -162,14 +201,14 @@ modalRef.current?.focus();
 ```
 root (fixed inset-0, z-50, flex center)
 ├── overlay (fixed inset-0, bg-black/60, backdrop-blur)
-└── container (fixed inset-0, overflow-y-auto, flex center, p-4)
+└── positioner (fixed inset-0, overflow-y-auto, flex center, p-4)
     └── content (role="dialog", w-full max-w-lg, rounded-xl, shadow, bg-white dark:bg-gray-800)
         ├── header (flex items-start gap-3, p-6 pb-4)
         │   ├── icon (shrink-0)
         │   ├── div (flex-1)
         │   │   ├── title (font-semibold text-lg)
         │   │   └── description (text-sm text-gray-600)
-        │   └── closeButton (shrink-0, aria-label="Close modal")
+        │   └── closeTrigger (shrink-0, aria-label="Close modal")
         │       └── closeIcon (w-5 h-5)
         └── body (px-6 pb-6)
 ```
@@ -178,13 +217,13 @@ root (fixed inset-0, z-50, flex center)
 |------------------------|-------------|-------|
 | Root fixed wrapper | `root` | Positioning layer |
 | Backdrop color/blur | `overlay` | Also see `overlayColor`/`overlayOpacity` props |
-| Scroll/centering wrapper | `container` | Controls modal placement |
+| Scroll/centering wrapper | `positioner` | Controls modal placement |
 | Dialog panel | `content` | The visible card |
 | Header layout | `header` | Contains icon, title, close button |
 | Title text | `title` | |
 | Subtitle text | `description` | |
 | Header icon | `icon` | Requires `showIcon` |
-| Close button | `closeButton` | |
+| Close button | `closeTrigger` | |
 | Close icon SVG | `closeIcon` | Or use `closeIcon` prop for custom element |
 | Body area | `body` | Where `children` render |
 
@@ -213,12 +252,12 @@ Defaults use Tailwind `dark:` prefix, activated by `<html class="dark">`. Conten
   classes={{
     root: "fixed inset-0 z-50 flex items-center justify-center",
     overlay: "fixed inset-0 bg-black/40 backdrop-blur-sm",
-    container: "relative z-10 flex items-center justify-center p-4",
+    positioner: "relative z-10 flex items-center justify-center p-4",
     content: "w-full max-w-md rounded-2xl shadow-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700",
     header: "flex items-start gap-3 p-5 pb-3",
     title: "font-bold text-lg text-gray-900 dark:text-white",
     description: "mt-1 text-sm text-gray-500 dark:text-gray-400",
-    closeButton: "shrink-0 p-1.5 rounded-lg ml-auto hover:bg-gray-100 dark:hover:bg-gray-800",
+    closeTrigger: "shrink-0 p-1.5 rounded-lg ml-auto hover:bg-gray-100 dark:hover:bg-gray-800",
     closeIcon: "w-5 h-5 text-gray-500 dark:text-gray-400",
     body: "px-5 pb-5",
   }}
@@ -238,7 +277,7 @@ Defaults use Tailwind `dark:` prefix, activated by `<html class="dark">`. Conten
   open={open}
   onOpenChange={setOpen}
   title="Delete project?"
-  preventOutsideClick
+  closeOnOverlayClick={false}
   closeOnEscape={false}
   showCloseButton={false}
 >
@@ -292,6 +331,15 @@ const emailRef = useRef<HTMLInputElement>(null);
 
 ---
 
+## Keyboard Interactions
+
+| Key | Behaviour |
+|-----|-----------|
+| `Escape` | Closes the modal, unless `closeOnEscape={false}`. With nesting, only the topmost one closes. |
+| `Tab` | Cycles focus inside the dialog while `trapFocus` is on. Focus returns to the trigger on close. |
+
+---
+
 ## Accessibility
 
 - `role="dialog"` with `aria-modal="true"` on content
@@ -306,7 +354,11 @@ const emailRef = useRef<HTMLInputElement>(null);
 - Close button has `aria-label="Close modal"`
 - Nested modals: Escape only closes the topmost (open modals are tracked in a stack)
 - Supports `prefers-reduced-motion` via `reduceMotion="auto"`
-
+- **Reduced motion:** `reduceMotion` defaults to `"auto"`, which follows the OS
+  `prefers-reduced-motion` setting. `true` always reduces motion. `false` always
+  animates — **including for a user who has asked their OS for less motion**, so
+  pass it only when you know more than the OS setting does. The value governs the
+  decorative classes as well as the animation timings.
 ---
 
 ## Troubleshooting
@@ -314,10 +366,10 @@ const emailRef = useRef<HTMLInputElement>(null);
 | Problem | Cause | Fix |
 |---------|-------|-----|
 | Focus escapes modal | `trapFocus={false}` | Set `trapFocus={true}` (default) |
-| Can't close on outside click | `preventOutsideClick={true}` | Set to `false` or add explicit close buttons |
+| Can't close on outside click | `closeOnOverlayClick={false}` | Remove it (default `true`) or add explicit close buttons |
 | Nested modal renders behind parent | Missing `nestingLevel` | Increment `nestingLevel` for each nested modal |
-| No animation | `disableAnimation={true}` or `reduceMotion={true}` | Set to `false` or use `reduceMotion="auto"` |
-| Styles look wrong after overriding one class | `classes` replaces per slot, not merges | Provide full class string for each slot you override |
+| No animation | `reduceMotion={true}` | Use `reduceMotion="auto"` (the default) |
+| Styles look wrong after overriding one class | Your class composes with the slot's defaults; only a utility in the same group replaces a default | Pass the utility that conflicts (a plain one overrides every state too), or use `unstyled` to start from nothing |
 | Modal content overflows viewport | `minWidth` too large for mobile | Avoid fixed `minWidth` or use responsive values |
 | Body still scrolls when open | `lockScroll={false}` | Set `lockScroll={true}` (default) |
 | Focus doesn't go to expected element | `initialFocus` ref not attached | Ensure ref is attached to a focusable element in the modal |

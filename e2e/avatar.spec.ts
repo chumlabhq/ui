@@ -1,406 +1,129 @@
-import { test, expect } from "@playwright/test";
-import { injectAxe } from "axe-playwright";
+import { test, expect } from "./_test";
+import { activateByTouch, skipWithoutTouchEvents } from "./_helpers";
+import { injectAxe, checkA11y } from "axe-playwright";
+import { gotoFixture } from "./_nav";
 
-test.describe("Avatar Component - Cross-Browser Tests", () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto("/demo/avatar");
-    await page.waitForLoadState("domcontentloaded");
-    // Wait for avatar content to be visible
-    await page.locator('[data-shape]').first().waitFor({ state: "visible" });
+/**
+ * Five of avatar.spec.ts's twenty-six tests (E2E-TRIAGE.md, Appendix B).
+ *
+ * Twenty duplicated Avatar.test.tsx — shapes, initials, badges, group surplus,
+ * the ARIA wiring — and one measured the dev server. What is left is the
+ * overlap geometry, a real image decode, axe, a viewport and a touch.
+ */
+
+const AVATAR = "[data-fixture] [data-shape]";
+
+test.describe("Avatar (fixtures)", () => {
+  test("overlaps avatars in a group", async ({ page }) => {
+    await gotoFixture(page, "Avatar", "in-group");
+
+    const avatars = page.locator(AVATAR);
+    await expect(avatars).toHaveCount(3);
+
+    const boxes = [];
+    for (let i = 0; i < 3; i++) boxes.push((await avatars.nth(i).boundingBox())!);
+
+    // The claim the unit tier cannot make: each avatar starts before the one
+    // before it ends. `:373` asserts the children render, not that they stack.
+    for (let i = 1; i < 3; i++) {
+      expect(
+        boxes[i].x,
+        `avatar ${i} does not overlap avatar ${i - 1}`,
+      ).toBeLessThan(boxes[i - 1].x + boxes[i - 1].width);
+      expect(boxes[i].x).toBeGreaterThan(boxes[i - 1].x);
+    }
   });
 
-  test.describe("Basic Functionality", () => {
-    test("should render avatar components on the page", async ({ page }) => {
-      // Check that avatars are visible on the page
-      const avatars = page.locator('[data-shape]');
-      await expect(avatars.first()).toBeVisible();
+  test("the surplus overlaps like an avatar and stays its size", async ({ page }) => {
+    await gotoFixture(page, "Avatar", "group-surplus");
 
-      const count = await avatars.count();
-      expect(count).toBeGreaterThan(0);
-    });
+    const members = page.locator('[data-fixture] [role="group"] > div');
+    await expect(members).toHaveCount(3);
 
-    test("should display initials for text avatars", async ({ page }) => {
-      // Find avatars with text content (initials)
-      const avatarWithInitials = page.locator('[data-shape][role="img"]').first();
-      
-      await expect(avatarWithInitials).toBeVisible();
-      
-      // Verify it has text content (initials)
-      const textContent = await avatarWithInitials.textContent();
-      expect(textContent?.trim().length).toBeGreaterThan(0);
-    });
+    const boxes = [];
+    for (let i = 0; i < 3; i++) boxes.push((await members.nth(i).boundingBox())!);
 
-    test("should render images when src provided", async ({ page }) => {
-      // Find avatars with images
-      const avatarImages = page.locator('[data-shape] img');
-      
-      if (await avatarImages.count() > 0) {
-        const firstImage = avatarImages.first();
-        await expect(firstImage).toBeVisible();
-        
-        const src = await firstImage.getAttribute("src");
-        expect(src).toBeTruthy();
-      }
-    });
+    // The claim no unit test can make: the surplus is laid out as a member of
+    // the stack, not a caption after it. Reported three times as "a gap between
+    // the last avatar and the surplus" while the computed margin looked right,
+    // so this measures painted geometry rather than style strings.
+    const steps = [boxes[1].x - boxes[0].x, boxes[2].x - boxes[1].x];
+    expect(
+      Math.abs(steps[1] - steps[0]),
+      `surplus steps ${steps[1]}px where the avatars step ${steps[0]}px`,
+    ).toBeLessThan(0.5);
 
-    test("should show status indicator when configured", async ({ page }) => {
-      // Look for status indicators (small colored dots)
-      const statusIndicators = page.locator('[aria-label="online"], [aria-label="offline"], [aria-label="away"], [aria-label="busy"]');
-      
-      if (await statusIndicators.count() > 0) {
-        await expect(statusIndicators.first()).toBeVisible();
-      }
-    });
+    // And it is the avatars' size, not a pill that grows with its digits.
+    expect(Math.abs(boxes[2].width - boxes[0].width)).toBeLessThan(0.5);
+    expect(Math.abs(boxes[2].height - boxes[0].height)).toBeLessThan(0.5);
   });
 
-  test.describe("Avatar Shapes", () => {
-    test("should render circle shape correctly", async ({ page }) => {
-      const circleAvatar = page.locator('[data-shape="circle"]').first();
-      
-      if (await circleAvatar.count() > 0) {
-        await expect(circleAvatar).toBeVisible();
-        
-        const borderRadius = await circleAvatar.evaluate((el) => {
-          return window.getComputedStyle(el).borderRadius;
-        });
-        
-        // Circle should have large border-radius (9999px or 50%)
-        expect(borderRadius === "9999px" || borderRadius === "50%").toBe(true);
-      }
-    });
+  test("decodes and shows a real image", async ({ page }) => {
+    await gotoFixture(page, "Avatar", "image-decodable");
 
-    test("should render square shape correctly", async ({ page }) => {
-      const squareAvatar = page.locator('[data-shape="square"]').first();
-      
-      if (await squareAvatar.count() > 0) {
-        await expect(squareAvatar).toBeVisible();
-        
-        const borderRadius = await squareAvatar.evaluate((el) => {
-          return window.getComputedStyle(el).borderRadius;
-        });
-        
-        expect(borderRadius === "0px" || borderRadius === "0").toBe(true);
-      }
-    });
+    const img = page.locator("[data-fixture] img");
+    await expect(img).toBeVisible();
 
-    test("should render rounded shape correctly", async ({ page }) => {
-      const roundedAvatar = page.locator('[data-shape="rounded"]').first();
-      
-      if (await roundedAvatar.count() > 0) {
-        await expect(roundedAvatar).toBeVisible();
-        
-        const borderRadius = await roundedAvatar.evaluate((el) => {
-          return window.getComputedStyle(el).borderRadius;
-        });
-        
-        // Rounded should have moderate border-radius
-        expect(borderRadius !== "0px" && borderRadius !== "9999px").toBe(true);
-      }
-    });
-  });
-
-  test.describe("Avatar Group", () => {
-    test("should display avatar group with overlapping avatars", async ({ page }) => {
-      const avatarGroup = page.locator('[role="group"]').first();
-      
-      if (await avatarGroup.count() > 0) {
-        await expect(avatarGroup).toBeVisible();
-        
-        // Group should contain multiple avatars
-        const avatarsInGroup = avatarGroup.locator('[data-shape]');
-        const count = await avatarsInGroup.count();
-        expect(count).toBeGreaterThan(0);
-      }
-    });
-
-    test("should show surplus count when max exceeded", async ({ page }) => {
-      // Look for surplus count element ("+N")
-      const surplusCount = page.locator('text=/\\+\\d+/').first();
-      
-      if (await surplusCount.count() > 0) {
-        await expect(surplusCount).toBeVisible();
-        
-        // Verify it contains a number
-        const text = await surplusCount.textContent();
-        expect(text).toMatch(/\+\d+/);
-      }
-    });
-
-    test("should handle avatar click in group", async ({ page }) => {
-      const avatarGroup = page.locator('[role="group"]').first();
-      
-      if (await avatarGroup.count() > 0) {
-        const clickableAvatar = avatarGroup.locator('[data-shape][style*="cursor: pointer"]').first();
-        
-        if (await clickableAvatar.count() > 0) {
-          // Should be able to click without errors
-          await clickableAvatar.click();
-        }
-      }
-    });
-  });
-
-  test.describe("Avatar Badge", () => {
-    test("should display notification badge", async ({ page }) => {
-      // Look for badge elements with role="status"
-      const badges = page.locator('[role="status"]:not([aria-label*="Loading"])');
-      
-      if (await badges.count() > 0) {
-        const badge = badges.first();
-        await expect(badge).toBeVisible();
-      }
-    });
-
-    test("should display dot badge", async ({ page }) => {
-      const dotBadges = page.locator('[aria-label="New notification"]');
-      
-      if (await dotBadges.count() > 0) {
-        await expect(dotBadges.first()).toBeVisible();
-      }
-    });
-
-    test("should show correct badge count", async ({ page }) => {
-      // Find badges with count
-      const countBadges = page.locator('[role="status"][aria-label*="notification"]');
-      
-      if (await countBadges.count() > 0) {
-        const badge = countBadges.first();
-        const text = await badge.textContent();
-        
-        // Should contain a number
-        expect(text).toMatch(/\d+/);
-      }
-    });
-  });
-
-  test.describe("Loading States", () => {
-    test("should display loading shimmer", async ({ page }) => {
-      const shimmers = page.locator('[aria-label="Loading avatar"], [aria-label="Loading avatar group"]');
-      
-      if (await shimmers.count() > 0) {
-        await expect(shimmers.first()).toBeVisible();
-      }
-    });
-
-    test("should animate shimmer with pulse effect", async ({ page }) => {
-      const shimmer = page.locator('[aria-label="Loading avatar"]').first();
-      
-      if (await shimmer.count() > 0) {
-        const hasAnimation = await shimmer.evaluate((el) => {
-          const classes = el.className;
-          return classes.includes("animate-pulse") || 
-            window.getComputedStyle(el).animation !== "none";
-        });
-        
-        expect(hasAnimation).toBe(true);
-      }
-    });
-  });
-
-  test.describe("Tooltip Integration", () => {
-    test("should show tooltip on hover", async ({ page }) => {
-      // Find avatars that might have tooltips
-      const avatar = page.locator('[data-shape]').first();
-      
-      await avatar.hover();
-      
-      // Wait briefly for tooltip to appear
-      await page.waitForTimeout(300);
-      
-      // Check if tooltip appeared (tooltip content is usually in a portal)
-      const tooltip = page.locator('[role="tooltip"]');
-      
-      if (await tooltip.count() > 0) {
-        await expect(tooltip).toBeVisible();
-      }
-    });
-  });
-});
-
-test.describe("Avatar Accessibility Tests", () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto("/demo/avatar");
-    await page.waitForLoadState("domcontentloaded");
-    await page.locator('[data-shape]').first().waitFor({ state: "visible" });
-    await injectAxe(page);
-  });
-
-  test("should have no critical accessibility violations", async ({ page }) => {
-    // Focus on the first avatar section to avoid demo page issues
-    const firstAvatar = page.locator('[data-shape]').first();
-    await expect(firstAvatar).toBeVisible();
-
-    const results = await page.evaluate(async () => {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const axeResults = await (window as any).axe.run('[data-shape]', {
-        rules: {
-          "color-contrast": { enabled: false },
-          region: { enabled: false },
-          "aria-allowed-attr": { enabled: false }, // Avatar uses custom data attributes
-          "nested-interactive": { enabled: false }, // Tooltips may nest interactive elements
-        },
-      });
-      return axeResults.violations;
-    });
-
-    const criticalViolations = results.filter(
-      (v: { impact: string }) =>
-        v.impact === "critical"
-    );
-
-    if (criticalViolations.length > 0) {
-      console.log(
-        "Critical accessibility violations:",
-        JSON.stringify(criticalViolations, null, 2)
+    // `naturalWidth` is zero until the bytes decode, so this fails on a broken
+    // src where the unit tier's simulated `load` event would still pass.
+    await expect(async () => {
+      const decoded = await img.evaluate(
+        (el) => (el as HTMLImageElement).naturalWidth > 0,
       );
-    }
-
-    expect(criticalViolations).toHaveLength(0);
+      expect(decoded).toBe(true);
+    }).toPass({ timeout: 5000 });
   });
 
-  test("should have proper ARIA attributes on avatars", async ({ page }) => {
-    const avatar = page.locator('[data-shape][role="img"]').first();
-    
-    if (await avatar.count() > 0) {
-      await expect(avatar).toHaveAttribute("aria-label");
-    }
+  test("passes an axe audit", async ({ page }) => {
+    await gotoFixture(page, "Avatar", "with-status");
+    await injectAxe(page);
+    await checkA11y(page, "[data-fixture]", { detailedReport: true });
   });
 
-  test("should have proper role on avatar groups", async ({ page }) => {
-    const group = page.locator('[role="group"]').first();
-    
-    if (await group.count() > 0) {
-      await expect(group).toHaveAttribute("aria-label");
-    }
+  test("the surplus keeps its role and name as a circle in the stack", async ({
+    page,
+  }) => {
+    await gotoFixture(page, "Avatar", "group-surplus");
+    await injectAxe(page);
+    await checkA11y(page, "[data-fixture]", { detailedReport: true });
+
+    // The surplus was restyled twice — pill to circle, then refilled. Neither
+    // is allowed to move what it reports: it is a status, it says how many are
+    // hidden, and the group still counts every member including them.
+    const surplus = page.locator('[data-fixture] [role="status"]');
+    await expect(surplus).toHaveCount(1);
+    await expect(surplus).toHaveAccessibleName("2 more members not shown");
+    await expect(surplus).toHaveText("+2");
+
+    await expect(page.locator('[data-fixture] [role="group"]')).toHaveAccessibleName(
+      "Avatar group with 4 members, 2 more not shown",
+    );
   });
 
-  test("should have proper role on badges", async ({ page }) => {
-    const badge = page.locator('[role="status"]').first();
-    
-    if (await badge.count() > 0) {
-      await expect(badge).toHaveAttribute("aria-label");
-    }
-  });
-});
-
-test.describe("Avatar Responsive Tests", () => {
-  test("should render correctly on mobile viewport", async ({ page }) => {
-    await page.goto("/demo/avatar");
-    await page.waitForLoadState("domcontentloaded");
-    
-    // Wait for content
-    const avatar = page.locator('[data-shape]').first();
-    await avatar.waitFor({ state: "visible" });
-    
-    // Resize to mobile
+  test("fits inside a 375px viewport", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 667 });
-    await page.waitForTimeout(200);
-    
-    // Avatar should still be visible
-    await expect(avatar).toBeVisible();
-    
-    // Check it maintains shape
-    const shape = await avatar.getAttribute("data-shape");
-    expect(shape).toBeTruthy();
-  });
+    await gotoFixture(page, "Avatar", "in-group");
 
-  test("should handle touch interactions on mobile", async ({ page }, testInfo) => {
-    const isMobileProject = testInfo.project.name.includes("Mobile");
-
-    // Set viewport before navigation for desktop browsers
-    if (!isMobileProject) {
-      await page.setViewportSize({ width: 375, height: 667 });
-    }
-
-    await page.goto("/demo/avatar");
-    await page.waitForLoadState("domcontentloaded");
-
-    const avatar = page.locator('[data-shape]').first();
-    await avatar.waitFor({ state: "attached", timeout: 5000 });
-
-    // For mobile projects, test actual tap/click behavior
-    if (isMobileProject) {
-      await avatar.scrollIntoViewIfNeeded();
-      await avatar.click().catch(() => {
-        // Click might not trigger on all avatars, that's okay
-      });
-      await expect(avatar).toBeVisible();
-    } else {
-      // For desktop browsers with viewport emulation, just verify avatar exists
-      await expect(avatar).toBeAttached();
-    }
-  });
-});
-
-test.describe("Avatar Performance Tests", () => {
-  test("should load page within acceptable time", async ({ page, browserName }) => {
-    const startTime = Date.now();
-
-    await page.goto("/demo/avatar");
-    await page.waitForLoadState("domcontentloaded");
-    await page.locator('[data-shape]').first().waitFor({ state: "visible" });
-
-    const loadTime = Date.now() - startTime;
-
-    // Firefox has higher overhead in test environments
-    const threshold = browserName === "firefox" ? 10000 : 5000;
-    expect(loadTime).toBeLessThan(threshold);
-  });
-
-  test("should handle multiple avatars without performance issues", async ({ page }) => {
-    await page.goto("/demo/avatar");
-    await page.waitForLoadState("domcontentloaded");
-    await page.locator('[data-shape]').first().waitFor({ state: "visible" });
-
-    // Count total avatars
-    const avatars = page.locator('[data-shape]');
+    const avatars = page.locator(AVATAR);
     const count = await avatars.count();
-    
-    // Page should handle many avatars
     expect(count).toBeGreaterThan(0);
-    
-    // All should be in valid state
-    for (let i = 0; i < Math.min(count, 10); i++) {
-      const avatar = avatars.nth(i);
-      const shape = await avatar.getAttribute("data-shape");
-      expect(["circle", "square", "rounded"]).toContain(shape);
-    }
-  });
-});
-
-test.describe("Avatar Image Fallback", () => {
-  test("should handle image loading gracefully", async ({ page }) => {
-    await page.goto("/demo/avatar");
-    await page.waitForLoadState("domcontentloaded");
-
-    // Find avatars with images
-    const avatarImages = page.locator('[data-shape] img');
-    
-    if (await avatarImages.count() > 0) {
-      const firstImage = avatarImages.first();
-      
-      // Wait for image to have a src
-      await expect(firstImage).toHaveAttribute("src");
-      
-      // Check loading attribute
-      const loading = await firstImage.getAttribute("loading");
-      expect(["lazy", "eager", null]).toContain(loading);
+    for (let i = 0; i < count; i++) {
+      const box = (await avatars.nth(i).boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(-1);
+      expect(box.x + box.width).toBeLessThanOrEqual(376);
     }
   });
 
-  test("should show initials when data-has-image is not present", async ({ page }) => {
-    await page.goto("/demo/avatar");
-    await page.waitForLoadState("domcontentloaded");
+  test("stays interactive under a touch", async ({ page }) => {
+    await skipWithoutTouchEvents(test, page);
 
-    // Find avatars without images (no data-has-image attribute)
-    const textAvatars = page.locator('[data-shape]:not([data-has-image])');
-    
-    if (await textAvatars.count() > 0) {
-      const avatar = textAvatars.first();
-      const text = await avatar.textContent();
-      
-      // Should have some text content (initials)
-      expect(text?.trim().length).toBeGreaterThan(0);
-    }
+    await page.setViewportSize({ width: 375, height: 667 });
+    await gotoFixture(page, "Avatar", "initials");
+
+    const avatar = page.locator(AVATAR).first();
+    await activateByTouch(page, avatar);
+
+    await expect(avatar).toBeVisible();
+    await expect(avatar).toHaveAttribute("data-shape");
   });
 });

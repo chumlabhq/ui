@@ -13,7 +13,6 @@
 
 export type FaqCategory =
   | "Getting Started"
-  | "AI Playground"
   | "Components"
   | "Theming"
   | "Forms"
@@ -44,7 +43,6 @@ export function faqAnchor(question: string): string {
 
 export const FAQ_CATEGORIES: FaqCategory[] = [
   "Getting Started",
-  "AI Playground",
   "Components",
   "Theming",
   "Forms",
@@ -56,24 +54,23 @@ export const FAQ_CATEGORIES: FaqCategory[] = [
 ];
 
 export const FAQ_DATA: FaqEntry[] = [
-  // ─── Getting Started ────────────────────────────────────────────────────
   {
     category: "Getting Started",
     question: "What is Chumlab UI?",
     answer:
-      "Chumlab UI is an open-source, production-grade React component library with accessible, themeable primitives built on TypeScript and Tailwind CSS v4. It ships 30+ components — Button, Input, DatePicker, Modal, Table, and more — each keyboard-navigable, WCAG 2.1 AA compliant, and fully overridable via a classes prop or unstyled mode.",
+      "Chumlab UI is an open-source, production-grade React component library with accessible, themeable primitives built on TypeScript and Tailwind CSS v4. It ships 30 components — Button, Input, DatePicker, Modal, Table, and more — each keyboard-operable, built to a WCAG 2.2 AA target, and styled through className, a per-slot classes prop, design tokens or unstyled mode.",
   },
   {
     category: "Getting Started",
     question: "How do I install Chumlab UI?",
     answer:
-      "Install with your package manager of choice: `npm install @chumlab/ui`, `pnpm add @chumlab/ui`, `yarn add @chumlab/ui`, or `bun add @chumlab/ui`. Chumlab UI requires React 18+ and Tailwind CSS v4 as peer dependencies. Import components directly: `import { Button, Input } from '@chumlab/ui'`.",
+      "Install with your package manager of choice: `npm install @chumlab/ui`, `pnpm add @chumlab/ui`, `yarn add @chumlab/ui`, or `bun add @chumlab/ui`. Chumlab UI requires React 18 or 19. Import the stylesheet once (`import '@chumlab/ui/styles.css'`), then import each component from its own subpath: `import { Button } from '@chumlab/ui/button'`.",
   },
   {
     category: "Getting Started",
     question: "What are the peer dependencies?",
     answer:
-      "React 18 or later, React DOM 18 or later, and Tailwind CSS v4. Peer dependencies are declared so your project controls exact versions. Chumlab UI pulls in zero other runtime dependencies — no CSS-in-JS library, no icon bundle, no animation framework.",
+      "React and React DOM, 18 or 19. Two more are optional peers, needed only by the component that uses them: `@tanstack/react-table` for Table and `date-fns` for DatePicker. The runtime dependencies are `clsx`, `tailwind-merge` and `libphonenumber-js` (for InternationalPhoneInput); there is no CSS-in-JS library, icon bundle or animation framework.",
   },
   {
     category: "Getting Started",
@@ -85,71 +82,26 @@ export const FAQ_DATA: FaqEntry[] = [
     category: "Getting Started",
     question: "Does Chumlab UI work with Vite, CRA, Remix, and Astro?",
     answer:
-      "Yes. Chumlab UI is framework-agnostic and works with any React setup: Vite, Create React App, Remix, Astro, Gatsby, and RedwoodJS. The only hard requirements are React 18+ and Tailwind CSS v4 configured in your build pipeline.",
+      "Yes. Chumlab UI is framework-agnostic and works with any React setup: Vite, Create React App, Remix, Astro, Gatsby, and RedwoodJS. The only hard requirement is React 18 or 19; Tailwind is optional, because the stylesheet ships precompiled.",
   },
   {
     category: "Getting Started",
     question: "What Tailwind CSS version is required?",
     answer:
-      "Tailwind CSS v4. Earlier versions (v3.x and below) are not supported because Chumlab UI relies on CSS-native theming via `@theme`, the new `@custom-variant` directive, and the modern engine's performance. Upgrade Tailwind to v4 before installing.",
+      "None. `@chumlab/ui/styles.css` is precompiled, so a project without Tailwind works. If your project already runs Tailwind v4, you can import `@chumlab/ui/tokens.css` instead and let your build generate the utilities; Tailwind v3 is not supported for that route.",
   },
   {
     category: "Getting Started",
     question: "How do I set up Tailwind CSS v4 for Chumlab UI?",
     answer:
-      'Install Tailwind CSS v4 and its Vite or PostCSS plugin, then add `@import "tailwindcss"` to your main CSS file. Extend the Tailwind content globs to include Chumlab UI\'s distribution so its utility classes are emitted: `content: ["./node_modules/@chumlab/ui/**/*.{js,mjs}"]`.',
+      'Only if you want Tailwind to generate the library\'s utilities instead of importing the precompiled stylesheet. In your main CSS file: `@import "tailwindcss"; @import "@chumlab/ui/tokens.css"; @source "../node_modules/@chumlab/ui/dist";` — and import styles.css or tokens.css, never both.',
   },
 
-  // ─── AI Playground ──────────────────────────────────────────────────────
-  {
-    category: "AI Playground",
-    question: "What is the Chumlab AI Playground?",
-    answer:
-      "The AI Playground is an in-product assistant that turns natural-language prompts and screenshots into production-ready React components built on Chumlab UI. It plans the requirement as a task list, streams typed JSX, and renders a live preview — so you can iterate on components without writing scaffolding.",
-  },
-  {
-    category: "AI Playground",
-    question: "What can I build with the AI Playground?",
-    answer:
-      "Anything that composes from Chumlab UI primitives: authentication screens, scheduling forms, checkout flows, analytics widgets, pricing cards, multi-step wizards, OTP verification, filter panels, and more. Generated code uses typed props, ARIA attributes, and Tailwind CSS v4 utilities out of the box.",
-  },
-  {
-    category: "AI Playground",
-    question: "Can I upload a screenshot and generate a matching component?",
-    answer:
-      "Yes. Drop an image into the playground and the AI analyses the layout, extracts text and typography, maps regions to Chumlab primitives (Input, DatePicker, Button, and so on), and emits JSX that recreates the reference. Follow-up prompts refine the output incrementally.",
-  },
-  {
-    category: "AI Playground",
-    question: "Does the AI Playground use my data for training?",
-    answer:
-      "No. Prompts, screenshots, and generated code are processed only to produce the requested component. Your inputs are not used to train models and are not retained beyond the active session.",
-  },
-  {
-    category: "AI Playground",
-    question: "Which AI model powers the Chumlab AI Playground?",
-    answer:
-      "The playground runs on frontier multi-modal large language models. The specific model may evolve over time as better models ship; regardless of the underlying model, responses consistently import from `@chumlab/ui` and target typed, accessible JSX.",
-  },
-  {
-    category: "AI Playground",
-    question: "Is the AI-generated code production-ready?",
-    answer:
-      "Yes. Output uses typed TypeScript props, follows WCAG 2.1 AA accessibility defaults, and only imports from `@chumlab/ui`. You own the code once generated — review it like any PR, adjust to your conventions, and ship.",
-  },
-  {
-    category: "AI Playground",
-    question: "Can I copy generated code and use it in my project?",
-    answer:
-      "Yes. Everything the playground outputs is yours to copy, paste, modify, and ship. There are no licensing restrictions beyond the MIT license that covers Chumlab UI itself.",
-  },
-
-  // ─── Components ─────────────────────────────────────────────────────────
   {
     category: "Components",
     question: "How many components does Chumlab UI include?",
     answer:
-      "Chumlab UI ships 30+ components covering forms, selection, navigation, overlays, data display, and layout: Accordion, Avatar, Breadcrumb, Button, CascadingDropdown, Checkbox, CountryFlag, DatePicker, Drawer, Dropdown, Input, InternationalPhoneInput, Loader, Modal, MultiSelectDropdown, MultiSelectSearchableDropdown, OTPInput, Pagination, RadioButton, ResizablePanel, SearchableDropdown, Slider, Stepper, Switch, TabPanel, Table, TextArea, TimePicker, Toast, and Tooltip.",
+      "Chumlab UI ships 30 components covering forms, selection, navigation, overlays, data display, and layout: Accordion, Avatar, Breadcrumb, Button, CascadingDropdown, Checkbox, CountryFlag, DatePicker, Drawer, Dropdown, Input, InternationalPhoneInput, Loader, Modal, MultiSelectDropdown, MultiSelectSearchableDropdown, OtpInput, Pagination, RadioButton, ResizablePanel, SearchableDropdown, Slider, Stepper, Switch, TabPanel, Table, TextArea, TimePicker, Toast, and Tooltip.",
   },
   {
     category: "Components",
@@ -174,7 +126,7 @@ export const FAQ_DATA: FaqEntry[] = [
     category: "Components",
     question: "How do I use the Accordion component?",
     answer:
-      'Compose `Accordion` > `AccordionItem` > `AccordionTrigger` + `AccordionContent`. Set `type="single"` for one-at-a-time expansion or `type="multiple"` to allow many open at once. Pass `collapsible` to let a single-type accordion close its active panel. Variants (`bordered`, `ghost`, `filled`) and size props control appearance.',
+      'Compose `Accordion` > `AccordionItem` > `AccordionTrigger` + `AccordionContent`. Set `selectionMode="single"` for one-at-a-time expansion or `selectionMode="multiple"` to allow many open at once. Pass `collapsible` to let a single-type accordion close its active panel. Variants (`bordered`, `ghost`, `filled`) and size props control appearance.',
   },
   {
     category: "Components",
@@ -195,18 +147,17 @@ export const FAQ_DATA: FaqEntry[] = [
       "Yes. Compound components (Accordion, Modal, Dropdown, TabPanel) use explicit sub-components and React context, so you can interleave arbitrary children, swap triggers via the `asChild` slot pattern, and project custom content without fighting the API.",
   },
 
-  // ─── Theming ────────────────────────────────────────────────────────────
   {
     category: "Theming",
     question: "How do I customise component styles?",
     answer:
-      "Every component accepts a `classes` prop — an object mapping internal slots (root, trigger, content, icon, and so on) to your own Tailwind class strings. For global changes, override design tokens via Tailwind CSS v4's `@theme` directive. For zero defaults, pass `unstyled` and build from scratch.",
+      "Every component accepts `className` on its root and a `classes` prop — an object mapping its slots (root, trigger, content, icon, and so on) to class strings, which compose with the slot's defaults. For global changes, override the `--cl-*` design tokens in `:root`. For zero defaults, pass `unstyled` and build from scratch.",
   },
   {
     category: "Theming",
     question: "What is the classes prop?",
     answer:
-      'The `classes` prop is an object that targets every internal element of a compound component by name. For example `<Accordion classes={{ root: "...", trigger: "...", content: "..." }} />` lets you override any slot with surgical precision — no specificity wars, no `!important`, no pseudo-element workarounds.',
+      'The `classes` prop is an object that targets every internal element of a compound component by name. For example `<Accordion classes={{ root: "...", trigger: "...", content: "..." }} />` adds classes to any slot. They compose with the slot\'s defaults, and where one of yours conflicts with a default utility, yours wins — no specificity wars and no `!important`.',
   },
   {
     category: "Theming",
@@ -218,19 +169,19 @@ export const FAQ_DATA: FaqEntry[] = [
     category: "Theming",
     question: "Can I use my own design tokens?",
     answer:
-      "Yes. Chumlab UI references CSS custom properties for colours, spacing, radii, and typography. Define those properties in Tailwind CSS v4's `@theme` directive and every component picks them up — change a token once and the entire library updates.",
+      "Yes. Components paint from `--cl-*` CSS custom properties for colours, radii and shadows. Override them in `:root` (for example `:root { --cl-accent: #7c3aed; }`) and every component picks them up — change a token once and the entire library updates.",
   },
   {
     category: "Theming",
     question: "How do I enable dark mode?",
     answer:
-      "Add the `dark` class to `<html>` (either at runtime or based on `prefers-color-scheme`) and every component switches automatically. Chumlab UI uses class-based dark mode via `@custom-variant dark (&:where(.dark, .dark *))` so you can toggle per-subtree or per-app.",
+      "Dark is the default. To switch to light, set `class='light'` or `data-theme='light'` on `<html>`; `class='dark'` and `data-theme='dark'` are accepted too. The design tokens and the components' own `dark:` styles follow the same switch, with no provider.",
   },
   {
     category: "Theming",
     question: "How do I override the primary brand colour globally?",
     answer:
-      "Override the `--color-primary-*` CSS variables inside your `@theme` block. The scale follows Tailwind's 50 / 100 / 200 / ... / 950 steps. Override any subset you need and components adopt the change at runtime without a rebuild.",
+      "Override `--cl-accent` (and, if you need them, `--cl-accent-hover`, `--cl-accent-bg` and `--cl-on-accent`) in `:root`. Each token has a light and a dark value; components adopt the change at runtime without a rebuild.",
   },
   {
     category: "Theming",
@@ -245,7 +196,6 @@ export const FAQ_DATA: FaqEntry[] = [
       "Yes. Because Chumlab UI references CSS variables rather than hard-coded colours, you can change tokens at runtime (per page, per tenant, per theme) by updating variables on any parent element. Theme switches are instant and cacheable at the CDN.",
   },
 
-  // ─── Forms ──────────────────────────────────────────────────────────────
   {
     category: "Forms",
     question: "Does Chumlab UI work with React Hook Form?",
@@ -277,7 +227,6 @@ export const FAQ_DATA: FaqEntry[] = [
       'Yes. Passing `error` sets `aria-invalid="true"` on the input; passing `errorMessage` links the message with `aria-describedby` for screen readers. Passing `required` propagates `aria-required="true"` to the input at the same time.',
   },
 
-  // ─── Accessibility ──────────────────────────────────────────────────────
   {
     category: "Accessibility",
     question: "Is Chumlab UI accessible?",
@@ -288,7 +237,7 @@ export const FAQ_DATA: FaqEntry[] = [
     category: "Accessibility",
     question: "What WCAG level does Chumlab UI target?",
     answer:
-      "Chumlab UI targets WCAG 2.1 Level AA across colour contrast, focus indicators, keyboard operability, and semantic structure. Components also meet the AAA target for focus-order where it is practical to do so.",
+      "WCAG 2.2 Level AA. ACCESSIBILITY.md, shipped in the package, lists every Level A and AA criterion with its status and the test that holds it; a criterion is only claimed when a test fails if it regresses.",
   },
   {
     category: "Accessibility",
@@ -300,7 +249,7 @@ export const FAQ_DATA: FaqEntry[] = [
     category: "Accessibility",
     question: "Does it support screen readers?",
     answer:
-      "Yes. Components expose correct ARIA roles and states (`aria-expanded`, `aria-selected`, `aria-current`, and so on) and use live regions for status announcements. Tested with VoiceOver on macOS/iOS, NVDA and JAWS on Windows, and TalkBack on Android.",
+      "Yes. Components expose correct ARIA roles and states (`aria-expanded`, `aria-selected`, `aria-current`, and so on) and use live regions for status announcements. The roles and states are gated by automated tests (axe and the library's own contracts); no manual screen-reader pass has been done yet.",
   },
   {
     category: "Accessibility",
@@ -312,27 +261,26 @@ export const FAQ_DATA: FaqEntry[] = [
     category: "Accessibility",
     question: "Does Chumlab UI support RTL languages?",
     answer:
-      'Yes. Components use logical CSS properties (`inline-start`, `inline-end`, `margin-inline`) so layouts mirror automatically when you set `dir="rtl"` on the document. Arabic, Hebrew, Persian, and Urdu are part of the test matrix.',
+      'Yes. Components follow the nearest `dir` (or the document\'s): spacing, menus, arrow keys, positions, directional icons and the text the library writes all mirror in a `dir="rtl"` page, and props that name a side take `start`/`end`. Each part is checked in five browsers by the rtl-surfaces, rtl-keys and rtl-paint gates; ACCESSIBILITY.md lists them.',
   },
   {
     category: "Accessibility",
     question: "Does it handle focus trapping in modals and drawers?",
     answer:
-      "Yes. Modal and Drawer trap Tab focus inside the overlay while open, restore focus to the element that opened them on close, and lock background scroll. The initial focus target can be overridden via `initialFocusRef`.",
+      "Yes. Modal and Drawer trap Tab focus inside the overlay while open, restore focus to the element that opened them on close, and lock background scroll. The initial focus target can be overridden via `initialFocus`.",
   },
 
-  // ─── Technical ──────────────────────────────────────────────────────────
   {
     category: "Technical",
     question: "Is Chumlab UI tree-shakeable?",
     answer:
-      "Yes. The package is fully ESM with `sideEffects: false`, side-effect-free imports, and per-component subpath exports (e.g. `@chumlab/ui/button`). Modern bundlers strip every component you don't import.",
+      "Yes. The package declares only its CSS as side-effectful (`sideEffects: ['*.css']`) and has per-component subpath exports (e.g. `@chumlab/ui/button`). Modern bundlers drop every component you don't import.",
   },
   {
     category: "Technical",
     question: "Does it use runtime CSS-in-JS?",
     answer:
-      "No. Chumlab UI uses Tailwind CSS utility classes resolved entirely at build time. There is no runtime style injection, no emotion or styled-components dependency, and no measurable style overhead at runtime.",
+      "No. Styles ship as a precompiled stylesheet of utility classes. There is no runtime style injection and no emotion or styled-components dependency.",
   },
   {
     category: "Technical",
@@ -377,7 +325,6 @@ export const FAQ_DATA: FaqEntry[] = [
       "Yes. The package ships both ESM (`.js`) and CJS (`.cjs`) builds alongside TypeScript declarations. Modern bundlers pick ESM for optimal tree-shaking; legacy Node.js and CommonJS consumers fall back to CJS automatically.",
   },
 
-  // ─── Testing ────────────────────────────────────────────────────────────
   {
     category: "Testing",
     question: "Is Chumlab UI easy to test?",
@@ -403,7 +350,6 @@ export const FAQ_DATA: FaqEntry[] = [
       "Yes. Stable `data-*` attributes and proper ARIA roles make Playwright `getByRole` and `getByTestId` selectors reliable across renders. Cypress works equivalently; no special setup is required beyond a running dev server.",
   },
 
-  // ─── Migration ──────────────────────────────────────────────────────────
   {
     category: "Migration",
     question: "How is Chumlab UI different from shadcn/ui?",
@@ -414,13 +360,13 @@ export const FAQ_DATA: FaqEntry[] = [
     category: "Migration",
     question: "How does Chumlab UI compare to Material UI (MUI)?",
     answer:
-      "Material UI ships Material-specific look-and-feel with emotion-based CSS-in-JS at runtime. Chumlab UI is design-system-agnostic, build-time only (Tailwind CSS v4), and much smaller per-component. Pick Chumlab UI when you want design freedom and runtime performance; pick MUI when you explicitly want Material Design.",
+      "Material UI ships Material-specific look-and-feel with emotion-based CSS-in-JS at runtime. Chumlab UI is design-system-agnostic, styles from a precompiled stylesheet and design tokens, and is small per component. Pick Chumlab UI when you want design freedom and runtime performance; pick MUI when you explicitly want Material Design.",
   },
   {
     category: "Migration",
     question: "How does Chumlab UI compare to Chakra UI?",
     answer:
-      "Chakra UI uses emotion plus a theme object at runtime. Chumlab UI is Tailwind-first with zero runtime cost, smaller bundles, and native dark-mode via CSS variables. The APIs are similar; migration is typically a rename plus a prop-shape adjustment.",
+      "Chakra UI uses emotion plus a theme object at runtime. Chumlab UI styles with utility classes and CSS-variable design tokens, with no runtime styling layer, and switches dark and light through those tokens. The APIs are similar; migration is typically a rename plus a prop-shape adjustment.",
   },
   {
     category: "Migration",
@@ -429,7 +375,6 @@ export const FAQ_DATA: FaqEntry[] = [
       "Radix UI and Chumlab UI share the same composition philosophy (compound components, `asChild` slot pattern). Most Radix components have a Chumlab UI counterpart with a very similar API — the main change is that Chumlab UI ships styling out of the box, whereas Radix is unstyled.",
   },
 
-  // ─── Licensing ──────────────────────────────────────────────────────────
   {
     category: "Licensing",
     question: "What license is Chumlab UI under?",

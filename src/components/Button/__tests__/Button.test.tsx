@@ -1,7 +1,14 @@
-import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, waitFor, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Button, ButtonGroup } from "../index";
+import { createRef } from "react";
+import { Button, ButtonGroup } from "../index.js";
+
+import { setReducedMotion } from "../../../test/matchMedia.js";
+
+// The stub answers nothing by default, so every file that renders a
+// motion-aware component states the preference it is testing under.
+beforeEach(() => setReducedMotion(false));
 
 describe("Button", () => {
   describe("Rendering", () => {
@@ -67,7 +74,7 @@ describe("Button", () => {
     });
 
     it("applies custom classes.content", () => {
-      render(<Button classes={{ content: "custom-content" }}>Content</Button>);
+      render(<Button classes={{ itemText: "custom-content" }}>Content</Button>);
 
       const content = screen.getByText("Content").closest("span");
       expect(content).toHaveClass("custom-content");
@@ -83,9 +90,9 @@ describe("Button", () => {
       expect(button).toHaveAttribute("data-loading", "true");
     });
 
-    it("displays loadingText when provided", () => {
+    it("displays loadingContent when provided", () => {
       render(
-        <Button loading loadingText="Please wait...">
+        <Button loading loadingContent="Please wait...">
           Submit
         </Button>
       );
@@ -104,11 +111,11 @@ describe("Button", () => {
       expect(screen.getByTestId("custom-loader")).toBeInTheDocument();
     });
 
-    it("positions loader on the left when loaderPosition='left'", () => {
+    it("positions loader at the start when loaderPosition='start'", () => {
       render(
         <Button
           loading
-          loaderPosition="left"
+          loaderPosition="start"
           loader={<span data-testid="loader">⏳</span>}
         >
           Loading
@@ -331,6 +338,25 @@ describe("Button", () => {
       expect(link).toHaveClass("link-class");
     });
 
+    // `Slot` read the child's ref as `element.ref`, which React 19 still answers
+    // but warns about in development — where the matrix, building for
+    // production, cannot look. The React 18 half runs in the matrix.
+    it("hands the child's own ref its element, without a ref warning", () => {
+      const error = vi.spyOn(console, "error");
+      const ref = createRef<HTMLAnchorElement>();
+      render(
+        <Button asChild>
+          <a href="/test" ref={ref}>
+            Link
+          </a>
+        </Button>
+      );
+
+      expect(ref.current).toBe(screen.getByRole("link"));
+      expect(error.mock.calls.flat().join(" ")).not.toMatch(/element\.ref|`ref` is not a prop/);
+      error.mockRestore();
+    });
+
     it("does not call onClick when disabled with asChild", async () => {
       const user = userEvent.setup();
       const onClick = vi.fn();
@@ -396,7 +422,7 @@ describe("Button", () => {
     it("consumer className overrides internal group class", () => {
       render(
         <Button
-          iconAnimation="slideRight"
+          iconAnimation="slideEnd"
           startIcon={<span>→</span>}
           className="custom-class"
         >
@@ -420,6 +446,171 @@ describe("Button", () => {
       const fullWidthIndex = classes.indexOf("w-full");
       const customIndex = classes.indexOf("custom-button");
       expect(customIndex).toBeGreaterThan(fullWidthIndex);
+    });
+  });
+
+  describe("Tooltip", () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+    });
+
+    afterEach(() => {
+      vi.runOnlyPendingTimers();
+      vi.useRealTimers();
+    });
+
+    it("renders no tooltip when the prop is absent", () => {
+      render(<Button>Save</Button>);
+      expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+    });
+
+    it("shows the tooltip on hover", async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+      render(
+        <Button tooltip="Saves your work" tooltipProps={{ delayDuration: 0 }}>
+          Save
+        </Button>
+      );
+
+      await user.hover(screen.getByRole("button", { name: "Save" }));
+
+      await waitFor(() => {
+        expect(screen.getByRole("tooltip")).toHaveTextContent("Saves your work");
+      });
+    });
+
+    it("hides the tooltip on unhover", async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+      render(
+        <Button tooltip="Saves your work" tooltipProps={{ delayDuration: 0 }}>
+          Save
+        </Button>
+      );
+
+      const button = screen.getByRole("button", { name: "Save" });
+      await user.hover(button);
+      await waitFor(() => {
+        expect(screen.getByRole("tooltip")).toBeInTheDocument();
+      });
+
+      await user.unhover(button);
+      await waitFor(() => {
+        expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+      });
+    });
+
+    it("shows the tooltip on keyboard focus", async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+      render(
+        <Button tooltip="Saves your work" tooltipProps={{ delayDuration: 0 }}>
+          Save
+        </Button>
+      );
+
+      await user.tab();
+
+      await waitFor(() => {
+        expect(screen.getByRole("tooltip")).toHaveTextContent("Saves your work");
+      });
+    });
+
+    it("honours tooltipProps.delayDuration", async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+      render(
+        <Button tooltip="Delayed" tooltipProps={{ delayDuration: 300 }}>
+          Save
+        </Button>
+      );
+
+      await user.hover(screen.getByRole("button", { name: "Save" }));
+      expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+
+      await act(async () => {
+        vi.advanceTimersByTime(300);
+      });
+
+      await waitFor(() => {
+        expect(screen.getByRole("tooltip")).toBeInTheDocument();
+      });
+    });
+
+    it("describes the button by the tooltip while it is open", async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+      render(
+        <Button tooltip="Saves your work" tooltipProps={{ delayDuration: 0 }}>
+          Save
+        </Button>
+      );
+
+      const button = screen.getByRole("button", { name: "Save" });
+      await user.hover(button);
+
+      await waitFor(() => {
+        const tooltip = screen.getByRole("tooltip");
+        expect(button).toHaveAttribute("aria-describedby", tooltip.id);
+      });
+    });
+
+    it("still fires onClick when wrapped in a tooltip", async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      const onClick = vi.fn();
+
+      render(
+        <Button tooltip="Saves your work" onClick={onClick}>
+          Save
+        </Button>
+      );
+
+      await user.click(screen.getByRole("button", { name: "Save" }));
+      expect(onClick).toHaveBeenCalledTimes(1);
+    });
+
+    it("passes tooltipProps through to the tooltip", async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+      render(
+        <Button
+          tooltip="Configured"
+          tooltipProps={{
+            maxWidth: 123,
+            contentClassName: "custom-tooltip",
+            delayDuration: 0,
+          }}
+        >
+          Save
+        </Button>
+      );
+
+      await user.hover(screen.getByRole("button", { name: "Save" }));
+
+      // `side` is deliberately not asserted here: it only moves the computed
+      // top/left, and every rect is zero in jsdom. e2e/tooltip.spec.ts owns it.
+      await waitFor(() => {
+        const tooltip = screen.getByRole("tooltip");
+        expect(tooltip).toHaveClass("custom-tooltip");
+        expect(tooltip).toHaveStyle({ maxWidth: "123px" });
+      });
+    });
+
+    it("wraps the anchor variant too", async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+
+      render(
+        <Button as="a" href="/somewhere" tooltip="Go there" tooltipProps={{ delayDuration: 0 }}>
+          Link
+        </Button>
+      );
+
+      await user.hover(screen.getByRole("link", { name: "Link" }));
+
+      await waitFor(() => {
+        expect(screen.getByRole("tooltip")).toHaveTextContent("Go there");
+      });
     });
   });
 
@@ -515,5 +706,117 @@ describe("ButtonGroup", () => {
       expect(group).toHaveAttribute("data-testid", "my-group");
       expect(group).toHaveAttribute("id", "button-group");
     });
+  });
+  describe("Size", () => {
+    const classesOf = (el: HTMLElement) => new Set((el.getAttribute("class") ?? "").split(/\s+/));
+
+    it("paints each size, and md is what an unset prop renders", () => {
+      const { rerender } = render(<Button size="sm">Save</Button>);
+      for (const [size, pad, text] of [
+        ["sm", "px-3", "text-xs"],
+        ["md", "px-4", "text-sm"],
+        ["lg", "px-6", "text-base"],
+      ] as const) {
+        rerender(<Button size={size}>Save</Button>);
+        const cls = classesOf(screen.getByRole("button"));
+        expect(cls.has(pad), `${size} lost ${pad}`).toBe(true);
+        expect(cls.has(text), `${size} lost ${text}`).toBe(true);
+      }
+      rerender(<Button>Save</Button>);
+      const unset = classesOf(screen.getByRole("button"));
+      expect(unset.has("px-4")).toBe(true);
+      expect(unset.has("text-sm")).toBe(true);
+    });
+
+    it("emits data-size only when the consumer asked for one", () => {
+      // The attribute reports the prop, not the paint: it stays a targeting
+      // hook, and an unset prop rendering `md` does not start claiming one.
+      const { rerender } = render(<Button size="lg">Save</Button>);
+      expect(screen.getByRole("button")).toHaveAttribute("data-size", "lg");
+      rerender(<Button>Save</Button>);
+      expect(screen.getByRole("button")).not.toHaveAttribute("data-size");
+    });
+
+    it("lets a consumer's className beat the size", () => {
+      /**
+       * The requirement this component already failed one layer down:
+       * `border-none` in a default kept a consumer's `border` company instead
+       * of yielding to it, because the two are in different tailwind-merge
+       * groups. Every size token is in the same group as the utility a
+       * consumer reaches for, so the consumer's replaces it outright — and the
+       * library's is GONE from the class list, not merely outranked.
+       */
+      render(
+        <Button size="lg" className="px-8 py-1 text-lg gap-4">
+          Save
+        </Button>,
+      );
+      const cls = classesOf(screen.getByRole("button"));
+      // Variants stripped before the comparison. `data-[size=lg]:px-6` is not
+      // the token `px-6`, so a check for the bare name passes against exactly
+      // the form that defeats the consumer — it did, when this was planted.
+      const base = new Set([...cls].map((c) => c.slice(c.lastIndexOf(":") + 1)));
+      expect(base.has("px-8")).toBe(true);
+      expect(base.has("px-6"), "the size's padding survived the consumer's").toBe(false);
+      expect(base.has("py-1")).toBe(true);
+      expect(base.has("py-3.5"), "the size's vertical padding survived").toBe(false);
+      expect(base.has("text-lg")).toBe(true);
+      expect(base.has("text-base"), "the size's type survived").toBe(false);
+    });
+
+    it("scales the loader with the size, and an explicit loaderSize still wins", () => {
+      const { container, rerender } = render(
+        <Button size="sm" loading>
+          Save
+        </Button>,
+      );
+      const loaderBox = () => container.querySelector<HTMLElement>("[style*='--loader-size']");
+      expect(loaderBox()?.style.getPropertyValue("--loader-size")).toBe("12px");
+      rerender(
+        <Button size="lg" loading>
+          Save
+        </Button>,
+      );
+      expect(loaderBox()?.style.getPropertyValue("--loader-size")).toBe("20px");
+      rerender(
+        <Button size="lg" loading loaderSize={9}>
+          Save
+        </Button>,
+      );
+      expect(loaderBox()?.style.getPropertyValue("--loader-size")).toBe("9px");
+    });
+
+    it("drops the size's decoration under unstyled and keeps its structure", () => {
+      render(
+        <Button size="lg" unstyled>
+          Save
+        </Button>,
+      );
+      const cls = classesOf(screen.getByRole("button"));
+      expect(cls.has("px-6"), "unstyled kept decorative padding").toBe(false);
+      expect(cls.has("text-base"), "unstyled kept a type size").toBe(false);
+    });
+  });
+});
+
+describe("Button icon slide follows the inline direction", () => {
+  it("slides slideEnd's icon toward the inline end: right, and left in a right-to-left page", () => {
+    const { container } = render(
+      <Button iconAnimation="slideEnd" endIcon={<span>i</span>}>
+        Next
+      </Button>,
+    );
+    const icon = container.querySelector('[class*="group-hover:translate-x-1"]');
+    expect(icon?.className.split(" ")).toEqual(expect.arrayContaining(["group-hover:translate-x-1", "rtl:group-hover:-translate-x-1"]));
+  });
+
+  it("slides slideStart's icon toward the inline start", () => {
+    const { container } = render(
+      <Button iconAnimation="slideStart" animateIcon="leading" startIcon={<span>i</span>}>
+        Back
+      </Button>,
+    );
+    const icon = container.querySelector('[class*="group-hover:-translate-x-1"]');
+    expect(icon?.className.split(" ")).toEqual(expect.arrayContaining(["group-hover:-translate-x-1", "rtl:group-hover:translate-x-1"]));
   });
 });

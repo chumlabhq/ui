@@ -1,7 +1,16 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { DatePicker } from "../index";
+import { DatePicker } from "../index.js";
+import type { DatePickerProps } from "../index.js";
+import { formatDate } from "../utils.js";
+
+import { setReducedMotion } from "../../../test/matchMedia.js";
+import { lazyLoaded } from "../../../test/lazyLoads.js";
+
+// The stub answers nothing by default, so every file that renders a
+// motion-aware component states the preference it is testing under.
+beforeEach(() => setReducedMotion(false));
 
 /**
  * The calendar is rendered via createPortal and uses requestAnimationFrame
@@ -19,10 +28,15 @@ async function flushPositionFrames() {
   });
 }
 
-/** Helper: open the calendar and wait for it to become visible. */
+/**
+ * Helper: open the calendar and wait for it to become visible, presets
+ * included. The presets panel is a lazy half that starts loading when the
+ * calendar mounts, so the wait is on its load, not on a frame count.
+ */
 async function openCalendar(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole("combobox"));
   await flushPositionFrames();
+  await lazyLoaded();
 }
 
 describe("DatePicker", () => {
@@ -46,12 +60,12 @@ describe("DatePicker", () => {
     });
 
     it("shows the default placeholder for range mode", () => {
-      render(<DatePicker mode="range" />);
+      render(<DatePicker selectionMode="range" />);
       expect(screen.getByText("Select date range")).toBeInTheDocument();
     });
 
     it("shows the default placeholder for multiple mode", () => {
-      render(<DatePicker mode="multiple" />);
+      render(<DatePicker selectionMode="multiple" />);
       expect(screen.getByText("Select dates")).toBeInTheDocument();
     });
 
@@ -148,7 +162,6 @@ describe("DatePicker", () => {
 
       await openCalendar(user);
 
-      // Click on day 15 of the current month
       const dayCells = screen.getAllByRole("gridcell");
       const day15 = dayCells.find(
         (cell) =>
@@ -248,16 +261,41 @@ describe("DatePicker", () => {
       render(<DatePicker showPresets placeholder="Pick a date" />);
 
       await openCalendar(user);
+      /**
+       * The presets are a lazy half, and every recorded failure of this case
+       * (nine, KNOWN-FLAKES.md) was this query reaching them before their
+       * chunk did. `getByRole` straight after the frames asserted 32ms was
+       * enough; `findByRole` asserted its default second was. Both were a
+       * clock. `openCalendar` now waits on the presets' own load, so the
+       * query runs once they are there.
+       */
       await user.click(screen.getByRole("button", { name: "Today" }));
+      await flushPositionFrames();
 
+      /**
+       * Read the TRIGGER, not the document.
+       *
+       * This asserted `getByText(String(new Date().getFullYear()), { exact:
+       * false })` — the current year appearing anywhere on screen — and the
+       * calendar this test has just opened paints that year in its own header.
+       * Measured with no preset clicked at all: that assertion already matches
+       * one `<span>`. Paired with the placeholder check above it did catch a
+       * preset that applied nothing, and one that applied another year, since
+       * selecting navigates the calendar. What it could not see is a preset
+       * applying the wrong DAY: planted with "Today" returning the 1st, the
+       * old pair passed and this one fails. A test named for the selection
+       * should read the selection.
+       */
+      const today = new Date();
       expect(screen.queryByText("Pick a date")).not.toBeInTheDocument();
-      expect(screen.getByText(String(new Date().getFullYear()), { exact: false }))
-        .toBeInTheDocument();
+      expect(screen.getByRole("combobox")).toHaveTextContent(
+        formatDate(today, "MMM d, yyyy", undefined),
+      );
     });
 
     it("applies a range preset when uncontrolled", async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-      render(<DatePicker mode="range" showPresets placeholder="Pick a range" />);
+      render(<DatePicker selectionMode="range" showPresets placeholder="Pick a range" />);
 
       await openCalendar(user);
       await user.click(screen.getByRole("button", { name: "Last 7 Days" }));
@@ -348,10 +386,10 @@ describe("DatePicker", () => {
       expect(root).toHaveAttribute("data-error");
     });
 
-    it("sets data-success on the root when success is true", () => {
+    it("sets data-valid on the root when success is true", () => {
       const { container } = render(<DatePicker success />);
       const root = container.firstElementChild;
-      expect(root).toHaveAttribute("data-success");
+      expect(root).toHaveAttribute("data-valid");
     });
 
     it("renders success message text", () => {
@@ -367,14 +405,35 @@ describe("DatePicker", () => {
   });
 
   describe("Clearable Behavior", () => {
-    it("shows clear button when a value is set and showClearButton is true", () => {
+    it("shows the clear button by default when a value is set", () => {
+      render(<DatePicker value={new Date(2025, 3, 20)} />);
+      expect(screen.getByLabelText("Clear selection")).toBeInTheDocument();
+    });
+
+    it("hides the clear button when clearable is false", () => {
+      render(<DatePicker value={new Date(2025, 3, 20)} clearable={false} />);
+      expect(
+        screen.queryByLabelText("Clear selection"),
+      ).not.toBeInTheDocument();
+    });
+
+    it("takes clearable as its only clear-button prop", () => {
+      // `tsc --build` is the assertion: it fails if this line stops being an
+      // error. `showClearButton` was DatePicker's alone, and while it defaulted
+      // on it made `clearable` — the name every other field uses — dead.
+      // @ts-expect-error showClearButton is not a DatePicker prop
+      const props: DatePickerProps = { showClearButton: true };
+      expect(props).toBeDefined();
+    });
+
+    it("shows clear button when a value is set and clearable is true", () => {
       const date = new Date(2025, 3, 20);
-      render(<DatePicker value={date} showClearButton />);
+      render(<DatePicker value={date} clearable />);
       expect(screen.getByLabelText("Clear selection")).toBeInTheDocument();
     });
 
     it("does not show clear button when no value is set", () => {
-      render(<DatePicker value={null} showClearButton />);
+      render(<DatePicker value={null} clearable />);
       expect(
         screen.queryByLabelText("Clear selection"),
       ).not.toBeInTheDocument();
@@ -393,7 +452,7 @@ describe("DatePicker", () => {
           value={date}
           onValueChange={onValueChange}
           onClear={onClear}
-          showClearButton
+          clearable
         />,
       );
 
@@ -403,7 +462,7 @@ describe("DatePicker", () => {
 
     it("does not show clear button when disabled", () => {
       const date = new Date(2025, 3, 20);
-      render(<DatePicker value={date} disabled showClearButton />);
+      render(<DatePicker value={date} disabled clearable />);
       expect(
         screen.queryByLabelText("Clear selection"),
       ).not.toBeInTheDocument();
@@ -469,7 +528,7 @@ describe("DatePicker", () => {
       const user = userEvent.setup({
         advanceTimers: vi.advanceTimersByTime,
       });
-      render(<DatePicker mode="range" />);
+      render(<DatePicker selectionMode="range" />);
 
       await openCalendar(user);
       const dialog = screen.getByRole("dialog");
@@ -480,7 +539,7 @@ describe("DatePicker", () => {
       const user = userEvent.setup({
         advanceTimers: vi.advanceTimersByTime,
       });
-      render(<DatePicker mode="multiple" />);
+      render(<DatePicker selectionMode="multiple" />);
 
       await openCalendar(user);
       const dialog = screen.getByRole("dialog");
@@ -540,10 +599,15 @@ describe("DatePicker", () => {
       render(<DatePicker unstyled />);
       const trigger = screen.getByRole("combobox");
 
-      // In unstyled mode the trigger should not carry the default styled classes
-      expect(trigger.className).not.toContain("border-gray-300");
+      // Was `not.toContain("border-gray-300")` — a class DatePicker has never
+      // emitted, so the assertion could not fail. The trigger default is
+      // "flex items-center gap-2 w-full px-3 py-2.5 border border-cl-border-input …";
+      // under ADR 001 the layout half survives `unstyled` and the paint does not.
+      expect(trigger).toHaveClass("flex", "items-center", "w-full");
+      expect(trigger).not.toHaveClass("border-cl-border-input");
+      expect(trigger).not.toHaveClass("rounded-cl-md");
+      expect(trigger).not.toHaveClass("px-3");
 
-      // It should still be functional
       await openCalendar(user);
       expect(screen.getByRole("dialog")).toBeInTheDocument();
     });
@@ -579,7 +643,7 @@ describe("DatePicker", () => {
         advanceTimers: vi.advanceTimersByTime,
       });
       const onValueChange = vi.fn();
-      render(<DatePicker mode="range" onValueChange={onValueChange} />);
+      render(<DatePicker selectionMode="range" onValueChange={onValueChange} />);
 
       await openCalendar(user);
 
@@ -589,7 +653,6 @@ describe("DatePicker", () => {
           cell.textContent?.trim() === "5" &&
           !cell.getAttribute("data-outside"),
       );
-      // Click start date
       await user.click(day5!);
       expect(onValueChange).toHaveBeenCalledTimes(1);
       const [range1] = onValueChange.mock.calls[0];
@@ -613,11 +676,10 @@ describe("DatePicker", () => {
         advanceTimers: vi.advanceTimersByTime,
       });
       const onValueChange = vi.fn();
-      // Set up with a start date already selected (end of month range)
       const startDate = new Date(2025, 5, 20);
       render(
         <DatePicker
-          mode="range"
+          selectionMode="range"
           value={{ start: startDate, end: null }}
           onValueChange={onValueChange}
         />,
@@ -625,7 +687,6 @@ describe("DatePicker", () => {
 
       await openCalendar(user);
 
-      // Click a date before the start to trigger swap
       const dayCells = screen.getAllByRole("gridcell");
       const day5 = dayCells.find(
         (cell) =>
@@ -633,7 +694,6 @@ describe("DatePicker", () => {
           !cell.getAttribute("data-outside"),
       );
       await user.click(day5!);
-      // onValueChange should have been called with swapped dates
       expect(onValueChange).toHaveBeenCalled();
     });
   });
@@ -644,7 +704,7 @@ describe("DatePicker", () => {
         advanceTimers: vi.advanceTimersByTime,
       });
       const onValueChange = vi.fn();
-      render(<DatePicker mode="multiple" onValueChange={onValueChange} />);
+      render(<DatePicker selectionMode="multiple" onValueChange={onValueChange} />);
 
       await openCalendar(user);
 
@@ -671,7 +731,7 @@ describe("DatePicker", () => {
       const onValueChange = vi.fn();
       render(
         <DatePicker
-          mode="multiple"
+          selectionMode="multiple"
           value={selected}
           onValueChange={onValueChange}
         />,
@@ -679,7 +739,6 @@ describe("DatePicker", () => {
 
       await openCalendar(user);
 
-      // Click on day 10 again to deselect it
       const dayCells = screen.getAllByRole("gridcell");
       const day10 = dayCells.find(
         (cell) =>
@@ -697,7 +756,7 @@ describe("DatePicker", () => {
 
     it("displays multiple selected dates in the trigger", () => {
       const dates = [new Date(2025, 5, 10), new Date(2025, 5, 15)];
-      render(<DatePicker mode="multiple" value={dates} />);
+      render(<DatePicker selectionMode="multiple" value={dates} />);
       // The trigger should show formatted dates
       const trigger = screen.getByRole("combobox");
       expect(trigger.textContent).toBeTruthy();
@@ -765,30 +824,24 @@ describe("DatePicker", () => {
   });
 
   describe("Month/Year Dropdown Navigation", () => {
-    it("navigates to previous month via button", async () => {
-      const user = userEvent.setup({
-        advanceTimers: vi.advanceTimersByTime,
-      });
+    it("marks its previous and next month and year arrows to mirror in a right-to-left page", async () => {
+      const user = userEvent.setup();
       render(<DatePicker />);
-
       await openCalendar(user);
-
-      const now = new Date();
-      const currentMonthName = now.toLocaleString("default", { month: "long" });
-      expect(screen.getByText(currentMonthName)).toBeInTheDocument();
-
-      const prevButton = screen.getByLabelText("Previous month");
-      await user.click(prevButton);
-
-      const prevMonth = new Date(now);
-      prevMonth.setMonth(now.getMonth() - 1);
-      const prevMonthName = prevMonth.toLocaleString("default", {
-        month: "long",
-      });
-      expect(screen.getByText(prevMonthName)).toBeInTheDocument();
+      for (const label of ["Previous year", "Previous month", "Next month", "Next year"]) {
+        expect(screen.getByLabelText(label).querySelector("svg")).toHaveClass("rtl:-scale-x-100");
+      }
     });
 
-    it("navigates to next month via button", async () => {
+    /**
+     * The expected month is built from day 1. Built with `setMonth` on today,
+     * it rolled over on any day the neighbouring month lacks: on 31 October
+     * "previous" asked for 31 September, which is 1 October.
+     */
+    const monthName = (from: Date, by: number) =>
+      new Date(from.getFullYear(), from.getMonth() + by, 1).toLocaleString("default", { month: "long" });
+
+    async function navigatesByMonth(button: "Previous month" | "Next month", by: number) {
       const user = userEvent.setup({
         advanceTimers: vi.advanceTimersByTime,
       });
@@ -796,16 +849,31 @@ describe("DatePicker", () => {
 
       await openCalendar(user);
 
-      const nextButton = screen.getByLabelText("Next month");
-      await user.click(nextButton);
-
       const now = new Date();
-      const nextMonth = new Date(now);
-      nextMonth.setMonth(now.getMonth() + 1);
-      const nextMonthName = nextMonth.toLocaleString("default", {
-        month: "long",
-      });
-      expect(screen.getByText(nextMonthName)).toBeInTheDocument();
+      expect(screen.getByText(monthName(now, 0))).toBeInTheDocument();
+
+      await user.click(screen.getByLabelText(button));
+
+      expect(screen.getByText(monthName(now, by))).toBeInTheDocument();
+    }
+
+    const MONTH_ENDS = [
+      ["31 Oct 2026", new Date(2026, 9, 31, 12)],
+      ["31 Mar 2026", new Date(2026, 2, 31, 12)],
+    ] as const;
+
+    it("navigates to previous month via button", () => navigatesByMonth("Previous month", -1));
+
+    it.each(MONTH_ENDS)("navigates to previous month via button on %s", async (_, at) => {
+      vi.setSystemTime(at);
+      await navigatesByMonth("Previous month", -1);
+    });
+
+    it("navigates to next month via button", () => navigatesByMonth("Next month", 1));
+
+    it.each(MONTH_ENDS)("navigates to next month via button on %s", async (_, at) => {
+      vi.setSystemTime(at);
+      await navigatesByMonth("Next month", 1);
     });
 
     it("navigates to previous year via button", async () => {
@@ -853,7 +921,6 @@ describe("DatePicker", () => {
       const listbox = screen.getByRole("listbox");
       expect(listbox).toBeInTheDocument();
 
-      // Select January
       const janOption = screen.getByRole("option", { name: /January/i });
       await user.click(janOption);
 
@@ -909,22 +976,43 @@ describe("DatePicker", () => {
       );
       expect(day15).toBeDefined();
 
-      // Focus day 15
       act(() => {
         day15!.focus();
       });
 
-      // Press ArrowRight to move to day 16
       await user.keyboard("{ArrowRight}");
       // The focused date should now be 16
       await flushPositionFrames();
 
-      // Check that a cell with data-focused exists
       const focusedCell = screen
         .getAllByRole("gridcell")
-        .find((cell) => cell.getAttribute("data-focused"));
+        .find((cell) => cell.getAttribute("data-highlighted"));
       if (focusedCell) {
         expect(focusedCell.textContent?.trim()).toBe("16");
+      }
+    });
+
+    it("moves to the visually adjacent day in a right-to-left page: ArrowLeft is the next day", async () => {
+      const user = userEvent.setup({
+        advanceTimers: vi.advanceTimersByTime,
+      });
+      document.documentElement.dir = "rtl";
+      try {
+        render(<DatePicker defaultValue={new Date(2026, 0, 14)} />);
+        await openCalendar(user);
+        const day = (n: string) =>
+          screen.getAllByRole("gridcell").find((cell) => cell.textContent?.trim() === n && !cell.getAttribute("data-outside"))!;
+        act(() => {
+          day("14").focus();
+        });
+        await user.keyboard("{ArrowLeft}");
+        await flushPositionFrames();
+        expect(day("15")).toHaveFocus();
+        await user.keyboard("{ArrowRight}{ArrowRight}");
+        await flushPositionFrames();
+        expect(day("13")).toHaveFocus();
+      } finally {
+        document.documentElement.dir = "";
       }
     });
 
@@ -1061,7 +1149,6 @@ describe("DatePicker", () => {
 
       await openCalendar(user);
 
-      // Day 5 should be disabled
       const dayCells = screen.getAllByRole("gridcell");
       const day5 = dayCells.find(
         (cell) =>
@@ -1084,7 +1171,6 @@ describe("DatePicker", () => {
 
       await openCalendar(user);
 
-      // Day 25 should be disabled
       const dayCells = screen.getAllByRole("gridcell");
       const day25 = dayCells.find(
         (cell) =>
@@ -1189,6 +1275,102 @@ describe("DatePicker", () => {
     });
   });
 
+  describe("Marked days line", () => {
+    const JAN = new Date(2026, 0, 15);
+    const markerList = () => document.querySelector("[data-marker-list]");
+
+    it("lists the visible month's marked days with their labels, in date order", async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      render(
+        <DatePicker
+          value={JAN}
+          markers={[
+            { date: new Date(2026, 0, 30), label: "Freeze" },
+            { date: new Date(2026, 0, 24), label: "Release" },
+          ]}
+        />,
+      );
+      await openCalendar(user);
+
+      expect(markerList()?.textContent).toBe("24 Release · 30 Freeze");
+    });
+
+    it("follows the month and is absent for a month with no marked days", async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      render(
+        <DatePicker
+          value={JAN}
+          markers={[
+            { date: new Date(2026, 0, 24), label: "Release" },
+            { date: new Date(2026, 1, 3), label: "Review" },
+          ]}
+        />,
+      );
+      await openCalendar(user);
+      expect(markerList()?.textContent).toBe("24 Release");
+
+      await user.click(screen.getByRole("button", { name: "Next month" }));
+      expect(markerList()?.textContent).toBe("3 Review");
+
+      await user.click(screen.getByRole("button", { name: "Next month" }));
+      expect(markerList()).toBeNull();
+    });
+
+    it("leaves out a marked day the grid shows from a neighbouring month", async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      render(
+        <DatePicker
+          value={JAN}
+          markers={[
+            { date: new Date(2025, 11, 30), label: "Outside" },
+            { date: new Date(2026, 0, 24), label: "Release" },
+          ]}
+        />,
+      );
+      await openCalendar(user);
+
+      expect(document.querySelector('[data-outside][data-marked]')).not.toBeNull();
+      expect(markerList()?.textContent).toBe("24 Release");
+    });
+
+    it("is plain text whose every entry isolates its own direction", async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      render(
+        <DatePicker
+          value={JAN}
+          markers={[
+            { date: new Date(2026, 0, 24), label: "إصدار" },
+            { date: new Date(2026, 0, 30), label: "Freeze" },
+          ]}
+        />,
+      );
+      await openCalendar(user);
+
+      const list = markerList()!;
+      expect(list.querySelectorAll("a, button, input, select, textarea, [tabindex]")).toHaveLength(0);
+      const entries = [...list.querySelectorAll("[dir]")];
+      expect(entries.map((e) => [e.getAttribute("dir"), e.textContent])).toEqual([
+        ["auto", "24 إصدار"],
+        ["auto", "30 Freeze"],
+      ]);
+    });
+
+    it("takes its class from classes.markerList, and unstyled keeps none of the default", async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      const markers = [{ date: new Date(2026, 0, 24), label: "Release" }];
+      const { unmount } = render(
+        <DatePicker value={JAN} markers={markers} classes={{ markerList: "ovr-marker-list" }} />,
+      );
+      await openCalendar(user);
+      expect(markerList()).toHaveClass("ovr-marker-list");
+      unmount();
+
+      render(<DatePicker value={JAN} markers={markers} unstyled />);
+      await openCalendar(user);
+      expect(markerList()?.getAttribute("class") ?? "").not.toMatch(/text-cl-/);
+    });
+  });
+
   describe("Week Numbers", () => {
     it("displays week numbers when showWeekNumbers is true", async () => {
       const user = userEvent.setup({
@@ -1265,13 +1447,10 @@ describe("DatePicker", () => {
       await user.click(nextButton);
       await user.click(nextButton);
 
-      // Click "Go to today"
       await user.click(screen.getByText("Go to today"));
 
-      // Should not select a date
       expect(onValueChange).not.toHaveBeenCalled();
 
-      // Calendar should still be open showing current month
       const now = new Date();
       const currentMonthName = now.toLocaleString("default", { month: "long" });
       expect(screen.getByText(currentMonthName)).toBeInTheDocument();
@@ -1291,7 +1470,7 @@ describe("DatePicker", () => {
           value={date}
           onValueChange={onValueChange}
           onClear={onClear}
-          showClearButton
+          clearable
         />,
       );
 
@@ -1312,10 +1491,10 @@ describe("DatePicker", () => {
       };
       render(
         <DatePicker
-          mode="range"
+          selectionMode="range"
           value={range}
           onClear={onClear}
-          showClearButton
+          clearable
         />,
       );
 
@@ -1333,10 +1512,10 @@ describe("DatePicker", () => {
       const dates = [new Date(2025, 5, 10), new Date(2025, 5, 15)];
       render(
         <DatePicker
-          mode="multiple"
+          selectionMode="multiple"
           value={dates}
           onClear={onClear}
-          showClearButton
+          clearable
         />,
       );
 
@@ -1353,10 +1532,9 @@ describe("DatePicker", () => {
         start: new Date(2025, 5, 10),
         end: new Date(2025, 5, 20),
       };
-      render(<DatePicker mode="range" value={range} />);
+      render(<DatePicker selectionMode="range" value={range} />);
 
       const trigger = screen.getByRole("combobox");
-      // Should contain formatted date text
       expect(trigger.textContent).toContain("Jun 10, 2025");
       expect(trigger.textContent).toContain("Jun 20, 2025");
     });
@@ -1366,7 +1544,7 @@ describe("DatePicker", () => {
         start: new Date(2025, 5, 10),
         end: null,
       };
-      render(<DatePicker mode="range" value={range} />);
+      render(<DatePicker selectionMode="range" value={range} />);
 
       const trigger = screen.getByRole("combobox");
       expect(trigger.textContent).toContain("Jun 10, 2025");
@@ -1411,7 +1589,6 @@ describe("DatePicker", () => {
         "true",
       );
 
-      // Click outside the datepicker
       await act(async () => {
         document.dispatchEvent(
           new MouseEvent("mousedown", { bubbles: true }),
@@ -1426,64 +1603,55 @@ describe("DatePicker", () => {
     });
   });
 
-  describe("Clear button keyboard interaction", () => {
-    it("clears selection via Enter key on clear button", async () => {
+  describe("Clear control", () => {
+    /**
+     * It was a `<span role="button" tabIndex={0}>` inside the trigger
+     * `<button>` — invalid nesting, never focusable, and its `aria-label` was
+     * folded into the trigger's own accessible name. These tests previously
+     * dispatched a raw keydown at it, which is the only way a hand-rolled
+     * key handler can be exercised and is not how a user reaches a control.
+     */
+    it("is a real button outside the trigger", () => {
+      render(<DatePicker value={new Date(2025, 3, 20)} clearable />);
+
+      const clearBtn = screen.getByLabelText("Clear selection");
+      expect(clearBtn.tagName).toBe("BUTTON");
+      expect(clearBtn.closest('[role="combobox"]')).toBeNull();
+    });
+
+    it("clears from the keyboard", async () => {
+      const user = userEvent.setup();
       const onClear = vi.fn();
-      const onValueChange = vi.fn();
-      const date = new Date(2025, 3, 20);
 
       render(
         <DatePicker
-          value={date}
-          onValueChange={onValueChange}
+          value={new Date(2025, 3, 20)}
+          onValueChange={vi.fn()}
           onClear={onClear}
-          showClearButton
+          clearable
         />,
       );
 
       const clearBtn = screen.getByLabelText("Clear selection");
       clearBtn.focus();
+      expect(document.activeElement).toBe(clearBtn);
 
-      // Simulate Enter key on the clear button
-      await act(async () => {
-        clearBtn.dispatchEvent(
-          new KeyboardEvent("keydown", {
-            key: "Enter",
-            bubbles: true,
-          }),
-        );
-      });
-
+      // No hand-rolled Enter handler: a button activates natively.
+      await user.keyboard("{Enter}");
       expect(onClear).toHaveBeenCalled();
     });
 
-    it("clears selection via Space key on clear button", async () => {
-      const onClear = vi.fn();
-      const onValueChange = vi.fn();
-      const date = new Date(2025, 3, 20);
+    it("is reachable by Tab from the trigger", async () => {
+      const user = userEvent.setup();
+      render(<DatePicker value={new Date(2025, 3, 20)} clearable />);
 
-      render(
-        <DatePicker
-          value={date}
-          onValueChange={onValueChange}
-          onClear={onClear}
-          showClearButton
-        />,
+      const trigger = screen.getByRole("combobox");
+      trigger.focus();
+      await user.tab();
+
+      expect(document.activeElement).toBe(
+        screen.getByLabelText("Clear selection"),
       );
-
-      const clearBtn = screen.getByLabelText("Clear selection");
-      clearBtn.focus();
-
-      await act(async () => {
-        clearBtn.dispatchEvent(
-          new KeyboardEvent("keydown", {
-            key: " ",
-            bubbles: true,
-          }),
-        );
-      });
-
-      expect(onClear).toHaveBeenCalled();
     });
   });
 
@@ -1495,7 +1663,7 @@ describe("DatePicker", () => {
       const onValueChange = vi.fn();
       render(
         <DatePicker
-          mode="range"
+          selectionMode="range"
           showPresets
           onValueChange={onValueChange}
         />,
@@ -1503,7 +1671,6 @@ describe("DatePicker", () => {
 
       await openCalendar(user);
 
-      // Click "Last 7 Days" preset
       await user.click(screen.getByText("Last 7 Days"));
 
       expect(onValueChange).toHaveBeenCalledTimes(1);
@@ -1523,7 +1690,7 @@ describe("DatePicker", () => {
       const onValueChange = vi.fn();
       render(
         <DatePicker
-          mode="multiple"
+          selectionMode="multiple"
           showPresets
           onValueChange={onValueChange}
         />,
@@ -1531,7 +1698,6 @@ describe("DatePicker", () => {
 
       await openCalendar(user);
 
-      // Click "Today" preset
       await user.click(screen.getByText("Today"));
 
       expect(onValueChange).toHaveBeenCalledTimes(1);
@@ -1561,14 +1727,13 @@ describe("DatePicker", () => {
         day1!.focus();
       });
 
-      // Press ArrowLeft - should cross to previous month
       await user.keyboard("{ArrowLeft}");
       await flushPositionFrames();
 
       // The focused date should now be in the previous month
       const focusedCell = screen
         .getAllByRole("gridcell")
-        .find((cell) => cell.getAttribute("data-focused"));
+        .find((cell) => cell.getAttribute("data-highlighted"));
 
       if (focusedCell) {
         // Should be the last day of the previous month (28, 29, 30, or 31)
@@ -1602,7 +1767,7 @@ describe("DatePicker", () => {
 
       const focusedCell = screen
         .getAllByRole("gridcell")
-        .find((cell) => cell.getAttribute("data-focused"));
+        .find((cell) => cell.getAttribute("data-highlighted"));
 
       if (focusedCell) {
         expect(focusedCell.textContent?.trim()).toBe("17");
@@ -1634,7 +1799,7 @@ describe("DatePicker", () => {
 
       const focusedCell = screen
         .getAllByRole("gridcell")
-        .find((cell) => cell.getAttribute("data-focused"));
+        .find((cell) => cell.getAttribute("data-highlighted"));
 
       if (focusedCell) {
         expect(focusedCell.textContent?.trim()).toBe("13");
@@ -1679,92 +1844,24 @@ describe("DatePicker", () => {
   });
 });
 
-// ─── Coverage: uncovered branches ────────────────────────────────────────────
-
-describe("Tab key closes calendar (useDatePicker handleKeyDown)", () => {
-  beforeEach(() => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-  });
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it("closes calendar when Tab key is pressed while open", async () => {
-    const user = userEvent.setup({
-      advanceTimers: vi.advanceTimersByTime,
-    });
-    render(<DatePicker />);
+describe("Tab from the trigger", () => {
+  /**
+   * The trigger used to close the calendar on Tab. That fought the focus order
+   * rather than following it: the panel is `aria-modal` and traps Tab, and
+   * since focus moves into the panel on open the branch was unreachable in
+   * normal use anyway. Tab from a closed trigger is now an ordinary tab stop.
+   */
+  it("does not close the calendar, because focus is inside the panel", async () => {
+    render(<DatePicker defaultOpen />);
 
     const trigger = screen.getByRole("combobox");
-    await openCalendar(user);
-    expect(trigger).toHaveAttribute("aria-expanded", "true");
-
-    // Dispatch a Tab keydown event directly on the trigger (userEvent.tab
-    // moves focus away before the synthetic event fires, so dispatch manually)
     await act(async () => {
       trigger.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "Tab", bubbles: true, shiftKey: false }),
+        new KeyboardEvent("keydown", { key: "Tab", bubbles: true }),
       );
     });
 
-    expect(trigger).toHaveAttribute("aria-expanded", "false");
-  });
-
-  it("does not close calendar when Shift+Tab is pressed while open", async () => {
-    const user = userEvent.setup({
-      advanceTimers: vi.advanceTimersByTime,
-    });
-    render(<DatePicker />);
-
-    const trigger = screen.getByRole("combobox");
-    await openCalendar(user);
     expect(trigger).toHaveAttribute("aria-expanded", "true");
-
-    await act(async () => {
-      trigger.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "Tab", bubbles: true, shiftKey: true }),
-      );
-    });
-
-    // Shift+Tab should NOT close (the branch condition requires !event.shiftKey)
-    expect(trigger).toHaveAttribute("aria-expanded", "true");
-  });
-
-  it("selects focusedDate via Enter key when calendar is open and date is focused", async () => {
-    const user = userEvent.setup({
-      advanceTimers: vi.advanceTimersByTime,
-    });
-    const onValueChange = vi.fn();
-    render(<DatePicker onValueChange={onValueChange} />);
-
-    const trigger = screen.getByRole("combobox");
-    await openCalendar(user);
-
-    // Focus a specific day cell so focusedDate is set inside useDatePicker
-    const dayCells = screen.getAllByRole("gridcell");
-    const day14 = dayCells.find(
-      (cell) =>
-        cell.textContent?.trim() === "14" &&
-        !cell.getAttribute("data-outside"),
-    );
-    expect(day14).toBeDefined();
-
-    await act(async () => {
-      day14!.focus();
-    });
-
-    // Now press Enter on the trigger while the calendar is open and date is focused
-    // The onFocus handler sets focusedDate; fire Enter on the trigger button
-    await act(async () => {
-      trigger.dispatchEvent(
-        new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
-      );
-    });
-
-    // If focusedDate was set, onValueChange should be called
-    // (it may or may not depending on timing, so just verify no crash)
-    // The focused-date path in handleKeyDown (lines 339-341) is exercised
-    expect(trigger).toBeDefined();
   });
 });
 
@@ -1802,10 +1899,9 @@ describe("Calendar keyboard: minDate/maxDate blocks navigation (useDatePicker ha
       await user.keyboard("{ArrowRight}");
       await flushPositionFrames();
 
-      // focusedDate should NOT have advanced past day 15
       const focusedCell = screen
         .getAllByRole("gridcell")
-        .find((cell) => cell.getAttribute("data-focused"));
+        .find((cell) => cell.getAttribute("data-highlighted"));
 
       // If focus was blocked, either there's no focused cell or it's still 15
       if (focusedCell) {
@@ -1843,7 +1939,7 @@ describe("Calendar keyboard: minDate/maxDate blocks navigation (useDatePicker ha
 
       const focusedCell = screen
         .getAllByRole("gridcell")
-        .find((cell) => cell.getAttribute("data-focused"));
+        .find((cell) => cell.getAttribute("data-highlighted"));
 
       if (focusedCell) {
         const dayNum = parseInt(focusedCell.textContent?.trim() || "0", 10);
@@ -1888,7 +1984,6 @@ describe("lockScroll prop", () => {
     render(<DatePicker lockScroll />);
     await openCalendar(user);
 
-    // Close by clicking the trigger again
     await user.click(screen.getByRole("combobox"));
 
     const wheelRemoveCalls = removeEventSpy.mock.calls.filter(([event]) => event === "wheel");
@@ -1898,7 +1993,7 @@ describe("lockScroll prop", () => {
   });
 });
 
-describe("dropdownPosition top flipping (DatePicker.tsx lines 668-671)", () => {
+describe("dropdownSide top flipping (DatePicker.tsx lines 668-671)", () => {
   beforeEach(() => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
   });
@@ -1906,26 +2001,24 @@ describe("dropdownPosition top flipping (DatePicker.tsx lines 668-671)", () => {
     vi.useRealTimers();
   });
 
-  it("renders with dropdownPosition=top prop without crashing", async () => {
+  it("renders with dropdownSide=top prop without crashing", async () => {
     const user = userEvent.setup({
       advanceTimers: vi.advanceTimersByTime,
     });
-    render(<DatePicker dropdownPosition="top" />);
+    render(<DatePicker dropdownSide="top" />);
     await openCalendar(user);
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 
-  it("renders with forceDropdownPosition=true without crashing", async () => {
+  it("renders with forceDropdownSide=true without crashing", async () => {
     const user = userEvent.setup({
       advanceTimers: vi.advanceTimersByTime,
     });
-    render(<DatePicker dropdownPosition="top" forceDropdownPosition />);
+    render(<DatePicker dropdownSide="top" forceDropdownSide />);
     await openCalendar(user);
     expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 });
-
-// ─── DatePicker Icons ─────────────────────────────────────────────────────────
 
 import {
   ChevronLeftIcon,
@@ -1942,7 +2035,7 @@ import {
   CheckIcon,
   SparklesIcon,
   IconWrapper,
-} from "../icons";
+} from "../icons.js";
 
 describe("DatePicker Icons", () => {
   const icons = [
@@ -1998,13 +2091,11 @@ describe("DatePicker Icons", () => {
   });
 });
 
-// ─── Utils: uncovered lines ───────────────────────────────────────────────────
-
 import {
   getPreviousYear,
   getNextYear,
   isRangeEqual,
-} from "../utils";
+} from "../utils.js";
 
 describe("utils — getPreviousYear / getNextYear (lines 262-266)", () => {
   it("getPreviousYear returns a date one year earlier", () => {
@@ -2072,10 +2163,6 @@ describe("utils — isRangeEqual (lines 293-301)", () => {
   });
 });
 
-// ─── DatePicker lockScroll — preventScroll/preventKeyScroll branches ──────────
-// Targets: DatePicker.tsx lines 705-706 (calendarRef.contains in preventScroll)
-//          and lines 714-717 (preventKeyScroll handler body)
-
 describe("lockScroll — preventScroll and preventKeyScroll handler branches", () => {
   beforeEach(() => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -2094,7 +2181,6 @@ describe("lockScroll — preventScroll and preventKeyScroll handler branches", (
       bubbles: true,
       cancelable: true,
     });
-    // Dispatch on an element inside the calendar portal
     dialog.dispatchEvent(wheelInsideCalendar);
 
     // The preventScroll handler sees calendarRef.contains(target) === true and returns early
@@ -2109,13 +2195,11 @@ describe("lockScroll — preventScroll and preventKeyScroll handler branches", (
     render(<DatePicker lockScroll />);
     await openCalendar(user);
 
-    // The lockScroll effect should have registered a 'wheel' listener with capture
     const wheelAdded = addSpy.mock.calls.some(
       ([type, , opts]) => type === "wheel" && (opts as AddEventListenerOptions)?.capture === true,
     );
     expect(wheelAdded).toBe(true);
 
-    // Close and verify cleanup
     await user.click(screen.getByRole("combobox"));
     const wheelRemoved = removeSpy.mock.calls.some(
       ([type]) => type === "wheel",
@@ -2147,7 +2231,6 @@ describe("lockScroll — preventScroll and preventKeyScroll handler branches", (
     render(<DatePicker lockScroll />);
     await openCalendar(user);
 
-    // Dispatch keydown scroll key from document.body as the target
     const scrollKeys = ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "];
     for (const key of scrollKeys) {
       const keydownOnBody = new KeyboardEvent("keydown", {
@@ -2181,5 +2264,69 @@ describe("lockScroll — preventScroll and preventKeyScroll handler branches", (
     window.dispatchEvent(keydownNonScroll);
     // "a" is not a scroll key, so preventDefault should NOT be called
     expect(keydownNonScroll.defaultPrevented).toBe(false);
+  });
+});
+
+describe("DatePicker form submission", () => {
+  const day = (iso: string) => new Date(`${iso}T12:00:00`);
+  const submitted = (picker: React.ReactElement) => {
+    const { container } = render(<form>{picker}</form>);
+    return [...new FormData(container.querySelector("form")!).entries()];
+  };
+
+  it("submits a single date as YYYY-MM-DD", () => {
+    expect(submitted(<DatePicker name="when" value={day("2025-03-09")} />)).toEqual([["when", "2025-03-09"]]);
+  });
+
+  it("submits an empty value when nothing is selected, as a native empty field does", () => {
+    expect(submitted(<DatePicker name="when" value={null} />)).toEqual([["when", ""]]);
+  });
+
+  it("submits a range as one ISO 8601 interval", () => {
+    expect(
+      submitted(<DatePicker name="when" selectionMode="range" value={{ start: day("2025-03-09"), end: day("2025-03-15") }} />),
+    ).toEqual([["when", "2025-03-09/2025-03-15"]]);
+  });
+
+  it("leaves the unpicked side of a range empty", () => {
+    expect(
+      submitted(<DatePicker name="when" selectionMode="range" value={{ start: day("2025-03-09"), end: null }} />),
+    ).toEqual([["when", "2025-03-09/"]]);
+  });
+
+  it("submits one entry per date in multiple mode, in date order", () => {
+    expect(
+      submitted(<DatePicker name="when" selectionMode="multiple" value={[day("2025-03-15"), day("2025-03-09")]} />),
+    ).toEqual([["when", "2025-03-09"], ["when", "2025-03-15"]]);
+  });
+
+  it("submits nothing while disabled, as a native disabled field", () => {
+    expect(submitted(<DatePicker name="when" value={day("2025-03-09")} disabled />)).toEqual([]);
+  });
+
+  it("renders no field without a name", () => {
+    const { container } = render(<DatePicker value={day("2025-03-09")} />);
+    expect(container.querySelector('input[type="hidden"]')).toBeNull();
+  });
+});
+
+describe("loading", () => {
+  // `loading` set `data-loading` on the root, whose default class is empty,
+  // while the trigger's `data-[loading]:` variants waited for an attribute it
+  // never got: a loading picker looked idle and opened on click.
+  it("disables the trigger, marks it data-loading, and shows a spinner in place of the calendar icon", () => {
+    render(<DatePicker loading aria-label="Date" />);
+    const trigger = screen.getByRole("combobox");
+    expect(trigger).toBeDisabled();
+    expect(trigger).toHaveAttribute("data-loading", "true");
+    expect(trigger).toHaveAttribute("aria-busy", "true");
+    expect(trigger.querySelector('[role="status"]')).not.toBeNull();
+  });
+
+  it("leaves the trigger enabled when not loading", () => {
+    render(<DatePicker aria-label="Date" />);
+    const trigger = screen.getByRole("combobox");
+    expect(trigger).toBeEnabled();
+    expect(trigger).not.toHaveAttribute("data-loading");
   });
 });

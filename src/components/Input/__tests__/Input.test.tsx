@@ -1,7 +1,14 @@
-import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Input, InputLabel } from "../index";
+import type { FormEvent } from "react";
+import { Input, InputLabel } from "../index.js";
+
+import { setReducedMotion } from "../../../test/matchMedia.js";
+
+// The stub answers nothing by default, so every file that renders a
+// motion-aware component states the preference it is testing under.
+beforeEach(() => setReducedMotion(false));
 
 describe("Input", () => {
   describe("Rendering", () => {
@@ -135,9 +142,10 @@ describe("Input", () => {
       expect(screen.getByRole("alert")).toHaveTextContent("Invalid input");
     });
 
-    it("does not render error message when error=false", () => {
+    it("renders no error message when error=false: its alert region is present and empty", () => {
       render(<Input aria-label="test" error={false} errorMessage="Invalid input" />);
-      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      // The region is there before any error (S6, run H), so the message is announced when it arrives.
+      expect(screen.getByRole("alert")).toBeEmptyDOMElement();
     });
 
     it("sets aria-describedby to error element", () => {
@@ -161,29 +169,29 @@ describe("Input", () => {
 
     it("does not render success message when success=false", () => {
       render(<Input aria-label="test" success={false} successMessage="Looks good!" />);
-      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+      expect(screen.queryByText("Looks good!")).not.toBeInTheDocument();
     });
 
     it("error takes precedence over success", () => {
       render(<Input aria-label="test" error errorMessage="Error" success successMessage="Success" />);
       expect(screen.getByRole("alert")).toHaveTextContent("Error");
-      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+      expect(screen.queryByText("Success")).not.toBeInTheDocument();
     });
 
-    it("sets data-success on container only when no error", () => {
+    it("sets data-valid on container only when no error", () => {
       render(<Input aria-label="test" success className="test-container" />);
       const container = document.querySelector(".test-container");
-      expect(container).toHaveAttribute("data-success", "true");
+      expect(container).toHaveAttribute("data-valid", "true");
     });
 
-    it("does NOT set data-success when error is also true", () => {
+    it("does NOT set data-valid when error is also true", () => {
       render(<Input aria-label="test" success error className="test-container" />);
       const container = document.querySelector(".test-container");
-      expect(container).not.toHaveAttribute("data-success");
+      expect(container).not.toHaveAttribute("data-valid");
     });
 
     it("applies classes.success to success message", () => {
-      render(<Input aria-label="test" success successMessage="Good" classes={{ success: "custom-success" }} />);
+      render(<Input aria-label="test" success successMessage="Good" classes={{ message: "custom-success" }} />);
       expect(document.querySelector(".custom-success")).toBeInTheDocument();
     });
   });
@@ -251,7 +259,6 @@ describe("Input", () => {
       render(<Input aria-label="test" name="email" clearable value="test" onChange={onChange} />);
       await user.click(screen.getByRole("button", { name: "Clear input" }));
       expect(onChange).toHaveBeenCalledTimes(1);
-      // The event target should be a real HTMLInputElement
       const event = onChange.mock.calls[0][0];
       expect(event.target).toBeInstanceOf(HTMLInputElement);
       expect(event.target.value).toBe("");
@@ -334,11 +341,12 @@ describe("Input", () => {
           aria-label="test"
           startIcon={<span>L</span>}
           onStartIconClick={onClick}
-          startIconLabel="Search"
+          startIconAriaLabel="Search"
         />
       );
       await user.click(screen.getByRole("button", { name: "Search" }));
       expect(onClick).toHaveBeenCalledTimes(1);
+      expect(onClick).toHaveBeenCalledWith(expect.objectContaining({ type: "click" }));
     });
 
     it("calls onEndIconClick when trailing icon clicked", async () => {
@@ -349,11 +357,12 @@ describe("Input", () => {
           aria-label="test"
           endIcon={<span>T</span>}
           onEndIconClick={onClick}
-          endIconLabel="Clear"
+          endIconAriaLabel="Clear"
         />
       );
       await user.click(screen.getByRole("button", { name: "Clear" }));
       expect(onClick).toHaveBeenCalledTimes(1);
+      expect(onClick).toHaveBeenCalledWith(expect.objectContaining({ type: "click" }));
     });
 
     it("does not render button role when no onClick handler", () => {
@@ -367,7 +376,7 @@ describe("Input", () => {
           aria-label="test"
           startIcon={<span data-testid="icon">L</span>}
           onStartIconClick={() => {}}
-          startIconLabel="Search"
+          startIconAriaLabel="Search"
         />
       );
       const button = screen.getByRole("button");
@@ -426,7 +435,7 @@ describe("Input", () => {
           aria-label="test"
           startIcon={<span>L</span>}
           onStartIconClick={() => {}}
-          startIconLabel="Search"
+          startIconAriaLabel="Search"
         />
       );
       await user.tab();
@@ -440,7 +449,7 @@ describe("Input", () => {
           aria-label="test"
           endIcon={<span>T</span>}
           onEndIconClick={() => {}}
-          endIconLabel="Clear"
+          endIconAriaLabel="Clear"
         />
       );
       await user.tab();
@@ -456,7 +465,7 @@ describe("Input", () => {
           aria-label="test"
           startIcon={<span>L</span>}
           onStartIconClick={onClick}
-          startIconLabel="Search"
+          startIconAriaLabel="Search"
         />
       );
       await user.tab();
@@ -472,7 +481,7 @@ describe("Input", () => {
           aria-label="test"
           startIcon={<span>L</span>}
           onStartIconClick={onClick}
-          startIconLabel="Search"
+          startIconAriaLabel="Search"
         />
       );
       await user.tab();
@@ -488,7 +497,7 @@ describe("Input", () => {
           aria-label="test"
           endIcon={<span>T</span>}
           onEndIconClick={onClick}
-          endIconLabel="Clear"
+          endIconAriaLabel="Clear"
         />
       );
       await user.tab();
@@ -528,10 +537,10 @@ describe("Input", () => {
           aria-label="test"
           startIcon={<span>S</span>}
           onStartIconClick={() => {}}
-          startIconLabel="Search"
+          startIconAriaLabel="Search"
           endIcon={<span>X</span>}
           onEndIconClick={() => {}}
-          endIconLabel="Clear input"
+          endIconAriaLabel="Clear input"
         />
       );
       expect(screen.getByRole("button", { name: "Search" })).toBeInTheDocument();
@@ -700,7 +709,7 @@ describe("Input", () => {
           disabled
           startIcon={<span>S</span>}
           onStartIconClick={() => {}}
-          startIconLabel="Search"
+          startIconAriaLabel="Search"
         />
       );
       const button = screen.getByRole("button", { name: "Search" });
@@ -714,11 +723,99 @@ describe("Input", () => {
           loading
           endIcon={<span>X</span>}
           onEndIconClick={() => {}}
-          endIconLabel="Clear"
+          endIconAriaLabel="Clear"
         />
       );
       const button = screen.getByRole("button", { name: "Clear" });
       expect(button).toBeDisabled();
+    });
+  });
+
+  describe("Form Participation", () => {
+    it("submits its value under the given name", async () => {
+      const user = userEvent.setup();
+      let submitted: FormData | null = null;
+      // `currentTarget` is null by the time the assertion runs, so the form is
+      // read inside the handler rather than off the recorded call.
+      const onSubmit = vi.fn((e: FormEvent<HTMLFormElement>) => {
+        e.preventDefault();
+        submitted = new FormData(e.currentTarget);
+      });
+
+      render(
+        <form onSubmit={onSubmit}>
+          <Input label="Email" name="email" defaultValue="a@b.com" />
+          <button type="submit">Submit</button>
+        </form>
+      );
+
+      await user.click(screen.getByRole("button", { name: "Submit" }));
+
+      expect(onSubmit).toHaveBeenCalledTimes(1);
+      expect(submitted!.get("email")).toBe("a@b.com");
+    });
+
+    it("restores its default through a native form reset", async () => {
+      const user = userEvent.setup();
+
+      render(
+        <form>
+          <Input label="Email" name="email" defaultValue="a@b.com" />
+          <button type="reset">Reset</button>
+        </form>
+      );
+
+      const input = screen.getByRole("textbox");
+      await user.clear(input);
+      await user.type(input, "changed@b.com");
+
+      await user.click(screen.getByRole("button", { name: "Reset" }));
+
+      await waitFor(() => expect(input).toHaveValue("a@b.com"));
+    });
+
+    it("blocks submission when required and empty", async () => {
+      const user = userEvent.setup();
+      const onSubmit = vi.fn((e: FormEvent) => e.preventDefault());
+
+      render(
+        <form onSubmit={onSubmit}>
+          <Input label="Email" name="email" required />
+          <button type="submit">Submit</button>
+        </form>
+      );
+
+      await user.click(screen.getByRole("button", { name: "Submit" }));
+      expect(onSubmit).not.toHaveBeenCalled();
+    });
+
+    it("gives each instance a distinct id so labels do not cross-wire", () => {
+      render(
+        <form>
+          <Input label="First" name="first" />
+          <Input label="Last" name="last" />
+        </form>
+      );
+
+      const [first, last] = screen.getAllByRole("textbox");
+      expect(first.id).not.toBe(last.id);
+      expect(screen.getByText("First")).toHaveAttribute("for", first.id);
+      expect(screen.getByText("Last")).toHaveAttribute("for", last.id);
+    });
+
+    it("gives each instance distinct error and description ids", () => {
+      render(
+        <>
+          <Input label="First" error errorMessage="Bad first" description="D1" />
+          <Input label="Last" error errorMessage="Bad last" description="D2" />
+        </>
+      );
+
+      const [first, last] = screen.getAllByRole("textbox");
+      expect(first).toHaveAttribute("aria-describedby");
+      expect(first.getAttribute("aria-describedby")).not.toBe(
+        last.getAttribute("aria-describedby")
+      );
     });
   });
 
@@ -731,7 +828,7 @@ describe("Input", () => {
     });
 
     it("applies classes.wrapper to wrapper", () => {
-      render(<Input aria-label="test" classes={{ wrapper: "custom-wrapper" }} />);
+      render(<Input aria-label="test" classes={{ control: "custom-wrapper" }} />);
       expect(document.querySelector(".custom-wrapper")).toBeInTheDocument();
     });
 
@@ -746,12 +843,12 @@ describe("Input", () => {
     });
 
     it("applies classes.error to error message", () => {
-      render(<Input aria-label="test" error errorMessage="Error" classes={{ error: "custom-error" }} />);
+      render(<Input aria-label="test" error errorMessage="Error" classes={{ message: "custom-error" }} />);
       expect(screen.getByRole("alert")).toHaveClass("custom-error");
     });
 
     it("applies focus classes via classes.wrapper", () => {
-      render(<Input aria-label="test" classes={{ wrapper: "custom-focus" }} />);
+      render(<Input aria-label="test" classes={{ control: "custom-focus" }} />);
       expect(document.querySelector(".custom-focus")).toBeInTheDocument();
     });
   });
@@ -786,5 +883,55 @@ describe("InputLabel", () => {
       />
     );
     expect(screen.getByTestId("custom-label")).toBeInTheDocument();
+  });
+  describe("Size", () => {
+    const classesOf = (el: Element | null) =>
+      new Set((el?.getAttribute("class") ?? "").split(/\s+/).filter(Boolean));
+
+    it("paints each size, and md is what an unset prop renders", () => {
+      const { container, rerender } = render(<Input label="Email" size="sm" />);
+      for (const [size, pad, text] of [
+        ["sm", "py-1.5", "text-xs"],
+        ["md", "py-2.5", "text-sm"],
+        ["lg", "py-3.5", "text-base"],
+      ] as const) {
+        rerender(<Input label="Email" size={size} />);
+        const cls = classesOf(container.querySelector("input"));
+        expect(cls.has(pad), `${size} lost ${pad}`).toBe(true);
+        expect(cls.has(text), `${size} lost ${text}`).toBe(true);
+      }
+      rerender(<Input label="Email" />);
+      const unset = classesOf(container.querySelector("input"));
+      expect(unset.has("py-2.5")).toBe(true);
+      expect(unset.has("text-sm")).toBe(true);
+    });
+
+    it("emits data-size only when the consumer asked for one", () => {
+      const { container, rerender } = render(<Input label="Email" size="lg" />);
+      expect(container.querySelector("[data-size]")).not.toBeNull();
+      rerender(<Input label="Email" />);
+      expect(container.querySelector("[data-size]")).toBeNull();
+    });
+
+    it("lets a consumer's classes beat the size", () => {
+      /**
+       * Variants stripped before the comparison: `data-[size=lg]:py-3.5` is not
+       * the token `py-3.5`, so a check for the bare name passes against exactly
+       * the form that defeats a consumer — which is how `border-none` beat a
+       * consumer's `border` one layer down.
+       */
+      const { container } = render(
+        <Input label="Email" size="lg" classes={{ input: "py-1 text-lg" }} />,
+      );
+      const base = new Set(
+        [...classesOf(container.querySelector("input"))].map((c) =>
+          c.slice(c.lastIndexOf(":") + 1),
+        ),
+      );
+      expect(base.has("py-1")).toBe(true);
+      expect(base.has("py-3.5"), "the size's padding survived the consumer's").toBe(false);
+      expect(base.has("text-lg")).toBe(true);
+      expect(base.has("text-base"), "the size's type survived").toBe(false);
+    });
   });
 });

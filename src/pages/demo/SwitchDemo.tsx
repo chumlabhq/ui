@@ -1,37 +1,36 @@
-import { useState, useRef } from "react";
-import { Switch } from "../../components/Switch";
-import { useTheme } from "./ThemeContext";
+import type { SwitchClasses } from "../../components/Switch/index.js";
+import {
+  useState,
+  useRef } from "react";
+import { Switch } from "../../components/Switch/index.js";
+import { Button } from "../../components/Button/index.js";
+import { useTheme } from "./ThemeContext.js";
 import {
   DocsHero,
   Section,
   DemoWrapper,
-  PropsTable,
-  PropRow,
   DocControlledPattern,
   DocEdgeCases,
   DocDoDont,
-} from "./components";
+  ComponentDocs,
+  ComponentAnatomy,
+  CopyPasteBlock,
+  SetupNote,
+} from "./components/index.js";
+import { FormDemo } from "./components/FormDemo.js";
 
-const getClasses = (dark: boolean) => ({
+const getClasses = () => ({
   switch: {
-    label: `text-sm font-medium text-cl-text cursor-pointer`,
-    disabledLabel: `text-cl-text-tertiary cursor-not-allowed`,
+    label: `text-sm font-medium text-cl-text cursor-pointer data-[disabled]:cursor-not-allowed`,
     description: `text-xs text-cl-text-secondary`,
-    tracker: `relative inline-flex items-center h-5 w-9 rounded-full transition-colors duration-200 motion-reduce:transition-none focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 cursor-pointer focus-visible:ring-cl-accent dark:focus-visible:ring-cl-accent dark:focus-visible:ring-offset-cl-bg`,
-    disabledTracker: "opacity-50 cursor-not-allowed",
     thumb:
       "inline-flex items-center justify-center transform h-4 w-4 rounded-full bg-white shadow-md transition-transform duration-200 motion-reduce:transition-none",
-    checkedTracker: dark ? "bg-cl-accent" : "bg-cl-accent",
-    uncheckedTracker: dark ? "bg-cl-text/10" : "bg-cl-bg-hover",
-    checkedThumb: "translate-x-4.5",
-    uncheckedThumb: "translate-x-0.5",
-    error: `text-sm mt-2 text-cl-error`,
-  },
+  } satisfies SwitchClasses,
  card: `rounded-cl-lg p-5 bg-cl-bg-elevated`,
  kbd: `px-2 py-1 rounded-cl-md text-[11px] font-mono min-w-[2.5rem] text-center font-medium bg-cl-bg-elevated border border-cl-border text-cl-text-secondary`,
   label: `text-xs font-medium text-cl-text-tertiary`,
-  btn: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-bg-elevated text-cl-text hover:bg-cl-bg-elevated`,
-  btnPrimary: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-text text-cl-bg hover:opacity-90`,
+  btn: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover cursor-pointer`,
+  btnPrimary: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-text text-cl-bg hover:opacity-90 cursor-pointer`,
  note: `mt-3 p-3 rounded-cl-md text-xs bg-cl-bg-elevated border border-cl-border text-cl-accent`,
 });
 
@@ -89,7 +88,7 @@ const MoonIcon = () => (
 
 const SwitchDemo = () => {
   const { isDarkMode: dark } = useTheme();
-  const c = getClasses(dark);
+  const c = getClasses();
   const switchRef = useRef<HTMLButtonElement>(null);
 
   const [basicSwitch, setBasicSwitch] = useState(false);
@@ -108,9 +107,16 @@ const SwitchDemo = () => {
   const [focusBlurSwitch, setFocusBlurSwitch] = useState(false);
   const [focusLog, setFocusLog] = useState<string[]>([]);
   const [formSwitch, setFormSwitch] = useState(false);
+  const [formSubmit, setFormSubmit] = useState("not fired yet");
   const [requiredSwitch, setRequiredSwitch] = useState(false);
   const [refSwitch, setRefSwitch] = useState(false);
   const [successSwitch, setSuccessSwitch] = useState(true);
+  /* Controlled with no handler before, so neither could be toggled: a switch
+     in a section about validation that does not switch. The error state is
+     unconditional here — it is what the section shows — and the control is
+     live underneath it. */
+  const [termsSwitch, setTermsSwitch] = useState(false);
+  const [notifySwitch, setNotifySwitch] = useState(true);
   const [callbackSwitch, setCallbackSwitch] = useState(false);
 
   return (
@@ -121,7 +127,10 @@ const SwitchDemo = () => {
         code={`import { Switch } from "@chumlab/ui/switch";`}
       />
 
-      {/* ── Basic ──────────────────────────────────────────────────────── */}
+      <SetupNote />
+
+      <ComponentAnatomy name="Switch" />
+
       <Section
         title="Basic Usage"
         description="Works out-of-the-box with built-in styles and dark mode. No custom classes needed."
@@ -129,11 +138,11 @@ const SwitchDemo = () => {
       >
         <DemoWrapper isDarkMode={dark} layout="block">
           <div className="flex flex-col gap-4">
-            {/* Basic usage — works out-of-the-box with built-in styles */}
+            {}
             <Switch
               label="Email notifications"
               checked={basicSwitch}
-              onValueChange={setBasicSwitch}
+              onCheckedChange={setBasicSwitch}
             />
             <Switch
               label="Dark mode"
@@ -147,7 +156,6 @@ const SwitchDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ── Uncontrolled ───────────────────────────────────────────────── */}
       <Section
         title="Uncontrolled Switch"
         description="Use defaultChecked for uncontrolled mode — no state management needed."
@@ -155,14 +163,13 @@ const SwitchDemo = () => {
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
           <Switch
-            label="Uncontrolled switch"
+            label="Auto-save"
             defaultChecked
             classes={c.switch}
           />
         </DemoWrapper>
       </Section>
 
-      {/* ── With Label ─────────────────────────────────────────────────── */}
       <Section
         title="With Label"
         description="The label prop adds an accessible label linked via htmlFor."
@@ -172,13 +179,12 @@ const SwitchDemo = () => {
           <Switch
             label="Enable notifications"
             checked={labelSwitch}
-            onValueChange={setLabelSwitch}
+            onCheckedChange={setLabelSwitch}
             classes={c.switch}
           />
         </DemoWrapper>
       </Section>
 
-      {/* ── With Label and Description ─────────────────────────────────── */}
       <Section
         title="With Label and Description"
         description="Add additional context using the description prop."
@@ -189,13 +195,12 @@ const SwitchDemo = () => {
             label="Dark mode"
             description="Enable dark theme for the application"
             checked={descSwitch}
-            onValueChange={setDescSwitch}
+            onCheckedChange={setDescSwitch}
             classes={c.switch}
           />
         </DemoWrapper>
       </Section>
 
-      {/* ── Required ───────────────────────────────────────────────────── */}
       <Section
         title="Required"
         description="The required prop adds aria-required and shows an asterisk after the label."
@@ -206,13 +211,12 @@ const SwitchDemo = () => {
             label="Accept terms of service"
             required
             checked={requiredSwitch}
-            onValueChange={setRequiredSwitch}
+            onCheckedChange={setRequiredSwitch}
             classes={c.switch}
           />
         </DemoWrapper>
       </Section>
 
-      {/* ── With Icons ─────────────────────────────────────────────────── */}
       <Section
         title="With Icons"
         description="Add icons inside the thumb using checkedIcon and uncheckedIcon."
@@ -221,9 +225,9 @@ const SwitchDemo = () => {
         <DemoWrapper isDarkMode={dark} layout="inline">
           <div className="space-y-4">
             <Switch
-              label="Feature enabled"
+              label="Email notifications"
               checked={iconSwitch}
-              onValueChange={setIconSwitch}
+              onCheckedChange={setIconSwitch}
               checkedIcon={<CheckIcon />}
               uncheckedIcon={<CrossIcon />}
               classes={c.switch}
@@ -234,20 +238,17 @@ const SwitchDemo = () => {
                 themeSwitch ? "Dark mode enabled" : "Light mode enabled"
               }
               checked={themeSwitch}
-              onValueChange={setThemeSwitch}
+              onCheckedChange={setThemeSwitch}
               checkedIcon={<MoonIcon />}
               uncheckedIcon={<SunIcon />}
               classes={{
                 ...c.switch,
-                checkedTracker: dark ? "bg-cl-accent" : "bg-cl-accent",
-                uncheckedTracker: dark ? "bg-cl-warning" : "bg-cl-warning/30",
               }}
             />
           </div>
         </DemoWrapper>
       </Section>
 
-      {/* ── Disabled States ────────────────────────────────────────────── */}
       <Section
         title="Disabled States"
         description="Disable the switch with the disabled prop."
@@ -256,13 +257,13 @@ const SwitchDemo = () => {
         <DemoWrapper isDarkMode={dark} layout="inline">
           <div className="space-y-4">
             <Switch
-              label="Disabled (off)"
+              label="Location sharing"
               checked={false}
               disabled
               classes={c.switch}
             />
             <Switch
-              label="Disabled (on)"
+              label="Two-factor authentication"
               checked={true}
               disabled
               classes={c.switch}
@@ -271,7 +272,6 @@ const SwitchDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ── Error State ────────────────────────────────────────────────── */}
       <Section
         title="Error State"
         description="Use error and errorMessage props to display validation errors."
@@ -281,18 +281,19 @@ const SwitchDemo = () => {
           <div className="space-y-4">
             <Switch
               label="Accept terms of service"
-              checked={false}
+              checked={termsSwitch}
+              onCheckedChange={setTermsSwitch}
               error
               errorMessage="You must accept the terms to continue"
               classes={{
                 ...c.switch,
-                label: `text-sm font-medium text-cl-error dark:text-cl-error cursor-pointer`,
-                uncheckedTracker: dark ? "bg-cl-error/20" : "bg-cl-error/15",
+                label: `text-sm font-medium text-cl-error cursor-pointer`,
               }}
             />
             <Switch
               label="Enable notifications"
-              checked={true}
+              checked={notifySwitch}
+              onCheckedChange={setNotifySwitch}
               error
               errorMessage="Notification service is currently unavailable"
               classes={c.switch}
@@ -301,7 +302,6 @@ const SwitchDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ── Success State ────────────────────────────────────────────── */}
       <Section
         title="Success State"
         description="Display a success message when validation passes."
@@ -311,7 +311,7 @@ const SwitchDemo = () => {
           <Switch
             label="Email notifications"
             checked={successSwitch}
-            onValueChange={setSuccessSwitch}
+            onCheckedChange={setSuccessSwitch}
             success={successSwitch}
             successMessage="Notifications are enabled"
             classes={c.switch}
@@ -319,7 +319,6 @@ const SwitchDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ── Loading State ────────────────────────────────────────────── */}
       <Section
         title="Loading State"
         description="Display a loading indicator while an async action is pending."
@@ -327,27 +326,26 @@ const SwitchDemo = () => {
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
           <div className="flex flex-col gap-4">
-            <Switch label="Sync in progress" loading checked classes={c.switch} />
-            <Switch label="Not loading" checked classes={c.switch} />
+            <Switch label="Sync" loading checked classes={c.switch} />
+            {/* The comparison: an idle switch toggles; the one above, loading, does not. */}
+            <Switch label="Backups" defaultChecked classes={c.switch} />
           </div>
         </DemoWrapper>
       </Section>
 
-      {/* ── onValueChange Callback ───────────────────────────────────── */}
       <Section
-        title="onValueChange Callback"
+        title="onCheckedChange Callback"
         description="Primary event handler for checked state changes."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
           <div className="flex flex-col gap-2">
-            <Switch label="Using onValueChange" onValueChange={setCallbackSwitch} checked={callbackSwitch} classes={c.switch} />
-            <p className={`text-sm text-cl-text-secondary dark:text-cl-text-tertiary`}>Value: {String(callbackSwitch)}</p>
+            <Switch label="Notifications" onCheckedChange={setCallbackSwitch} checked={callbackSwitch} classes={c.switch} />
+            <p className={`text-sm text-cl-text-chrome-quiet`} data-demo-action>Value: {String(callbackSwitch)}</p>
           </div>
         </DemoWrapper>
       </Section>
 
-      {/* ── Custom Colors ──────────────────────────────────────────────── */}
       <Section
         title="Custom Colors"
         description="Override tracker colors via the classes prop."
@@ -356,32 +354,27 @@ const SwitchDemo = () => {
         <DemoWrapper isDarkMode={dark} layout="inline">
           <div className="space-y-4">
             <Switch
-              label="Purple theme"
+              label="Notifications"
               checked={colorSwitch}
-              onValueChange={setColorSwitch}
+              onCheckedChange={setColorSwitch}
               classes={{
                 ...c.switch,
                 label: `text-sm font-medium text-cl-accent cursor-pointer`,
-                checkedTracker: dark ? "bg-cl-accent" : "bg-cl-accent",
-                uncheckedTracker: dark ? "bg-cl-accent/20" : "bg-cl-accent/10",
               }}
             />
             <Switch
-              label="Green theme"
+              label="Auto-save"
               checked={!colorSwitch}
-              onValueChange={(checked) => setColorSwitch(!checked)}
+              onCheckedChange={(checked) => setColorSwitch(!checked)}
               classes={{
                 ...c.switch,
                 label: `text-sm font-medium text-cl-success cursor-pointer`,
-                checkedTracker: dark ? "bg-cl-success" : "bg-cl-success",
-                uncheckedTracker: dark ? "bg-cl-success/20" : "bg-cl-success/15",
               }}
             />
           </div>
         </DemoWrapper>
       </Section>
 
-      {/* ── Custom Sizes ───────────────────────────────────────────────── */}
       <Section
         title="Custom Sizes"
         description="Override tracker and thumb sizes via classes."
@@ -390,44 +383,39 @@ const SwitchDemo = () => {
         <DemoWrapper isDarkMode={dark} layout="inline">
           <div className="space-y-4">
             <Switch
-              label="Small switch"
+              label="Notifications"
               checked={sizeSwitchSmall}
-              onValueChange={setSizeSwitchSmall}
+              onCheckedChange={setSizeSwitchSmall}
               classes={{
                 ...c.switch,
                 label: `text-xs font-medium text-cl-text cursor-pointer`,
-                tracker: `relative inline-flex items-center h-4 w-7 rounded-full transition-colors duration-200 motion-reduce:transition-none focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 cursor-pointer focus-visible:ring-cl-accent dark:focus-visible:ring-cl-accent dark:focus-visible:ring-offset-cl-bg`,
+                control: `relative inline-flex items-center h-4 w-7 rounded-full transition-colors duration-200 motion-reduce:transition-none focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 cursor-pointer focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg`,
                 thumb:
                   "inline-flex items-center justify-center transform h-3 w-3 rounded-full bg-white shadow-md transition-transform duration-200 motion-reduce:transition-none",
-                checkedThumb: "translate-x-3.5",
-                uncheckedThumb: "translate-x-0.5",
               }}
             />
             <Switch
-              label="Default switch"
+              label="Notifications"
               checked={sizeSwitch}
-              onValueChange={setSizeSwitch}
+              onCheckedChange={setSizeSwitch}
               classes={c.switch}
             />
             <Switch
-              label="Large switch"
+              label="Notifications"
               checked={sizeSwitchLarge}
-              onValueChange={setSizeSwitchLarge}
+              onCheckedChange={setSizeSwitchLarge}
               classes={{
                 ...c.switch,
                 label: `text-base font-medium text-cl-text cursor-pointer`,
-                tracker: `relative inline-flex items-center h-7 w-12 rounded-full transition-colors duration-200 motion-reduce:transition-none focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 cursor-pointer focus-visible:ring-cl-accent dark:focus-visible:ring-cl-accent dark:focus-visible:ring-offset-cl-bg`,
+                control: `relative inline-flex items-center h-7 w-12 rounded-full transition-colors duration-200 motion-reduce:transition-none focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 cursor-pointer focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg`,
                 thumb:
                   "inline-flex items-center justify-center transform h-5 w-5 rounded-full bg-white shadow-md transition-transform duration-200 motion-reduce:transition-none",
-                checkedThumb: "translate-x-6",
-                uncheckedThumb: "translate-x-1",
               }}
             />
           </div>
         </DemoWrapper>
       </Section>
 
-      {/* ── CSS Custom Properties ──────────────────────────────────────── */}
       <Section
         title="CSS Custom Properties (Theming)"
         description="Use CSS custom properties to theme switches globally or per-instance."
@@ -443,33 +431,29 @@ const SwitchDemo = () => {
               }}
             >
               <Switch
-                label="Purple theme via CSS vars"
+                label="Notifications"
                 checked={cssVarSwitch}
-                onValueChange={setCssVarSwitch}
+                onCheckedChange={setCssVarSwitch}
                 classes={{
                   ...c.switch,
                   label: `text-sm font-medium text-cl-accent cursor-pointer`,
-                  checkedTracker: undefined,
-                  uncheckedTracker: undefined,
                 }}
               />
             </div>
             <div
               style={{
-                ["--switch-tracker-checked-bg" as string]: "#059669",
+                ["--switch-tracker-checked-bg" as string]: "#047857",
                 ["--switch-tracker-unchecked-bg" as string]: "#d1fae5",
-                ["--switch-focus-ring" as string]: "#059669",
+                ["--switch-focus-ring" as string]: "#047857",
               }}
             >
               <Switch
-                label="Green theme via CSS vars"
+                label="Auto-save"
                 checked={!cssVarSwitch}
-                onValueChange={(checked) => setCssVarSwitch(!checked)}
+                onCheckedChange={(checked) => setCssVarSwitch(!checked)}
                 classes={{
                   ...c.switch,
                   label: `text-sm font-medium text-cl-success cursor-pointer`,
-                  checkedTracker: undefined,
-                  uncheckedTracker: undefined,
                 }}
               />
             </div>
@@ -477,7 +461,6 @@ const SwitchDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ── Custom Animation ───────────────────────────────────────────── */}
       <Section
         title="Custom Animation Timing"
         description="Use transitionDuration and transitionTimingFunction for custom animations."
@@ -486,18 +469,18 @@ const SwitchDemo = () => {
         <DemoWrapper isDarkMode={dark} layout="inline">
           <div className="space-y-4">
             <Switch
-              label="Slow transition (500ms)"
+              label="Notifications"
               checked={animationSwitch}
-              onValueChange={setAnimationSwitch}
-              transitionDuration={500}
+              onCheckedChange={setAnimationSwitch}
+              animationDuration={500}
               transitionTimingFunction="ease-in-out"
               classes={c.switch}
             />
             <Switch
-              label="Bouncy transition"
+              label="Auto-save"
               checked={animationSwitchBouncy}
-              onValueChange={setAnimationSwitchBouncy}
-              transitionDuration={300}
+              onCheckedChange={setAnimationSwitchBouncy}
+              animationDuration={300}
               transitionTimingFunction="cubic-bezier(0.68, -0.55, 0.265, 1.55)"
               classes={c.switch}
             />
@@ -505,7 +488,6 @@ const SwitchDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ── Render Props ───────────────────────────────────────────────── */}
       <Section
         title="Render Props"
         description="Use renderLabel and renderDescription for dynamic content based on switch state."
@@ -514,11 +496,11 @@ const SwitchDemo = () => {
         <DemoWrapper isDarkMode={dark} layout="inline">
           <Switch
             checked={renderPropsSwitch}
-            onValueChange={setRenderPropsSwitch}
+            onCheckedChange={setRenderPropsSwitch}
             aria-label="Toggle feature status"
             renderLabel={({ checked }) => (
               <span
-                className={`font-bold ${checked ? (dark ? "text-cl-success" : "text-cl-success") : dark ? "text-cl-error" : "text-cl-error"}`}
+                className={`font-bold ${checked ? ("text-cl-success") : "text-cl-error"}`}
               >
                 {checked ? "Active" : "Inactive"}
               </span>
@@ -544,9 +526,9 @@ const SwitchDemo = () => {
         <DemoWrapper isDarkMode={dark} layout="inline">
           <div className="space-y-4">
             <Switch
-              label="Focus me to see events"
+              label="Notifications"
               checked={focusBlurSwitch}
-              onValueChange={setFocusBlurSwitch}
+              onCheckedChange={setFocusBlurSwitch}
               onFocus={() =>
                 setFocusLog((prev) => [
                   ...prev.slice(-4),
@@ -562,7 +544,7 @@ const SwitchDemo = () => {
               classes={c.switch}
             />
             <div
-              className={`p-3 rounded-cl-md text-sm font-mono bg-cl-bg-hover text-cl-text dark:bg-cl-bg dark:text-cl-text-secondary`}
+              className={`p-3 rounded-cl-md text-sm font-mono bg-cl-bg-recessed text-cl-text-chrome`}
             >
               <p
                 className={`text-xs mb-2 text-cl-text-secondary`}
@@ -570,7 +552,7 @@ const SwitchDemo = () => {
                 Event Log:
               </p>
               {focusLog.length === 0 ? (
-                <span className={dark ? "text-cl-text-tertiary" : "text-cl-text-tertiary"}>
+                <span className={"text-cl-text-tertiary"}>
                   Focus or blur the switch to see events...
                 </span>
               ) : (
@@ -592,10 +574,7 @@ const SwitchDemo = () => {
             className="space-y-4"
             onSubmit={(e) => {
               e.preventDefault();
-              const formData = new FormData(e.currentTarget);
-              alert(
-                `Form data: notifications=${formData.get("notifications")}`,
-              );
+              setFormSubmit(JSON.stringify([...new FormData(e.currentTarget).entries()]));
             }}
           >
             <Switch
@@ -603,12 +582,15 @@ const SwitchDemo = () => {
               name="notifications"
               label="Enable notifications"
               checked={formSwitch}
-              onValueChange={setFormSwitch}
+              onCheckedChange={setFormSwitch}
               classes={c.switch}
             />
-            <button type="submit" className={c.btnPrimary}>
+            <Button type="submit" className={c.btnPrimary}>
               Submit Form
-            </button>
+            </Button>
+            <div className="rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary" data-demo-action>
+              onSubmit: {formSubmit}
+            </div>
           </form>
         </DemoWrapper>
       </Section>
@@ -623,351 +605,64 @@ const SwitchDemo = () => {
           <div className="space-y-4">
             <Switch
               ref={switchRef}
-              label="Click the buttons below to control me"
+              label="Notifications"
               checked={refSwitch}
-              onValueChange={setRefSwitch}
+              onCheckedChange={setRefSwitch}
               classes={c.switch}
             />
             <div className="flex gap-2">
-              <button
-                type="button"
+              <Button
+                size="sm"
                 onClick={() => switchRef.current?.focus()}
-                className={c.btn}
+                className="rounded-cl-md bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover"
               >
                 Focus Switch
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                size="sm"
                 onClick={() => switchRef.current?.click()}
-                className={c.btn}
+                className="rounded-cl-md bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover"
               >
                 Toggle Switch
-              </button>
+              </Button>
             </div>
           </div>
         </DemoWrapper>
       </Section>
 
-      {/* ── Data Attributes ────────────────────────────────────────────── */}
+      {/* ─── In a form ───────────────────────────────────────────────────── */}
       <Section
-        title="Data Attributes"
-        description="Use for CSS-based state styling."
+        title="In a form"
+        description="A real form: the field with name and required, Submit and Reset, and the FormData the browser built, read back."
         isDarkMode={dark}
       >
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="data-checked"
-              type="root, button"
-              description="Present when checked"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-disabled"
-              type="root, button"
-              description="Present when disabled"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-error"
-              type="root"
-              description="Present when error=true"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
+        <DemoWrapper isDarkMode={dark}>
+          <FormDemo onEmpty="Submit with the switch off: a required switch must be on, like a required checkbox, so the submit is blocked and focus moves to the switch.">
+            <Switch name="terms" label="Accept the terms" required />
+          </FormDemo>
+        </DemoWrapper>
       </Section>
 
-      <Section title="API Reference" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="checked"
-              type="boolean"
-              description="Controlled checked state"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="defaultChecked"
-              type="boolean"
-              defaultVal="false"
-              description="Initial checked state (uncontrolled)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onValueChange"
-              type="(checked: boolean) => void"
-              description="Callback when checked state changes"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="label"
-              type="ReactNode"
-              description="Label text for the switch"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="description"
-              type="ReactNode"
-              description="Description text below the label"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="name"
-              type="string"
-              description="Form field name (renders hidden input)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="value"
-              type="string"
-              defaultVal='"on"'
-              description="Value submitted with form when checked"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="id"
-              type="string"
-              description="Custom ID (auto-generated if omitted)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="disabled"
-              type="boolean"
-              defaultVal="false"
-              description="Whether the switch is disabled"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="required"
-              type="boolean"
-              defaultVal="false"
-              description="Sets aria-required, shows asterisk on label"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="error"
-              type="boolean"
-              defaultVal="false"
-              description="Whether the switch is in error state"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="errorMessage"
-              type="ReactNode"
-              description="Error message displayed below the switch"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="checkedIcon"
-              type="ReactNode"
-              description="Icon inside the thumb when checked"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="uncheckedIcon"
-              type="ReactNode"
-              description="Icon inside the thumb when unchecked"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="transitionDuration"
-              type="number"
-              description="Custom transition duration in ms"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="transitionTimingFunction"
-              type="string"
-              description="Custom CSS timing function"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="renderLabel"
-              type="(props: SwitchRenderProps) => ReactNode"
-              description="Render function for custom label content"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="renderDescription"
-              type="(props: SwitchRenderProps) => ReactNode"
-              description="Render function for custom description"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="classes"
-              type="SwitchClasses"
-              description="Class overrides for all internal elements"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="unstyled"
-              type="boolean"
-              defaultVal="false"
-              description="Strip all default classes"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="className"
-              type="string"
-              description="Additional class merged onto root container"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
+      {/* ─── Long labels ─────────────────────────────────────────────────── */}
+      <Section
+        title="Long labels"
+        description="The label wraps beside the track, and the track keeps its 36 px width, here and on a 360 px screen."
+        isDarkMode={dark}
+      >
+        <DemoWrapper isDarkMode={dark} layout="block">
+          <div className="w-full max-w-sm space-y-3">
+            <Switch label="Pause all notifications outside working hours, including mentions and direct messages" />
+          </div>
+        </DemoWrapper>
       </Section>
 
-      {/* ── SwitchClasses ──────────────────────────────────────────────── */}
-      <Section title="SwitchClasses Slots" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="root"
-              type="string"
-              description="Outer container div"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="innerRow"
-              type="string"
-              description="Inner flex row (label + button)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="labelContainer"
-              type="string"
-              description="Wrapper around label + description"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="label"
-              type="string"
-              description="Label element"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="disabledLabel"
-              type="string"
-              description="Merged onto label when disabled"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="description"
-              type="string"
-              description="Description span element"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="tracker"
-              type="string"
-              description="Track/slider button element"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="disabledTracker"
-              type="string"
-              description="Merged onto tracker when disabled"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="checkedTracker"
-              type="string"
-              description="Merged onto tracker when checked"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="uncheckedTracker"
-              type="string"
-              description="Merged onto tracker when unchecked"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="thumb"
-              type="string"
-              description="Thumb (handle) span element"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="checkedThumb"
-              type="string"
-              description="Merged onto thumb when checked"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="uncheckedThumb"
-              type="string"
-              description="Merged onto thumb when unchecked"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="error"
-              type="string"
-              description="Error message div"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
+      <ComponentDocs name="Switch" />
 
       {/* ── Accessibility ──────────────────────────────────────────────── */}
-      <Section
-        title="Accessibility"
-        description="Built-in accessibility features."
-        isDarkMode={dark}
-      >
-        <div className={c.card}>
-          <div
-            className={`space-y-2 text-sm text-cl-text-secondary`}
-          >
-            {[
-              'Uses native role="switch" for proper screen reader announcement',
-              "aria-checked reflects the current state",
-              "Label automatically associated with switch via htmlFor",
-              "Description text linked via aria-describedby",
-              "Provide `label` or `aria-label` / `aria-labelledby` for standalone switches",
-              "Hidden input for form submission when name prop is provided",
-              "Supports both controlled and uncontrolled modes",
-              "Respects prefers-reduced-motion via motion-reduce:transition-none",
-              "Supports ref forwarding for programmatic focus management",
-              "Accepts all standard HTML button attributes (except onClick, role, aria-checked, type, id)",
-            ].map((text) => (
-              <p key={text} className="flex items-start gap-2">
-                <span
-                  className={`mt-0.5 shrink-0 text-cl-success`}
-                >
-                  &#10003;
-                </span>
-                <span>{text}</span>
-              </p>
-            ))}
-          </div>
-        </div>
-        <div className={`${c.card} mt-3`}>
-          <p
-            className={`text-xs font-semibold mb-3 text-cl-text-secondary`}
-          >
-            Keyboard Reference
-          </p>
-          <div
-            className={`space-y-2 text-sm text-cl-text-secondary`}
-          >
-            {[
-              ["Tab", "Move focus to/from switch"],
-              ["Space", "Toggle switch state"],
-              ["Enter", "Toggle switch state"],
-            ].map(([key, desc]) => (
-              <div key={key} className="flex items-center gap-3">
-                <kbd className={c.kbd}>{key}</kbd>
-                <span>{desc}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </Section>
 
       <DocControlledPattern
         isDarkMode={dark}
-        summary="Use `checked` with `onValueChange` for controlled mode, or `defaultChecked` for uncontrolled. Keep boolean state in the parent for forms and analytics."
+        summary="Use `checked` with `onCheckedChange` for controlled mode, or `defaultChecked` for uncontrolled. Keep boolean state in the parent for forms and analytics."
       />
       <DocEdgeCases
         isDarkMode={dark}
@@ -990,6 +685,8 @@ const SwitchDemo = () => {
           "Do not omit focus styles when customizing.",
         ]}
       />
+
+      <CopyPasteBlock name="Switch" />
     </div>
   );
 };

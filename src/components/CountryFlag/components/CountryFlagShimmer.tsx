@@ -2,11 +2,17 @@ import { forwardRef } from "react";
 import type {
   CountryFlagShimmerProps,
   CountryFlagGroupShimmerProps,
-} from "../utils/types";
-import { cn } from "../../../utils/cn";
-import { getPixelSize } from "../utils/helpers";
-import { DEFAULT_ASPECT_RATIO } from "../utils/constants";
-import { useReducedMotion } from "../../../utils/useReducedMotion";
+} from "../utils/types.js";
+import { cn } from "../../../utils/scopedCn.js";
+import { motionSafe } from "../../../utils/classLayers.js";
+import { getPixelSize } from "../utils/helpers.js";
+import {
+  DEFAULT_COUNTRY_FLAG_SHIMMER_CLASSES,
+  UNSTYLED_COUNTRY_FLAG_SHIMMER_CLASSES,
+} from "../utils/constants.js";
+import { DEFAULT_ASPECT_RATIO } from "../utils/constants.js";
+import { useReducedMotion } from "../../../utils/useReducedMotion.js";
+import { useCountryFlagGroupContext } from "../utils/context.js";
 
 export const CountryFlagShimmer = forwardRef<HTMLSpanElement, CountryFlagShimmerProps>(
   (
@@ -16,24 +22,31 @@ export const CountryFlagShimmer = forwardRef<HTMLSpanElement, CountryFlagShimmer
       animate = true,
       reduceMotion = "auto",
       className,
+      classes,
+      unstyled = false,
       style,
       ...rest
     },
     ref,
   ) => {
+    const groupContext = useCountryFlagGroupContext();
+    const effectiveUnstyled = unstyled || !!groupContext?.unstyled;
     const pixelSize = getPixelSize(size);
     const width = pixelSize;
     const height = Math.round(pixelSize * aspectRatio);
     const effectiveReduceMotion = useReducedMotion(reduceMotion);
     const shouldAnimate = animate && !effectiveReduceMotion;
 
+    const base = effectiveUnstyled
+      ? UNSTYLED_COUNTRY_FLAG_SHIMMER_CLASSES
+      : DEFAULT_COUNTRY_FLAG_SHIMMER_CLASSES;
+    const rootClass = cn(base.root, classes?.root);
+
     return (
       <span
         ref={ref}
         className={cn(
-          "inline-flex shrink-0 overflow-hidden bg-gray-200",
-          shouldAnimate && "animate-pulse",
-          className,
+          motionSafe(cn(rootClass, className) ?? "", !shouldAnimate),
         )}
         style={{ width, height, ...style }}
         role="status"
@@ -66,7 +79,7 @@ export const CountryFlagGroupShimmer = forwardRef<HTMLDivElement, CountryFlagGro
     const height = Math.round(pixelSize * aspectRatio);
     const effectiveReduceMotion = useReducedMotion(reduceMotion);
     const shouldAnimate = animate && !effectiveReduceMotion;
-    const itemClassName = cn("shrink-0 bg-gray-200", shouldAnimate && "animate-pulse");
+    const itemClassName = cn("shrink-0 bg-cl-bg-skeleton", shouldAnimate && "animate-pulse");
 
     return (
       <div
@@ -83,7 +96,7 @@ export const CountryFlagGroupShimmer = forwardRef<HTMLDivElement, CountryFlagGro
         {showCount && (
           <span
             className={itemClassName}
-            style={{ minWidth: width, height, paddingLeft: 4, paddingRight: 4 }}
+            style={{ minWidth: width, height, paddingInline: 4 }}
           />
         )}
       </div>

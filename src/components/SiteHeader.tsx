@@ -1,10 +1,9 @@
 import { useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
-import { useBuyMeCoffee } from "./useBuyMeCoffee";
-import { UserMenu } from "./UserMenu";
-import { Button } from "./ui";
-import { useEnterPlayground } from "../pages/playground/lib/enterPlayground";
-import { useTheme } from "../contexts/ThemeContext";
+import { Link } from "react-router-dom";
+import { useBuyMeCoffee } from "./useBuyMeCoffee.js";
+import { UserMenu } from "./UserMenu.js";
+import { Button } from "./ui/index.js";
+import { useTheme } from "../contexts/ThemeContext.js";
 import logoLight from "../assets/images/logo-light.png";
 import logoDark from "../assets/images/logo-dark.png";
 
@@ -16,34 +15,12 @@ const SHOW_ANNOUNCEMENT = false;
 /**
  * Deep-space site header. Solid bg-base, hairline bottom rule, plain text
  * nav links. The single CTA is an off-white pill that sends users to the
- * getting-started page. The AI Playground promotion lives in the hero
- * status pill, not the header.
- *
- * AI Playground link behaviour:
- *   On the home page, prevent default and smooth-scroll to #ai-playground.
- *   On any other page, navigate to /#ai-playground; Home reads the hash on
- *   mount and scrolls.
+ * getting-started page.
  */
 export function SiteHeader() {
   const [menuOpen, setMenuOpen] = useState(false);
-  const navigate = useNavigate();
-  const location = useLocation();
   const { open: openBuyCoffee } = useBuyMeCoffee();
   const { theme, toggleTheme } = useTheme();
-  // Authenticated → /playground; otherwise start Google sign-in and return here.
-  const enterPlayground = useEnterPlayground();
-
-  const goToAIPlayground = (e: React.MouseEvent<HTMLAnchorElement>) => {
-    e.preventDefault();
-    setMenuOpen(false);
-    if (location.pathname === "/") {
-      document
-        .getElementById("ai-playground")
-        ?.scrollIntoView({ behavior: "smooth", block: "start" });
-    } else {
-      window.setTimeout(() => navigate("/#ai-playground"), 150);
-    }
-  };
 
   const navLink =
     "text-[14px] font-normal text-cl-text hover:text-cl-text-secondary transition-colors duration-150";
@@ -51,9 +28,6 @@ export function SiteHeader() {
   return (
     <>
       <div className="header-mount-fade pointer-events-auto fixed top-0 left-0 right-0 z-50">
-        {/* Pre-launch announcement strip — TEMPORARILY DISABLED (stealth
-            banner off). Gated on SHOW_ANNOUNCEMENT; --header-height in
-            index.css is dropped to the bar-only 64px while it's off. */}
         {SHOW_ANNOUNCEMENT && (
         <div
           className="text-[#050608] bg-gradient-to-r from-[#7eb1ff] via-[#5b9bff] to-[#7eb1ff]"
@@ -61,9 +35,6 @@ export function SiteHeader() {
           aria-label="Pre-launch announcement"
         >
           <div className="w-full px-3 sm:px-6 md:px-8">
-            {/* Mobile: stacked column. Pill anchors the top, icon + full
-                wrapped message sit below. Height is auto and the responsive
-                --header-height var compensates so hero offsets stay aligned. */}
             <div className="sm:hidden flex flex-col items-center gap-2 py-2.5 text-center">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#050608] text-[#7eb1ff] px-2.5 py-0.5 text-[10px] font-bold tracking-[0.12em] uppercase">
                 <span className="relative flex h-1.5 w-1.5" aria-hidden>
@@ -90,7 +61,6 @@ export function SiteHeader() {
               </div>
             </div>
 
-            {/* sm+: single horizontal line with separator dots. */}
             <div className="hidden sm:flex items-center justify-center gap-3.5 h-12 text-[14px] md:text-[15px] font-semibold tracking-[-0.01em] whitespace-nowrap">
               <svg
                 width="18"
@@ -127,19 +97,19 @@ export function SiteHeader() {
         >
           <div className="w-full px-5 sm:px-6 md:px-8">
             {/* Equal 1fr side columns keep the nav (middle auto column) centred
-                on the page regardless of the logo/actions widths. */}
+                on the page regardless of the logo/actions widths. Each child is
+                pinned to its column: below md the nav is display:none and takes
+                no cell, and auto-placement would put the actions in the middle
+                column, stranded mid-header with the right column empty. */}
             <div className="grid grid-cols-[1fr_auto_1fr] items-center h-[64px] gap-4">
             <Link
               to="/"
-              className="flex items-center text-cl-text -ml-1 justify-self-start"
+              className="col-start-1 flex items-center text-cl-text -ml-1 justify-self-start"
               aria-label="Chumlab home"
               data-track-event="nav_click"
               data-track-location="header"
               data-track-target="logo"
             >
-              {/* The PNG already includes the wordmark — no separate text node.
-                  Logo flips with theme: light variant on dark surfaces, dark
-                  variant on light surfaces. */}
               <img
                 src={theme === "dark" ? logoLight : logoDark}
                 alt="Chumlab"
@@ -147,7 +117,7 @@ export function SiteHeader() {
               />
             </Link>
 
-            <nav className="hidden md:flex items-center justify-center gap-8">
+            <nav className="col-start-2 hidden md:flex items-center justify-center gap-8">
               <Link
                 to="/accordion"
                 className={navLink}
@@ -157,16 +127,6 @@ export function SiteHeader() {
               >
                 Components
               </Link>
-              <a
-                href="/#ai-playground"
-                onClick={goToAIPlayground}
-                className={navLink}
-                data-track-event="nav_click"
-                data-track-location="header"
-                data-track-target="playground"
-              >
-                Playground
-              </a>
               <Link
                 to="/blog"
                 className={navLink}
@@ -197,7 +157,7 @@ export function SiteHeader() {
               </button>
             </nav>
 
-            <div className="flex items-center gap-3 justify-self-end -mr-2">
+            <div className="col-start-3 flex items-center gap-3 justify-self-end -mr-2">
               <button
                 type="button"
                 onClick={toggleTheme}
@@ -206,7 +166,7 @@ export function SiteHeader() {
                     ? "Switch to light mode"
                     : "Switch to dark mode"
                 }
-                className="inline-flex items-center justify-center w-9 h-9 rounded-md border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-text/5 text-cl-text-secondary hover:text-cl-text transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent/40 focus-visible:ring-offset-2 focus-visible:ring-offset-cl-bg"
+                className="inline-flex items-center justify-center w-9 h-9 rounded-md border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-text/5 text-cl-text-secondary hover:text-cl-text transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cl-bg"
                 data-track-event="theme_toggle"
                 data-track-from={theme}
                 data-track-to={theme === "dark" ? "light" : "dark"}
@@ -266,18 +226,6 @@ export function SiteHeader() {
 
               {/* fullWidthMobile={false}: header CTAs stay inline next to the
                   hamburger; never stretch at any width. */}
-              <Button
-                variant="primary"
-                size="sm"
-                fullWidthMobile={false}
-                className="hidden sm:inline-flex border-transparent bg-[color:var(--accent)] font-semibold text-white shadow-[0_6px_18px_-4px_var(--accent-glow)] transition-all duration-150 hover:bg-[color:var(--accent)] hover:-translate-y-px hover:shadow-[0_10px_28px_-5px_var(--accent-glow)] hover:brightness-110 active:translate-y-0 active:brightness-95"
-                onClick={enterPlayground}
-                data-track-event="cta_click"
-                data-track-location="header"
-                data-track-target="playground"
-              >
-                Playground
-              </Button>
 
               <Button
                 variant="primary"
@@ -296,7 +244,7 @@ export function SiteHeader() {
               {/* Hamburger — mobile only. Same 36×36 box as the theme
                   toggle so the right-edge optical balance matches. */}
               <button
-                className="md:hidden flex items-center justify-center w-9 h-9 rounded-md border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-text/5 text-cl-text-secondary hover:text-cl-text transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent/40 focus-visible:ring-offset-2 focus-visible:ring-offset-cl-bg"
+                className="md:hidden flex items-center justify-center w-9 h-9 rounded-md border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-text/5 text-cl-text-secondary hover:text-cl-text transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cl-bg"
                 onClick={() => setMenuOpen(true)}
                 aria-label="Open menu"
                 data-track-event="mobile_menu_open"
@@ -360,16 +308,6 @@ export function SiteHeader() {
             >
               Components
             </Link>
-            <a
-              href="/#ai-playground"
-              onClick={goToAIPlayground}
-              className="text-[15px] font-normal text-cl-text py-3.5 rule rule-b"
-              data-track-event="nav_click"
-              data-track-location="mobile_menu"
-              data-track-target="playground"
-            >
-              Playground
-            </a>
             <Link
               to="/blog"
               onClick={() => setMenuOpen(false)}
@@ -416,21 +354,6 @@ export function SiteHeader() {
             >
               GitHub
             </a>
-
-            <Button
-              variant="primary"
-              size="md"
-              onClick={() => {
-                setMenuOpen(false);
-                enterPlayground();
-              }}
-              className="mt-6 border-transparent bg-[color:var(--accent)] font-semibold text-white shadow-[0_6px_18px_-4px_var(--accent-glow)] transition-all duration-150 hover:bg-[color:var(--accent)] hover:brightness-110 active:brightness-95"
-              data-track-event="cta_click"
-              data-track-location="mobile_menu"
-              data-track-target="playground"
-            >
-              Playground
-            </Button>
 
             <Button
               variant="primary"

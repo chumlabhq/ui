@@ -9,7 +9,7 @@
 
 ## Quick Answer
 
-Use `<DatePicker />` for single date selection (default). Use `mode="range"` for date ranges and `mode="multiple"` for selecting several individual dates. Works out-of-the-box with built-in styles and sensible defaults.
+Use `<DatePicker />` for single date selection (default). Use `selectionMode="range"` for date ranges and `selectionMode="multiple"` for selecting several individual dates. Works out-of-the-box with built-in styles and sensible defaults.
 
 ---
 
@@ -51,14 +51,14 @@ These props have dependencies -- using them wrong causes silent bugs:
 
 | Prop | Constraint |
 |------|-----------|
-| `mode` | Determines `value` and `onValueChange` types. `"single"` = `Date \| null`, `"range"` = `DateRange \| null`, `"multiple"` = `Date[] \| null`. |
-| `showPresets` | Only shows presets panel if `true`. Uses built-in presets unless `presets` prop is provided. |
+| `selectionMode` | Determines `value` and `onValueChange` types. `"single"` = `Date \| null`, `"range"` = `DateRange \| null`, `"multiple"` = `Date[] \| null`. |
+| `showPresets` | Only shows presets panel if `true`. Uses built-in presets unless `presets` is provided. |
 | `presets` | Must match the mode. Single presets return `Date`, range presets return `DateRange`, multiple return `Date[]`. |
-| `markers` | Only visible when `showMarkerIndicator` is `true` (default). Tooltips require `showMarkerTooltip`. |
-| `clearable` / `showClearButton` | Both control the clear button. `showClearButton` takes precedence if both are set. |
+| `markers` | The dot shows when `showMarkerIndicator` is `true` (default). Tooltips require `showMarkerTooltip`. The line of marked days under the grid shows whenever the visible month has one, whatever either of those is set to. |
+| `clearable` | Shows the clear button in the trigger when a value is set. Defaults to `true`. |
 | `open` + `onOpenChange` | Controlled open state -- both are needed together. |
 | `outsideDaysSelectable` | Only works when `showOutsideDays` is `true` (default). |
-| `dropdownPosition` | Set to `"top"` or `"bottom"`. Use `forceDropdownPosition` to prevent auto-flipping. |
+| `dropdownSide` | Set to `"top"` or `"bottom"`. Use `forceDropdownSide` to prevent auto-flipping. |
 
 ---
 
@@ -69,22 +69,34 @@ These props have dependencies -- using them wrong causes silent bugs:
 - `data-error` -- when error state is active
 - `data-open` -- when calendar is open
 - `data-loading` -- when loading state is active
-- `data-success` -- when success state is active
+- `data-valid` -- when success state is active
+
+### Trigger
+- `data-disabled`, `data-error`, `data-valid`, `data-open` -- as on the root
+- `data-loading` -- while `loading`: the trigger is disabled, dims, and shows a spinner in place of the calendar icon
+- `data-reduce-motion` -- on that spinner, while reduced motion is in force
 
 ### Day cells
-- `data-selected` -- selected day
-- `data-today` -- today's date
+- `data-selected` -- selected day (accent fill; a range's start and end too)
+- `data-today` -- today's date (underlined by default)
 - `data-disabled` -- disabled day
-- `data-outside` -- day outside current month
-- `data-range-start` -- first day of range
-- `data-range-end` -- last day of range
-- `data-in-range` -- day within selected range
-- `data-focused` -- keyboard-focused day
+- `data-outside` -- day outside current month (tertiary text)
+- `data-range` -- `"start"`, `"middle"` or `"end"` of a selected range; the middle paints accent text
+- `data-range-start` -- first day of range (companion of `data-range="start"`)
+- `data-range-end` -- last day of range (companion of `data-range="end"`)
+- `data-in-range` -- day within selected range (companion of `data-range`)
+- `data-highlighted` -- keyboard-focused day
 - `data-marked` -- day with a marker
 - `data-marker-type` -- marker type string (e.g. `"meeting"`, `"deadline"`)
+- `data-marker-list` -- the line under a month's grid listing its marked days; absent when the month has none
 
 ### Preset buttons
-- `data-active` -- active preset
+- `data-active` -- the preset matching the current value; it takes the accent fill
+- `data-state="active"` -- the same preset, for a selector keyed to `data-state`
+
+### Elsewhere
+- `data-side` -- on the calendar's surface, the side it was placed on after any flip
+- `data-invalid` -- on the error message
 
 **DOM nesting:** root `<div>` -> trigger `<button>` -> calendar popover `<div>` -> month grid -> day grid `<div role="grid">`
 
@@ -96,13 +108,14 @@ These props have dependencies -- using them wrong causes silent bugs:
 
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
-| `mode` | `"single"` \| `"range"` \| `"multiple"` | `"single"` | Selection mode: single date, date range, or multiple dates. |
-| `value` | — | — | Controlled selected value. Type depends on mode: Date \| null (single), DateRange \| null (range), Date[] \| null (multiple). |
-| `onValueChange` | object | — | Callback when the selected value changes. Signature depends on mode. |
+| `selectionMode` | `"single"` \| `"range"` \| `"multiple"` | `"single"` | Selection mode: single date, date range, or multiple dates. |
+| `value` | — | — | Controlled selected value. Type depends on `selectionMode`: Date \| null (single), DateRange \| null (range), Date[] \| null (multiple). |
+| `onValueChange` | object | — | Callback when the selected value changes. Signature depends on `selectionMode`. |
 | `onClear` | object | — | () => void — Called when the clear button is clicked. |
 | `onMonthChange` | object | — | (month: Date) => void — Called when the displayed month changes. |
 | `open` | boolean | — | Controlled open state of the calendar popup. |
 | `defaultOpen` | boolean | `false` | Initial open state for uncontrolled usage. |
+| `defaultValue` | — | — | Initial selection for uncontrolled usage. Type depends on `selectionMode`: Date \| null (single), DateRange \| null (range), Date[] \| null (multiple). Use `value` instead for controlled usage. |
 | `onOpenChange` | object | — | (open: boolean) => void |
 | `minDate` | object | — | Date — Earliest selectable date. |
 | `maxDate` | object | — | Date — Latest selectable date. |
@@ -111,7 +124,7 @@ These props have dependencies -- using them wrong causes silent bugs:
 | `locale` | object | — | date-fns Locale object for internationalization. |
 | `numberOfMonths` | number | `1` | Number of months to display simultaneously. |
 | `dateFormat` | string | `"MMM d, yyyy"` | Date format string (date-fns format). |
-| `showTodayIndicator` | boolean | `true` | Highlights today's date in the calendar. |
+| `showTodayIndicator` | boolean | `true` | Underlines today's date (2px, in the cell's text colour) and sets `data-today` on its cell, so the mark stays visible when today is also selected, in a range, focused or disabled. Restyle it with a `data-[today]:` variant in `classes.item`. Today's cell carries `aria-current="date"` either way. |
 | `showTodayButton` | boolean | `false` | Shows a 'Today' button in the calendar footer. |
 | `todayAction` | boolean | `false` | Whether clicking 'Today' selects today's date. |
 | `showWeekNumbers` | boolean | `false` | Shows week numbers in the calendar. |
@@ -120,11 +133,11 @@ These props have dependencies -- using them wrong causes silent bugs:
 | `fixedWeeks` | boolean | `false` | Always shows 6 weeks per month for consistent height. |
 | `showPresets` | boolean | `false` | Shows preset date selection buttons. |
 | `presets` | array | — | Array of date presets. |
-| `markers` | array | — | Array of date markers to display on the calendar. |
+| `markers` | array | — | Array of date markers to display on the calendar. A month with marked days lists them under its grid as plain text, each day with its label ("24 Release · 30 Freeze"), so a label can be read without hover or long-press. |
 | `showMarkerIndicator` | boolean | `true` | Shows dots on marked dates. |
 | `showMarkerTooltip` | boolean | `true` | Shows tooltips on marked dates. |
 | `id` | string | — | HTML id attribute. |
-| `name` | string | — | Form field name. |
+| `name` | string | — | Form field name. Submits the selection through hidden inputs: a single date as `YYYY-MM-DD`; a range as one ISO 8601 interval, `YYYY-MM-DD/YYYY-MM-DD`, with an unpicked side left empty; multiple dates as one entry per date under this name, in date order. With nothing selected, single and range submit `""` and multiple submits no entry, as a native `<select multiple>` does. Nothing is submitted while disabled. |
 | `placeholder` | string | — | Placeholder text for the trigger input. |
 | `disabled` | boolean | `false` | Disables the date picker. |
 | `error` | boolean | `false` | Displays error state. |
@@ -134,10 +147,9 @@ These props have dependencies -- using them wrong causes silent bugs:
 | `success` | boolean | `false` | Displays success state. |
 | `successMessage` | object | — | React.ReactNode — Success message. |
 | `loading` | boolean | `false` | Shows loading state. |
-| `clearable` | boolean | — | Shows a clear button. |
+| `clearable` | boolean | `true` | Shows a clear button. |
 | `required` | boolean | `false` | Marks the field as required. |
 | `fullWidth` | boolean | `false` | Stretches the date picker to fill its container width. |
-| `showClearButton` | boolean | `true` | Shows the clear button in the trigger. |
 | `showCalendarIcon` | boolean | `true` | Shows the calendar icon in the trigger. |
 | `calendarIcon` | object | — | React.ReactNode — Custom calendar icon. |
 | `clearIcon` | object | — | React.ReactNode — Custom clear icon. |
@@ -153,27 +165,56 @@ These props have dependencies -- using them wrong causes silent bugs:
 | `portalContainer` | object | — | HTMLElement \| null — Portal container for the calendar popup. |
 | `lockScroll` | boolean | `false` | Locks body scroll when the calendar is open. |
 | `dropdownZIndex` | number | `50` | Z-index of the calendar popup. |
-| `dropdownPosition` | `"top"` \| `"bottom"` | `"bottom"` | Vertical placement of the calendar popup. |
-| `forceDropdownPosition` | boolean | `false` | Locks the calendar to the specified dropdownPosition without auto-flipping. |
-| `dropdownGap` | number | `4` | Gap in pixels between trigger and calendar popup. |
+| `dropdownSide` | `"top"` \| `"bottom"` | `"bottom"` | Vertical placement of the calendar popup. |
+| `forceDropdownSide` | boolean | `false` | Locks the calendar to the specified dropdownSide without auto-flipping. |
+| `dropdownOffset` | number | `4` | Gap in pixels between trigger and calendar popup. |
 | `keepMounted` | boolean | `false` | Keep the calendar DOM mounted when closed. |
 | `reduceMotion` | boolean \| `"auto"` | `"auto"` | Controls motion preferences. 'auto' respects OS setting. |
 
 ## Styling Guide
+
+> **A plain utility replaces the library's for that property, in every state.**
+> `classes={{ slot: "text-red-500" }}` drops the library's `hover:text-…` and
+> `data-[state=…]:text-…` on that slot as well — otherwise they would sit beside
+> your class and win in their own state, leaving your override in the DOM and
+> inert. Pass your own variant to keep one: `"text-red-500 hover:text-red-400"`.
+> A variant YOU pass is never dropped.
 
 ### How class merging works
 
 The component has three styling modes:
 
 1. **Default** (`unstyled=false`, no `classes`): Uses `DEFAULT_DATEPICKER_CLASSES` -- fully styled with dark mode support.
-2. **Partial override** (`unstyled=false`, partial `classes`): Your values **replace** the default for that slot. Unspecified slots keep their defaults. This is NOT additive.
+2. **Partial override** (`unstyled=false`, partial `classes`) — your classes compose with that slot's defaults; slots you don't name keep theirs.
+
+**A plain utility of yours wins over every default in its group on that slot, states included.**
+`classes={{ control: "bg-green-500" }}` paints green in every state, where a default
+`data-[state=checked]:` background would otherwise keep winning. To restyle one state only,
+pass that state's own variant (`data-[state=checked]:bg-green-500`). Defaults in other groups stay.
+
 3. **Unstyled** (`unstyled=true`): All slots start as empty strings. You must provide everything via `classes`.
 
 ```tsx
-// This REPLACES the default trigger classes entirely:
+// Adds to the trigger's default classes; a conflicting utility replaces its default:
 <DatePicker classes={{ trigger: "my-custom-trigger" }} />
 
-// The other slots (calendar, day, etc.) still use their defaults.
+// The other slots (content, item, etc.) still use their defaults.
+```
+
+```tsx
+// `item` is the day cell. Its defaults paint each state with a variant:
+//   data-[selected]       accent fill, on-accent text (a range's ends are selected too)
+//   data-[range=middle]   accent text
+//   data-[outside]        tertiary text (the adjacent month)
+//   data-[today]          a 2px underline in the cell's text colour
+//   data-[disabled]       50% opacity
+//   :focus                the focus ring
+// Your classes compose with these, so restyle one state with its own variant:
+<DatePicker
+  classes={{
+    item: "data-[today]:decoration-cl-accent data-[selected]:bg-emerald-600",
+  }}
+/>
 ```
 
 ### Slot overview
@@ -182,20 +223,20 @@ The component has three styling modes:
 |------------------------|-------------|-------|
 | Trigger button appearance | `trigger` | The clickable input area |
 | Trigger text | `input` | Text display inside trigger |
-| Calendar/clear icons | `calendarIcon`, `clearButton` | Icons inside trigger |
-| Label, description, error text | `label`, `description`, `error`, `success` | Form field elements |
-| Calendar popover | `calendar` | Outer container of calendar |
-| Month/year navigation | `header`, `monthNav`, `navButton`, `navButtonDisabled` | Calendar header area |
-| Month/year dropdowns | `monthSelect`, `yearSelect`, `dropdownMenu`, `dropdownItem`, `dropdownItemSelected` | Month/year selectors |
-| Weekday headers | `weekdayHeader`, `weekday` | Day-of-week labels |
-| Day cells | `day`, `daySelected`, `dayToday`, `dayDisabled`, `dayOutside` | Individual calendar days |
+| Calendar/clear icons | `icon`, `clearTrigger` | Icons inside trigger |
+| Label, description, error text | `label`, `description`, `message`, `message` | Form field elements |
+| Calendar popover | `content` | Outer container of calendar |
+| Month/year navigation | `header`, `row`, `navTrigger` | Calendar header area |
+| Month/year dropdowns | `monthSelect`, `yearSelect`, `subContent`, `subItem` | Month/year selectors — the selected option carries `data-selected` |
+| Weekday headers | `listHeader`, `weekday` | Day-of-week labels |
+| Day cells | `item` | Individual calendar days |
 | Range highlighting | `dayRangeStart`, `dayRangeEnd`, `dayRangeMiddle` | Range mode visual |
-| Keyboard focus | `dayFocused` | Focused day ring |
-| Marked days | `dayMarked`, `markerIndicator`, `markerTooltip` | Marker visuals |
+| Keyboard focus | — | The focused day carries `data-highlighted` |
+| Marked days | `markerIndicator`, `markerList` | The dot, and the line under each month listing its marked days |
 | Week numbers | `weekNumber` | Week number column |
-| Presets | `presets`, `presetButton`, `presetActive` | Preset buttons panel |
-| Footer / today button | `footer`, `todayButton` | Calendar footer |
-| Multi-month layout | `monthGrid`, `grid` | Side-by-side months |
+| Presets | `presetGroup`, `presetTrigger` | Preset buttons panel |
+| Footer / today button | `footer`, `todayTrigger` | Calendar footer |
+| Multi-month layout | `listRow`, `list` | Side-by-side months |
 
 ### Dark mode
 
@@ -204,16 +245,16 @@ Default classes use Tailwind `dark:` prefix. When overriding, always provide bot
 ```tsx
 <DatePicker classes={{
   trigger: "bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100",
-  daySelected: "bg-indigo-600 dark:bg-indigo-500 text-white",
+  item: "data-selected:bg-indigo-600 data-selected:text-white dark:data-selected:bg-indigo-500",
 }} />
 ```
 
 ### Styling via data attributes
 
 ```tsx
-// Tailwind arbitrary variants on day cells:
+// Tailwind arbitrary variants on item cells:
 <DatePicker classes={{
-  day: "[&[data-selected]]:bg-purple-600 [&[data-today]]:ring-purple-500 [&[data-disabled]]:opacity-30",
+  item: "[&[data-selected]]:bg-purple-600 [&[data-today]]:ring-purple-500 [&[data-disabled]]:opacity-30",
 }} />
 ```
 
@@ -235,11 +276,11 @@ Or in plain CSS:
 const [range, setRange] = useState<DateRange | null>(null);
 
 <DatePicker
-  mode="range"
+  selectionMode="range"
   value={range}
   onValueChange={(r) => setRange(r)}
   placeholder="Start date - End date"
-  showClearButton
+  clearable
 />
 ```
 
@@ -249,11 +290,11 @@ const [range, setRange] = useState<DateRange | null>(null);
 const [dates, setDates] = useState<Date[] | null>(null);
 
 <DatePicker
-  mode="multiple"
+  selectionMode="multiple"
   value={dates}
   onValueChange={(d) => setDates(d)}
   placeholder="Pick multiple dates..."
-  showClearButton
+  clearable
 />
 ```
 
@@ -261,7 +302,7 @@ const [dates, setDates] = useState<Date[] | null>(null);
 
 ```tsx
 <DatePicker
-  mode="range"
+  selectionMode="range"
   value={range}
   onValueChange={(r) => setRange(r)}
   showPresets
@@ -323,7 +364,7 @@ import { fr } from "date-fns/locale";
 ### Multiple months
 
 ```tsx
-<DatePicker mode="range" numberOfMonths={2} />
+<DatePicker selectionMode="range" numberOfMonths={2} />
 ```
 
 ### Form field with validation
@@ -340,12 +381,50 @@ import { fr } from "date-fns/locale";
 
 ---
 
+## Forms
+
+- **Submitted value.** With `name`, it submits the formats in the `name` row above: `YYYY-MM-DD` for a single date, one `YYYY-MM-DD/YYYY-MM-DD` interval for a range, one entry per date (sorted) for multiple dates, and, with nothing picked, an empty string for a single date or a range and no entry at all for multiple dates, as a native `<select multiple>` does.
+- **Reset.** A form reset — a `type="reset"` button or `form.reset()` — restores an uncontrolled selection to `defaultValue` (or no date), and the submitted value with it. Like a native input it fires no change callback: `onValueChange` is not called. A controlled DatePicker is left alone: it keeps the `value` you pass and calls nothing, as a controlled React `<input>` does. Reset your own state in the form's `onReset` if you want the field cleared.
+- **Required.** An empty `required` DatePicker blocks the form's submit, and the browser's validation moves focus to the trigger. Multiple-date mode needs at least one date. The field shows an error state only when you pass `error` and `errorMessage`.
+- **Disabled.** A disabled DatePicker submits nothing.
+
+## Keyboard Interactions
+
+| Key | Behaviour |
+|-----|-----------|
+| `Enter`, `Space` | Opens the calendar from the trigger, and selects the focused day. |
+| `ArrowLeft`, `ArrowRight` | Moves a day. `ArrowUp`/`ArrowDown` move a week. Disabled days are stepped over rather than focused. |
+| `Home`, `End` | Jumps to the start or end of the week, honouring `weekStartsOn`. |
+| `PageUp`, `PageDown` | Changes month. With `Shift`, changes year. |
+| `Escape` | Closes the calendar and returns focus to the trigger. Always: there is no prop to turn it off, because the APG date picker dialog pattern requires Escape to close the calendar. |
+| `Tab` | Cycles within the panel, which is `role="dialog" aria-modal="true"` and traps focus in both directions. |
+
+---
+
+## Ref API
+
+The ref lands on the trigger, the `<button role="combobox">` a keyboard user tabs to, so `ref.current.focus()` focuses the field — which is what a form library calls on the first invalid field.
+
+```tsx
+const ref = useRef<HTMLButtonElement>(null);
+<DatePicker ref={ref} label="Date" />
+// ref.current is the trigger <button>
+```
+
 ## Accessibility
 
-- **Keyboard:** Arrow keys navigate days, Home/End jump to start/end of week, PageUp/PageDown change months, Enter/Space selects a day, Escape closes calendar
+- **Keyboard:** Arrow keys navigate days, Home/End jump to the bounds of the week (honouring `weekStartsOn`), PageUp/PageDown change months, Shift+PageUp/PageDown change years, Enter/Space selects a day, Escape closes the calendar. Disabled days are stepped over rather than focused. The month and year menus are listboxes: arrows, Home/End, Enter to choose, Escape to close.
+- **Naming:** the trigger is named by `label`, and falls back to the element showing the
+  selected date or placeholder — `combobox` is not a name-from-content role. The clear
+  control is a real `<button>` beside the trigger, not a `role="button"` span inside it.
 - **ARIA:** Trigger has `aria-expanded` + `aria-haspopup`, calendar grid uses `role="grid"`, day cells use `role="gridcell"` with `aria-selected`/`aria-disabled`/`aria-current="date"`
-- **Focus management:** Focus moves into calendar on open and returns to trigger on close
-- **Reduced motion:** `reduceMotion="auto"` respects OS `prefers-reduced-motion` setting
+- **Focus management:** Focus moves to the selected day (or today) when the reader opens the calendar, follows the roving tabindex as you navigate, and returns to the trigger on close without scrolling the page. The panel is `role="dialog"`, `aria-modal="true"` once it holds the focus, and traps Tab in both directions. A calendar open at mount (`defaultOpen`, or `open` already true) takes no focus and does not scroll the page, like a native `<select>`; focus moves in the next time the reader opens it.
+- **Marked days:** each month with marked days lists them under its grid as plain text, day then label (`24 Release · 30 Freeze`), so a label is readable without hover or long-press and no focus stop is added. Each entry is `dir="auto"`, so a label in another script keeps its digits in order in either page direction.
+- **Reduced motion:** `reduceMotion` defaults to `"auto"`, which follows the OS
+  `prefers-reduced-motion` setting. `true` always reduces motion. `false` always
+  animates — **including for a user who has asked their OS for less motion**, so
+  pass it only when you know more than the OS setting does. The value governs the
+  decorative classes as well as the animation timings.
 
 ---
 
@@ -353,13 +432,13 @@ import { fr } from "date-fns/locale";
 
 | Problem | Cause | Fix |
 |---------|-------|-----|
-| Wrong `onValueChange` type | Mode mismatch | Ensure `value` and `onValueChange` types match the `mode` |
+| Wrong `onValueChange` type | Selection mode mismatch | Ensure `value` and `onValueChange` types match the `selectionMode` |
 | Presets not showing | `showPresets` not set | Add `showPresets` to the component |
 | Outside days not clickable | `outsideDaysSelectable` set to `false` | Set `outsideDaysSelectable={true}` |
-| Calendar flips position unexpectedly | Auto-flip behavior | Set `forceDropdownPosition={true}` |
+| Calendar flips position unexpectedly | Auto-flip behavior | Set `forceDropdownSide={true}` |
 | Markers not visible | `showMarkerIndicator` is `false` | Set `showMarkerIndicator={true}` (it defaults to `true`) |
-| Clear button missing | `showClearButton={false}` or no value | Ensure `showClearButton` is `true` and a value is selected |
-| Styles wrong after overriding one slot | `classes` replaces, not merges | Include all needed classes in your override string |
+| Clear button missing | `clearable={false}` or no value | Ensure `clearable` is `true` and a value is selected |
+| Styles wrong after overriding one slot | Your class composes with the slot's defaults; only a utility in the same group replaces a default | Pass the utility that conflicts (a plain one overrides every state too), or use `unstyled` to start from nothing |
 | Full control needed | Size/variant defaults still apply | Use `unstyled` for full control |
 
 ---
@@ -373,8 +452,8 @@ To find a specific demo implementation, search for these `title=` strings in the
 | Feature | Search for | What you'll find |
 |---------|-----------|------------------|
 | Minimal example | `title="Basic Usage"` | Single date, zero config |
-| Range selection | `title="Date Range Selection"` | `mode="range"` pattern |
-| Multiple dates | `title="Multiple Date Selection"` | `mode="multiple"` pattern |
+| Range selection | `title="Date Range Selection"` | `selectionMode="range"` pattern |
+| Multiple dates | `title="Multiple Date Selection"` | `selectionMode="multiple"` pattern |
 | Presets | `title="Date Presets"` | Built-in range presets |
 | Markers and tooltips | `title="Date Markers"` | `markers`, `showMarkerIndicator`, `showMarkerTooltip` |
 | Disabled dates | `title="Disabled Dates"` | `disabledDates` options |
@@ -382,11 +461,11 @@ To find a specific demo implementation, search for these `title=` strings in the
 | Week numbers | `title="Week Numbers"` | `showWeekNumbers` |
 | Today button | `title="Today Button & Indicator"` | `showTodayButton`, `showTodayIndicator` |
 | Week start day | `title="Week Starts On Monday"` | `weekStartsOn={1}` |
-| Error state | `title="Error State"` | `error`, `errorMessage` |
+| Error state | `title="Error State"` | `message`, `errorMessage` |
 | Description text | `title="With Description"` | `description` prop |
-| Success state | `title="Success State"` | `success`, `successMessage` |
+| Success state | `title="Success State"` | `message`, `successMessage` |
 | Loading state | `title="Loading State"` | `loading` prop |
-| Clearable | `title="Clearable (Unified API)"` | `clearable` / `showClearButton` |
+| Clearable | `title="Clearable (Unified API)"` | `clearable` |
 | Disabled | `title="Disabled"` | `disabled` prop |
 | Controlled mode | `title="Controlled Mode"` | `value` + `onValueChange` |
 | Controlled open | `title="Controlled Open"` | `open` + `onOpenChange` |
@@ -403,7 +482,7 @@ To find a specific demo implementation, search for these `title=` strings in the
 | Event callbacks | `title="Event Callbacks"` | `onValueChange`, `onMonthChange`, `onOpenChange`, `onClear` |
 | Classes system | `title="Classes System"` | Per-slot class customization |
 | Scroll behavior | `title="Scroll Behavior"` | `lockScroll` prop |
-| Dropdown position | `title="Dropdown Position"` | `dropdownPosition`, `forceDropdownPosition` |
+| Dropdown position | `title="Dropdown Position"` | `dropdownSide`, `forceDropdownSide` |
 | Custom icons | `title="Custom Icons"` | Icon override props |
 | Reduce motion | `title="Reduce Motion"` | `reduceMotion` prop |
 

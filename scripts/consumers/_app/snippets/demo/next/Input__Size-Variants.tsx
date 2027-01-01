@@ -1,0 +1,80 @@
+import { Input } from "@chumlab/ui/input";
+
+export default function InputExample() {
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 w-full">
+      <div className="space-y-1.5">
+        <span
+          id="input-size-sm"
+          className="text-[11px] font-semibold uppercase tracking-wider text-cl-text-tertiary"
+        >
+          Small
+        </span>
+        <Input
+          aria-labelledby="input-size-sm"
+          placeholder="Small size"
+          size="sm"
+          classes={
+            {
+              root: "flex flex-col data-[size=sm]:[&_[data-slot=wrapper]]:px-3 data-[size=sm]:[&_input]:text-xs data-[size=lg]:[&_[data-slot=wrapper]]:px-4 data-[size=lg]:[&_input]:text-base",
+              input: "w-full bg-transparent outline-none text-sm text-cl-text placeholder:text-cl-text-tertiary dark:[color-scheme:dark]",
+              label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
+              description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
+              prefix: "text-sm select-none text-cl-text-tertiary",
+              suffix: "text-sm select-none text-cl-text-tertiary",
+              count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary"
+            }
+          }
+        />
+      </div>
+      <div className="space-y-1.5">
+        <span
+          id="input-size-md"
+          className="text-[11px] font-semibold uppercase tracking-wider text-cl-text-tertiary"
+        >
+          Medium (default)
+        </span>
+        <Input
+          aria-labelledby="input-size-md"
+          placeholder="Medium size"
+          size="md"
+          classes={
+            {
+              root: "flex flex-col data-[size=sm]:[&_[data-slot=wrapper]]:px-3 data-[size=sm]:[&_input]:text-xs data-[size=lg]:[&_[data-slot=wrapper]]:px-4 data-[size=lg]:[&_input]:text-base",
+              input: "w-full bg-transparent outline-none text-sm text-cl-text placeholder:text-cl-text-tertiary dark:[color-scheme:dark]",
+              label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
+              description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
+              prefix: "text-sm select-none text-cl-text-tertiary",
+              suffix: "text-sm select-none text-cl-text-tertiary",
+              count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary"
+            }
+          }
+        />
+      </div>
+      <div className="space-y-1.5">
+        <span
+          id="input-size-lg"
+          className="text-[11px] font-semibold uppercase tracking-wider text-cl-text-tertiary"
+        >
+          Large
+        </span>
+        <Input
+          aria-labelledby="input-size-lg"
+          placeholder="Large size"
+          size="lg"
+          classes={
+            {
+              root: "flex flex-col data-[size=sm]:[&_[data-slot=wrapper]]:px-3 data-[size=sm]:[&_input]:text-xs data-[size=lg]:[&_[data-slot=wrapper]]:px-4 data-[size=lg]:[&_input]:text-base",
+              input: "w-full bg-transparent outline-none text-sm text-cl-text placeholder:text-cl-text-tertiary dark:[color-scheme:dark]",
+              label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
+              description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
+              prefix: "text-sm select-none text-cl-text-tertiary",
+              suffix: "text-sm select-none text-cl-text-tertiary",
+              count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary"
+            }
+          }
+        />
+      </div>
+    </div>
+  );
+}

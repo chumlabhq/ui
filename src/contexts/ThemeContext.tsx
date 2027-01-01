@@ -32,7 +32,7 @@ function readInitialTheme(): Theme {
     const stored = window.localStorage.getItem(STORAGE_KEY);
     if (stored === "light" || stored === "dark") return stored;
   } catch {
-    /* SSR or restricted storage */
+    // Reading localStorage throws outright when site data is blocked.
   }
   return "dark";
 }
@@ -62,7 +62,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     try {
       window.localStorage.setItem(STORAGE_KEY, theme);
     } catch {
-      /* ignore */
+      // The theme still applies; it just will not survive a reload.
     }
     // Two RAFs: first ensures the new theme styles have been applied,
     // second re-enables transitions cleanly so the next interaction
@@ -92,6 +92,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   );
 }
 
+// Colocated with ThemeProvider on purpose: the provider and its consumer hook
+// are one API, and 35 call sites import the hook from here. The rule is about
+// Fast Refresh granularity in dev, not correctness, and this file never ships.
+// eslint-disable-next-line react-refresh/only-export-components
 export function useTheme(): ThemeContextValue {
   const ctx = useContext(ThemeContext);
   if (!ctx) {

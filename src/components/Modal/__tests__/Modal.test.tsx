@@ -1,10 +1,9 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach, type MockInstance } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createRef } from "react";
-import Modal, { ModalHeader, ModalBody, ModalFooter } from "../Modal";
+import Modal, { ModalHeader, ModalBody, ModalFooter } from "../Modal.js";
 
-// Mock scrollLock utilities
 const acquireScrollLockMock = vi.fn();
 const releaseScrollLockMock = vi.fn();
 
@@ -140,7 +139,7 @@ describe("Modal", () => {
   describe("Focus Trap", () => {
     it("cycles focus forward from the last to the first focusable element", async () => {
       render(
-        <Modal open onOpenChange={() => {}} disableAnimation>
+        <Modal open onOpenChange={() => {}} reduceMotion>
           <button>First</button>
           <button>Second</button>
         </Modal>
@@ -150,12 +149,10 @@ describe("Modal", () => {
         expect(screen.getByRole("dialog")).toBeInTheDocument();
       });
 
-      // Focus the last focusable element (Second button)
       const secondBtn = screen.getByText("Second");
       secondBtn.focus();
       expect(document.activeElement).toBe(secondBtn);
 
-      // Dispatch a Tab keydown event (the modal listens via document capture)
       const tabEvent = new KeyboardEvent("keydown", {
         key: "Tab",
         bubbles: true,
@@ -170,7 +167,7 @@ describe("Modal", () => {
 
     it("cycles focus backward from the first to the last focusable element", async () => {
       render(
-        <Modal open onOpenChange={() => {}} disableAnimation>
+        <Modal open onOpenChange={() => {}} reduceMotion>
           <button>First</button>
           <button>Second</button>
         </Modal>
@@ -180,12 +177,10 @@ describe("Modal", () => {
         expect(screen.getByRole("dialog")).toBeInTheDocument();
       });
 
-      // Focus the close button (first focusable element in the modal)
       const closeBtn = screen.getByRole("button", { name: "Close modal" });
       closeBtn.focus();
       expect(document.activeElement).toBe(closeBtn);
 
-      // Dispatch a Shift+Tab keydown event
       const shiftTabEvent = new KeyboardEvent("keydown", {
         key: "Tab",
         shiftKey: true,
@@ -206,43 +201,38 @@ describe("Modal", () => {
       const { rerender } = render(
         <div>
           <button data-testid="trigger">Open</button>
-          <Modal open={false} onOpenChange={onOpenChange} disableAnimation>
+          <Modal open={false} onOpenChange={onOpenChange} reduceMotion>
             <p>Content</p>
           </Modal>
         </div>
       );
 
-      // Focus the trigger button
       const trigger = screen.getByTestId("trigger");
       trigger.focus();
       expect(document.activeElement).toBe(trigger);
 
-      // Open the modal
       rerender(
         <div>
           <button data-testid="trigger">Open</button>
-          <Modal open onOpenChange={onOpenChange} disableAnimation>
+          <Modal open onOpenChange={onOpenChange} reduceMotion>
             <p>Content</p>
           </Modal>
         </div>
       );
 
-      // Wait for focus to move into modal
       await waitFor(() => {
         expect(screen.getByRole("dialog")).toBeInTheDocument();
       });
 
-      // Close the modal
       rerender(
         <div>
           <button data-testid="trigger">Open</button>
-          <Modal open={false} onOpenChange={onOpenChange} disableAnimation>
+          <Modal open={false} onOpenChange={onOpenChange} reduceMotion>
             <p>Content</p>
           </Modal>
         </div>
       );
 
-      // Focus should be restored to the trigger
       await waitFor(() => {
         expect(document.activeElement).toBe(trigger);
       });
@@ -259,7 +249,7 @@ describe("Modal", () => {
             open={false}
             onOpenChange={onOpenChange}
             restoreFocus={false}
-            disableAnimation
+            reduceMotion
           >
             <p>Content</p>
           </Modal>
@@ -269,7 +259,6 @@ describe("Modal", () => {
       const trigger = screen.getByTestId("trigger");
       trigger.focus();
 
-      // Open the modal
       rerender(
         <div>
           <button data-testid="trigger">Open</button>
@@ -277,7 +266,7 @@ describe("Modal", () => {
             open
             onOpenChange={onOpenChange}
             restoreFocus={false}
-            disableAnimation
+            reduceMotion
           >
             <p>Content</p>
           </Modal>
@@ -291,7 +280,6 @@ describe("Modal", () => {
       // Clear spy call history so we only track calls during close
       focusSpy.mockClear();
 
-      // Close the modal
       rerender(
         <div>
           <button data-testid="trigger">Open</button>
@@ -299,14 +287,13 @@ describe("Modal", () => {
             open={false}
             onOpenChange={onOpenChange}
             restoreFocus={false}
-            disableAnimation
+            reduceMotion
           >
             <p>Content</p>
           </Modal>
         </div>
       );
 
-      // Focus should NOT have been called on the trigger during close
       const triggerFocusCalls = focusSpy.mock.contexts.filter(
         (ctx) => ctx === trigger
       );
@@ -333,12 +320,12 @@ describe("Modal", () => {
       expect(onOpenChange).toHaveBeenCalledWith(false);
     });
 
-    it("does not close on overlay click when preventOutsideClick=true", async () => {
+    it("does not close on overlay click when closeOnOverlayClick={false}", async () => {
       const user = userEvent.setup();
       const onOpenChange = vi.fn();
 
       render(
-        <Modal open onOpenChange={onOpenChange} preventOutsideClick>
+        <Modal open onOpenChange={onOpenChange} closeOnOverlayClick={false}>
           <p>Content</p>
         </Modal>
       );
@@ -360,6 +347,19 @@ describe("Modal", () => {
 
       await user.click(screen.getByText("Content"));
       expect(onOpenChange).not.toHaveBeenCalled();
+    });
+
+    it("overlayOpacity tints the background and leaves the open overlay opaque", () => {
+      render(
+        <Modal open onOpenChange={() => {}} overlayOpacity={0.7}>
+          <p>Content</p>
+        </Modal>
+      );
+
+      const overlay = document.querySelector("[data-modal-overlay]") as HTMLElement;
+      // Element opacity would composite the default backdrop blur back against the sharp page.
+      expect(overlay.style.opacity).toBe("1");
+      expect(overlay.getAttribute("style")).toContain("70%");
     });
   });
 
@@ -454,7 +454,6 @@ describe("Modal", () => {
         </Modal>
       );
 
-      // The dialog should still be in the DOM
       expect(screen.getByRole("dialog", { hidden: true })).toBeInTheDocument();
     });
 
@@ -536,13 +535,13 @@ describe("Modal", () => {
 
     it("releases scroll lock when modal closes", () => {
       const { rerender } = render(
-        <Modal open onOpenChange={() => {}} disableAnimation>
+        <Modal open onOpenChange={() => {}} reduceMotion>
           <p>Content</p>
         </Modal>
       );
 
       rerender(
-        <Modal open={false} onOpenChange={() => {}} disableAnimation>
+        <Modal open={false} onOpenChange={() => {}} reduceMotion>
           <p>Content</p>
         </Modal>
       );
@@ -562,14 +561,15 @@ describe("Modal", () => {
   });
 
   describe("Custom Classes", () => {
-    it("applies custom className to the content panel", () => {
+    it("applies custom className to the root, not the content panel", () => {
       render(
         <Modal open onOpenChange={() => {}} className="custom-modal">
           <p>Content</p>
         </Modal>
       );
 
-      expect(screen.getByRole("dialog")).toHaveClass("custom-modal");
+      expect(screen.getByRole("dialog").closest("[data-modal-root]")).toHaveClass("custom-modal");
+      expect(screen.getByRole("dialog")).not.toHaveClass("custom-modal");
     });
 
     it("applies custom classes via the classes prop", () => {
@@ -611,11 +611,12 @@ describe("Modal", () => {
       );
 
       const dialog = screen.getByRole("dialog");
-      // Unstyled mode should not include the default layout classes
       expect(dialog.className).not.toContain("bg-white");
     });
 
-    it("does not apply fixed positioning classes to root when unstyled=true", () => {
+    // ADR 001: `unstyled` strips decoration, not layout. Without these the modal
+    // renders inline in document flow instead of as an overlay.
+    it("keeps structural positioning on the root when unstyled=true", () => {
       render(
         <Modal open onOpenChange={() => {}} unstyled>
           <p>Content</p>
@@ -623,7 +624,7 @@ describe("Modal", () => {
       );
 
       const root = document.querySelector("[data-modal-root]")!;
-      expect(root.className).not.toContain("fixed inset-0");
+      expect(root).toHaveClass("fixed", "inset-0", "flex");
     });
   });
 
@@ -690,10 +691,8 @@ describe("Modal", () => {
   });
 });
 
-// ─── useModal hook ────────────────────────────────────────────────────────────
-
 import { renderHook } from "@testing-library/react";
-import { useModal } from "../useModal";
+import { useModal } from "../useModal.js";
 
 describe("useModal", () => {
   it("throws when used outside Modal", () => {
@@ -721,9 +720,13 @@ describe("useModal", () => {
   });
 });
 
-// ─── Modal icons ──────────────────────────────────────────────────────────────
+import { CloseIcon, InfoIcon } from "../icons.js";
 
-import { CloseIcon, InfoIcon } from "../icons";
+import { setReducedMotion } from "../../../test/matchMedia.js";
+
+// The stub answers nothing by default, so every file that renders a
+// motion-aware component states the preference it is testing under.
+beforeEach(() => setReducedMotion(false));
 
 describe("Modal Icons", () => {
   it("renders CloseIcon with className", () => {
@@ -750,5 +753,57 @@ describe("Modal Icons", () => {
     const { container } = render(<InfoIcon />);
     const svg = container.querySelector("svg");
     expect(svg).toBeInTheDocument();
+  });
+});
+
+describe("Modal missing-name warning", () => {
+  const nameWarnings = (warn: MockInstance<typeof console.warn>) =>
+    warn.mock.calls.filter((call) => String(call[0]).startsWith("Modal: rendered with no accessible name")).length;
+
+  let warn: MockInstance<typeof console.warn>;
+  beforeEach(() => {
+    warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  });
+  afterEach(() => warn.mockRestore());
+
+  it("warns once for an open modal with no title, aria-label or aria-labelledby", () => {
+    const { rerender } = render(<Modal open onOpenChange={() => {}} animationDuration={0}>Body</Modal>);
+    rerender(<Modal open onOpenChange={() => {}} animationDuration={0}>Body again</Modal>);
+    expect(screen.getByRole("dialog")).not.toHaveAttribute("aria-labelledby");
+    expect(screen.getByRole("dialog")).not.toHaveAttribute("aria-label");
+    expect(nameWarnings(warn)).toBe(1);
+  });
+
+  it("does not warn for a closed modal with no name, mounted or not", () => {
+    render(<Modal open={false} onOpenChange={() => {}}>Body</Modal>);
+    render(<Modal open={false} onOpenChange={() => {}} keepMounted>Body</Modal>);
+    expect(nameWarnings(warn)).toBe(0);
+  });
+
+  it("warns only once a closed modal with no name opens", () => {
+    const { rerender } = render(<Modal open={false} onOpenChange={() => {}} animationDuration={0}>Body</Modal>);
+    expect(nameWarnings(warn)).toBe(0);
+    rerender(<Modal open onOpenChange={() => {}} animationDuration={0}>Body</Modal>);
+    expect(nameWarnings(warn)).toBe(1);
+  });
+
+  it.each([
+    ["a title", { title: "Settings" }],
+    ["an aria-label", { "aria-label": "Settings" }],
+    ["an aria-labelledby", { "aria-labelledby": "elsewhere" }],
+    ["a string title with no header", { title: "Settings", showHeader: false }],
+  ])("does not warn for an open modal with %s", (_, props) => {
+    render(<Modal open onOpenChange={() => {}} animationDuration={0} {...props}>Body</Modal>);
+    expect(nameWarnings(warn)).toBe(0);
+  });
+
+  it("warns for an open modal whose only name is a non-string title it does not render", () => {
+    render(
+      <Modal open onOpenChange={() => {}} animationDuration={0} showHeader={false} title={<span>Settings</span>}>
+        Body
+      </Modal>,
+    );
+    expect(screen.getByRole("dialog")).not.toHaveAttribute("aria-label");
+    expect(nameWarnings(warn)).toBe(1);
   });
 });

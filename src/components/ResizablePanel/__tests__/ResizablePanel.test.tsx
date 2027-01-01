@@ -1,7 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { ResizablePanel } from "../index";
+import { ResizablePanel } from "../index.js";
+
+import { setReducedMotion } from "../../../test/matchMedia.js";
+
+// The stub answers nothing by default, so every file that renders a
+// motion-aware component states the preference it is testing under.
+beforeEach(() => setReducedMotion(false));
 
 beforeEach(() => {
   Element.prototype.setPointerCapture = vi.fn();
@@ -110,7 +116,7 @@ describe("ResizablePanel", () => {
     });
 
     it("separator has aria-orientation='vertical' for horizontal resize", () => {
-      renderPanel({ resizeDirection: "right" });
+      renderPanel({ resizeDirection: "end" });
       expect(screen.getByRole("separator")).toHaveAttribute(
         "aria-orientation",
         "vertical",
@@ -158,18 +164,21 @@ describe("ResizablePanel", () => {
     });
 
     it("separator has aria-controls pointing to panel id", () => {
-      renderPanel({ id: "my-panel" });
-      expect(screen.getByRole("separator")).toHaveAttribute(
-        "aria-controls",
-        "my-panel",
-      );
+      renderPanel({ id: "my-handle" });
+      const sep = screen.getByRole("separator");
+      // A consumer's id names the separator, the control; the panel keeps its
+      // own id, which the separator controls (A2e routing).
+      expect(sep).toHaveAttribute("id", "my-handle");
+      const panelId = sep.getAttribute("aria-controls");
+      expect(panelId).toBeTruthy();
+      expect(document.getElementById(panelId!)).toBe(sep.parentElement);
     });
 
-    it("disabled separator has aria-disabled and tabIndex=-1", () => {
+    it("disabled separator has aria-disabled and no tabindex, so a click cannot focus it either", () => {
       renderPanel({ disabled: true });
       const sep = screen.getByRole("separator");
       expect(sep).toHaveAttribute("aria-disabled", "true");
-      expect(sep).toHaveAttribute("tabindex", "-1");
+      expect(sep).not.toHaveAttribute("tabindex");
     });
 
     it("enabled separator has tabIndex=0", () => {
@@ -179,13 +188,13 @@ describe("ResizablePanel", () => {
   });
 
   describe("Keyboard Navigation", () => {
-    it("ArrowRight increases width for resizeDirection='right'", async () => {
+    it("ArrowRight increases width for resizeDirection='end'", async () => {
       const onValueChange = vi.fn();
       renderPanel({
         defaultValue: 300,
         step: 10,
         onValueChange,
-        resizeDirection: "right",
+        resizeDirection: "end",
       });
       const sep = screen.getByRole("separator");
       sep.focus();
@@ -193,13 +202,13 @@ describe("ResizablePanel", () => {
       expect(onValueChange).toHaveBeenCalledWith(310);
     });
 
-    it("ArrowLeft decreases width for resizeDirection='right'", async () => {
+    it("ArrowLeft decreases width for resizeDirection='end'", async () => {
       const onValueChange = vi.fn();
       renderPanel({
         defaultValue: 300,
         step: 10,
         onValueChange,
-        resizeDirection: "right",
+        resizeDirection: "end",
       });
       const sep = screen.getByRole("separator");
       sep.focus();
@@ -241,7 +250,7 @@ describe("ResizablePanel", () => {
         defaultValue: 300,
         step: 10,
         onValueChange,
-        resizeDirection: "right",
+        resizeDirection: "end",
       });
       const sep = screen.getByRole("separator");
       sep.focus();
@@ -289,7 +298,7 @@ describe("ResizablePanel", () => {
         defaultValue: 300,
         step: 10,
         onValueChange,
-        resizeDirection: "right",
+        resizeDirection: "end",
       });
       const sep = screen.getByRole("separator");
       sep.focus();
@@ -305,7 +314,7 @@ describe("ResizablePanel", () => {
         step: 10,
         onResizeStart,
         onResizeEnd,
-        resizeDirection: "right",
+        resizeDirection: "end",
       });
       const sep = screen.getByRole("separator");
       sep.focus();
@@ -320,7 +329,7 @@ describe("ResizablePanel", () => {
         defaultValue: 300,
         disabled: true,
         onValueChange,
-        resizeDirection: "right",
+        resizeDirection: "end",
       });
       const sep = screen.getByRole("separator");
       sep.focus();
@@ -336,7 +345,7 @@ describe("ResizablePanel", () => {
         minValue: 100,
         maxValue: 500,
         onValueChange,
-        resizeDirection: "right",
+        resizeDirection: "end",
       });
       const sep = screen.getByRole("separator");
       sep.focus();
@@ -348,9 +357,10 @@ describe("ResizablePanel", () => {
   describe("Pointer Interaction", () => {
     it("starts drag on primary button pointerdown", () => {
       const onResizeStart = vi.fn();
-      renderPanel({ defaultValue: 300, onResizeStart, resizeDirection: "right" });
+      renderPanel({ defaultValue: 300, onResizeStart, resizeDirection: "end" });
       const sep = screen.getByRole("separator");
       fireEvent.pointerDown(sep, { clientX: 100, button: 0, pointerId: 1 });
+      fireEvent.pointerMove(document, { clientX: 120 });
       expect(onResizeStart).toHaveBeenCalledWith(300);
     });
 
@@ -394,7 +404,7 @@ describe("ResizablePanel", () => {
       renderPanel({
         defaultValue: 300,
         onValueChange,
-        resizeDirection: "right",
+        resizeDirection: "end",
       });
       const sep = screen.getByRole("separator");
       fireEvent.pointerDown(sep, { clientX: 100, button: 0, pointerId: 1 });
@@ -408,7 +418,7 @@ describe("ResizablePanel", () => {
         defaultValue: 300,
         maxValue: 500,
         onValueChange,
-        resizeDirection: "right",
+        resizeDirection: "end",
       });
       const sep = screen.getByRole("separator");
       fireEvent.pointerDown(sep, { clientX: 100, button: 0, pointerId: 1 });
@@ -421,8 +431,9 @@ describe("ResizablePanel", () => {
       renderPanel({ defaultValue: 300, onResizeEnd });
       const sep = screen.getByRole("separator");
       fireEvent.pointerDown(sep, { clientX: 100, button: 0, pointerId: 1 });
+      fireEvent.pointerMove(document, { clientX: 120 });
       fireEvent.pointerUp(document);
-      expect(onResizeEnd).toHaveBeenCalledWith(300);
+      expect(onResizeEnd).toHaveBeenCalledWith(320);
     });
 
     it("cancels drag on Escape and restores original size", () => {
@@ -430,7 +441,7 @@ describe("ResizablePanel", () => {
       renderPanel({
         defaultValue: 300,
         onValueChange,
-        resizeDirection: "right",
+        resizeDirection: "end",
       });
       const sep = screen.getByRole("separator");
       fireEvent.pointerDown(sep, { clientX: 100, button: 0, pointerId: 1 });
@@ -528,10 +539,10 @@ describe("ResizablePanel", () => {
     });
 
     it("sets data-direction on handle", () => {
-      renderPanel({ resizeDirection: "left" });
+      renderPanel({ resizeDirection: "start" });
       expect(screen.getByRole("separator")).toHaveAttribute(
         "data-direction",
-        "left",
+        "start",
       );
     });
 
@@ -551,6 +562,43 @@ describe("ResizablePanel", () => {
       expect(container.firstChild).toHaveAttribute("data-resizing", "true");
       fireEvent.pointerUp(document);
       expect(container.firstChild).not.toHaveAttribute("data-resizing");
+    });
+  });
+
+  describe("Right to left", () => {
+    const renderRtl = (props: Partial<React.ComponentPropsWithoutRef<typeof ResizablePanel>> = {}) =>
+      render(
+        <div dir="rtl">
+          <ResizablePanel defaultValue={300} minValue={100} maxValue={500} step={10} {...props}>
+            <div>Panel Content</div>
+          </ResizablePanel>
+        </div>,
+      );
+
+    it("puts the handle on the inline-end edge by default, the panel's inner edge in either direction", () => {
+      renderRtl();
+      const sep = screen.getByRole("separator");
+      expect(sep).toHaveAttribute("data-direction", "end");
+      expect(sep.className.split(" ")).toContain("-end-1");
+    });
+
+    it("widens on ArrowLeft, which points at the handle's own direction of travel", async () => {
+      const onValueChange = vi.fn();
+      renderRtl({ onValueChange });
+      screen.getByRole("separator").focus();
+      await userEvent.keyboard("{ArrowLeft}");
+      expect(onValueChange).toHaveBeenLastCalledWith(310);
+      await userEvent.keyboard("{ArrowRight}{ArrowRight}");
+      expect(onValueChange).toHaveBeenLastCalledWith(290);
+    });
+
+    it("widens when the handle is dragged left, away from the panel", () => {
+      const onValueChange = vi.fn();
+      renderRtl({ onValueChange });
+      const sep = screen.getByRole("separator");
+      fireEvent.pointerDown(sep, { clientX: 400, button: 0, pointerId: 1 });
+      fireEvent.pointerMove(document, { clientX: 350 });
+      expect(onValueChange).toHaveBeenCalledWith(350);
     });
   });
 });

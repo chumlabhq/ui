@@ -9,7 +9,7 @@
 
 ## Quick Answer
 
-`<Button className="your-styles">Label</Button>` — the component provides structure (padding, rounded corners, focus ring, disabled handling). You pass visual styles (colors, shadows) via `className`. Use `as="a"` for links, `startIcon`/`endIcon` for icons, `loading` for async states. Group buttons with `<ButtonGroup>`.
+`<Button className="your-styles">Label</Button>` — the component provides structure (padding, rounded corners, focus ring, disabled handling). You pass visual styles (colors, shadows) via `className`. Use `as="a"` for links, `icon`/`icon` for icons, `loading` for async states. Group buttons with `<ButtonGroup>`.
 
 ---
 
@@ -24,11 +24,11 @@ import { Button, ButtonGroup } from "@chumlab/ui/button";
 ## Basic Usage (copy-paste ready)
 
 ```tsx
-import { Button } from "@chumlab/ui/button";
+import { Button, ButtonGroup } from "@chumlab/ui/button";
 
 export default function Actions() {
   return (
-    <div className="flex gap-3">
+    <ButtonGroup>
       <Button
         className="bg-indigo-600 dark:bg-indigo-500 text-white hover:bg-indigo-500 dark:hover:bg-indigo-400 shadow-md"
         onClick={() => console.log("clicked")}
@@ -40,7 +40,7 @@ export default function Actions() {
       >
         Cancel
       </Button>
-    </div>
+    </ButtonGroup>
   );
 }
 ```
@@ -60,7 +60,7 @@ export default function Actions() {
 | `iconAnimation` | Only animates when `as` is not "span" (needs `group` class which is auto-added). |
 | `animateOnHover` | `true` = animate on hover only. `false` = continuous animation (always running). |
 | `animateIcon` | Controls which icon(s) animate: `"leading"`, `"trailing"`, or `"both"`. |
-| `className` vs `classes.root` | Both are applied via `cn()`. `className` comes last (highest CSS priority). `classes.root` replaces the default root. Don't use both for the same concern. |
+| `className` vs `classes.root` | Both are applied via `cn()`. `className` comes last (highest CSS priority). `classes.root` composes with the root's defaults. Don't use both for the same concern. |
 
 ---
 
@@ -91,7 +91,9 @@ To override structural defaults (e.g., different padding), include the override 
 - `data-loading="true"` — when loading
 - `data-disabled="true"` — when disabled or loading
 - `data-full-width="true"` — when fullWidth
+- `data-orientation="horizontal" | "vertical"` — on `ButtonGroup`, from its `orientation` prop
 - `data-size="sm|md|lg"` — size prop value
+- `data-reduce-motion="true"` — on the loading spinner, while reduced motion is in force
 - `aria-busy="true"` — when loading
 - `aria-disabled="true"` — when disabled or loading
 
@@ -108,19 +110,19 @@ To override structural defaults (e.g., different padding), include the override 
 | `children` | object | — | React.ReactNode — Button content. |
 | `as` | `"button"` \| `"a"` \| `"span"` | `"button"` | HTML element to render as. |
 | `asChild` | boolean | `false` | Merges button props onto a child element via Slot. |
-| `size` | `"sm"` \| `"md"` \| `"lg"` | — | Emits data-size attribute for CSS targeting. No built-in sizing. |
+| `size` | `"sm"` \| `"md"` \| `"lg"` | — | Sets padding, type size, gap, icon box and loader together: 28, 40 and 52px tall. Also emits data-size on the root, so CSS can target it; the attribute is a hook, not the mechanism. |
 | `disabled` | boolean | — | Disables interaction and applies disabled styling. |
 | `startIcon` | object | — | React.ReactNode — Icon rendered before the button label. |
 | `endIcon` | object | — | React.ReactNode — Icon rendered after the button label. |
 | `loading` | boolean | `false` | Shows a loading spinner and disables interaction. |
-| `loadingText` | object | — | React.ReactNode — Text displayed alongside the loading spinner. |
-| `loaderPosition` | `"left"` \| `"right"` | `"right"` | Which side of the label the loader appears on. |
-| `loaderSize` | number | `16` | Pixel size of the loading spinner. |
+| `loadingContent` | object | — | React.ReactNode — Text displayed alongside the loading spinner. |
+| `loaderPosition` | `"start"` \| `"end"` | `"end"` | Which end of the label the loader appears at: `start` before it, `end` after it. |
+| `loaderSize` | number | — | Pixel size of the loading spinner. Follows the button's icon column when omitted: 12 at `sm`, 16 at `md`, 20 at `lg`. |
 | `loader` | object | — | React.ReactNode — Custom loader element replacing the default spinner. |
 | `fullWidth` | boolean | `false` | Stretches the button to fill its container width. |
 | `classes` | object | — | CSS class overrides for button sub-elements. |
 | `unstyled` | boolean | `false` | Removes all default styling, rendering a plain element. |
-| `iconAnimation` | `"none"` \| `"slideRight"` \| `"slideLeft"` \| `"slideUp"` \| `"slideDown"` \| `"bounce"` \| `"pulse"` \| `"spin"` | `"none"` | Animation applied to icons on hover. |
+| `iconAnimation` | `"none"` \| `"slideEnd"` \| `"slideStart"` \| `"slideUp"` \| `"slideDown"` \| `"bounce"` \| `"pulse"` \| `"spin"` | `"none"` | Animation applied to icons on hover. |
 | `animateOnHover` | boolean | `true` | Enables icon animation on hover. |
 | `animateIcon` | `"leading"` \| `"trailing"` \| `"both"` | `"trailing"` | Which icon(s) to animate. |
 | `reduceMotion` | boolean \| `"auto"` | `"auto"` | Controls motion preferences. 'auto' respects OS setting. |
@@ -142,16 +144,50 @@ const ref = useRef<HTMLElement>(null);
 
 ---
 
+## Sub-component Props
+
+Generated from the types by `scripts/build-subcomponent-schemas.mjs`.
+
+### ButtonGroup
+
+| Prop | Type | Description |
+| --- | --- | --- |
+| `children` | `ReactNode` | Button elements to group together. |
+| `orientation` | `"vertical" \| "horizontal" \| undefined` | Stack direction. Default: `"horizontal"`. |
+
+---
+
+## Class overrides
+
+### Slot → element
+
+| Slot | Element |
+|------|---------|
+| `root` | The `<button>`, `<a>` or `<span>` the button renders as. |
+| `itemText` | The inner content wrapper around the label. |
+| `icon` | The leading or trailing icon wrapper. |
+| `loading` | The spinner wrapper shown while `loading`. |
+
+---
+
+
 ## Styling Guide
+
+> **A plain utility replaces the library's for that property, in every state.**
+> `classes={{ slot: "text-red-500" }}` drops the library's `hover:text-…` and
+> `data-[state=…]:text-…` on that slot as well — otherwise they would sit beside
+> your class and win in their own state, leaving your override in the DOM and
+> inert. Pass your own variant to keep one: `"text-red-500 hover:text-red-400"`.
+> A variant YOU pass is never dropped.
 
 ### Slot → visual mapping
 
 ```
 ┌─ root (button/a/span — structural styles + your className) ─┐
 │                                                               │
-│  ┌─ content (inline-flex wrapper) ─────────────────────────┐ │
+│  ┌─ itemText (inline-flex wrapper) ─────────────────────────┐ │
 │  │                                                          │ │
-│  │  [loader?]  [startIcon]  children  [endIcon]  [loader?] │ │
+│  │  [loading?]  [icon]  children  [icon]  [loading?] │ │
 │  │                                                          │ │
 │  └──────────────────────────────────────────────────────────┘ │
 └───────────────────────────────────────────────────────────────┘
@@ -164,7 +200,7 @@ const ref = useRef<HTMLElement>(null);
 | Focus ring color | `className` | Add `focus-visible:ring-indigo-500` etc. |
 | Icon spacing | `classes={{ content: "gap-4" }}` | Default gap is `gap-2`. |
 | Icon size/color | Style the icon element itself | Icons are your ReactNode — you control them. |
-| Loader appearance | `loader` prop or `classes={{ loader: "..." }}` | Custom loader replaces default spinner. |
+| Loader appearance | `loading` prop, a `loader` element, or `classes={{ loader: "..." }}` | A `loader` element replaces the default spinner; `classes.loader` adds classes to it. |
 | Disabled opacity | `className` | Default is `disabled:opacity-50`. Override with `disabled:opacity-30` etc. |
 
 ### Dark mode
@@ -215,7 +251,7 @@ Copy-paste these as `className` values:
   </Button>
   <Button
     className="text-xs px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 focus-visible:ring-gray-400 dark:focus-visible:ring-offset-gray-900"
-    endIcon={<FilterIcon className="w-3.5 h-3.5" />}
+    startIcon={<FilterIcon className="w-3.5 h-3.5" />}
   >
     Filter
   </Button>
@@ -247,7 +283,7 @@ const [saving, setSaving] = useState(false);
 <Button
   className={primaryClasses}
   loading={saving}
-  loadingText="Saving..."
+  loadingContent="Saving..."
   onClick={async () => {
     setSaving(true);
     await saveData();
@@ -285,12 +321,21 @@ const [saving, setSaving] = useState(false);
 ```tsx
 <Button
   className={primaryClasses}
-  endIcon={<ArrowRightIcon />}
-  iconAnimation="slideRight"
+  startIcon={<ArrowRightIcon />}
+  iconAnimation="slideEnd"
 >
   Continue
 </Button>
 ```
+
+---
+
+## Keyboard Interactions
+
+| Key | Behaviour |
+|-----|-----------|
+| `Tab` | Moves focus to the button. `disabled` and `loading` both remove it from the tab order. |
+| `Enter`, `Space` | Activates it. With `as="span"` the handler is added for you, since a span has no native activation. |
 
 ---
 
@@ -302,7 +347,11 @@ const [saving, setSaving] = useState(false);
 - **Loading:** Sets `aria-busy="true"`. Button becomes non-interactive.
 - **Icon-only:** Must have `aria-label`. Dev warning logged if missing when `as="span"`.
 - **ButtonGroup:** `role="group"` with `aria-orientation` for screen reader context.
-
+- **Reduced motion:** `reduceMotion` defaults to `"auto"`, which follows the OS
+  `prefers-reduced-motion` setting. `true` always reduces motion. `false` always
+  animates — **including for a user who has asked their OS for less motion**, so
+  pass it only when you know more than the OS setting does. The value governs the
+  decorative classes as well as the animation timings.
 ---
 
 ## Troubleshooting
@@ -313,9 +362,9 @@ const [saving, setSaving] = useState(false);
 | Two backgrounds fighting | Both `classes.root` and `className` have bg classes | Use one or the other for colors. `className` takes priority in CSS. |
 | Focus ring shows white gap on dark bg | Missing `dark:focus-visible:ring-offset-gray-900` | Add offset color matching your dark background. |
 | Link button still looks like button | `as="a"` but no link-specific classes | Use underline/text-color classes instead of bg classes. |
-| Icon not animating | `iconAnimation="none"` (default) | Set `iconAnimation="slideRight"` etc. |
+| Icon not animating | `iconAnimation="none"` (default) | Set `iconAnimation="slideEnd"` etc. |
 | Animation runs continuously | `animateOnHover={false}` | Set `animateOnHover={true}` (default) for hover-only. |
-| Loading spinner not visible | Custom `className` hides it | Check `loader` slot classes. Default spinner is 16px white. |
+| Loading spinner not visible | Custom `className` hides it | Check `loading` slot classes. Default spinner is 16px white. |
 | `as="span"` not keyboard accessible | Missing aria-label | Add `aria-label` — dev warning should appear in console. |
 
 ---
@@ -351,9 +400,9 @@ const [saving, setSaving] = useState(false);
 - **Always provide `className`** — Button has no built-in colors. Without it, you get a transparent, unstyled button.
 - **Use `as="a"` for navigation**, `as="button"` for actions. Never use `as="span"` unless the element must be non-focusable-by-default.
 - **Always add `aria-label`** to icon-only buttons.
-- **`size` doesn't change dimensions** — it only emits `data-size`. Use `className` for sizing or target `[data-size="sm"]` in CSS.
+- **`size` sets dimensions now** — sm/md/lg are 28/40/52px tall, with padding, type, gap, icon box and loader moving together. It did not until v1: the prop emitted `data-size` and painted nothing, and this line used to say so. A `className` still wins over any of it — the size tokens are plain utilities in the same merge groups, so `px-8` replaces the size's padding rather than sitting beside it.
 - **Safe defaults:** `<Button className="bg-blue-600 text-white hover:bg-blue-700 ...">Label</Button>`.
-- **Use `loading` + `loadingText`** for async actions. The button auto-disables during loading.
+- **Use `loading` + `loadingContent`** for async actions. The button auto-disables during loading.
 - **`disabled` vs `loading`:** both disable interaction, but `loading` shows a spinner and sets `aria-busy`.
 
 ---
@@ -369,12 +418,12 @@ const [saving, setSaving] = useState(false);
 | Icon placement | `title="With Icons"` | startIcon, endIcon combinations |
 | Icon-only | `title="Icon Only Buttons"` | aria-label requirement |
 | Polymorphic | `title="Polymorphic Rendering (as prop)"` | as="button", as="a", as="span" |
-| Hover animations | `title="Icon Animations (On Hover)"` | slideRight/Left/Up/Down |
+| Hover animations | `title="Icon Animations (On Hover)"` | slideEnd/Start/Up/Down |
 | Bounce/pulse/spin | `title="More Animation Effects"` | animateIcon="leading" |
 | Both icons animated | `title="Animate Both Icons"` | animateIcon="both" |
 | Always-on animation | `title="Continuous Animation"` | animateOnHover={false} |
 | Motion reduction | `title="Reduce Motion"` | reduceMotion prop |
-| Loading states | `title="Loading States"` | loaderPosition, loadingText |
+| Loading states | `title="Loading States"` | loaderPosition, loadingContent |
 | Custom loader | `title="Custom Loader"` | Custom loader elements |
 | Click-to-load | `title="Interactive Loading"` | useState + async pattern |
 | Size presets | `title="Sizes"` | sm, md, lg |

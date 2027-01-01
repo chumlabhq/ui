@@ -1,7 +1,12 @@
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
 
+/**
+ * One tick on the track.
+ */
 export interface SliderMark {
+  /** Where on the track the mark sits, in the slider's own units. */
   value: number;
+  /** What is drawn under it. Omit for a tick with no text. */
   label?: ReactNode;
 }
 
@@ -13,31 +18,21 @@ export interface SliderClasses {
   /** Description below the label */
   description?: string;
   /** Horizontal/vertical wrapper around track + thumbs */
-  wrapper?: string;
+  control?: string;
   /** Full-length track background */
   track?: string;
   /** Filled portion of the track */
   range?: string;
   /** Draggable thumb(s) */
   thumb?: string;
-  /** Active/dragging thumb */
-  thumbActive?: string;
-  /** Disabled thumb */
-  thumbDisabled?: string;
   /** Value tooltip above the thumb */
-  tooltip?: string;
+  value?: string;
   /** Mark tick container */
   mark?: string;
-  /** Mark tick dot */
-  markDot?: string;
-  /** Active mark tick dot (within range) */
-  markDotActive?: string;
-  /** Mark label text */
+  /** The text under a mark's dot, when `showMarkLabels` is set. */
   markLabel?: string;
   /** Error message */
-  error?: string;
-  /** Success message */
-  success?: string;
+  message?: string;
 }
 
 export type SliderValue = number | [number, number];
@@ -81,7 +76,7 @@ export interface SliderProps
   defaultValue?: SliderValue;
   /** Fires when the value changes. Not `onChange`. */
   onValueChange?: (value: SliderValue) => void;
-  /** Fires when drag starts. */
+  /** Fires with the final value when a drag ends or a key moves a thumb, and only if the value changed. */
   onValueCommit?: (value: SliderValue) => void;
 
   /** Minimum value. Default: 0 */
@@ -124,9 +119,8 @@ export interface SliderProps
    * animation is automatically suppressed during an active drag so the
    * thumb tracks the cursor 1:1. Default: 200
    */
-  transitionDuration?: number;
+  animationDuration?: number;
 
-  // ─── Form ───────────────────────────────────────────────────────────
   id?: string;
   name?: string;
   label?: ReactNode;
@@ -140,12 +134,12 @@ export interface SliderProps
   successMessage?: ReactNode;
   loading?: boolean;
 
-  // ─── Styling ────────────────────────────────────────────────────────
   classes?: SliderClasses;
   unstyled?: boolean;
 
-  // ─── Accessibility ──────────────────────────────────────────────────
   "aria-label"?: string;
   "aria-labelledby"?: string;
+  /** Lands on the thumbs, joined with the description and the error message. */
+  "aria-describedby"?: string;
   "aria-valuetext"?: string;
 }

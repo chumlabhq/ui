@@ -50,27 +50,33 @@
           "value",
           "label"
         ]
-      }
+      },
+      "default": []
     },
     "value": {
       "type": "object",
-      "description": "Controlled selection value as { [parentValue]: string | string[] }."
+      "description": "Controlled selection value as { [parentValue]: string | string[] }.",
+      "x-tsType": "CascadingValue | undefined"
     },
     "defaultValue": {
       "type": "object",
-      "description": "Initial selection value for uncontrolled usage."
+      "description": "Initial selection value for uncontrolled usage.",
+      "x-tsType": "CascadingValue | undefined"
     },
     "onValueChange": {
       "type": "object",
-      "description": "(value: CascadingValue, path: CascadingOption[]) => void"
+      "description": "(value: CascadingValue, path: CascadingOption[]) => void",
+      "x-tsType": "((value: CascadingValue, path: CascadingOption[]) => void) | undefined"
     },
-    "onLoadChildren": {
+    "loadChildren": {
       "type": "object",
-      "description": "(parent: CascadingOption) => Promise<CascadingOption[]> — Async child loader."
+      "description": "(parent: CascadingOption) => Promise<CascadingOption[]> — Async child loader.",
+      "x-tsType": "((parent: CascadingOption) => Promise<CascadingOption[]>) | undefined"
     },
     "onLoadError": {
       "type": "object",
-      "description": "(error: unknown) => void — Called when async child loading fails."
+      "description": "(error: unknown) => void — Called when async child loading fails.",
+      "x-tsType": "((error: unknown) => void) | undefined"
     },
     "open": {
       "type": "boolean",
@@ -83,23 +89,28 @@
     },
     "onOpenChange": {
       "type": "object",
-      "description": "(open: boolean) => void"
+      "description": "(open: boolean) => void",
+      "x-tsType": "((open: boolean) => void) | undefined"
     },
     "onBlur": {
       "type": "object",
-      "description": "() => void"
+      "description": "(event: FocusEvent<HTMLElement>) => void — Fires when the trigger loses focus, with the native focus event.",
+      "x-tsType": "((event: FocusEvent<HTMLElement, Element>) => void) | undefined"
     },
     "onFocus": {
       "type": "object",
-      "description": "() => void"
+      "description": "(event: FocusEvent<HTMLElement>) => void — Fires when the trigger takes focus, with the native focus event.",
+      "x-tsType": "((event: FocusEvent<HTMLElement, Element>) => void) | undefined"
     },
     "onKeyDown": {
       "type": "object",
-      "description": "(event: React.KeyboardEvent) => void"
+      "description": "(event: React.KeyboardEvent) => void",
+      "x-tsType": "((event: KeyboardEvent<Element>) => void) | undefined"
     },
     "id": {
       "type": "string",
-      "description": "HTML id attribute."
+      "description": "HTML id attribute.",
+      "x-defaultSource": "`${dropdownId}-trigger`"
     },
     "name": {
       "type": "string",
@@ -108,7 +119,8 @@
     "placeholder": {
       "type": "object",
       "description": "React.ReactNode — Placeholder content when no value is selected.",
-      "default": "Select an option"
+      "default": "Select an option",
+      "x-tsType": "ReactNode"
     },
     "disabled": {
       "type": "boolean",
@@ -122,15 +134,18 @@
     },
     "errorMessage": {
       "type": "object",
-      "description": "React.ReactNode — Error message."
+      "description": "React.ReactNode — Error message.",
+      "x-tsType": "ReactNode"
     },
     "label": {
       "type": "object",
-      "description": "React.ReactNode — Label above the trigger."
+      "description": "React.ReactNode — Label above the trigger.",
+      "x-tsType": "ReactNode"
     },
     "description": {
       "type": "object",
-      "description": "React.ReactNode — Description text."
+      "description": "React.ReactNode — Description text.",
+      "x-tsType": "ReactNode"
     },
     "success": {
       "type": "boolean",
@@ -139,22 +154,25 @@
     },
     "successMessage": {
       "type": "object",
-      "description": "React.ReactNode — Success message."
+      "description": "React.ReactNode — Success message.",
+      "x-tsType": "ReactNode"
     },
     "required": {
       "type": "boolean",
       "description": "Marks the field as required.",
       "default": false
     },
-    "noResultsContent": {
+    "emptyContent": {
       "type": "object",
       "description": "React.ReactNode — Content shown when no results match.",
-      "default": "No options found"
+      "default": "No options found",
+      "x-tsType": "ReactNode"
     },
-    "loadingText": {
+    "loadingContent": {
       "type": "object",
       "description": "React.ReactNode — Text shown during async loading.",
-      "default": "Loading..."
+      "default": "Loading...",
+      "x-tsType": "ReactNode"
     },
     "shimmerCount": {
       "type": "number",
@@ -181,27 +199,29 @@
     },
     "selectedIcon": {
       "type": "object",
-      "description": "React.ReactNode — Custom icon for selected items."
+      "description": "React.ReactNode — Custom icon for selected items.",
+      "x-tsType": "ReactNode"
     },
     "checkboxIcon": {
       "type": "object",
-      "description": "React.ReactNode — Custom checkbox icon for multi-select."
+      "description": "React.ReactNode — Custom checkbox icon for multi-select.",
+      "x-tsType": "ReactNode"
     },
     "fullWidth": {
       "type": "boolean",
       "description": "Stretches the dropdown to fill its container width.",
       "default": false
     },
-    "submenuPosition": {
+    "submenuSide": {
       "type": "string",
       "enum": [
-        "right",
-        "left"
+        "start",
+        "end"
       ],
-      "description": "Horizontal position of submenus.",
-      "default": "right"
+      "description": "The side submenus open on, logical: `\"end\"` is the right in a left-to-right page and the left in a right-to-left one, read from the closest `dir` attribute when the submenu opens, else the document's. The chevron on an item with a submenu points to the same side.",
+      "default": "end"
     },
-    "dropdownPosition": {
+    "dropdownSide": {
       "type": "string",
       "enum": [
         "top",
@@ -222,118 +242,80 @@
         "root": {
           "type": "string"
         },
-        "wrapper": {
+        "control": {
           "type": "string"
         },
         "trigger": {
           "type": "string"
         },
-        "menu": {
+        "content": {
           "type": "string"
         },
-        "menuItem": {
+        "item": {
           "type": "string"
         },
-        "menuItemSelected": {
+        "subContent": {
           "type": "string"
         },
-        "menuItemFocused": {
+        "subPositioner": {
           "type": "string"
         },
-        "menuItemDisabled": {
-          "type": "string"
-        },
-        "submenu": {
-          "type": "string"
-        },
-        "submenuContainer": {
-          "type": "string"
-        },
-        "submenuItem": {
-          "type": "string"
-        },
-        "submenuItemSelected": {
-          "type": "string"
-        },
-        "submenuItemFocused": {
+        "subItem": {
           "type": "string"
         },
         "label": {
           "type": "string"
         },
-        "error": {
+        "message": {
           "type": "string"
         },
         "description": {
           "type": "string"
         },
-        "success": {
+        "icon": {
           "type": "string"
         },
-        "chevron": {
+        "itemIcon": {
           "type": "string"
         },
-        "submenuChevron": {
+        "itemIndicator": {
           "type": "string"
         },
-        "checkIcon": {
+        "itemControl": {
           "type": "string"
         },
-        "checkbox": {
-          "type": "string"
-        },
-        "checkboxChecked": {
-          "type": "string"
-        },
-        "noResults": {
+        "empty": {
           "type": "string"
         },
         "loading": {
           "type": "string"
         },
-        "clearIcon": {
+        "clearTrigger": {
           "type": "string"
         },
-        "shimmer": {
+        "loadingItem": {
           "type": "string"
         },
-        "shimmerItem": {
+        "searchControl": {
           "type": "string"
         },
         "searchInput": {
           "type": "string"
         },
-        "searchInputElement": {
-          "type": "string"
-        },
         "searchIcon": {
           "type": "string"
         },
-        "submenuSearchInput": {
+        "subSearchControl": {
           "type": "string"
         },
-        "submenuSearchInputElement": {
+        "subSearchInput": {
           "type": "string"
         },
-        "submenuSearchIcon": {
-          "type": "string"
-        },
-        "content": {
-          "type": "string"
-        },
-        "option": {
-          "type": "string"
-        },
-        "optionSelected": {
-          "type": "string"
-        },
-        "optionFocused": {
-          "type": "string"
-        },
-        "optionDisabled": {
+        "subSearchIcon": {
           "type": "string"
         }
-      }
+      },
+      "x-tsType": "CascadingDropdownClasses | undefined"
     },
     "unstyled": {
       "type": "boolean",
@@ -347,14 +329,15 @@
     },
     "portalContainer": {
       "type": "object",
-      "description": "HTMLElement | null — Portal container for the dropdown."
+      "description": "HTMLElement | null — Portal container for the dropdown.",
+      "x-tsType": "HTMLElement | null | undefined"
     },
     "dropdownZIndex": {
       "type": "number",
       "description": "Z-index of the dropdown.",
       "default": 50
     },
-    "dropdownGap": {
+    "dropdownOffset": {
       "type": "number",
       "description": "Gap in pixels between trigger and dropdown.",
       "default": 4
@@ -370,15 +353,18 @@
     },
     "style": {
       "type": "object",
-      "description": "CSSProperties — Inline styles."
+      "description": "CSSProperties — Inline styles.",
+      "x-tsType": "CSSProperties | undefined"
     },
-    "ClearIcon": {
+    "clearIcon": {
       "type": "object",
-      "description": "React.ComponentType<{ className?: string }> — Custom clear icon component."
+      "description": "ReactNode — Replaces the clear button's glyph. Rendered as given.",
+      "x-tsType": "ReactNode"
     },
     "renderTrigger": {
       "type": "object",
-      "description": "(props: CascadingDropdownTriggerRenderProps) => React.ReactNode — Custom trigger render function."
+      "description": "(triggerProps: CascadingDropdownTriggerRenderProps, state: CascadingDropdownTriggerState) => ReactNode - Custom render function for the trigger element. Spread triggerProps onto a <button>; draw from state (isOpen, displayValue, placeholder).",
+      "x-tsType": "((triggerProps: CascadingDropdownTriggerRenderProps, state: CascadingDropdownTriggerState) => ReactNode) | undefined"
     },
     "showMenuSearch": {
       "type": "boolean",
@@ -400,22 +386,25 @@
       "description": "Placeholder text for the submenu search input.",
       "default": "Search..."
     },
-    "onMenuSearch": {
+    "searchMenu": {
       "type": "object",
-      "description": "(query: string) => Promise<CascadingOption[]> — Async search for main menu."
+      "description": "(query: string) => Promise<CascadingOption[]> — Async search for main menu.",
+      "x-tsType": "(query: string) => Promise<CascadingOption[]>"
     },
-    "onSubmenuSearch": {
+    "searchSubmenu": {
       "type": "object",
-      "description": "(query: string, parent: CascadingOption) => Promise<CascadingOption[]> — Async search for submenu."
+      "description": "(query: string, parent: CascadingOption) => Promise<CascadingOption[]> — Async search for submenu.",
+      "x-tsType": "(query: string, parent: CascadingOption) => Promise<CascadingOption[]>"
     },
-    "searchDebounceMs": {
+    "searchDebounce": {
       "type": "number",
       "description": "Debounce delay in ms for async search callbacks.",
       "default": 300
     },
-    "SearchIcon": {
+    "searchIcon": {
       "type": "object",
-      "description": "React.ComponentType<{ className?: string }> — Custom search icon component."
+      "description": "ReactNode — Replaces the search field's magnifier. Rendered as given; `classes.searchIcon` styles the default one.",
+      "x-tsType": "ReactNode"
     },
     "menuSearchAriaLabel": {
       "type": "string",
@@ -430,6 +419,14 @@
     "aria-label": {
       "type": "string",
       "description": "Accessible label for the dropdown."
+    },
+    "aria-labelledby": {
+      "type": "string",
+      "description": "Names the field by another element, and wins over `label` and `aria-label`. Lands on the trigger."
+    },
+    "aria-describedby": {
+      "type": "string",
+      "description": "Lands on the trigger, joined with the component's own error message."
     }
   },
   "required": [

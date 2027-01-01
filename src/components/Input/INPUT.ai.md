@@ -43,10 +43,10 @@ export default function Example() {
 
 | Prop | Constraint |
 |------|-----------|
-| `onStartIconClick` | Requires `startIconLabel` for accessibility |
-| `onEndIconClick` | Requires `endIconLabel` for accessibility |
+| `onStartIconClick` | Requires `startIconAriaLabel` for accessibility |
+| `onEndIconClick` | Requires `endIconAriaLabel` for accessibility |
 | `showCount` | Requires `maxLength` to be set |
-| `size` | Does NOT apply built-in styles — emits `data-size` for CSS targeting |
+| `size` | Sets the control's padding and type: 28/40/52px fields, 30/42/54 with the border. Emits `data-size` as well, for CSS that wants it |
 | `prefix` / `suffix` | For static text/elements. Use `startIcon`/`endIcon` for icons |
 | `clearable` | Only shows clear button when input has a value |
 
@@ -57,8 +57,11 @@ export default function Example() {
 - `data-size` on root — "sm", "md", "lg"
 - `data-disabled` on root — when disabled
 - `data-error` on root — when error state
-- `data-success` on root — when success state
+- `data-valid` on root — when success state
 - `data-readonly` on root — when readOnly
+- `data-loading` on root — when loading: the field dims, takes no input, and shows a spinner
+- `data-reduce-motion` on that spinner — while reduced motion is in force
+- `data-invalid` on the error message
 - `data-slot="input"` on the input element
 - `data-slot="count"` on the character count
 
@@ -78,15 +81,16 @@ DOM nesting: `root > label + description + wrapper(prefix + startIcon + input + 
 | `errorMessage` | object | — | React.ReactNode - Error message displayed below the input. |
 | `success` | boolean | `false` | Green success state for validated fields. |
 | `successMessage` | object | — | React.ReactNode - Success message displayed below the input. |
-| `size` | `"sm"` \| `"md"` \| `"lg"` | — | Visual size variant. Emits data-size on the root container for CSS targeting. |
+| `size` | `"sm"` \| `"md"` \| `"lg"` | — | Sets the control's padding and type size together: a 28, 40 and 52px field, 30/42/54 with its border. Also emits data-size on the root for CSS to target; the attribute is a hook beside the sizing, not the sizing itself. |
+| `type` | `"text"` \| `"email"` \| `"password"` \| `"search"` \| `"tel"` \| `"url"` \| `"number"` | `"text"` | The native input type, one of the text-entry types. A checkbox, radio, range, file or date input is its own component (Checkbox, RadioButton, Slider, DatePicker). |
 | `prefix` | object | — | React.ReactNode - Inline text or element rendered before the input (e.g. '$', 'https://'). |
 | `suffix` | object | — | React.ReactNode - Inline text or element rendered after the input (e.g. 'USD', '.com'). |
 | `startIcon` | object | — | React.ReactNode - Icon rendered before the input. Becomes a button when onStartIconClick is provided. |
 | `endIcon` | object | — | React.ReactNode - Icon rendered after the input. Becomes a button when onEndIconClick is provided. |
-| `onStartIconClick` | object | — | () => void - Makes startIcon a clickable button. Requires startIconLabel for accessibility. |
-| `onEndIconClick` | object | — | () => void - Makes endIcon a clickable button. Requires endIconLabel for accessibility. |
-| `startIconLabel` | string | — | Accessible label for startIcon when it is clickable. Required with onStartIconClick. |
-| `endIconLabel` | string | — | Accessible label for endIcon when it is clickable. Required with onEndIconClick. |
+| `onStartIconClick` | object | — | (event: MouseEvent<HTMLButtonElement>) => void - Makes startIcon a clickable button, called with the native click event. Requires startIconAriaLabel for accessibility. |
+| `onEndIconClick` | object | — | (event: MouseEvent<HTMLButtonElement>) => void - Makes endIcon a clickable button, called with the native click event. Requires endIconAriaLabel for accessibility. |
+| `startIconAriaLabel` | string | — | Accessible label for startIcon when it is clickable. Required with onStartIconClick. |
+| `endIconAriaLabel` | string | — | Accessible label for endIcon when it is clickable. Required with onEndIconClick. |
 | `onValueChange` | object | — | (value: string) => void - Fires with the current string value when the value changes. |
 | `clearable` | boolean | `false` | Show a built-in clear button when the input has a value. |
 | `onClear` | object | — | () => void - Callback when the clear button is clicked. |
@@ -99,12 +103,42 @@ DOM nesting: `root > label + description + wrapper(prefix + startIcon + input + 
 | `classes` | object | — | Slot-based class overrides for internal elements. |
 | `unstyled` | boolean | `false` | When true, all default classes are removed so you can style from scratch. |
 
+## Sub-component Props
+
+Generated from the types by `scripts/build-subcomponent-schemas.mjs`.
+
+### InputLabel
+
+| Prop | Type | Description |
+| --- | --- | --- |
+| `label` | `ReactNode` | The label's content. |
+| `required` | `boolean \| undefined` | Marks the field required and draws the required indicator. |
+| `htmlFor` | `string \| undefined` | The id of the control this labels. Set automatically when the label is rendered by the field. |
+| `className` | `string \| undefined` | Additional classes for the root element. |
+
+---
+
 ## Styling Guide
+
+> **A plain utility replaces the library's for that property, in every state.**
+> `classes={{ slot: "text-red-500" }}` drops the library's `hover:text-…` and
+> `data-[state=…]:text-…` on that slot as well — otherwise they would sit beside
+> your class and win in their own state, leaving your override in the DOM and
+> inert. Pass your own variant to keep one: `"text-red-500 hover:text-red-400"`.
+> A variant YOU pass is never dropped.
+
+A restyle that drops the box, such as an underline, must also replace the focus ring: pass `focus-within:ring-0` and mark focus on the edge you keep, or the default `focus-within:ring-2` survives the merge and the field focuses as a box.
 
 ### How class merging works
 
 1. **Default** — uses `DEFAULT_INPUT_CLASSES` with dark mode, focus ring, rounded corners
-2. **Partial override** — REPLACES per slot
+2. **Partial override** — your classes compose with that slot's defaults; slots you don't name keep theirs.
+
+**A plain utility of yours wins over every default in its group on that slot, states included.**
+`classes={{ control: "bg-green-500" }}` paints green in every state, where a default
+`data-[state=checked]:` background would otherwise keep winning. To restyle one state only,
+pass that state's own variant (`data-[state=checked]:bg-green-500`). Defaults in other groups stay.
+
 3. **Unstyled** — all slots empty
 
 ### Slot → visual mapping
@@ -113,7 +147,7 @@ DOM nesting: `root > label + description + wrapper(prefix + startIcon + input + 
 root (flex flex-col)
 ├── label
 ├── description
-├── wrapper (border, focus ring, flex row)
+├── control (border, focus ring, flex row)
 │   ├── prefix
 │   ├── startIcon
 │   ├── input
@@ -121,23 +155,25 @@ root (flex flex-col)
 │   ├── suffix
 │   ├── clear button
 │   └── loader
-├── error / success
+├── message / message
 └── count
 ```
 
 | "I want to change..." | Slot | Notes |
 |------------------------|------|-------|
-| Border/focus ring | `wrapper` | Contains all input chrome |
+| Border/focus ring | `control` | Contains all input chrome |
 | Input text | `input` | Font, color, placeholder |
 | Label style | `label` | Font weight, size, color |
-| Error text | `error` | Color, icon |
+| Error text | `message` | Color, icon |
+| The whole field and its labelling | `root` | The outer wrapper; `fullWidth` adds `w-full` here |
+| The character counter | `count` | Shown under the field when `showCount` is set |
 
 ### Dark mode
 
 Defaults include `dark:` variants for all slots. When overriding, provide both:
 
 ```tsx
-classes={{ wrapper: "border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900" }}
+classes={{ control: "border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900" }}
 ```
 
 ---
@@ -153,7 +189,7 @@ const [show, setShow] = useState(false);
   label="Password"
   endIcon={show ? <EyeOff /> : <Eye />}
   onEndIconClick={() => setShow(!show)}
-  endIconLabel={show ? "Hide password" : "Show password"}
+  endIconAriaLabel={show ? "Hide password" : "Show password"}
 />
 ```
 
@@ -171,6 +207,22 @@ const [show, setShow] = useState(false);
 
 ---
 
+## Forms
+
+- **Submitted value.** With `name`, it submits the text, from the native input.
+- **Reset.** A form reset — a `type="reset"` button or `form.reset()` — restores an uncontrolled input to `defaultValue` (or empty), and the submitted value with it. Like a native input it fires no change callback: `onValueChange` is not called. A controlled Input is left alone: it keeps the `value` you pass and calls nothing, as a controlled React `<input>` does. Reset your own state in the form's `onReset` if you want the field cleared.
+- **Required.** An empty `required` Input blocks the form's submit and the browser focuses it. The field shows an error state only when you pass `error` and `errorMessage`.
+
+## Keyboard Interactions
+
+A native `<input>`: the browser owns text entry, selection and the clear affordance.
+
+| Key | Behaviour |
+|-----|-----------|
+| `Tab` | Moves focus to the field. `disabled` removes it from the tab order; `readOnly` does not. |
+
+---
+
 ## Accessibility
 
 - Native `<input>` element with proper `type`, `id`, `name`
@@ -178,7 +230,7 @@ const [show, setShow] = useState(false);
 - `aria-invalid` set on error
 - `aria-describedby` links error, success, description, and count
 - `aria-required` set when required
-- Icon buttons get `aria-label` via `startIconLabel` / `endIconLabel`
+- Icon buttons get `aria-label` via `startIconAriaLabel` / `endIconAriaLabel`
 - Character count has `role="status"` and `aria-live="polite"`
 
 ---
@@ -187,10 +239,10 @@ const [show, setShow] = useState(false);
 
 | Problem | Cause | Fix |
 |---------|-------|-----|
-| No focus ring | Overrode `wrapper` without focus classes | Include `focus-within:ring-2` in your override |
+| No focus ring | Overrode `control` without focus classes | Include `focus-within:ring-2` in your override |
 | Character count not showing | Missing `maxLength` | Set both `showCount` and `maxLength` |
 | Icon not clickable | Missing click handler | Pass `onStartIconClick` or `onEndIconClick` |
-| Classes don't merge | Expected additive | Classes REPLACE per slot |
+| Classes don't merge | Your class composes with the slot's defaults; only a utility in the same group replaces a default | Pass the utility that conflicts (a plain one overrides every state too), or use `unstyled` to start from nothing |
 | Dark mode wrong | Overrode without dark variants | Add `dark:` classes to your override |
 
 ---

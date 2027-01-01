@@ -1,16 +1,39 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Tooltip } from "../index";
+import { createRef, useState } from "react";
+import { Tooltip } from "../index.js";
+import { Modal } from "../../Modal/index.js";
+
+/**
+ * Which kind of focus the stubbed `:focus-visible` reports.
+ *
+ * jsdom's own answer cannot be used: measured inside a focus handler, the
+ * first Tab reported `:focus-visible` true and the second, onto the next
+ * button, false. So these tests declare the browser's answer and prove the
+ * wiring — that both trigger shapes ask it of the focused element. What each
+ * engine actually answers for a click, a Tab and a restored focus is measured
+ * in `e2e/tooltip.spec.ts`, in chromium, firefox and webkit.
+ */
+let focusModality: "keyboard" | "pointer" = "keyboard";
+const nativeMatches = Element.prototype.matches;
 
 describe("Tooltip", () => {
   beforeEach(() => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
+    focusModality = "keyboard";
+    vi.spyOn(Element.prototype, "matches").mockImplementation(function (this: Element, selector: string) {
+      if (selector === ":focus-visible") {
+        return focusModality === "keyboard" && this === document.activeElement;
+      }
+      return nativeMatches.call(this, selector);
+    });
   });
 
   afterEach(() => {
     vi.runOnlyPendingTimers();
     vi.useRealTimers();
+    vi.restoreAllMocks();
   });
 
   describe("Rendering", () => {
@@ -228,6 +251,153 @@ describe("Tooltip", () => {
         expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
       });
     });
+
+    it("stays open when focus moves from the trigger into its own content, and closes when it moves on elsewhere", async () => {
+      render(
+        <>
+          <Tooltip content="Hoverable tip" delayDuration={0}>
+            <span>Trigger</span>
+          </Tooltip>
+          <button type="button">Elsewhere</button>
+        </>
+      );
+
+      const trigger = screen.getByText("Trigger").closest("[tabindex]") as HTMLElement;
+      act(() => trigger.focus());
+      const tooltip = await screen.findByRole("tooltip");
+
+      act(() => tooltip.focus());
+      expect(document.activeElement).toBe(tooltip);
+      expect(screen.getByRole("tooltip")).toBeInTheDocument();
+
+      act(() => screen.getByRole("button", { name: "Elsewhere" }).focus());
+      await waitFor(() => {
+        expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+      });
+    });
+
+    it("closes when focus moves from the trigger into content that is not hoverable", async () => {
+      render(
+        <Tooltip content="Plain tip" delayDuration={0} hoverableContent={false}>
+          <span>Trigger</span>
+        </Tooltip>
+      );
+
+      const trigger = screen.getByText("Trigger").closest("[tabindex]") as HTMLElement;
+      act(() => trigger.focus());
+      const tooltip = await screen.findByRole("tooltip");
+      expect(tooltip).not.toHaveAttribute("tabindex");
+
+      act(() => {
+        trigger.dispatchEvent(new FocusEvent("focusout", { bubbles: true, relatedTarget: tooltip }));
+      });
+      await waitFor(() => {
+        expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+      });
+    });
+  });
+
+  /**
+   * Focus opens the tooltip only when the browser would draw a focus ring for
+   * it. A click, a tap or a focus handed back by a closing dialog is not a
+   * request for the tip. Hover is delayed far past the test so that anything
+   * that opens here opened from focus; which focus it was is `focusModality`.
+   */
+  describe("Focus modality", () => {
+    const NEVER = 60_000;
+
+    it.each([
+      ["the default trigger", false],
+      ["an asChild trigger", true],
+    ])("opens from Tab onto %s", async (_label, asChild) => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      render(
+        <Tooltip content="Keyboard tip" delayDuration={NEVER} asChild={asChild}>
+          {asChild ? <button>Trigger</button> : <span>Trigger</span>}
+        </Tooltip>
+      );
+
+      await user.tab();
+
+      expect(await screen.findByRole("tooltip")).toHaveTextContent("Keyboard tip");
+    });
+
+    it.each([
+      ["the default trigger", false],
+      ["an asChild trigger", true],
+    ])("stays shut when a click focuses %s", async (_label, asChild) => {
+      focusModality = "pointer";
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      render(
+        <Tooltip content="Click tip" delayDuration={NEVER} asChild={asChild}>
+          {asChild ? <button>Trigger</button> : <span>Trigger</span>}
+        </Tooltip>
+      );
+      const trigger = asChild
+        ? screen.getByRole("button", { name: "Trigger" })
+        : (screen.getByText("Trigger").closest("[tabindex]") as HTMLElement);
+
+      await user.click(trigger);
+      await act(async () => {
+        vi.advanceTimersByTime(300);
+      });
+
+      expect(trigger).toHaveFocus();
+      expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+    });
+
+    it("stays shut when a Modal closed by the mouse hands focus back to the trigger", async () => {
+      focusModality = "pointer";
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      const Harness = () => {
+        const [open, setOpen] = useState(false);
+        return (
+          <>
+            {/* The pointer leaves the trigger on its way to the dialog's close
+                button, and that hide timer would otherwise close whatever the
+                restored focus opened before this reads it. */}
+            <Tooltip content="Restored tip" delayDuration={NEVER} hideDelayDuration={NEVER} asChild>
+              <button onClick={() => setOpen(true)}>Open dialog</button>
+            </Tooltip>
+            <Modal open={open} onOpenChange={setOpen} title="Dialog" reduceMotion>
+              <p>Body</p>
+            </Modal>
+          </>
+        );
+      };
+      render(<Harness />);
+      const trigger = screen.getByRole("button", { name: "Open dialog" });
+
+      await user.click(trigger);
+      await act(async () => {
+        vi.advanceTimersByTime(50);
+      });
+      await user.click(screen.getByRole("button", { name: "Close modal" }));
+      await act(async () => {
+        vi.advanceTimersByTime(300);
+      });
+
+      expect(trigger).toHaveFocus();
+      expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+    });
+
+    it("still closes a keyboard-opened tooltip on Escape", async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      render(
+        <Tooltip content="Escape tip" delayDuration={NEVER}>
+          <span>Trigger</span>
+        </Tooltip>
+      );
+
+      await user.tab();
+      expect(await screen.findByRole("tooltip")).toBeInTheDocument();
+
+      await user.keyboard("{Escape}");
+
+      await waitFor(() => {
+        expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+      });
+    });
   });
 
   describe("Keyboard Navigation", () => {
@@ -281,7 +451,7 @@ describe("Tooltip", () => {
       });
     });
 
-    it("trigger has aria-describedby pointing to tooltip when open", async () => {
+    it("the focusable trigger is described by the tooltip when open, not its wrapper", async () => {
       render(
         <Tooltip content="Described by" defaultOpen>
           <button>Trigger</button>
@@ -290,8 +460,9 @@ describe("Tooltip", () => {
 
       await waitFor(() => {
         const tooltip = screen.getByRole("tooltip");
-        const trigger = screen.getByText("Trigger").closest("span");
+        const trigger = screen.getByRole("button", { name: "Trigger" });
         expect(trigger).toHaveAttribute("aria-describedby", tooltip.id);
+        expect(trigger.closest("span")).not.toHaveAttribute("aria-describedby");
       });
     });
 
@@ -302,7 +473,7 @@ describe("Tooltip", () => {
         </Tooltip>
       );
 
-      const trigger = screen.getByText("Trigger").closest("span");
+      const trigger = screen.getByRole("button", { name: "Trigger" });
       expect(trigger).not.toHaveAttribute("aria-describedby");
     });
 
@@ -451,11 +622,11 @@ describe("Tooltip", () => {
       expect(screen.getByRole("tooltip")).toBeInTheDocument();
     });
 
-    it("closes immediately when disableHoverableContent=true", async () => {
+    it("closes immediately when hoverableContent={false}", async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
 
       render(
-        <Tooltip content="Not hoverable" disableHoverableContent delayDuration={0}>
+        <Tooltip content="Not hoverable" hoverableContent={false} delayDuration={0}>
           <button>Trigger</button>
         </Tooltip>
       );
@@ -643,7 +814,6 @@ describe("Tooltip", () => {
       // and starts a new one
       await user.hover(trigger);
 
-      // Advance fully past the delay — tooltip should now appear
       await act(async () => { vi.advanceTimersByTime(300); });
 
       await waitFor(() => {
@@ -662,11 +832,9 @@ describe("Tooltip", () => {
 
       const trigger = screen.getByText("Trigger");
 
-      // Open tooltip
       await user.hover(trigger);
       await waitFor(() => { expect(screen.getByRole("tooltip")).toBeInTheDocument(); });
 
-      // Leave — starts hide timeout
       await user.unhover(trigger);
       await act(async () => { vi.advanceTimersByTime(100); });
 
@@ -674,7 +842,6 @@ describe("Tooltip", () => {
       await user.hover(trigger);
       await act(async () => { vi.advanceTimersByTime(300); });
 
-      // Tooltip should still be open
       expect(screen.getByRole("tooltip")).toBeInTheDocument();
     });
   });
@@ -695,7 +862,6 @@ describe("Tooltip", () => {
         expect(screen.getByRole("tooltip")).toBeInTheDocument();
       });
 
-      // Simulate touchstart on an outside element — hits handleTouchOutside (lines 305-311)
       act(() => {
         const touchEvent = new TouchEvent("touchstart", {
           bubbles: true,
@@ -802,6 +968,23 @@ describe("Tooltip", () => {
   });
 
   describe("AsChild / TooltipAsChildTrigger", () => {
+    // React 19 only, as is this whole suite: on 18 the same child carries its
+    // ref on the element rather than in props. That half is asserted by the
+    // consumer matrix's vite-react18 template, which runs a real React 18.
+    it("hands the child's own ref its element, without a ref warning", () => {
+      const error = vi.spyOn(console, "error");
+      const ref = createRef<HTMLButtonElement>();
+      render(
+        <Tooltip content="Ref tip" asChild>
+          <button ref={ref}>Ref trigger</button>
+        </Tooltip>
+      );
+
+      expect(ref.current).toBe(screen.getByRole("button", { name: "Ref trigger" }));
+      expect(error.mock.calls.flat().join(" ")).not.toMatch(/element\.ref|`ref` is not a prop/);
+      error.mockRestore();
+    });
+
     it("merges props onto child instead of wrapping in span", () => {
       render(
         <Tooltip content="AsChild tooltip" asChild>
@@ -812,7 +995,6 @@ describe("Tooltip", () => {
       const button = screen.getByTestId("aschild-btn");
       // Should NOT be wrapped in a span -- button's parent should not be a trigger span
       expect(button.parentElement?.tagName).not.toBe("SPAN");
-      // The button itself should still be in the document
       expect(button).toBeInTheDocument();
     });
 
@@ -962,7 +1144,6 @@ describe("Tooltip", () => {
       await waitFor(() => {
         const tooltip = screen.getByRole("tooltip");
         const container = screen.getByTestId("inline-container");
-        // When portal is false, tooltip should be inside the container
         expect(container.contains(tooltip)).toBe(true);
       });
     });
@@ -989,7 +1170,6 @@ describe("Tooltip", () => {
 
   describe("Truncation-Only Mode", () => {
     afterEach(() => {
-      // Reset the prototype overrides
       Object.defineProperty(HTMLElement.prototype, "scrollWidth", {
         configurable: true,
         get() {
@@ -1020,7 +1200,6 @@ describe("Tooltip", () => {
         </Tooltip>
       );
 
-      // Should render the text but without a tooltip (not truncated)
       expect(screen.getByText("Short text that fits")).toBeInTheDocument();
       expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
     });
@@ -1064,7 +1243,6 @@ describe("Tooltip", () => {
       );
 
       const textSpans = screen.getAllByText("Truncated with width");
-      // The trigger span should have the max-width style
       const styledSpan = textSpans.find(el => el.style.maxWidth);
       expect(styledSpan).toBeTruthy();
       expect(styledSpan!.style.maxWidth).toBe("150px");
@@ -1274,8 +1452,10 @@ describe("Tooltip", () => {
       await waitFor(() => {
         const tooltip = screen.getByRole("tooltip");
         // Unstyled should not have the default content classes
-        expect(tooltip.className).not.toContain("rounded-lg");
-        expect(tooltip.className).not.toContain("bg-white");
+        // Was `not.toContain("rounded-lg")` — Tooltip uses the cl-* scale and
+        // has never emitted rounded-lg, so half of this test was inert.
+        expect(tooltip).not.toHaveClass("rounded-cl-md");
+        expect(tooltip).not.toHaveClass("bg-white");
       });
     });
   });
@@ -1329,7 +1509,6 @@ describe("Tooltip", () => {
       });
 
       const tooltip = screen.getByRole("tooltip");
-      // Move to tooltip, then leave it
       await user.hover(tooltip);
       await user.unhover(tooltip);
 
@@ -1448,9 +1627,16 @@ describe("Tooltip", () => {
         button.focus();
       });
 
-      await user.keyboard("{Escape}");
+      // Any key but Escape: while the tooltip is open it takes Escape at the
+      // window, ahead of everything (close-on-escape contract), so the child's
+      // handler sees Escape only once the tooltip has closed. The composition
+      // this test guards is that the child's own handler still runs.
+      await user.keyboard("a");
 
       expect(onKeyDown).toHaveBeenCalled();
+
+      await user.keyboard("{Escape}");
+      expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
     });
 
     it("calls child's onTouchStart and onTouchEnd in asChild mode", () => {
@@ -1552,7 +1738,6 @@ describe("Tooltip", () => {
 
       expect(screen.getByRole("tooltip")).toBeInTheDocument();
 
-      // After another 400ms it should be gone
       await act(async () => {
         vi.advanceTimersByTime(400);
       });
@@ -1564,8 +1749,13 @@ describe("Tooltip", () => {
   });
 });
 
-// ── Direct tests for tooltip positioning helpers ────────────────────────────
-import { computeForSide, wouldOverflow, calculatePosition } from "../utils/helpers";
+import { computeForSide, wouldOverflow, calculatePosition } from "../utils/helpers.js";
+
+import { setReducedMotion } from "../../../test/matchMedia.js";
+
+// The stub answers nothing by default, so every file that renders a
+// motion-aware component states the preference it is testing under.
+beforeEach(() => setReducedMotion(false));
 
 function makeDOMRect(x: number, y: number, width: number, height: number): DOMRect {
   return {
@@ -1594,25 +1784,25 @@ describe("computeForSide", () => {
 
   it("computes left positioning", () => {
     const result = computeForSide(trigger, tooltip, "left", "center", 6, 0);
-    expect(result.left).toBe(100 - 120 - 6);
+    expect(result.x).toBe(100 - 120 - 6);
     expect(result.arrowRotation).toBe(90);
     expect(result.arrowTop).toBeDefined();
   });
 
   it("computes right positioning", () => {
     const result = computeForSide(trigger, tooltip, "right", "center", 6, 0);
-    expect(result.left).toBe(180 + 6);
+    expect(result.x).toBe(180 + 6);
     expect(result.arrowRotation).toBe(-90);
   });
 
   it("computes start alignment for horizontal sides", () => {
     const result = computeForSide(trigger, tooltip, "top", "start", 6, 10);
-    expect(result.left).toBe(100 + 10);
+    expect(result.x).toBe(100 + 10);
   });
 
   it("computes end alignment for horizontal sides", () => {
     const result = computeForSide(trigger, tooltip, "top", "end", 6, 0);
-    expect(result.left).toBe(180 - 120);
+    expect(result.x).toBe(180 - 120);
   });
 
   it("computes start alignment for vertical sides", () => {
@@ -1664,13 +1854,13 @@ describe("calculatePosition", () => {
     const pos = calculatePosition(trigger, tooltip, "top", "center", 6, 0);
     expect(pos.resolvedSide).toBeDefined();
     expect(pos.top).toBeDefined();
-    expect(pos.left).toBeDefined();
+    expect(pos.inlineStart).toBeDefined();
   });
 
   it("clamps left to padding when positioned too far left", () => {
     const edgeTrigger = makeDOMRect(5, 100, 20, 30);
     const pos = calculatePosition(edgeTrigger, tooltip, "top", "center", 6, 0);
-    expect(pos.left).toBeGreaterThanOrEqual(8);
+    expect(pos.inlineStart).toBeGreaterThanOrEqual(8);
   });
 
   it("clamps top to padding when positioned too high", () => {
@@ -1682,7 +1872,6 @@ describe("calculatePosition", () => {
   it("adjusts arrowLeft when left is clamped", () => {
     const edgeTrigger = makeDOMRect(5, 200, 20, 30);
     const pos = calculatePosition(edgeTrigger, tooltip, "top", "center", 6, 0);
-    // arrowLeft should be clamped between 12 and tooltipWidth - 12
     if (pos.arrowLeft !== undefined) {
       expect(pos.arrowLeft).toBeGreaterThanOrEqual(12);
       expect(pos.arrowLeft).toBeLessThanOrEqual(120 - 12);
@@ -1708,7 +1897,7 @@ describe("calculatePosition", () => {
   it("adjusts right edge clamping with arrowLeft", () => {
     const rightTrigger = makeDOMRect(750, 200, 40, 30);
     const pos = calculatePosition(rightTrigger, tooltip, "bottom", "center", 6, 0);
-    expect(pos.left).toBeLessThanOrEqual(800 - 8 - 120);
+    expect(pos.inlineStart).toBeLessThanOrEqual(800 - 8 - 120);
   });
 
   it("adjusts bottom edge clamping with arrowTop", () => {
@@ -1718,3 +1907,63 @@ describe("calculatePosition", () => {
   });
 });
 
+describe("align in right-to-left", () => {
+  const trigger = makeDOMRect(100, 100, 80, 30);
+  const tooltip = makeDOMRect(0, 0, 120, 40);
+
+  it("start aligns the right edges, end the left edges", () => {
+    expect(computeForSide(trigger, tooltip, "bottom", "start", 6, 0, true).x).toBe(180 - 120);
+    expect(computeForSide(trigger, tooltip, "bottom", "end", 6, 0, true).x).toBe(100);
+    expect(computeForSide(trigger, tooltip, "top", "start", 6, 0, true).x).toBe(180 - 120);
+  });
+
+  it("keeps left-to-right start and end where they were", () => {
+    expect(computeForSide(trigger, tooltip, "bottom", "start", 6, 0).x).toBe(100);
+    expect(computeForSide(trigger, tooltip, "bottom", "end", 6, 0).x).toBe(180 - 120);
+  });
+
+  it("moves alignOffset toward the inline end", () => {
+    expect(computeForSide(trigger, tooltip, "bottom", "start", 6, 10, true).x).toBe(180 - 120 - 10);
+    expect(computeForSide(trigger, tooltip, "bottom", "center", 6, 10, true).x).toBe(100 + (80 - 120) / 2 - 10);
+  });
+
+  it("keeps the arrow on the trigger's centre", () => {
+    const result = computeForSide(trigger, tooltip, "bottom", "start", 6, 0, true);
+    expect(result.arrowLeft).toBe(140 - (180 - 120));
+  });
+
+  it("leaves the vertical axis of a side placement alone", () => {
+    expect(computeForSide(trigger, tooltip, "right", "start", 6, 0, true)).toEqual(computeForSide(trigger, tooltip, "right", "start", 6, 0));
+  });
+
+  it("writes the offset from the right edge for a right-to-left tooltip", () => {
+    const wide = makeDOMRect(400, 200, 80, 30);
+    const extent = document.documentElement.clientWidth || window.innerWidth;
+    const rtl = calculatePosition(wide, tooltip, "bottom", "start", 6, 0, true);
+    expect(extent - rtl.inlineStart).toBe(480);
+    const physical = calculatePosition(wide, tooltip, "bottom", "start", 6, 0, true, false);
+    expect(physical.inlineStart).toBe(480 - 120);
+  });
+});
+
+describe("Tooltip arrow sits on its anchor", () => {
+  it("measures the arrow from inside the tooltip's border, where its absolute offset starts", async () => {
+    const clientLeft = vi.spyOn(HTMLElement.prototype, "clientLeft", "get").mockReturnValue(1);
+    render(
+      <Tooltip content="Tip" defaultOpen showArrow>
+        <button>Trigger</button>
+      </Tooltip>,
+    );
+    await waitFor(() => expect(screen.getByRole("tooltip").querySelector("svg")?.style.left).toBe("5px"));
+    clientLeft.mockRestore();
+  });
+
+  it("centres a side arrow on the trigger's midline: the rotated box's centre is half its height below its top", async () => {
+    render(
+      <Tooltip content="Tip" defaultOpen showArrow side="right">
+        <button>Trigger</button>
+      </Tooltip>,
+    );
+    await waitFor(() => expect(screen.getByRole("tooltip").querySelector("svg")?.style.top).toBe("9px"));
+  });
+});

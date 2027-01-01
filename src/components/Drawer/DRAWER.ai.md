@@ -55,10 +55,26 @@ export default function Example() {
 
 | Prop | Constraint |
 |------|-----------|
-| `direction` | `"left"`, `"right"` (default), `"top"`, `"bottom"` |
+| `side` | `"start"` (default), `"end"`, `"top"`, `"bottom"`. Start is the left in a left-to-right page and the right in a right-to-left one. |
 | `snapPoints` | Array of percentages (0-1). Requires `swipeable={true}`. |
+| `swipeable` | By touch, a `left` or `right` drawer is dragged from anywhere on it. A `top` or `bottom` sheet is dragged from its handle or its `DrawerHeader`, because its content scrolls along the axis it dismisses on. A mouse drags from the handle on every side. |
 | `trapFocus` | Defaults `true` when `modal={true}`. |
 | `keepMounted` | Keeps DOM alive when closed. Uses `inert` to hide. |
+
+---
+
+## Data Attributes (for CSS selectors and testing)
+
+**Root:**
+- `data-state="open" | "closed"` — follows `open`; the panel slides and the overlay fades on it
+- `data-side="start" | "end" | "top" | "bottom"` — the edge the drawer comes from
+
+**Parts** (each a marker on its element, for a selector or a test; none of them is a state):
+- `data-drawer-overlay` — the backdrop, when `modal`
+- `data-drawer-panel` — the `role="dialog"` panel; it carries `data-side` too
+- `data-drawer-handle` — the drag handle, when `swipeable`
+- `data-drawer-header`, `data-drawer-body`, `data-drawer-footer` — the `DrawerHeader`, `DrawerBody` and `DrawerFooter` you place
+- `data-drawer-close` — the `DrawerCloseButton`
 
 ---
 
@@ -73,18 +89,18 @@ export default function Example() {
 | `onOpenChange` | object | — | (open: boolean) => void — Callback when the drawer's open state changes. |
 | `zIndex` | number | `9999` | Z-index of the drawer overlay and panel. |
 | `children` | object | — | React.ReactNode — Drawer content (DrawerHeader, DrawerBody, DrawerFooter). |
-| `direction` | `"left"` \| `"right"` \| `"top"` \| `"bottom"` | — | Direction from which the drawer slides in. |
-| `size` | string | — | CSS size value for the drawer panel (width for left/right, height for top/bottom). |
-| `overlayColor` | string | — | Background color of the overlay. |
-| `overlayOpacity` | number | — | Opacity of the overlay (0-1). |
-| `overlayBlur` | number | — | Backdrop blur in pixels for the overlay. |
-| `duration` | number | — | Animation duration in milliseconds. |
+| `side` | `"start"` \| `"end"` \| `"top"` \| `"bottom"` | `"start"` | The edge the drawer slides in from. |
+| `size` | string | `"300px"` | CSS size value for the drawer panel (width for start/end, height for top/bottom). |
+| `overlayColor` | string | `"black"` | Background color of the overlay. |
+| `overlayOpacity` | number | `0.32` | How strongly overlayColor tints the page (0-1), applied as the background's alpha; the overlay element stays opaque so overlayBlur is not diluted. |
+| `overlayBlur` | number | `0` | Backdrop blur in pixels for the overlay. |
+| `animationDuration` | number | `300` | Open and close animation length, in milliseconds. |
 | `lockScroll` | boolean | `true` | Locks body scroll when the drawer is open. |
 | `closeOnOverlayClick` | boolean | `true` | Closes the drawer when the overlay is clicked. |
-| `closeOnEscape` | boolean | `true` | Closes the drawer when the Escape key is pressed. |
+| `closeOnEscape` | boolean | `true` | Enables closing via the Escape key. |
 | `classes` | object | — | CSS class overrides for drawer sub-elements. |
 | `unstyled` | boolean | `false` | Removes all default styling. |
-| `reduceMotion` | boolean \| `"auto"` | — | Controls motion preferences. 'auto' respects OS setting. |
+| `reduceMotion` | boolean \| `"auto"` | `"auto"` | Controls motion preferences. 'auto' respects OS setting. |
 | `trapFocus` | boolean | `true` | Traps keyboard focus within the drawer. |
 | `restoreFocus` | boolean | `true` | Restores focus to the previously focused element when the drawer closes. |
 | `portalContainer` | object | — | HTMLElement \| null — Portal container for the drawer. |
@@ -93,11 +109,20 @@ export default function Example() {
 | `keepMounted` | boolean | `false` | Keep the drawer DOM mounted when closed. |
 | `modal` | boolean | `true` | Whether the drawer behaves as a modal dialog. |
 | `swipeable` | boolean | `false` | Enables swipe-to-close gesture. |
-| `swipeThreshold` | number | — | Minimum swipe distance in pixels to trigger close. |
+| `swipeThreshold` | number | `0.4` | How far a swipe has to travel to close the drawer, as a fraction of the panel's size along the swipe (0.4 is 40% of its height for a top or bottom sheet, of its width for a side drawer). A fast enough fling closes it at any distance. |
 | `snapPoints` | array | — | Array of snap point positions (0-1) for the drawer panel. |
-| `activeSnapPointIndex` | number | — | Controlled active snap point index. |
-| `defaultSnapPointIndex` | number | — | Initial snap point index for uncontrolled usage. |
+| `snapPointIndex` | number | — | Controlled index into `snapPoints`. Pairs with `defaultSnapPointIndex` and `onSnapPointIndexChange`. |
+| `defaultSnapPointIndex` | number | `0` | Initial snap point index for uncontrolled usage. |
 | `onSnapPointIndexChange` | object | — | (index: number) => void — Called when the active snap point changes. |
+
+## Keyboard Interactions
+
+| Key | Behaviour |
+|-----|-----------|
+| `Escape` | Closes the drawer, unless `closeOnEscape={false}`. |
+| `Tab` | Cycles focus inside the panel while `trapFocus` is on, and never reaches the page behind it. |
+
+---
 
 ## Accessibility
 
@@ -107,7 +132,11 @@ export default function Example() {
 - Focus restored to trigger on close
 - Escape key closes drawer
 - Scroll locked when open
-
+- **Reduced motion:** `reduceMotion` defaults to `"auto"`, which follows the OS
+  `prefers-reduced-motion` setting. `true` always reduces motion. `false` always
+  animates — **including for a user who has asked their OS for less motion**, so
+  pass it only when you know more than the OS setting does. The value governs the
+  decorative classes as well as the animation timings.
 ---
 
 ## Demo Reference
@@ -127,5 +156,5 @@ export default function Example() {
 |------|----------|
 | `Drawer.tsx` | Main component with portal, focus trap, swipe |
 | `components/` | DrawerHeader, DrawerBody, DrawerFooter, DrawerCloseButton |
-| `utils/types.ts` | DrawerProps, DrawerClasses, DrawerDirection |
+| `utils/types.ts` | DrawerProps, DrawerClasses, DrawerSide |
 | `utils/constants.ts` | DEFAULT + UNSTYLED classes |

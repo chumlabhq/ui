@@ -1,12 +1,18 @@
-import type { CSSProperties, ReactNode, HTMLAttributes } from "react";
+import type { CSSProperties, FocusEvent, ReactNode, HTMLAttributes } from "react";
 
 export type TimeFormat = "12h" | "24h";
-export type TimePickerVariant = "dropdown" | "clock";
+export type TimePickerMode = "dropdown" | "clock";
 export type ClockSelectionMode = "hours" | "minutes";
 
+/**
+ * A time as its parts. `onValueChange` gets this alongside the formatted string so a caller need not re-parse it.
+ */
 export interface TimeValue {
+  /** The hour. 1-12 when a period is set, 0-23 otherwise. */
   hours: number;
+  /** The minute, 0-59. */
   minutes: number;
+  /** AM or PM. Present only in 12-hour format; the hours field means different things with and without it. */
   period?: "AM" | "PM";
 }
 
@@ -22,49 +28,40 @@ export interface TimePickerClasses {
   /** Label element. */
   label?: string;
   /** Relative-positioned wrapper around trigger + dropdown. */
-  wrapper?: string;
+  control?: string;
   /** Combobox trigger container. */
   trigger?: string;
   /** Text input element. */
   input?: string;
   /** End icon wrapper / chevron. */
-  endIcon?: string;
+  icon?: string;
   /** Clear icon button. */
-  clearIcon?: string;
+  clearTrigger?: string;
   /** Dropdown panel (listbox). */
-  dropdown?: string;
+  content?: string;
   /** Scrollable option list wrapper. */
-  optionList?: string;
+  list?: string;
   /** Individual option. */
-  option?: string;
-  /** Modifier added to the selected option. */
-  optionSelected?: string;
-  /** Modifier added to the keyboard-focused option. */
-  optionFocused?: string;
+  item?: string;
   /** Check-mark icon inside a selected option. */
-  selectedIcon?: string;
+  itemIndicator?: string;
   /** "No matching times" message. */
-  noResults?: string;
+  empty?: string;
   /** Error message element. */
-  error?: string;
+  message?: string;
   /** Description element. */
   description?: string;
-  /** Success message element. */
-  success?: string;
 
-  // ── Clock variant slots ──────────────────────────────────────────────
-  /** Clock variant outermost container. */
-  clockContainer?: string;
+  /** Clock mode outermost container. */
+  clockContent?: string;
   /** Hours / minutes display row. */
   clockDisplay?: string;
   /** Hours button in the display. */
-  clockDisplayHours?: string;
+  clockHours?: string;
   /** Minutes button in the display. */
-  clockDisplayMinutes?: string;
-  /** Active (selected) display button modifier. */
-  clockDisplayActive?: string;
+  clockMinutes?: string;
   /** Colon separator in the display. */
-  clockDisplaySeparator?: string;
+  clockSeparator?: string;
   /** Circular clock face. */
   clockFace?: string;
   /** SVG hand overlay. */
@@ -75,52 +72,44 @@ export interface TimePickerClasses {
   clockHandDot?: string;
   /** Number label on the clock face. */
   clockNumber?: string;
-  /** Selected number modifier. */
-  clockNumberSelected?: string;
-  /** Inner-ring number modifier (24h). */
-  clockNumberInner?: string;
-  /** Disabled number modifier (out of min/max range). */
-  clockNumberDisabled?: string;
   /** Center dot of the clock. */
   clockCenter?: string;
   /** Actions row (Cancel / OK). */
-  clockActions?: string;
+  footer?: string;
   /** Cancel button. */
-  clockCancelButton?: string;
+  cancelTrigger?: string;
   /** OK button. */
-  clockOkButton?: string;
+  confirmTrigger?: string;
   /** AM/PM toggle container. */
-  clockPeriodToggle?: string;
+  row?: string;
   /** Individual AM or PM button. */
-  clockPeriodButton?: string;
-  /** Active period button modifier. */
-  clockPeriodActive?: string;
+  periodTrigger?: string;
 }
 
 /** Subset of TimePickerClasses relevant to ClockFace. */
 export type ClockFaceClasses = Pick<
   TimePickerClasses,
-  | "clockContainer"
+  | "clockContent"
   | "clockDisplay"
-  | "clockDisplayHours"
-  | "clockDisplayMinutes"
-  | "clockDisplayActive"
-  | "clockDisplaySeparator"
+  | "clockHours"
+  | "clockMinutes"
+  
+  | "clockSeparator"
   | "clockFace"
   | "clockHand"
   | "clockHandLine"
   | "clockHandDot"
   | "clockNumber"
-  | "clockNumberSelected"
-  | "clockNumberInner"
-  | "clockNumberDisabled"
+  
+  | "clockNumber"
+  
   | "clockCenter"
-  | "clockActions"
-  | "clockCancelButton"
-  | "clockOkButton"
-  | "clockPeriodToggle"
-  | "clockPeriodButton"
-  | "clockPeriodActive"
+  | "footer"
+  | "cancelTrigger"
+  | "confirmTrigger"
+  | "row"
+  | "periodTrigger"
+  
 >;
 
 /** Props for the standalone ClockFace component. */
@@ -152,10 +141,9 @@ export interface ClockFaceProps {
   /** Text for the cancel button. Default: "Cancel". */
   cancelText?: string;
   /** Text for the OK button. Default: "OK". */
-  okText?: string;
+  confirmText?: string;
 }
 
-// Props from HTMLAttributes that conflict with our explicit definitions
 type OmittedHTMLProps = "children" | "color" | "onBlur" | "defaultValue";
 
 /**
@@ -174,8 +162,8 @@ export interface TimePickerProps
   defaultValue?: string | null;
   /** Called when the selected time changes. Not `onChange`. */
   onValueChange?: (time: string | null, timeValue: TimeValue | null) => void;
-  /** Called when the input loses focus (no event argument, suitable for form libraries). */
-  onBlur?: () => void;
+  /** Fires once focus has left the whole time picker, with the input's native blur event. */
+  onBlur?: (event: FocusEvent<HTMLInputElement>) => void;
   /** Time display format. Default: `"24h"`. */
   format?: TimeFormat;
   /**
@@ -224,16 +212,14 @@ export interface TimePickerProps
   renderOptionContent?: (time: string, isSelected: boolean) => ReactNode;
   /** Expand the picker to fill its parent container. */
   fullWidth?: boolean;
-  /** Visual variant: dropdown list or analog clock face. Default: `"dropdown"`. */
-  variant?: TimePickerVariant;
+  /** How a time is picked: a dropdown list or an analog clock face. Default: `"dropdown"`. */
+  mode?: TimePickerMode;
 
-  // ── Clearable ──────────────────────────────────────────────────────────
-  /** Show a clear button when a value is selected. Default: `false`. */
+  /** Show a clear button when a value is selected. Default: `true`, as on DatePicker. */
   clearable?: boolean;
   /** Called when the clear button is clicked. */
   onClear?: () => void;
 
-  // ── Controlled open state ────────────────────────────────────────────
   /** Controlled open state. */
   open?: boolean;
   /** Default open state (uncontrolled). */
@@ -241,23 +227,21 @@ export interface TimePickerProps
   /** Called when the open state changes. */
   onOpenChange?: (open: boolean) => void;
 
-  // ── Dropdown behavior ──────────────────────────────────────────────
   /** Lock body scroll when dropdown is open. Default: `false`. */
   lockScroll?: boolean;
   /** Position of the dropdown relative to the trigger. Default: `"bottom"`. */
-  dropdownPosition?: "top" | "bottom";
-  /** When true, locks the dropdown to the specified dropdownPosition without auto-flipping. */
-  forceDropdownPosition?: boolean;
+  dropdownSide?: "top" | "bottom";
+  /** When true, locks the dropdown to the specified dropdownSide without auto-flipping. */
+  forceDropdownSide?: boolean;
   /** Z-index for the dropdown. Default: `50`. */
   dropdownZIndex?: number;
   /** Gap between trigger and dropdown in pixels. Default: `4`. */
-  dropdownGap?: number;
-  /** Keep dropdown DOM mounted when closed (dropdown variant only). Default: `false`. */
+  dropdownOffset?: number;
+  /** Keep dropdown DOM mounted when closed (dropdown mode only). Default: `false`. */
   keepMounted?: boolean;
   /** Custom container element for the dropdown portal. Defaults to `document.body`. */
   portalContainer?: HTMLElement | null;
 
-  // ── Styling ──────────────────────────────────────────────────────────
   /** CSS class overrides for all sub-elements. */
   classes?: TimePickerClasses;
   /**
@@ -271,7 +255,6 @@ export interface TimePickerProps
    */
   reduceMotion?: boolean | "auto";
 
-  // ── Clock variant ──────────────────────────────────────────────────────
   /** Called when the clock cancel button is pressed. */
   onCancel?: () => void;
   /** Called when the clock confirm button is pressed. */
@@ -279,7 +262,7 @@ export interface TimePickerProps
   /** Text for the clock cancel button. Default: `"Cancel"`. */
   cancelText?: string;
   /** Text for the clock OK button. Default: `"OK"`. */
-  okText?: string;
+  confirmText?: string;
 }
 
 export interface UseTimePickerProps {
@@ -292,16 +275,30 @@ export interface UseTimePickerProps {
   onValueChange: (time: string | null, timeValue: TimeValue | null) => void;
 }
 
+/**
+ * What `useTimePicker` hands back: the field's state and the handlers the trigger and list wire to.
+ */
 export interface UseTimePickerReturn {
+  /** What the field currently shows, which is not yet a committed time while the user is typing. */
   inputValue: string;
+  /** Which option the arrow keys are on, as an index into `displayOptions`. */
   focusedIndex: number;
+  /** The times offered, already stepped and formatted. */
   displayOptions: string[];
+  /** Moves the arrow-key focus, for a row that takes it on hover. */
   setFocusedIndex: React.Dispatch<React.SetStateAction<number>>;
+  /** Opens or closes the list from the trigger. */
   handleToggle: () => void;
+  /** Closes the list. */
   handleClose: () => void;
+  /** Opens the list. */
   handleOpen: () => void;
+  /** Takes each keystroke, parsing it only when it forms a time. */
   handleInputChange: (value: string) => void;
+  /** Commits one option from the list. */
   handleOptionSelect: (time: string) => void;
+  /** Arrow, Enter and Escape handling for both the field and the list. */
   handleKeyDown: (event: React.KeyboardEvent) => void;
+  /** Commits or reverts what was typed once focus leaves. */
   handleBlur: () => void;
 }

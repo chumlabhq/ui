@@ -1,34 +1,93 @@
-import { useState, useRef } from "react";
-import { ToastProvider, useToast } from "../../components/Toast";
-import type { ToastPosition } from "../../components/Toast/utils/types";
+import {
+  useState,
+  useRef } from "react";
+import { ToastProvider,
+  useToast } from "../../components/Toast/index.js";
+import type { ToastPosition } from "../../components/Toast/index.js";
 import {
   DocsHero,
   Section,
   DemoWrapper,
-  PropsTable,
-  PropRow,
   DocControlledPattern,
   DocEdgeCases,
   DocDoDont,
-} from "./components";
-import { useTheme } from "./ThemeContext";
+  ComponentDocs,
+  ComponentAnatomy,
+  CopyPasteBlock,
+  SetupNote,
+} from "./components/index.js";
+import { Button } from "../../components/Button/index.js";
+import { useTheme } from "./ThemeContext.js";
+import { PhoneFrame } from "./components/PhoneFrame.js";
+import { Input } from "../../components/Input/index.js";
 
-// ─── Themed Classes ──────────────────────────────────────────────────────────
-
-const getClasses = (_dark: boolean) => ({
+const getClasses = () => ({
  card: `rounded-cl-lg p-5 bg-cl-bg-elevated`,
  kbd: `px-2 py-1 rounded-cl-md text-[11px] font-mono min-w-[2.5rem] text-center font-medium bg-cl-bg-elevated border border-cl-border text-cl-text-secondary`,
   label: `text-xs font-medium text-cl-text-tertiary`,
-  btn: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors cursor-pointer bg-cl-bg-elevated text-cl-text hover:bg-cl-bg-elevated`,
+  /* Outlined, not filled. This was `bg-cl-bg-elevated` — the same token as
+     the card it sits on — so 29 of the page's 58 triggers measured 1.00:1
+     against their own surface and read as unclickable text. The border is
+     what separates it now; the fill stays the surface so the painted
+     variants beside it keep their emphasis. In dark, panel and elevated are
+     both #0a0d12 and `--cl-border` reaches 1.18:1, so the outline there is
+     `--cl-text-tertiary` (5.09:1). */
+  btn: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors cursor-pointer bg-cl-bg-panel border border-cl-border-input text-cl-text hover:bg-cl-bg-hover`,
   btnPrimary: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors cursor-pointer bg-cl-text text-cl-bg hover:opacity-90`,
  note: `mt-3 p-3 rounded-cl-md text-xs bg-cl-bg-elevated border border-cl-border text-cl-accent`,
-  btnSuccess: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors cursor-pointer bg-cl-success text-cl-bg hover:bg-cl-success dark:bg-cl-success dark:text-cl-bg dark:hover:bg-cl-success`,
-  btnWarning: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors cursor-pointer bg-cl-warning text-cl-bg hover:bg-cl-warning dark:bg-cl-warning dark:text-cl-bg dark:hover:bg-cl-warning`,
-  btnError: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors cursor-pointer bg-cl-error text-white hover:bg-cl-error/90`,
-  btnInfo: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors cursor-pointer bg-cl-accent text-white hover:bg-cl-accent/90 dark:bg-cl-accent dark:text-white dark:hover:bg-cl-accent/90`,
+  btnSuccess: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors cursor-pointer bg-cl-success text-cl-bg hover:bg-cl-success`,
+  btnWarning: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors cursor-pointer bg-cl-warning text-cl-bg hover:bg-cl-warning`,
+  /* `text-cl-bg`, not `text-white`: white on the light-mode error fill
+     measures 3.41:1, under AA for a 12px label. The dark foreground on
+     the same fill clears it, and matches btnSuccess and btnWarning. */
+  btnError: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors cursor-pointer bg-cl-error text-cl-bg hover:bg-cl-error/90`,
+  btnInfo: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors cursor-pointer bg-cl-accent text-cl-on-accent hover:bg-cl-accent/90`,
 });
 
-// ─── Toast Demo Content ──────────────────────────────────────────────────────
+/**
+ * A section that owns its own `ToastProvider`.
+ *
+ * `animationDuration` and `containerAriaLabel` are provider props, and the page
+ * mounts one provider around everything — so the two sections below had no way
+ * to demonstrate their own prop and were a sentence of prose each. React
+ * context resolves to the nearest provider, so a local one inside the section
+ * works, and the toast it fires is the one configured here.
+ */
+const LocalProviderDemo = ({
+  buttonClassName,
+  label,
+  message,
+  duration,
+  ...providerProps
+}: Omit<React.ComponentProps<typeof ToastProvider>, "children"> & {
+  buttonClassName: string;
+  label: string;
+  message: string;
+  duration?: number;
+}) => (
+  <ToastProvider {...providerProps}>
+    <LocalProviderTrigger className={buttonClassName} label={label} message={message} duration={duration} />
+  </ToastProvider>
+);
+
+const LocalProviderTrigger = ({
+  className,
+  label,
+  message,
+  duration,
+}: {
+  className: string;
+  label: string;
+  message: string;
+  duration?: number;
+}) => {
+  const { info } = useToast();
+  return (
+    <button className={className} onClick={() => info(message, { duration })}>
+      {label}
+    </button>
+  );
+};
 
 const ToastDemoContent = ({
   position,
@@ -38,9 +97,12 @@ const ToastDemoContent = ({
   setPosition: (pos: ToastPosition) => void;
 }) => {
   const { isDarkMode: dark } = useTheme();
-  const c = getClasses(dark);
+  const c = getClasses();
   const toast = useToast();
   const toastIdRef = useRef<string | null>(null);
+  const updateToastId = useRef<string | null>(null);
+  const [infoDismissCount, setInfoDismissCount] = useState(0);
+  const [successDismissCount, setSuccessDismissCount] = useState(0);
 
   return (
     <div className="space-y-10">
@@ -50,7 +112,10 @@ const ToastDemoContent = ({
         code={`import { ToastProvider, useToast } from "@chumlab/ui/toast";`}
       />
 
-      {/* ─── Basic Variants ───────────────────────────────────────────── */}
+      <SetupNote />
+
+      <ComponentAnatomy name="Toast" />
+
       <Section
         title="Basic Usage"
         description="Four toast types for different notification contexts: success, warning, error, and info."
@@ -58,43 +123,42 @@ const ToastDemoContent = ({
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
           {/* Basic usage — call toast methods to show notifications */}
-          <button
+          <Button
             className={c.btnSuccess}
             onClick={() => toast.success("Operation completed successfully!")}
           >
             Success
-          </button>
-          <button
+          </Button>
+          <Button
             className={c.btnWarning}
             onClick={() => toast.warning("Please review before proceeding.")}
           >
             Warning
-          </button>
-          <button
+          </Button>
+          <Button
             className={c.btnError}
             onClick={() =>
               toast.error("Something went wrong. Please try again.")
             }
           >
             Error
-          </button>
-          <button
+          </Button>
+          <Button
             className={c.btnInfo}
             onClick={() => toast.info("Here's some useful information.")}
           >
             Info
-          </button>
+          </Button>
         </DemoWrapper>
       </Section>
 
-      {/* ─── With Description ─────────────────────────────────────────── */}
       <Section
         title="With Description"
         description="Add secondary text using the description prop for more context."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
-          <button
+          <Button
             className={c.btnSuccess}
             onClick={() =>
               toast.success("File uploaded", {
@@ -104,8 +168,8 @@ const ToastDemoContent = ({
             }
           >
             Success with Description
-          </button>
-          <button
+          </Button>
+          <Button
             className={c.btnError}
             onClick={() =>
               toast.error("Upload failed", {
@@ -115,8 +179,8 @@ const ToastDemoContent = ({
             }
           >
             Error with Description
-          </button>
-          <button
+          </Button>
+          <Button
             className={c.btnWarning}
             onClick={() =>
               toast.warning("Session expiring", {
@@ -126,18 +190,17 @@ const ToastDemoContent = ({
             }
           >
             Warning with Description
-          </button>
+          </Button>
         </DemoWrapper>
       </Section>
 
-      {/* ─── Duration ─────────────────────────────────────────────────── */}
       <Section
         title="Duration"
         description="Control how long toasts stay visible with the duration prop (in milliseconds). Use Infinity for persistent toasts."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
-          <button
+          <Button
             className={c.btnInfo}
             onClick={() =>
               toast.info("Quick notification", {
@@ -147,8 +210,8 @@ const ToastDemoContent = ({
             }
           >
             2 Seconds
-          </button>
-          <button
+          </Button>
+          <Button
             className={c.btnInfo}
             onClick={() =>
               toast.info("Standard notification", {
@@ -158,8 +221,8 @@ const ToastDemoContent = ({
             }
           >
             5 Seconds (default)
-          </button>
-          <button
+          </Button>
+          <Button
             className={c.btnInfo}
             onClick={() =>
               toast.info("Long notification", {
@@ -169,8 +232,8 @@ const ToastDemoContent = ({
             }
           >
             10 Seconds
-          </button>
-          <button
+          </Button>
+          <Button
             className={c.btn}
             onClick={() =>
               toast.info("Persistent notification", {
@@ -180,18 +243,17 @@ const ToastDemoContent = ({
             }
           >
             Persistent (Infinity)
-          </button>
+          </Button>
         </DemoWrapper>
       </Section>
 
-      {/* ─── Progress Bar ─────────────────────────────────────────────── */}
       <Section
         title="Progress Bar"
         description="Toggle the progress indicator with showProgress. The bar shows remaining time before auto-dismiss."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
-          <button
+          <Button
             className={c.btnInfo}
             onClick={() =>
               toast.info("With progress bar", {
@@ -201,8 +263,8 @@ const ToastDemoContent = ({
             }
           >
             With Progress (default)
-          </button>
-          <button
+          </Button>
+          <Button
             className={c.btn}
             onClick={() =>
               toast.info("No progress indicator", {
@@ -212,22 +274,21 @@ const ToastDemoContent = ({
             }
           >
             Without Progress
-          </button>
+          </Button>
         </DemoWrapper>
       </Section>
 
-      {/* ─── Custom Progress Color ────────────────────────────────────── */}
       <Section
         title="Custom Progress Color"
-        description="Customize the progress bar with progressColor (inline style) or classes.progress (Tailwind classes)."
+        description="Customize the progress bar with progressColor (inline style) or classes.range (Tailwind classes)."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
-          <button
+          <Button
             className={c.btn}
             onClick={() =>
               toast.toast({
-                type: "info",
+                variant: "info",
                 message: "Custom progress color",
                 description: "Using progressColor prop (inline style)",
                 progressColor: "#a855f7",
@@ -235,28 +296,28 @@ const ToastDemoContent = ({
             }
           >
             Purple (progressColor)
-          </button>
-          <button
+          </Button>
+          <Button
             className={c.btn}
             onClick={() =>
               toast.toast({
-                type: "info",
+                variant: "info",
                 message: "Gradient progress",
-                description: "Using classes.progress prop",
+                description: "Using classes.range prop",
                 classes: {
-                  progress:
-                    "bg-linear-to-r from-cl-accent/30 via-cl-accent/30 to-cl-accent/40",
+                  range:
+                    "bg-linear-to-r from-cl-accent via-cl-warning to-cl-error",
                 },
               })
             }
           >
-            Gradient (classes.progress)
-          </button>
-          <button
+            Gradient (classes.range)
+          </Button>
+          <Button
             className={c.btn}
             onClick={() =>
               toast.toast({
-                type: "success",
+                variant: "success",
                 message: "Themed progress",
                 description: "Green progress bar",
                 progressColor: "#22c55e",
@@ -264,18 +325,17 @@ const ToastDemoContent = ({
             }
           >
             Green Progress
-          </button>
+          </Button>
         </DemoWrapper>
       </Section>
 
-      {/* ─── Close Button ─────────────────────────────────────────────── */}
       <Section
         title="Close Button"
         description="Toggle the close button visibility with showCloseButton prop."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
-          <button
+          <Button
             className={c.btnInfo}
             onClick={() =>
               toast.info("With close button", {
@@ -285,8 +345,8 @@ const ToastDemoContent = ({
             }
           >
             With Close Button (default)
-          </button>
-          <button
+          </Button>
+          <Button
             className={c.btn}
             onClick={() =>
               toast.info("Auto-dismiss only", {
@@ -297,18 +357,17 @@ const ToastDemoContent = ({
             }
           >
             Without Close Button
-          </button>
+          </Button>
         </DemoWrapper>
       </Section>
 
-      {/* ─── Pause on Hover ───────────────────────────────────────────── */}
       <Section
         title="Pause on Hover"
         description="Control whether the auto-dismiss timer pauses when hovering over the toast."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
-          <button
+          <Button
             className={c.btnInfo}
             onClick={() =>
               toast.info("Hover to pause", {
@@ -319,8 +378,8 @@ const ToastDemoContent = ({
             }
           >
             Pause on Hover (default)
-          </button>
-          <button
+          </Button>
+          <Button
             className={c.btn}
             onClick={() =>
               toast.info("No pause on hover", {
@@ -331,18 +390,17 @@ const ToastDemoContent = ({
             }
           >
             No Pause
-          </button>
+          </Button>
         </DemoWrapper>
       </Section>
 
-      {/* ─── Escape Key Dismissal ─────────────────────────────────────── */}
       <Section
         title="Escape Key Dismissal"
-        description="Enable keyboard dismissal with the dismissOnEscape prop on ToastProvider."
+        description="Escape dismisses the newest toast, one per press. Turn it off with closeOnEscape={false} on ToastProvider."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
-          <button
+          <Button
             className={c.btnInfo}
             onClick={() =>
               toast.info("Press Escape to dismiss", {
@@ -353,38 +411,37 @@ const ToastDemoContent = ({
             }
           >
             With Escape Dismissal
-          </button>
-          <button
-            className={c.btn}
-            onClick={() =>
-              toast.info("Standard toast", {
-                duration: Infinity,
-                description: "Use close button to dismiss (Escape disabled)",
-              })
-            }
-          >
-            Without Escape Dismissal
-          </button>
+          </Button>
+          <LocalProviderDemo
+            closeOnEscape={false}
+            containerAriaLabel="Escape disabled example"
+            buttonClassName={c.btn}
+            label="Without Escape Dismissal"
+            message="Escape leaves this one; use its close button"
+            duration={Infinity}
+          />
         </DemoWrapper>
         <div className={c.note}>
-          <strong>Tip:</strong> Set{" "}
-          <code className="font-mono">dismissOnEscape</code> on ToastProvider to
-          enable Escape dismissal for all toasts globally.
+          <strong>Tip:</strong> An open Modal, Drawer or menu takes Escape
+          first, and the toast behind it stays.{" "}
+          <code className="font-mono">closeOnEscape</code> is a provider prop,
+          so the second button fires through its own provider with it off.
+          Turn it off only for toasts the user has to act on, and keep their
+          close button.
         </div>
       </Section>
 
-      {/* ─── Custom Icon ──────────────────────────────────────────────── */}
       <Section
         title="Custom Icon"
         description="Replace the default type icon with a custom icon using the icon prop."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
-          <button
+          <Button
             className={c.btnInfo}
             onClick={() =>
               toast.toast({
-                type: "info",
+                variant: "info",
                 message: "Custom icon",
                 description: "Using emoji as icon",
                 icon: <span className="text-xl">🚀</span>,
@@ -392,8 +449,8 @@ const ToastDemoContent = ({
             }
           >
             Rocket Icon
-          </button>
-          <button
+          </Button>
+          <Button
             className={c.btnSuccess}
             onClick={() =>
               toast.success("Celebration!", {
@@ -402,8 +459,8 @@ const ToastDemoContent = ({
             }
           >
             Party Icon
-          </button>
-          <button
+          </Button>
+          <Button
             className={c.btnWarning}
             onClick={() =>
               toast.warning("Heads up!", {
@@ -412,12 +469,12 @@ const ToastDemoContent = ({
             }
           >
             Eyes Icon
-          </button>
-          <button
+          </Button>
+          <Button
             className={c.btn}
             onClick={() =>
               toast.toast({
-                type: "info",
+                variant: "info",
                 message: "SVG Icon",
                 description: "Custom SVG icon",
                 icon: (
@@ -433,22 +490,21 @@ const ToastDemoContent = ({
             }
           >
             Star Icon
-          </button>
+          </Button>
         </DemoWrapper>
       </Section>
 
-      {/* ─── Icon Styling ─────────────────────────────────────────────── */}
       <Section
         title="Icon Styling"
         description="Customize the icon wrapper with classes.icon slot."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
-          <button
+          <Button
             className={c.btn}
             onClick={() =>
               toast.toast({
-                type: "info",
+                variant: "info",
                 message: "Styled icon",
                 description: "Icon with custom background",
                 icon: <span className="text-lg">✨</span>,
@@ -457,12 +513,12 @@ const ToastDemoContent = ({
             }
           >
             Rounded Icon Background
-          </button>
-          <button
+          </Button>
+          <Button
             className={c.btn}
             onClick={() =>
               toast.toast({
-                type: "success",
+                variant: "success",
                 message: "Large icon",
                 description: "Icon with larger size",
                 classes: { icon: "text-2xl" },
@@ -470,11 +526,10 @@ const ToastDemoContent = ({
             }
           >
             Large Default Icon
-          </button>
+          </Button>
         </DemoWrapper>
       </Section>
 
-      {/* ─── Custom Content ───────────────────────────────────────────── */}
       <Section
         title="Custom Content (content prop)"
         description="Replace message/description with fully custom content using the content prop."
@@ -483,11 +538,11 @@ const ToastDemoContent = ({
         <DemoWrapper isDarkMode={dark}>
           <div className="flex flex-col gap-4 w-full">
             <div className="flex flex-wrap gap-4">
-              <button
+              <Button
                 className={c.btnInfo}
-                onClick={() =>
-                  toast.toast({
-                    type: "info",
+                onClick={() => {
+                  updateToastId.current = toast.toast({
+                    variant: "info",
                     content: (
                       <div className="flex flex-col gap-2">
                         <p className="font-bold text-base">
@@ -497,26 +552,37 @@ const ToastDemoContent = ({
                           Version 2.0 is now available.
                         </p>
                         <div className="flex gap-2 mt-1">
-                          <button className="px-3 py-1 bg-white text-[#213f70] text-xs font-medium rounded hover:bg-cl-text/90">
+                          <Button
+                            className="px-3 py-1 bg-white text-[#213f70] text-xs font-medium rounded hover:bg-cl-text/90 cursor-pointer"
+                            onClick={() => {
+                              if (updateToastId.current) toast.dismiss(updateToastId.current);
+                              toast.success("Updated to version 2.0 (demo)");
+                            }}
+                          >
                             Update Now
-                          </button>
-                          <button className="px-3 py-1 bg-cl-text/20 text-white text-xs rounded hover:bg-cl-text/30">
+                          </Button>
+                          <Button
+                            className="px-3 py-1 bg-cl-text/20 text-white text-xs rounded hover:bg-cl-text/30 cursor-pointer"
+                            onClick={() => {
+                              if (updateToastId.current) toast.dismiss(updateToastId.current);
+                            }}
+                          >
                             Later
-                          </button>
+                          </Button>
                         </div>
                       </div>
                     ),
                     duration: 10000,
-                  })
-                }
+                  });
+                }}
               >
                 With Action Buttons
-              </button>
-              <button
+              </Button>
+              <Button
                 className={c.btnSuccess}
                 onClick={() =>
                   toast.toast({
-                    type: "success",
+                    variant: "success",
                     content: (
                       <div className="flex items-center gap-3">
                         <div className="w-10 h-10 rounded-full bg-cl-text/20 flex items-center justify-center">
@@ -535,12 +601,12 @@ const ToastDemoContent = ({
                 }
               >
                 Custom Layout
-              </button>
-              <button
+              </Button>
+              <Button
                 className={c.btn}
                 onClick={() =>
                   toast.toast({
-                    type: "info",
+                    variant: "info",
                     content: (
                       <div>
                         <p className="font-medium">Download Progress</p>
@@ -558,7 +624,7 @@ const ToastDemoContent = ({
                 }
               >
                 Progress Content
-              </button>
+              </Button>
             </div>
             <div className={c.note}>
               <strong>Note:</strong> When using{" "}
@@ -570,18 +636,17 @@ const ToastDemoContent = ({
         </DemoWrapper>
       </Section>
 
-      {/* ─── Custom Styling (classes prop) ────────────────────────────── */}
       <Section
         title="Custom Styling"
         description="Customize toast appearance using the classes prop with slot overrides."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
-          <button
+          <Button
             className={c.btn}
             onClick={() =>
               toast.toast({
-                type: "info",
+                variant: "info",
                 message: "Light themed toast",
                 description: "Using classes.container to override styles",
                 classes: {
@@ -589,77 +654,76 @@ const ToastDemoContent = ({
                   // hardcoded dark too — text-cl-text would invert to
                   // near-white in dark mode and disappear on the white
                   // surface. Using the light-mode --cl-text hex value.
-                  container: "bg-white border border-[#e5e7eb] text-[#0f1218]",
+                  root: "bg-white border border-[#e5e7eb] text-[#0f1218]",
                   description: "text-[#0f1218]/70",
                   icon: "text-cl-accent",
-                  closeButton: "text-[#0f1218]/60 hover:text-[#0f1218] hover:bg-black/5",
+                  closeTrigger: "text-[#0f1218]/60 hover:text-[#0f1218] hover:bg-black/5",
                 },
               })
             }
           >
             Light Theme
-          </button>
-          <button
+          </Button>
+          <Button
             className={c.btn}
             onClick={() =>
               toast.toast({
-                type: "success",
+                variant: "success",
                 message: "Custom border radius",
                 description: "Rounded-full style",
                 classes: {
-                  container: "rounded-full bg-[#195030]",
+                  root: "rounded-full bg-[#195030]",
                 },
               })
             }
           >
             Rounded Full
-          </button>
-          <button
+          </Button>
+          <Button
             className={c.btn}
             onClick={() =>
               toast.toast({
-                type: "info",
+                variant: "info",
                 message: "Custom message style",
                 description: "Description with custom styling",
                 classes: {
-                  message: "text-lg font-bold text-cl-warning",
+                  title: "text-lg font-bold text-cl-warning",
                   description: "text-xs italic text-cl-accent",
                 },
               })
             }
           >
             Custom Text Styles
-          </button>
-          <button
+          </Button>
+          <Button
             className={c.btn}
             onClick={() =>
               toast.toast({
-                type: "success",
+                variant: "success",
                 message: "Custom content wrapper",
                 description: "Using classes.content for padding",
                 classes: {
-                  content: "p-6 bg-cl-text/10 rounded-cl-md",
+                  root: "p-6 bg-cl-text/10 rounded-cl-md",
                 },
               })
             }
           >
             Custom Content Wrapper
-          </button>
+          </Button>
         </DemoWrapper>
       </Section>
 
-      {/* ─── Inline Styles ────────────────────────────────────────────── */}
       <Section
         title="Inline Styles"
         description="Use the style prop for inline CSS customization."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
-          <button
+          <Button
             className={c.btn}
             onClick={() =>
               toast.toast({
-                type: "info",
+                variant: "info",
                 message: "Custom shadow",
                 description: "Using style prop for box-shadow",
                 style: {
@@ -669,12 +733,12 @@ const ToastDemoContent = ({
             }
           >
             Custom Shadow
-          </button>
-          <button
+          </Button>
+          <Button
             className={c.btn}
             onClick={() =>
               toast.toast({
-                type: "success",
+                variant: "success",
                 message: "Custom width",
                 description: "This toast has a wider minimum width",
                 style: {
@@ -684,12 +748,12 @@ const ToastDemoContent = ({
             }
           >
             Custom Width
-          </button>
-          <button
+          </Button>
+          <Button
             className={c.btn}
             onClick={() =>
               toast.toast({
-                type: "warning",
+                variant: "warning",
                 message: "Gradient background",
                 description: "Using style for gradient",
                 style: {
@@ -701,18 +765,17 @@ const ToastDemoContent = ({
             }
           >
             Gradient Background
-          </button>
+          </Button>
         </DemoWrapper>
       </Section>
 
-      {/* ─── CSS Variables ────────────────────────────────────────────── */}
       <Section
         title="CSS Variables (Theming)"
         description="Toast colors can be customized globally using CSS custom properties for design system integration."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
-          <button
+          <Button
             className={c.btnSuccess}
             onClick={() =>
               toast.success("Themed success", {
@@ -721,8 +784,8 @@ const ToastDemoContent = ({
             }
           >
             Success (Themed)
-          </button>
-          <button
+          </Button>
+          <Button
             className={c.btnError}
             onClick={() =>
               toast.error("Themed error", {
@@ -731,43 +794,48 @@ const ToastDemoContent = ({
             }
           >
             Error (Themed)
-          </button>
+          </Button>
         </DemoWrapper>
       </Section>
 
-      {/* ─── Callbacks ────────────────────────────────────────────────── */}
       <Section
         title="Callbacks"
         description="Use onDismiss callback to execute code when a toast is dismissed."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
-          <button
+          <Button
             className={c.btnInfo}
             onClick={() =>
               toast.info("Toast with callback", {
-                description: "Check console when this closes",
-                onDismiss: () => console.log("Toast was dismissed!"),
+                description: "The readout below counts this dismissal",
+                onDismiss: () => setInfoDismissCount((n) => n + 1),
               })
             }
           >
             With onDismiss Callback
-          </button>
-          <button
+          </Button>
+          <Button
             className={c.btn}
             onClick={() =>
               toast.success("Action completed", {
-                description: "Alert will show when dismissed",
-                onDismiss: () => alert("Toast dismissed! Performing cleanup..."),
+                description: "The readout below counts this dismissal",
+                onDismiss: () => setSuccessDismissCount((n) => n + 1),
               })
             }
           >
-            Alert on Dismiss
-          </button>
+            Success with onDismiss
+          </Button>
+          <div
+            className="w-full rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary"
+            data-demo-action
+          >
+            <div>info onDismiss: {infoDismissCount ? `fired ${infoDismissCount}×` : "not fired yet"}</div>
+            <div>success onDismiss: {successDismissCount ? `fired ${successDismissCount}×` : "not fired yet"}</div>
+          </div>
         </DemoWrapper>
       </Section>
 
-      {/* ─── Programmatic Dismiss ─────────────────────────────────────── */}
       <Section
         title="Programmatic Dismiss"
         description="Use dismiss(id) to remove a specific toast, or dismissAll() to clear all toasts."
@@ -776,7 +844,7 @@ const ToastDemoContent = ({
         <DemoWrapper isDarkMode={dark}>
           <div className="flex flex-col gap-4 w-full">
             <div className="flex flex-wrap gap-3">
-              <button
+              <Button
                 className={c.btnInfo}
                 onClick={() => {
                   toastIdRef.current = toast.info("Persistent toast", {
@@ -786,8 +854,8 @@ const ToastDemoContent = ({
                 }}
               >
                 Create Tracked Toast
-              </button>
-              <button
+              </Button>
+              <Button
                 className={c.btn}
                 onClick={() => {
                   if (toastIdRef.current) {
@@ -797,13 +865,13 @@ const ToastDemoContent = ({
                 }}
               >
                 Dismiss by ID
-              </button>
-              <button
+              </Button>
+              <Button
                 className={c.btnError}
                 onClick={() => toast.dismissAll()}
               >
                 Dismiss All
-              </button>
+              </Button>
             </div>
             <p
               className={`text-xs text-cl-text-secondary`}
@@ -816,14 +884,13 @@ const ToastDemoContent = ({
         </DemoWrapper>
       </Section>
 
-      {/* ─── Multiple Toasts & Max Limit ──────────────────────────────── */}
       <Section
         title="Multiple Toasts & Max Limit"
         description="Toasts stack automatically. When maxToasts is exceeded, oldest toasts are dismissed."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
-          <button
+          <Button
             className={c.btnInfo}
             onClick={() => {
               toast.success("First toast");
@@ -833,8 +900,8 @@ const ToastDemoContent = ({
             }}
           >
             Trigger 4 Toasts
-          </button>
-          <button
+          </Button>
+          <Button
             className={c.btn}
             onClick={() => {
               for (let i = 1; i <= 10; i++) {
@@ -847,7 +914,7 @@ const ToastDemoContent = ({
             }}
           >
             Trigger 10 Toasts (Max 5 visible)
-          </button>
+          </Button>
         </DemoWrapper>
         <div className={c.note}>
           <strong>Tip:</strong> Configure{" "}
@@ -867,33 +934,38 @@ const ToastDemoContent = ({
             <div className="flex flex-wrap gap-2">
               {(
                 [
-                  "top-left",
+                  "top-start",
                   "top-center",
-                  "top-right",
-                  "bottom-left",
+                  "top-end",
+                  "bottom-start",
                   "bottom-center",
-                  "bottom-right",
+                  "bottom-end",
                 ] as const
               ).map((pos) => (
-                <button
+                <Button
                   key={pos}
-                  className={position === pos ? c.btnPrimary : c.btn}
+                  size="sm"
+                  className={
+                    position === pos
+                      ? "rounded-cl-md bg-cl-text text-cl-bg hover:opacity-90"
+                      : "rounded-cl-md bg-cl-bg-panel border border-cl-border-input text-cl-text hover:bg-cl-bg-hover"
+                  }
                   onClick={() => setPosition(pos)}
                 >
                   {pos}
-                </button>
+                </Button>
               ))}
             </div>
             <p
               className={`text-xs text-cl-text-secondary`}
             >
               Current position:{" "}
-              <strong className={dark ? "text-cl-text" : "text-cl-text"}>
+              <strong className={"text-cl-text"}>
                 {position}
               </strong>
             </p>
-            <button
-              className={c.btnInfo}
+            <Button
+              className={`${c.btnInfo} self-start`}
               onClick={() =>
                 toast.info(`Toast at ${position}`, {
                   description: "See the position in action!",
@@ -901,7 +973,7 @@ const ToastDemoContent = ({
               }
             >
               Show Toast at Current Position
-            </button>
+            </Button>
           </div>
         </DemoWrapper>
       </Section>
@@ -913,17 +985,17 @@ const ToastDemoContent = ({
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
-          <button
+          <Button
             className={c.btn}
             onClick={() => toast.toast("Simple string message")}
           >
             String Shorthand
-          </button>
-          <button
+          </Button>
+          <Button
             className={c.btn}
             onClick={() =>
               toast.toast({
-                type: "success",
+                variant: "success",
                 message: "Full config",
                 description: "Using toast() with object config",
                 duration: 4000,
@@ -932,7 +1004,7 @@ const ToastDemoContent = ({
             }
           >
             Object Config
-          </button>
+          </Button>
         </DemoWrapper>
       </Section>
 
@@ -943,7 +1015,7 @@ const ToastDemoContent = ({
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
-          <button
+          <Button
             className={c.btnInfo}
             onClick={() =>
               toast.info("Localized close label", {
@@ -953,8 +1025,8 @@ const ToastDemoContent = ({
             }
           >
             Custom closeAriaLabel
-          </button>
-          <button
+          </Button>
+          <Button
             className={c.btnInfo}
             onClick={() =>
               toast.info("Spanish label", {
@@ -965,23 +1037,37 @@ const ToastDemoContent = ({
             }
           >
             i18n Example (Spanish)
-          </button>
+          </Button>
         </DemoWrapper>
       </Section>
 
       {/* ─── Animation Duration ───────────────────────────────────────── */}
       <Section
         title="Animation Duration"
-        description="Control the speed of toast enter/exit animations via animationDuration on the ToastProvider (in milliseconds). Default is 200ms."
+        description="Control the speed of toast enter and exit animations with animationDuration on the ToastProvider, in milliseconds. The default is 500."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
-          <p
-            className={`text-xs text-cl-text-secondary`}
-          >
-            This page uses the default 200ms animation. To customize, set
-            animationDuration on the ToastProvider.
-          </p>
+          <LocalProviderDemo
+            animationDuration={1600}
+            containerAriaLabel="Slow animation example"
+            buttonClassName={c.btn}
+            label="Slow (1600ms)"
+            message="Slid in over 1.6 seconds"
+          />
+          <LocalProviderDemo
+            animationDuration={60}
+            containerAriaLabel="Fast animation example"
+            buttonClassName={c.btn}
+            label="Fast (60ms)"
+            message="Snapped in over 60ms"
+          />
+          <LocalProviderDemo
+            containerAriaLabel="Default animation example"
+            buttonClassName={c.btnInfo}
+            label="Default (500ms)"
+            message="The provider default"
+          />
         </DemoWrapper>
       </Section>
 
@@ -992,365 +1078,80 @@ const ToastDemoContent = ({
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
-          <p
-            className={`text-xs text-cl-text-secondary`}
-          >
-            The toast container has{" "}
-            <code className="font-mono">role=&quot;region&quot;</code> with an{" "}
-            <code className="font-mono">aria-label</code> for screen readers.
-          </p>
+          <LocalProviderDemo
+            containerAriaLabel="Order updates"
+            buttonClassName={c.btn}
+            label={'containerAriaLabel="Order updates"'}
+            message="This one lands in a region named Order updates"
+          />
+          <LocalProviderDemo
+            containerAriaLabel="Notifications (default)"
+            buttonClassName={c.btnInfo}
+            label={'Default ("Notifications")'}
+            message="This one lands in the default region"
+          />
         </DemoWrapper>
       </Section>
 
-      <Section title="ToastConfig Props" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="type"
-              type='"success"|"warning"|"error"|"info"'
-              description="Toast variant type determining colors and default icon"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="message"
-              type="ReactNode"
-              description="Primary toast message (ignored if content is provided)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="description"
-              type="ReactNode"
-              description="Secondary description text (ignored if content is provided)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="content"
-              type="ReactNode"
-              description="Custom content replacing message/description"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="duration"
-              type="number"
-              defaultVal="5000"
-              description="Auto-dismiss time in ms (Infinity for persistent)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="showProgress"
-              type="boolean"
-              defaultVal="true"
-              description="Show progress bar indicating time remaining"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="progressColor"
-              type="string"
-              description="Progress bar color (CSS color value)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="icon"
-              type="ReactNode"
-              description="Custom icon (overrides type-based default)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="showCloseButton"
-              type="boolean"
-              defaultVal="true"
-              description="Show close button for manual dismissal"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="pauseOnHover"
-              type="boolean"
-              defaultVal="true"
-              description="Pause auto-dismiss timer on hover"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="role"
-              type='"alert"|"status"'
-              defaultVal="auto"
-              description='ARIA role (defaults to "alert" for error/warning, "status" for success/info)'
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onDismiss"
-              type="() => void"
-              description="Callback fired when toast is dismissed"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="style"
-              type="CSSProperties"
-              description="Inline styles for the toast container"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="closeAriaLabel"
-              type="string"
-              defaultVal='"Close notification"'
-              description="Accessible label for the close button"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="classes"
-              type="ToastClasses"
-              description="Slot class overrides (7 slots)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="unstyled"
-              type="boolean"
-              defaultVal="false"
-              description="Strip all default styles"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      <Section title="ToastProvider Props" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="children"
-              type="ReactNode"
-              description="Application content to wrap"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="position"
-              type="ToastPosition"
-              defaultVal='"bottom-right"'
-              description="Screen position for toast container"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="maxToasts"
-              type="number"
-              defaultVal="5"
-              description="Maximum visible toasts (older ones auto-dismissed)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="defaultDuration"
-              type="number"
-              defaultVal="5000"
-              description="Default duration for all toasts (ms)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="gap"
-              type="number"
-              defaultVal="12"
-              description="Gap between stacked toasts (px)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="containerClassName"
-              type="string"
-              description="CSS class for the toast container wrapper"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="zIndex"
-              type="number"
-              defaultVal="9999"
-              description="Z-index for the toast portal"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="dismissOnEscape"
-              type="boolean"
-              defaultVal="false"
-              description="Dismiss all toasts when Escape key is pressed"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="animationDuration"
-              type="number"
-              defaultVal="200"
-              description="Duration of entry/exit animations in milliseconds"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="containerAriaLabel"
-              type="string"
-              defaultVal='"Notifications"'
-              description="Accessible label for the toast container region"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="classes"
-              type="ToastClasses"
-              description="Default class overrides applied to all toasts"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="unstyled"
-              type="boolean"
-              defaultVal="false"
-              description="Strip all default styles from all toasts"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      <Section title="ToastClasses Slots" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="container"
-              type="string"
-              description="Outer toast container element"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="content"
-              type="string"
-              description="Content wrapper (icon, text, close button)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="message"
-              type="string"
-              description="Message text element"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="description"
-              type="string"
-              description="Description text element"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="progress"
-              type="string"
-              description="Progress bar element"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="closeButton"
-              type="string"
-              description="Close button element"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="icon"
-              type="string"
-              description="Icon wrapper element"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      <Section title="useToast Methods" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="toast"
-              type="(config: ToastConfig | string) => string"
-              description="Create a toast with full config or simple string message"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="success"
-              type="(message: ReactNode, options?: ToastConfig) => string"
-              description="Create a success toast"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="warning"
-              type="(message: ReactNode, options?: ToastConfig) => string"
-              description="Create a warning toast"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="error"
-              type="(message: ReactNode, options?: ToastConfig) => string"
-              description="Create an error toast"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="info"
-              type="(message: ReactNode, options?: ToastConfig) => string"
-              description="Create an info toast"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="dismiss"
-              type="(id: string) => void"
-              description="Dismiss a specific toast by ID"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="dismissAll"
-              type="() => void"
-              description="Dismiss all visible toasts"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      {/* ─── Accessibility ────────────────────────────────────────────── */}
+      {/* ─── Long labels ─────────────────────────────────────────────────── */}
       <Section
-        title="Accessibility"
-        description="Built-in accessibility features."
+        title="Long labels"
+        description="Press the button: the message and the description wrap inside the toast, which stays within the screen's width."
         isDarkMode={dark}
       >
-        <div className={c.card}>
-          <div
-            className={`space-y-2 text-sm text-cl-text-secondary`}
+        <DemoWrapper isDarkMode={dark} layout="inline">
+          <Button
+            className="border border-cl-border bg-cl-bg-elevated text-cl-text"
+            onClick={() =>
+              toast.info("Your export of 12,480 rows is ready, and the download link is valid for the next seven days", {
+                description: "We also emailed the link to the address on your account, in case you close this page before it finishes.",
+                duration: Infinity,
+              })
+            }
           >
-            {[
-              'Toast container uses role="alert" for screen reader announcements',
-              'Toast region uses aria-live="polite" for non-intrusive updates',
-              'Region labeled with aria-label="Notifications" (customizable)',
-              'Close button has aria-label="Close notification" (customizable via closeAriaLabel)',
-              "Focus is not forcibly moved to toasts (non-modal behavior)",
-              "Pause on hover allows users time to read content",
-              "Respects prefers-reduced-motion media query",
-              "Escape key dismissal supported via dismissOnEscape",
-            ].map((text) => (
-              <p key={text} className="flex items-start gap-2">
-                <span
-                  className={`mt-0.5 shrink-0 text-cl-success`}
-                >
-                  &#10003;
-                </span>
-                <span>{text}</span>
-              </p>
-            ))}
-          </div>
-        </div>
-        <div className={`${c.card} mt-3`}>
-          <p
-            className={`text-xs font-semibold mb-3 text-cl-text-secondary`}
-          >
-            Keyboard Reference
-          </p>
-          <div
-            className={`space-y-2 text-sm text-cl-text-secondary`}
-          >
-            {[
-              ["Tab", "Navigate to close button within toast"],
-              ["Enter / Space", "Activate close button when focused"],
-              ["Escape", "Dismiss toast(s) when dismissOnEscape is enabled"],
-            ].map(([key, desc]) => (
-              <div key={key} className="flex items-center gap-3">
-                <kbd className={c.kbd}>{key}</kbd>
-                <span>{desc}</span>
-              </div>
-            ))}
-          </div>
-        </div>
+            Show a long toast
+          </Button>
+        </DemoWrapper>
       </Section>
+
+      {/* ─── A toast after submit ─────────────────────────────────────────── */}
+      <Section
+        title="A toast after submit"
+        description="A form whose submit shows a Toast with the value it sent. The toast reads FormData, as a server would, rather than the field's state."
+        isDarkMode={dark}
+      >
+        <DemoWrapper isDarkMode={dark} layout="block">
+          <form
+            data-demo-recipe="toast-after-submit"
+            className="w-full sm:max-w-sm space-y-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const email = String(new FormData(event.currentTarget).get("email") ?? "");
+              toast.success(`Subscribed ${email}`, { description: "The first issue arrives on Monday." });
+            }}
+          >
+            <Input name="email" type="email" label="Email" required placeholder="you@example.com" />
+            <Button type="submit" className="bg-cl-text text-cl-bg hover:opacity-90">
+              Subscribe
+            </Button>
+          </form>
+        </DemoWrapper>
+      </Section>
+
+      {/* ─── At phone width ──────────────────────────────────────────────── */}
+      <Section
+        title="At phone width"
+        codeless="the same component at phone width, in a frame; its code is in the sections above"
+      >
+        <PhoneFrame
+          route="/preview/Toast/phone"
+          lookFor="The toast sits at the bottom right, inside the screen."
+        />
+      </Section>
+
+      <ComponentDocs name="Toast" />
+
+      {/* ─── Accessibility ────────────────────────────────────────────── */}
 
       <DocControlledPattern
         isDarkMode={dark}
@@ -1378,53 +1179,14 @@ const ToastDemoContent = ({
         ]}
       />
 
-      <Section title="Data Attributes" description="Use for CSS-based state styling." isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow name="data-toast-id" type="toast" description="Unique identifier for the toast instance" isDarkMode={dark} />
-            <PropRow name="data-toast-type" type="toast" description="'success' | 'error' | 'warning' | 'info' | 'default'" isDarkMode={dark} />
-          </PropsTable>
-        </div>
-      </Section>
+      <CopyPasteBlock name="Toast" />
 
-      <Section title="Accessibility" description="Built-in accessibility features." isDarkMode={dark}>
-        <div className={c.card}>
-          <div className={`space-y-2 text-sm text-cl-text-secondary`}>
-            {[
-              "role=\"alert\" or role=\"status\" based on toast type",
-              "aria-live regions for dynamic announcements",
-              "Close button includes aria-label for screen readers",
-              "Auto-dismiss with pauseOnHover to avoid dismissing while reading",
-            ].map((text) => (
-              <p key={text} className="flex items-start gap-2">
-                <span className={`mt-0.5 shrink-0 text-cl-success`}>&#10003;</span>
-                <span>{text}</span>
-              </p>
-            ))}
-          </div>
-        </div>
-        <div className={`${c.card} mt-3`}>
-          <p className={`text-xs font-semibold mb-3 text-cl-text-secondary`}>Keyboard Reference</p>
-          <div className={`space-y-2 text-sm text-cl-text-secondary`}>
-            {[
-              ["Escape", "Dismiss all toasts (via provider)"],
-            ].map(([key, desc]) => (
-              <div key={key} className="flex items-center gap-3">
-                <kbd className={c.kbd}>{key}</kbd>
-                <span>{desc}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </Section>
     </div>
   );
 };
 
-// ─── Wrapper Component ───────────────────────────────────────────────────────
-
 const ToastDemo = () => {
-  const [position, setPosition] = useState<ToastPosition>("bottom-right");
+  const [position, setPosition] = useState<ToastPosition>("bottom-end");
 
   return (
     <ToastProvider key={position} position={position} maxToasts={5}>

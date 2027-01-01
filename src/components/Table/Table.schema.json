@@ -27,11 +27,12 @@
       "items": {
         "type": "string"
       },
-      "description": "Column IDs to pin to the left side."
+      "description": "Column IDs to pin to the inline start: the left in a left-to-right page, the right in a right-to-left one."
     },
-    "onPinColumn": {
+    "onPinnedColumnsChange": {
       "type": "object",
-      "description": "(columnId: string, isPinned: boolean) => void — Callback when a column is pinned or unpinned."
+      "description": "(pinnedColumns: string[]) => void — Fires when a pin button is pressed, with the full new `pinnedColumns` array: the column appended when pinned, removed when unpinned.",
+      "x-tsType": "((pinnedColumns: string[]) => void) | undefined"
     },
     "pinnableColumns": {
       "type": "array",
@@ -45,22 +46,37 @@
       "description": "Maximum number of columns that can be pinned simultaneously.",
       "default": 3
     },
-    "onCursorPosition": {
+    "onCursorPositionChange": {
       "type": "object",
-      "description": "(position: { x: number; y: number } | null) => void — Callback with cursor position over the table."
+      "description": "(position: { x: number; y: number } | null) => void — Fires as the pointer moves over the table, with its position relative to the root; `null` when it leaves.",
+      "x-tsType": "((position: { x: number; y: number; } | null) => void) | undefined"
     },
-    "onCursorOverHeader": {
+    "onHeaderHoverChange": {
       "type": "object",
-      "description": "(isOverHeader: boolean) => void — Callback when cursor enters/leaves the header."
+      "description": "(isOverHeader: boolean) => void — Fires with whether the pointer is over the header row.",
+      "x-tsType": "((isOverHeader: boolean) => void) | undefined"
     },
     "emptyContent": {
       "type": "object",
-      "description": "React.ReactNode — Content shown when the table has no data."
+      "description": "React.ReactNode — Content shown when the table has no data.",
+      "x-tsType": "ReactNode"
     },
-    "ariaLabel": {
+    "aria-label": {
       "type": "string",
-      "description": "Accessible label for the table.",
+      "description": "The grid's accessible name; pinned parts append \" - Pinned columns\" and so on.",
       "default": "Data table"
+    },
+    "id": {
+      "type": "string",
+      "description": "The region's id."
+    },
+    "aria-labelledby": {
+      "type": "string",
+      "description": "Ids of the elements that name the region; wins over `aria-label`."
+    },
+    "aria-describedby": {
+      "type": "string",
+      "description": "Ids of the elements that describe the region."
     },
     "caption": {
       "type": "string",
@@ -68,7 +84,8 @@
     },
     "getRowId": {
       "type": "object",
-      "description": "(row: TData) => string — Function to derive a unique row ID."
+      "description": "(row: TData) => string — Function to derive a unique row ID.",
+      "x-tsType": "((row: TData) => string) | undefined"
     },
     "selectedRowId": {
       "type": [
@@ -79,24 +96,27 @@
     },
     "onRowClick": {
       "type": "object",
-      "description": "(rowData: TData) => void — Callback fired when a row is clicked."
+      "description": "(rowData: TData) => void — Callback fired when a row is clicked.",
+      "x-tsType": "((rowData: TData) => void) | undefined"
     },
     "onRowHover": {
       "type": "object",
-      "description": "(rowIndex: number | null, rowRef?: React.RefObject) => void — Callback fired when a row is hovered."
+      "description": "(rowIndex: number | null, rowRef?: React.RefObject) => void — Callback fired when a row is hovered.",
+      "x-tsType": "((rowIndex: number | null, rowRef?: RefObject<HTMLTableRowElement> | undefined) => void) | undefined"
     },
     "floatingActions": {
       "type": "object",
-      "description": "React.ReactNode — Floating action elements displayed on row hover."
+      "description": "React.ReactNode — Floating action elements displayed on row hover.",
+      "x-tsType": "ReactNode"
     },
-    "isFloatingActionsHovered": {
+    "floatingActionsHovered": {
       "type": "boolean",
       "description": "Whether the floating actions area is being hovered.",
       "default": false
     },
-    "isPopupOpen": {
+    "popupOpen": {
       "type": "boolean",
-      "description": "Whether a popup triggered from the table is currently open.",
+      "description": "Set while a popup opened from `floatingActions` is open, so the hovered row and cursor tracking hold still.",
       "default": false
     },
     "maxWidth": {
@@ -139,49 +159,37 @@
       "type": "object",
       "description": "CSS class overrides for table sub-elements.",
       "properties": {
-        "container": {
+        "root": {
           "type": "string"
         },
-        "table": {
+        "list": {
           "type": "string"
         },
         "header": {
           "type": "string"
         },
-        "headerRow": {
-          "type": "string"
-        },
         "headerCell": {
           "type": "string"
         },
-        "headerCellHover": {
-          "type": "string"
-        },
-        "headerCellContent": {
+        "headerCellText": {
           "type": "string"
         },
         "body": {
           "type": "string"
         },
-        "row": {
+        "item": {
           "type": "string"
         },
         "cell": {
           "type": "string"
         },
-        "selectedRow": {
+        "pinnedRegion": {
           "type": "string"
         },
-        "pinnedContainer": {
+        "pinnedList": {
           "type": "string"
         },
-        "pinnedTable": {
-          "type": "string"
-        },
-        "unpinnedContainer": {
-          "type": "string"
-        },
-        "unpinnedTable": {
+        "scrollRegion": {
           "type": "string"
         },
         "empty": {
@@ -190,37 +198,22 @@
         "pinIcon": {
           "type": "string"
         },
-        "pinIconHover": {
+        "pinTrigger": {
           "type": "string"
         },
-        "pinnedPinIcon": {
+        "loading": {
           "type": "string"
         },
-        "pinnedPinIconHover": {
+        "loadingRow": {
           "type": "string"
         },
-        "pinButton": {
+        "loadingItem": {
           "type": "string"
         },
-        "pinnedPinButton": {
+        "loadingBar": {
           "type": "string"
         },
-        "shimmer": {
-          "type": "string"
-        },
-        "shimmerRow": {
-          "type": "string"
-        },
-        "shimmerCell": {
-          "type": "string"
-        },
-        "shimmerBar": {
-          "type": "string"
-        },
-        "checkbox": {
-          "type": "string"
-        },
-        "checkboxCell": {
+        "control": {
           "type": "string"
         },
         "sortIcon": {
@@ -229,25 +222,22 @@
         "filterInput": {
           "type": "string"
         },
-        "filterIcon": {
+        "filterTrigger": {
           "type": "string"
         },
-        "filterDropdown": {
+        "filterContent": {
           "type": "string"
         },
-        "expandIcon": {
+        "expandTrigger": {
           "type": "string"
         },
-        "expandedRow": {
+        "pinnedEndRegion": {
           "type": "string"
         },
-        "pinnedRightContainer": {
+        "pinnedEndList": {
           "type": "string"
         },
-        "pinnedRightTable": {
-          "type": "string"
-        },
-        "editInput": {
+        "input": {
           "type": "string"
         },
         "dragHandle": {
@@ -256,25 +246,23 @@
         "footer": {
           "type": "string"
         },
-        "searchBar": {
+        "searchInput": {
           "type": "string"
         },
         "mobileCard": {
           "type": "string"
         },
-        "groupHeader": {
+        "groupLabel": {
           "type": "string"
         },
         "resizeHandle": {
           "type": "string"
         },
-        "loadingMore": {
-          "type": "string"
-        },
-        "searchInput": {
+        "loadingFooter": {
           "type": "string"
         }
-      }
+      },
+      "x-tsType": "TableClasses | undefined"
     },
     "unstyled": {
       "type": "boolean",
@@ -283,17 +271,20 @@
     },
     "style": {
       "type": "object",
-      "description": "Inline styles applied to the root container."
+      "description": "Inline styles applied to the root container.",
+      "x-tsType": "CSSProperties | undefined"
     },
-    "PinIcon": {
+    "pinIcon": {
       "type": "object",
-      "description": "React.ComponentType — Custom pin icon component (unpinned state)."
+      "description": "ReactNode — Replaces the pin button's glyph. Rendered as given; also used for pinned columns unless `pinnedIcon` is set.",
+      "x-tsType": "ReactNode"
     },
-    "PinnedIcon": {
+    "pinnedIcon": {
       "type": "object",
-      "description": "React.ComponentType — Custom pin icon component (pinned state)."
+      "description": "ReactNode — Replaces the pin button's glyph on a pinned column. Rendered as given.",
+      "x-tsType": "ReactNode"
     },
-    "shimmerRowCount": {
+    "shimmerCount": {
       "type": "number",
       "description": "Number of shimmer rows to display while loading.",
       "default": 10
@@ -304,7 +295,8 @@
     },
     "children": {
       "type": "object",
-      "description": "React.ReactNode — Child elements."
+      "description": "React.ReactNode — Child elements.",
+      "x-tsType": "ReactNode"
     },
     "sortable": {
       "type": "boolean",
@@ -313,7 +305,8 @@
     },
     "onSortingChange": {
       "type": "object",
-      "description": "(sorting: SortingState) => void — Callback when sorting state changes."
+      "description": "(sorting: SortingState) => void — Callback when sorting state changes.",
+      "x-tsType": "((sorting: SortingState) => void) | undefined"
     },
     "sorting": {
       "type": "array",
@@ -331,7 +324,7 @@
         "multiple",
         "none"
       ],
-      "description": "Row selection mode.",
+      "description": "Row selection mode. `\"multiple\"` adds checkboxes; `\"single\"` selects the row pressed, or the row of the cell Enter is pressed on.",
       "default": "none"
     },
     "selectedRowIds": {
@@ -341,9 +334,10 @@
       },
       "description": "Array of selected row IDs (controlled)."
     },
-    "onSelectionChange": {
+    "onSelectedRowIdsChange": {
       "type": "object",
-      "description": "(selectedIds: string[]) => void — Callback when selection changes."
+      "description": "(selectedRowIds: string[]) => void — Fires with the new `selectedRowIds` when selection changes.",
+      "x-tsType": "((selectedRowIds: string[]) => void) | undefined"
     },
     "selectAllMode": {
       "type": "string",
@@ -351,7 +345,7 @@
         "page",
         "all"
       ],
-      "description": "Whether select-all selects current page or all rows.",
+      "description": "What the header checkbox toggles. Table never paginates, so both modes select every row the filters leave; they differ only under `groupBy`, where \"page\" also marks the group rows selected and \"all\" selects the data rows alone. `onSelectedRowIdsChange` reports data rows in both. Defaults to \"page\".",
       "default": "page"
     },
     "globalFilter": {
@@ -360,7 +354,8 @@
     },
     "onGlobalFilterChange": {
       "type": "object",
-      "description": "(value: string) => void — Callback when global filter changes."
+      "description": "(value: string) => void — Callback when global filter changes.",
+      "x-tsType": "((value: string) => void) | undefined"
     },
     "columnFilters": {
       "type": "array",
@@ -368,24 +363,28 @@
     },
     "onColumnFiltersChange": {
       "type": "object",
-      "description": "(filters: ColumnFiltersState) => void — Callback when column filters change."
+      "description": "(filters: ColumnFiltersState) => void — Callback when column filters change.",
+      "x-tsType": "((filters: ColumnFiltersState) => void) | undefined"
     },
-    "enableColumnFilters": {
+    "filterable": {
       "type": "boolean",
-      "description": "Enable per-column filtering.",
+      "description": "Has no effect: filtering is always on (a `globalFilter` or `columnFilters` applies whatever this is), and the per-column filter menus come from `filterableColumns`.",
       "default": false
     },
     "filterableColumns": {
       "type": "object",
-      "description": "Map of column ID to filter options configuration."
+      "description": "Map of column ID to filter options configuration.",
+      "x-tsType": "Record<string, { options: { label: string; value: string; }[]; multi?: boolean | undefined; }> | undefined"
     },
-    "FilterIcon": {
+    "renderFilterIcon": {
       "type": "object",
-      "description": "React.ComponentType — Custom filter icon component."
+      "description": "(state: { active: boolean; className: string }) => ReactNode — Draws the column filter button's icon. `active` is true while the column has a filter applied.",
+      "x-tsType": "((state: { active: boolean; className: string; }) => ReactNode) | undefined"
     },
     "renderColumnFilter": {
       "type": "object",
-      "description": "(columnId: string, currentValues: string[], setValues: (values: string[]) => void) => ReactNode — Custom filter dropdown renderer."
+      "description": "(columnId: string, currentValues: string[], setValues: (values: string[]) => void) => ReactNode — Custom filter dropdown renderer.",
+      "x-tsType": "((columnId: string, currentValues: string[], setValues: (values: string[]) => void) => ReactNode) | undefined"
     },
     "expandable": {
       "type": "boolean",
@@ -399,26 +398,29 @@
       },
       "description": "Array of expanded row IDs (controlled)."
     },
-    "onExpandedChange": {
+    "onExpandedRowIdsChange": {
       "type": "object",
-      "description": "(expandedIds: string[]) => void — Callback when expanded rows change."
+      "description": "(expandedRowIds: string[]) => void — Fires with the new `expandedRowIds` when a row expands or collapses.",
+      "x-tsType": "((expandedRowIds: string[]) => void) | undefined"
     },
     "renderExpandedRow": {
       "type": "object",
-      "description": "(row: TData) => ReactNode — Render function for expanded row content."
+      "description": "(row: TData) => ReactNode — Render function for expanded row content.",
+      "x-tsType": "((row: TData) => ReactNode) | undefined"
     },
-    "ExpandIcon": {
+    "renderExpandIcon": {
       "type": "object",
-      "description": "React.ComponentType — Custom expand icon component."
+      "description": "(state: { expanded: boolean; className: string }) => ReactNode — Draws the row expand button's icon, which can change with `expanded`.",
+      "x-tsType": "((state: { expanded: boolean; className: string; }) => ReactNode) | undefined"
     },
     "expandColumnPosition": {
       "type": "string",
       "enum": [
-        "left",
-        "right"
+        "start",
+        "end"
       ],
-      "description": "Position of the expand column.",
-      "default": "left"
+      "description": "Which end of the row the expand column sits at. `start` is the first column.",
+      "default": "start"
     },
     "expandOnRowClick": {
       "type": "boolean",
@@ -427,11 +429,13 @@
     },
     "columnVisibility": {
       "type": "object",
-      "description": "Controlled column visibility map (column ID to boolean)."
+      "description": "Controlled column visibility map (column ID to boolean).",
+      "x-tsType": "Record<string, boolean> | undefined"
     },
     "onColumnVisibilityChange": {
       "type": "object",
-      "description": "(visibility: Record<string, boolean>) => void — Callback when column visibility changes."
+      "description": "(visibility: Record<string, boolean>) => void — The table renders no control for this. Fires when a column's `header` or `cell` render calls `column.toggleVisibility()`.",
+      "x-tsType": "((visibility: Record<string, boolean>) => void) | undefined"
     },
     "striped": {
       "type": "boolean",
@@ -442,26 +446,26 @@
       "type": "string",
       "description": "Custom CSS class for striped rows."
     },
-    "density": {
+    "size": {
       "type": "string",
       "enum": [
-        "compact",
-        "comfortable",
-        "spacious"
+        "sm",
+        "md",
+        "lg"
       ],
-      "description": "Controls cell padding density.",
-      "default": "comfortable"
+      "description": "Cell padding and text size.",
+      "default": "md"
     },
-    "pinnedRightColumns": {
+    "pinnedEndColumns": {
       "type": "array",
       "items": {
         "type": "string"
       },
-      "description": "Column IDs to pin to the right side."
+      "description": "Column IDs to pin to the inline end: the right in a left-to-right page, the left in a right-to-left one."
     },
     "editable": {
       "type": "boolean",
-      "description": "Enable inline cell editing on double-click.",
+      "description": "Enable inline cell editing: double-click a cell, or press Enter or F2 on it.",
       "default": false
     },
     "editableColumns": {
@@ -473,24 +477,27 @@
     },
     "onCellEdit": {
       "type": "object",
-      "description": "(rowId: string, columnId: string, value: unknown) => void — Callback when a cell value is edited."
+      "description": "(rowId: string, columnId: string, value: unknown) => void — Fires when an edit commits a changed value. An edit ending on the value it started with is not reported.",
+      "x-tsType": "((rowId: string, columnId: string, value: unknown) => void) | undefined"
     },
-    "enableColumnResizing": {
+    "resizable": {
       "type": "boolean",
       "description": "Enable column resizing via drag handles.",
       "default": false
     },
     "columnSizing": {
       "type": "object",
-      "description": "Controlled column sizing state."
+      "description": "Controlled column sizing state.",
+      "x-tsType": "ColumnSizingState | undefined"
     },
     "onColumnSizingChange": {
       "type": "object",
-      "description": "(sizing: ColumnSizingState) => void — Callback when column sizing changes."
+      "description": "(sizing: ColumnSizingState) => void — Callback when column sizing changes.",
+      "x-tsType": "((sizing: ColumnSizingState) => void) | undefined"
     },
     "manualPagination": {
       "type": "boolean",
-      "description": "When true, pagination is handled server-side.",
+      "description": "Has no effect: Table never paginates, and renders every row of `data`. Pass one page of rows and drive it with Pagination.",
       "default": false
     },
     "manualFiltering": {
@@ -507,25 +514,27 @@
     },
     "onColumnOrderChange": {
       "type": "object",
-      "description": "(order: string[]) => void — Callback when column order changes."
+      "description": "(order: string[]) => void — The table renders no control for this. Fires when a column's `header` or `cell` render calls `table.setColumnOrder()`.",
+      "x-tsType": "((order: string[]) => void) | undefined"
     },
-    "enableRowDragDrop": {
+    "reorderable": {
       "type": "boolean",
       "description": "Enable row drag-and-drop reordering.",
       "default": false
     },
     "onRowReorder": {
       "type": "object",
-      "description": "(fromIndex: number, toIndex: number) => void — Callback when a row is reordered."
+      "description": "(fromIndex: number, toIndex: number) => void — Callback when a row is reordered.",
+      "x-tsType": "((fromIndex: number, toIndex: number) => void) | undefined"
     },
     "dragColumnPosition": {
       "type": "string",
       "enum": [
-        "left",
-        "right"
+        "start",
+        "end"
       ],
-      "description": "Position of the drag handle column.",
-      "default": "left"
+      "description": "Which end of the row the drag handle column sits at.",
+      "default": "start"
     },
     "showFooter": {
       "type": "boolean",
@@ -534,29 +543,33 @@
     },
     "footerContent": {
       "type": "object",
-      "description": "React.ReactNode — Custom footer content rendered inside <tfoot>."
+      "description": "React.ReactNode — Custom footer content for <tfoot>. Rows (a <tr>, a fragment of <tr>s, or an array of them) render directly in <tfoot>; anything else (text, or any other element) is placed in one full-width row.",
+      "x-tsType": "ReactNode"
     },
     "onContextMenu": {
       "type": "object",
-      "description": "(event: React.MouseEvent, row: TData) => void — Callback on right-click of a row."
+      "description": "(event: React.MouseEvent, row: TData) => void — Callback on right-click of a row.",
+      "x-tsType": "((event: MouseEvent<Element, MouseEvent>, row: TData) => void) | undefined"
     },
-    "enableCopyOnClick": {
+    "copyOnClick": {
       "type": "boolean",
       "description": "Enable single-click cell copy to clipboard.",
       "default": false
     },
     "onCellCopy": {
       "type": "object",
-      "description": "(value: string, rowId: string, columnId: string) => void — Callback after a cell value is copied."
+      "description": "(value: string, rowId: string, columnId: string) => void — Callback after a cell value is copied.",
+      "x-tsType": "((value: string, rowId: string, columnId: string) => void) | undefined"
     },
-    "enableInfiniteScroll": {
+    "infiniteScroll": {
       "type": "boolean",
       "description": "Enable infinite scroll loading.",
       "default": false
     },
     "onLoadMore": {
       "type": "object",
-      "description": "() => void — Callback when user scrolls near the bottom."
+      "description": "() => void — Callback when user scrolls near the bottom.",
+      "x-tsType": "(() => void) | undefined"
     },
     "hasMore": {
       "type": "boolean",
@@ -570,7 +583,8 @@
     },
     "infiniteEndContent": {
       "type": "object",
-      "description": "React.ReactNode — Content shown when all data is loaded."
+      "description": "React.ReactNode — Content shown when all data is loaded.",
+      "x-tsType": "ReactNode"
     },
     "responsiveBreakpoint": {
       "type": "number",
@@ -578,7 +592,8 @@
     },
     "renderMobileCard": {
       "type": "object",
-      "description": "(row: TData) => ReactNode — Render function for mobile card layout."
+      "description": "(row: TData) => ReactNode — Render function for mobile card layout.",
+      "x-tsType": "((row: TData) => ReactNode) | undefined"
     },
     "groupBy": {
       "type": "array",
@@ -589,7 +604,8 @@
     },
     "onGroupByChange": {
       "type": "object",
-      "description": "(groupBy: string[]) => void — Callback when group-by columns change."
+      "description": "(groupBy: string[]) => void — The table renders no control for this. Fires when a column's `header` or `cell` render calls `column.toggleGrouping()`.",
+      "x-tsType": "((groupBy: string[]) => void) | undefined"
     },
     "showSearch": {
       "type": "boolean",
@@ -604,36 +620,44 @@
     "searchIconPosition": {
       "type": "string",
       "enum": [
-        "left",
-        "right",
+        "start",
+        "end",
         "none"
       ],
-      "description": "Position of the search icon.",
-      "default": "left"
+      "description": "Which end of the search field the icon sits at, or `none`.",
+      "default": "start"
     },
-    "CheckboxIcon": {
+    "renderCheckboxIcon": {
       "type": "object",
-      "description": "React.ComponentType — Custom checkbox component for multi-row selection."
+      "description": "(state: { checked: boolean; indeterminate: boolean; className?: string }) => ReactNode — Draws the multi-row selection checkboxes in place of the native box.",
+      "x-tsType": "((state: { checked: boolean; indeterminate: boolean; className?: string | undefined; }) => ReactNode) | undefined"
     },
     "checkboxColor": {
       "type": "string",
       "description": "Simple color customization for the default checkbox."
     },
-    "DragHandleIcon": {
+    "dragHandleIcon": {
       "type": "object",
-      "description": "React.ComponentType — Custom drag handle icon component."
+      "description": "ReactNode — Replaces the drag handle's glyph. Rendered as given.",
+      "x-tsType": "ReactNode"
     },
-    "SearchIcon": {
+    "searchIcon": {
       "type": "object",
-      "description": "React.ComponentType — Custom search icon component."
+      "description": "ReactNode — Replaces the search field's magnifier. Rendered inside a box carrying `classes.searchIcon`, which positions it in the field.",
+      "x-tsType": "ReactNode"
     },
     "onSearchClear": {
       "type": "object",
-      "description": "() => void — Callback when the search clear button is clicked."
+      "description": "() => void — Callback when the search clear button is clicked.",
+      "x-tsType": "(() => void) | undefined"
     },
     "loadingMoreContent": {
       "type": "object",
-      "description": "React.ReactNode — Custom content for the loading more indicator."
+      "description": "React.ReactNode — Custom content for the loading more indicator.",
+      "x-tsType": "ReactNode"
+    },
+    "ref": {
+      "description": "React.Ref<HTMLDivElement> — the table's outer container `<div>`, the element `className` and `style` land on."
     }
   },
   "required": []

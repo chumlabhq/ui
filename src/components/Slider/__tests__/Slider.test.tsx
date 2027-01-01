@@ -1,6 +1,12 @@
-import { describe, it, expect, vi, beforeAll } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
 import { render, screen, fireEvent, act } from "@testing-library/react";
-import { Slider } from "../index";
+import { Slider } from "../index.js";
+
+import { setReducedMotion } from "../../../test/matchMedia.js";
+
+// The stub answers nothing by default, so every file that renders a
+// motion-aware component states the preference it is testing under.
+beforeEach(() => setReducedMotion(false));
 
 // jsdom doesn't support pointer capture
 beforeAll(() => {
@@ -125,10 +131,12 @@ describe("Slider", () => {
       expect(screen.getByRole("slider")).toHaveAttribute("aria-disabled", "true");
     });
 
-    it("sets tabIndex to -1 when disabled", () => {
+    // No tabindex at all, not -1: -1 leaves the thumb out of the Tab order but
+    // still focusable by a click, which focused a disabled control.
+    it("takes no focus when disabled, by Tab or by click", () => {
       render(<Slider disabled />);
 
-      expect(screen.getByRole("slider")).toHaveAttribute("tabindex", "-1");
+      expect(screen.getByRole("slider")).not.toHaveAttribute("tabindex");
     });
 
     it("does not change value via keyboard when disabled", () => {
@@ -177,13 +185,10 @@ describe("Slider", () => {
       );
     });
 
-    it("sets default aria-label to Minimum for single thumb", () => {
+    it("gives a single thumb no invented name", () => {
       render(<Slider />);
 
-      expect(screen.getByRole("slider")).toHaveAttribute(
-        "aria-label",
-        "Minimum"
-      );
+      expect(screen.getByRole("slider")).not.toHaveAttribute("aria-label");
     });
   });
 
@@ -244,7 +249,6 @@ describe("Slider", () => {
       const slider = screen.getByRole("slider");
       fireEvent.keyDown(slider, { key: "ArrowRight" });
 
-      // Value stays at max
       expect(slider).toHaveAttribute("aria-valuenow", "100");
     });
 
@@ -256,7 +260,6 @@ describe("Slider", () => {
       const slider = screen.getByRole("slider");
       fireEvent.keyDown(slider, { key: "ArrowLeft" });
 
-      // Value stays at min
       expect(slider).toHaveAttribute("aria-valuenow", "0");
     });
   });
@@ -283,7 +286,7 @@ describe("Slider", () => {
 
     it("applies classes.error to the error message", () => {
       render(
-        <Slider error errorMessage="Bad" classes={{ error: "custom-error" }} />
+        <Slider error errorMessage="Bad" classes={{ message: "custom-error" }} />
       );
 
       expect(screen.getByRole("alert")).toHaveClass("custom-error");
@@ -351,7 +354,7 @@ describe("Slider", () => {
         <Slider name="price" defaultValue={[10, 90]} />
       );
 
-      const inputs = container.querySelectorAll('input[type="hidden"]');
+      const inputs = container.querySelectorAll('input[aria-hidden="true"]');
       expect(inputs).toHaveLength(2);
       expect(inputs[0]).toHaveAttribute("name", "price[0]");
       expect(inputs[0]).toHaveAttribute("value", "10");
@@ -369,12 +372,12 @@ describe("Slider", () => {
       expect(sliders[1]).toHaveAttribute("aria-disabled", "true");
     });
 
-    it("sets tabIndex to -1 on both thumbs when disabled", () => {
+    it("takes no focus on either thumb when disabled", () => {
       render(<Slider defaultValue={[20, 80]} disabled />);
 
       const sliders = screen.getAllByRole("slider");
-      expect(sliders[0]).toHaveAttribute("tabindex", "-1");
-      expect(sliders[1]).toHaveAttribute("tabindex", "-1");
+      expect(sliders[0]).not.toHaveAttribute("tabindex");
+      expect(sliders[1]).not.toHaveAttribute("tabindex");
     });
 
     it("does not change range values via keyboard when disabled", () => {
@@ -423,7 +426,6 @@ describe("Slider", () => {
       const dotsOnly = [{ value: 25 }, { value: 50 }, { value: 75 }];
       const { container } = render(<Slider marks={dotsOnly} />);
 
-      // Should render mark dots (positioned absolutely with borderRadius 50%)
       const dots = container.querySelectorAll("[style*='border-radius: 50%']");
       expect(dots.length).toBeGreaterThanOrEqual(3);
     });
@@ -639,7 +641,6 @@ describe("Slider", () => {
 
       const slider = screen.getByRole("slider");
 
-      // Simulate pointer down on thumb
       fireEvent.pointerDown(slider, {
         button: 0,
         clientX: 50,
@@ -728,7 +729,6 @@ describe("Slider", () => {
 
       expect(slider).toHaveAttribute("data-dragging");
 
-      // Simulate pointer up on document
       act(() => {
         document.dispatchEvent(new PointerEvent("pointerup"));
       });
@@ -744,6 +744,7 @@ describe("Slider", () => {
       );
 
       const slider = screen.getByRole("slider");
+      vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({ left: 0, right: 100, width: 100, top: 0, bottom: 20, height: 20, x: 0, y: 0, toJSON: () => ({}) });
 
       fireEvent.pointerDown(slider, {
         button: 0,
@@ -753,10 +754,14 @@ describe("Slider", () => {
       });
 
       act(() => {
+        document.dispatchEvent(new MouseEvent("pointermove", { clientX: 70, clientY: 10 }));
+      });
+      act(() => {
         document.dispatchEvent(new PointerEvent("pointerup"));
       });
 
-      expect(onValueCommit).toHaveBeenCalled();
+      vi.restoreAllMocks();
+      expect(onValueCommit.mock.calls).toEqual([[70]]);
     });
   });
 
@@ -766,7 +771,7 @@ describe("Slider", () => {
         <Slider name="volume" defaultValue={42} />
       );
 
-      const input = container.querySelector('input[type="hidden"]');
+      const input = container.querySelector('input[aria-hidden="true"]');
       expect(input).toHaveAttribute("name", "volume");
       expect(input).toHaveAttribute("value", "42");
     });
@@ -774,7 +779,7 @@ describe("Slider", () => {
     it("does not create hidden input when name is not provided", () => {
       const { container } = render(<Slider defaultValue={42} />);
 
-      const input = container.querySelector('input[type="hidden"]');
+      const input = container.querySelector('input[aria-hidden="true"]');
       expect(input).not.toBeInTheDocument();
     });
   });
@@ -876,14 +881,12 @@ describe("Slider", () => {
 
       const track = container.querySelector("[data-slot='track']") as HTMLElement;
       if (track) {
-        // Click close to the lower thumb (value ~20)
         fireEvent.pointerDown(track, {
           button: 0,
           clientX: 10,
           clientY: 10,
           pointerId: 1,
         });
-        // Should have been called
         if (onValueChange.mock.calls.length > 0) {
           const val = onValueChange.mock.calls[0][0];
           expect(Array.isArray(val)).toBe(true);
@@ -943,7 +946,6 @@ describe("Slider", () => {
       );
 
       const sliders = screen.getAllByRole("slider");
-      // Confirm both thumbs are present
       expect(sliders).toHaveLength(2);
       // Fire keyboard on lower thumb to verify lower thumb path works
       fireEvent.keyDown(sliders[0], { key: "Home" });
@@ -971,7 +973,6 @@ describe("Slider", () => {
 
       const slider = screen.getByRole("slider");
 
-      // Before drag — body should be default
       expect(document.body.style.cursor).toBe("");
 
       fireEvent.pointerDown(slider, { button: 0, clientX: 50, clientY: 10, pointerId: 1 });
@@ -1014,7 +1015,6 @@ describe("Slider", () => {
 
       const slider = screen.getByRole("slider");
 
-      // Start drag
       fireEvent.pointerDown(slider, {
         button: 0,
         clientX: 50,
@@ -1022,7 +1022,6 @@ describe("Slider", () => {
         pointerId: 1,
       });
 
-      // Move pointer
       act(() => {
         document.dispatchEvent(
           new PointerEvent("pointermove", {
@@ -1032,12 +1031,60 @@ describe("Slider", () => {
         );
       });
 
-      // Release pointer
       act(() => {
         document.dispatchEvent(new PointerEvent("pointerup"));
       });
 
       expect(onValueCommit).toHaveBeenCalled();
     });
+  });
+
+  /**
+   * The A2 audit measured a right-to-left slider laid out from the physical
+   * left: value 25 put the thumb 75% from the leading edge, and a press 20%
+   * from the left read 20 instead of 80. D4: the arrows move the thumb toward
+   * themselves, so in RTL ArrowLeft increases, as native range inputs do in
+   * chromium and firefox.
+   */
+  describe("Right to left", () => {
+    it("places the thumb and the fill from the inline start", () => {
+      render(<div dir="rtl"><Slider defaultValue={40} /></div>);
+      const thumb = screen.getByRole("slider");
+      const fill = thumb.parentElement!.children[1] as HTMLElement;
+      expect(thumb.style.insetInlineStart).toBe("40%");
+      expect(thumb.style.left).toBe("");
+      expect(fill.style.insetInlineStart).toBe("0%");
+      expect(fill.style.insetInlineEnd).toBe("60%");
+    });
+
+    it("reads a pointer press from the inline start", () => {
+      const onValueChange = vi.fn();
+      render(<div dir="rtl"><Slider defaultValue={50} onValueChange={onValueChange} /></div>);
+      const control = screen.getByRole("slider").parentElement!;
+      vi.spyOn(control, "getBoundingClientRect").mockReturnValue(
+        { left: 0, right: 100, width: 100, top: 0, bottom: 6, height: 6, x: 0, y: 0, toJSON: () => ({}) },
+      );
+      fireEvent.pointerDown(control, { button: 0, clientX: 20, clientY: 3, pointerId: 1 });
+      expect(onValueChange).toHaveBeenLastCalledWith(80);
+    });
+
+    it("moves toward the arrow: ArrowLeft increases, ArrowRight decreases (D4)", () => {
+      render(<div dir="rtl"><Slider defaultValue={40} /></div>);
+      const thumb = screen.getByRole("slider");
+      fireEvent.keyDown(thumb, { key: "ArrowLeft" });
+      expect(thumb).toHaveAttribute("aria-valuenow", "41");
+      fireEvent.keyDown(thumb, { key: "ArrowRight" });
+      fireEvent.keyDown(thumb, { key: "ArrowRight" });
+      expect(thumb).toHaveAttribute("aria-valuenow", "39");
+      fireEvent.keyDown(thumb, { key: "ArrowUp" });
+      expect(thumb).toHaveAttribute("aria-valuenow", "40");
+    });
+  });
+});
+
+describe("Slider tooltip reads in its own order in a right-to-left page", () => {
+  it("lets a signed value take its own direction, so -20 is not painted 20-", () => {
+    render(<Slider min={-50} max={50} defaultValue={-20} showTooltip tooltipAlways />);
+    expect(screen.getByText("-20")).toHaveAttribute("dir", "auto");
   });
 });

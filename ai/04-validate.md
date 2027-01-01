@@ -42,7 +42,35 @@ Run each check. Each is independent and must PASS.
 
 ### 4. TypeScript
 
-- [ ] `tsc --noEmit` returns zero errors
+- [ ] `npm run verify:bundle-size` passes — measures every packaged entry and
+      the library as a whole. Needs a `build:lib` dist. NOT wired into
+      `postbuild:lib` on purpose: it is red today, and chaining it there would
+      make the library unbuildable and take `npm run build` with it. The breach
+      belongs in validation, not in everyone's build.
+      Gated on `exclusive` — bytes reachable from this entry and no other, the
+      marginal cost of adding the component to a page already using the library.
+      Not `own` (Rollup splits some components across siblings, so Button reads
+      0.17 KB) and not `closure` (it charges a component for composing:
+      CountryFlag is 11.19 closure against 1.59 exclusive, the difference being
+      a Tooltip any page using Tooltip already paid for — a gate on that reddens
+      when composition improves). Both are still reported beside it.
+      Shape sets the ceiling and is derived from the built artifact, not
+      assigned: `"grid"` role → surface, `createPortal` → overlay, pulls another
+      component's chunk → composed, otherwise control. Read from the
+      component's OWN chunk, or everything rendering a Tooltip inherits
+      "overlay" from it.
+      Also gates the whole library, deduplicated, against `LIBRARY_TOTAL_KB`,
+      ratchet-down-only: every entry can sit under its ceiling while the
+      aggregate drifts, and nothing else would notice.
+- [ ] `npm run verify:dist-records` passes — the four dist-derived records
+      (validation.build, .performance, .npmAudit, issues.high[8].evidence) are
+      tied to a dist fingerprint. `postbuild:lib` clears it, so after any build
+      they read as unverified until re-measured and re-stamped. Read the
+      filesystem, not the record (GATE-HONESTY 1.1).
+- [ ] `npm run typecheck` passes — it runs `tsc --build` and first proves the
+      gate can fail by planting a type error. Never `tsc --noEmit`: the root
+      tsconfig.json is a solution file with `files: []`, so `--noEmit`
+      compiles nothing and exits 0 regardless of the source.
 - [ ] No new `any` types introduced
 - [ ] No new double assertions
 
@@ -56,6 +84,26 @@ Run each check. Each is independent and must PASS.
 - [ ] No unguarded browser API access at module top-level
 - [ ] No `useLayoutEffect` without SSR shim
 - [ ] Server-side render of test page succeeds
+
+### 6b. Cross-browser e2e (release gate)
+
+- [ ] `npm run test:e2e:all` reports every project green — chromium, firefox,
+      webkit, Mobile Chrome, Mobile Safari and the axe sweep, each run as its
+      own `playwright test` invocation and reconciled on its own.
+- [ ] The aggregate is `npm run test:e2e:matrix`, which reads the recorded
+      verdicts and exits non-zero unless all six are present, fresh and passing.
+
+      The matrix is roughly forty minutes, which exceeds the task limit of at
+      least one environment this repo is developed in, so the runner records
+      each project as it finishes and can be driven one project at a time
+      (`node scripts/run-e2e-matrix.mjs --project webkit`). A recorded verdict
+      is tied to a content fingerprint of `src/` and `e2e/`: change either and
+      it reads STALE and stops counting, so the aggregate can never be assembled
+      out of runs against different trees. A project that collected zero tests
+      fails rather than passing quietly.
+
+      `npm run test:e2e` is chromium only, ~4 minutes, and is the iteration
+      loop, not the gate.
 
 ### 7. Lint
 
@@ -71,6 +119,8 @@ Run each check. Each is independent and must PASS.
 ---
 
 ## OUTPUT FORMAT
+
+> Placeholders below, not readings. Fill every `<…>` from a command's output.
 
 ```
 VALIDATION REPORT — <ISO date>

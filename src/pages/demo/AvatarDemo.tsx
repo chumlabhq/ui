@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import {
   Avatar,
   AvatarGroup,
@@ -6,20 +6,73 @@ import {
   AvatarBadge,
   AvatarShimmer,
   AvatarGroupShimmer,
-} from "../../components/Avatar";
-import { useTheme } from "./ThemeContext";
+  } from "../../components/Avatar/index.js";
+import { useTheme } from "./ThemeContext.js";
 import {
   DocsHero,
   Section,
   DemoWrapper,
-  PropsTable,
-  PropRow,
   DocControlledPattern,
   DocEdgeCases,
   DocDoDont,
-} from "./components";
+  ComponentDocs,
+  ComponentAnatomy,
+  CopyPasteBlock,
+  SetupNote,
+} from "./components/index.js";
+import { Table } from "../../components/Table/index.js";
+import { Dropdown } from "../../components/Dropdown/index.js";
 
-// ─── Themed Classes ──────────────────────────────────────────────────────────
+/**
+ * Four tones for the rows that demonstrate the badge, cycled by position.
+ *
+ * The row should read as composed: `autoColor` hashing the label gave seven
+ * unrelated hues and buried the variant under the colour, and pinning it to one
+ * entry made the whole row the same indigo. Four is enough to look deliberate
+ * and few enough that the eye stops reading it as data.
+ *
+ * They are four adjacent cool hues — indigo, violet, cyan, emerald — at
+ * matching lightness and low saturation, so no single avatar steps forward and
+ * the badge stays the thing that changes. Light and dark walk the same hue
+ * order, so switching theme re-lights the row instead of repainting it in a
+ * different palette.
+ *
+ * MEASURED, not assumed. This comment used to say the pairs were "already a
+ * contrast-checked pair" because they came from the library's ramps, and two of
+ * the four were not: cyan sat at 3.29:1 and emerald at 3.32:1 against their own
+ * backgrounds, under the 4.5 an avatar's initials need. Indigo (5.10) and
+ * violet (4.80) were fine. The two were stepped down one shade — cyan to
+ * #155e75 for 6.49, emerald to #047857 for 4.84 — and the dark pairs all clear
+ * it already, at 5.73 to 8.12. `e2e/demo-contrast.spec.ts` is what measures it
+ * now; the fixture sweep never could, because `autoColor` hashes the NAME and
+ * the fixtures only ever land on a few entries.
+ *
+ * Set directly rather than through `autoColor`, which offers no way to choose:
+ * it derives the index from a hash of the name, and its dark colours come from
+ * its own array at that index, so a curated light palette would have been
+ * paired with whatever dark tone the hash happened to land on.
+ */
+const BADGE_TONES = [
+  { bg: "#e0e7ff", text: "#4f46e5", darkBg: "#312e81", darkText: "#a5b4fc" },
+  { bg: "#ede9fe", text: "#7c3aed", darkBg: "#3b0764", darkText: "#c4b5fd" },
+  { bg: "#cffafe", text: "#155e75", darkBg: "#164e63", darkText: "#67e8f9" },
+  { bg: "#d1fae5", text: "#047857", darkBg: "#064e3b", darkText: "#6ee7b7" },
+];
+
+/**
+ * `--avatar-dark-*` is how Avatar carries its dark values: it injects a rule
+ * keyed on those properties being present, so the pair below survives a theme
+ * switch without this page knowing which theme is on.
+ */
+const badgeToneStyle = (i: number) => {
+  const t = BADGE_TONES[i % BADGE_TONES.length];
+  return {
+    backgroundColor: t.bg,
+    color: t.text,
+    "--avatar-dark-bg": t.darkBg,
+    "--avatar-dark-text": t.darkText,
+  } as CSSProperties;
+};
 
 const getClasses = (dark: boolean) => ({
   subtleColors: {
@@ -35,12 +88,12 @@ const getClasses = (dark: boolean) => ({
     ],
     text: [
       "#4f46e5",
-      "#2563eb",
-      "#059669",
-      "#ca8a04",
-      "#db2777",
+      "#1d4ed8",
+      "#047857",
+      "#854d0e",
+      "#be185d",
       "#7c3aed",
-      "#0891b2",
+      "#0e7490",
       "#ef4444",
     ],
   },
@@ -48,18 +101,23 @@ const getClasses = (dark: boolean) => ({
     backgrounds: ["#1e40af", "#7c3aed", "#0e7490", "#b91c1c"],
     text: ["#ffffff", "#ffffff", "#ffffff", "#ffffff"],
   },
+
  card: `rounded-cl-lg p-5 bg-cl-bg-elevated`,
-  btn: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-bg-elevated text-cl-text hover:bg-cl-bg-elevated`,
+  btn: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover cursor-pointer`,
   btnPrimary:
-    "px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-accent text-white hover:bg-cl-accent/90",
+    "px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-accent text-cl-on-accent hover:bg-cl-accent/90",
   label: `text-xs font-medium text-cl-text-tertiary`,
  note: `mt-3 p-3 rounded-cl-md text-xs bg-cl-bg-elevated border border-cl-border text-cl-accent`,
-  fallbackBg: dark ? "bg-cl-bg-elevated" : "bg-cl-bg-hover",
+  fallbackBg: "bg-cl-bg-hover",
   stateDisplay: `text-sm font-mono text-cl-text-secondary`,
-  darkBg: `p-4 rounded-cl-md bg-cl-bg-elevated dark:bg-cl-bg`,
+  // The ring demo needs a surface that is plainly not the page background in
+  // both themes, and the token scale has none: `bg-cl-elevated` is a hair off
+  // white (#f8f9fb on #ffffff), and everything with more separation is
+  // translucent, which a solid ring colour cannot match. So an opaque neutral
+  // pair, kept next to the colour it has to equal so the two cannot drift.
+  ringSurface: dark ? "p-4 rounded-cl-md bg-[#171a21]" : "p-4 rounded-cl-md bg-[#eceef2]",
+  ringSurfaceColor: dark ? "#171a21" : "#eceef2",
 });
-
-// ─── Demo ────────────────────────────────────────────────────────────────────
 
 const AvatarDemo = () => {
   const { isDarkMode: dark } = useTheme();
@@ -67,6 +125,9 @@ const AvatarDemo = () => {
   const [imageError, setImageError] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [clickLog, setClickLog] = useState<string[]>([]);
+  const [groupCountClicks, setGroupCountClicks] = useState(0);
+  const [avatarButtonClicks, setAvatarButtonClicks] = useState(0);
+  const [profileButtonClicks, setProfileButtonClicks] = useState(0);
 
   return (
     <div className="space-y-10">
@@ -76,14 +137,17 @@ const AvatarDemo = () => {
         code={`import { Avatar, AvatarGroup, AvatarGroupCount, AvatarBadge } from "@chumlab/ui/avatar";`}
       />
 
-      {/* ─── Basic Usage ────────────────────────────────────────────────── */}
+      <SetupNote />
+
+      <ComponentAnatomy name="Avatar" />
+
       <Section
         title="Basic Usage"
         description="Avatar with image, initials, and custom fallback."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
-          {/* Basic usage — works out-of-the-box with built-in styles */}
+          {}
           <Avatar
             src="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150&h=150&fit=crop"
             alt="John Doe"
@@ -94,7 +158,6 @@ const AvatarDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ─── Sizes ──────────────────────────────────────────────────────── */}
       <Section
         title="Sizes"
         description="Presets: xs, sm, md, lg, xl, or any custom pixel number."
@@ -203,6 +266,7 @@ const AvatarDemo = () => {
             <Avatar
               src="data:image/gif;base64,invalid"
               fallback={<span>!</span>}
+              imageConfig={{ loading: "eager" }}
             />
             <p className={`text-xs mt-2 ${c.label}`}>image error fallback</p>
           </div>
@@ -280,13 +344,13 @@ const AvatarDemo = () => {
             name="Bold"
             autoColor
             colors={c.subtleColors}
-            classes={{ initials: "font-bold" }}
+            classes={{ fallback: "font-bold" }}
           />
           <Avatar
             name="Light"
             autoColor
             colors={c.subtleColors}
-            classes={{ initials: "font-light" }}
+            classes={{ fallback: "font-light" }}
           />
           <Avatar
             name="Italic"
@@ -297,7 +361,7 @@ const AvatarDemo = () => {
           <Avatar
             name="Custom"
             className={c.fallbackBg}
-            textStyle={{ color: "#6366f1", fontWeight: 600 }}
+            textStyle={{ color: "var(--cl-accent)", fontWeight: 600 }}
           />
         </DemoWrapper>
       </Section>
@@ -358,7 +422,7 @@ const AvatarDemo = () => {
         <div className="space-y-4">
           <DemoWrapper isDarkMode={dark} layout="inline">
             {(
-              ["top-right", "top-left", "bottom-right", "bottom-left"] as const
+              ["top-end", "top-start", "bottom-end", "bottom-start"] as const
             ).map((pos) => (
               <div key={pos} className="text-center">
                 <Avatar
@@ -461,10 +525,10 @@ const AvatarDemo = () => {
                   props: { count: 7, variant: "soft" as const },
                 },
                 { label: "showZero", props: { count: 0, showZero: true } },
-              ].map(({ label, props }) => (
+              ].map(({ label, props }, i) => (
                 <div key={label} className="text-center pt-2 pb-1">
                   <div className="relative inline-flex">
-                    <Avatar name={label} autoColor colors={c.subtleColors} />
+                    <Avatar name={label} style={badgeToneStyle(i)} />
                     <AvatarBadge {...props} />
                   </div>
                   <p className={`text-xs mt-3 ${c.label}`}>{label}</p>
@@ -475,10 +539,10 @@ const AvatarDemo = () => {
           <div>
             <p className={`text-xs font-medium mb-2 ${c.label}`}>Sizes</p>
             <DemoWrapper isDarkMode={dark} layout="inline" className="overflow-visible">
-              {(["xs", "sm", "md", "lg"] as const).map((s) => (
+              {(["xs", "sm", "md", "lg"] as const).map((s, i) => (
                 <div key={s} className="text-center pt-2 pb-1">
                   <div className="relative inline-flex">
-                    <Avatar name={s} autoColor colors={c.subtleColors} />
+                    <Avatar name={s} style={badgeToneStyle(i)} />
                     <AvatarBadge count={3} size={s} />
                   </div>
                   <p className={`text-xs mt-3 ${c.label}`}>{s}</p>
@@ -487,14 +551,40 @@ const AvatarDemo = () => {
             </DemoWrapper>
           </div>
           <div>
+            <p className={`text-xs font-medium mb-2 ${c.label}`}>Tone</p>
+            <DemoWrapper isDarkMode={dark} layout="inline" className="overflow-visible">
+              {(
+                [
+                  { tone: "accent" as const, label: "accent (default)", count: 5 },
+                  { tone: "error" as const, label: "error", count: 5 },
+                  { tone: "accent" as const, label: "accent dot", dot: true },
+                  { tone: "error" as const, label: "error dot", dot: true },
+                ]
+              ).map(({ tone, label, count, dot }, i) => (
+                <div key={label} className="text-center pt-2 pb-1">
+                  <div className="relative inline-flex">
+                    <Avatar name={label} style={badgeToneStyle(i)} />
+                    <AvatarBadge tone={tone} count={count} dot={dot} />
+                  </div>
+                  <p className={`text-xs mt-3 ${c.label}`}>{label}</p>
+                </div>
+              ))}
+            </DemoWrapper>
+            <p className={`${c.note}`}>
+              A count is a notification, not a fault, so the default is the
+              accent. Reserve <code>tone="error"</code> for a badge that reports
+              something wrong.
+            </p>
+          </div>
+          <div>
             <p className={`text-xs font-medium mb-2 ${c.label}`}>Positions</p>
             <DemoWrapper isDarkMode={dark} layout="inline" className="overflow-visible">
               {(
                 [
-                  "top-right",
-                  "top-left",
-                  "bottom-right",
-                  "bottom-left",
+                  "top-end",
+                  "top-start",
+                  "bottom-end",
+                  "bottom-start",
                 ] as const
               ).map((pos) => (
                 <div key={pos} className="text-center pt-2 pb-1">
@@ -584,7 +674,7 @@ const AvatarDemo = () => {
               layout="block"
               className="overflow-visible"
             >
-              <AvatarGroup max={3}>
+              <AvatarGroup maxVisible={3}>
                 <Avatar name="Alice Brown" autoColor colors={c.subtleColors} />
                 <Avatar name="Bob Chen" autoColor colors={c.subtleColors} />
                 <Avatar
@@ -606,7 +696,7 @@ const AvatarDemo = () => {
               layout="block"
               className="overflow-visible"
             >
-              <AvatarGroup max={3} total={50}>
+              <AvatarGroup maxVisible={3} total={50}>
                 <Avatar name="Alice Brown" autoColor colors={c.subtleColors} />
                 <Avatar name="Bob Chen" autoColor colors={c.subtleColors} />
                 <Avatar
@@ -626,7 +716,7 @@ const AvatarDemo = () => {
               layout="block"
               className="overflow-visible"
             >
-              <AvatarGroup max={2} showTooltip>
+              <AvatarGroup maxVisible={2} showTooltip>
                 <Avatar name="Alice Brown" autoColor colors={c.subtleColors} />
                 <Avatar name="Bob Chen" autoColor colors={c.subtleColors} />
                 <Avatar
@@ -663,7 +753,7 @@ const AvatarDemo = () => {
           </div>
           <div>
             <p className={`text-xs font-medium mb-2 ${c.label}`}>
-              Ring color on dark background (compare default vs matched)
+              Ring color on a raised surface (compare default vs matched)
             </p>
             <DemoWrapper
               isDarkMode={dark}
@@ -672,8 +762,8 @@ const AvatarDemo = () => {
             >
               <div className="flex items-center gap-6">
                 <div>
-                  <p className={`text-[10px] mb-1.5 ${c.label}`}>Default (white ring)</p>
-                  <div className={c.darkBg}>
+                  <p className={`text-[10px] mb-1.5 ${c.label}`}>Default (page-colored ring)</p>
+                  <div className={c.ringSurface}>
                     <AvatarGroup>
                       <Avatar name="Alice Brown" autoColor colors={c.subtleColors} />
                       <Avatar name="Bob Chen" autoColor colors={c.subtleColors} />
@@ -682,9 +772,9 @@ const AvatarDemo = () => {
                   </div>
                 </div>
                 <div>
-                  <p className={`text-[10px] mb-1.5 ${c.label}`}>Matched ring (#111827)</p>
-                  <div className={c.darkBg}>
-                    <AvatarGroup ringColor="#111827">
+                  <p className={`text-[10px] mb-1.5 ${c.label}`}>Matched ring (surface color)</p>
+                  <div className={c.ringSurface}>
+                    <AvatarGroup ringColor={c.ringSurfaceColor}>
                       <Avatar name="Alice Brown" autoColor colors={c.subtleColors} />
                       <Avatar name="Bob Chen" autoColor colors={c.subtleColors} />
                       <Avatar name="Charlie Davis" autoColor colors={c.subtleColors} />
@@ -720,10 +810,10 @@ const AvatarDemo = () => {
               className="overflow-visible"
             >
               <AvatarGroup
-                max={2}
+                maxVisible={2}
                 renderSurplus={(count) => (
                   <span
-                    className={`ml-2 text-xs font-medium text-cl-text-secondary`}
+                    className={`ms-2 text-xs font-medium text-cl-text-secondary`}
                   >
                     and {count} more...
                   </span>
@@ -758,7 +848,7 @@ const AvatarDemo = () => {
                 layout="block"
                 className="overflow-visible"
               >
-                <AvatarGroup variant={v} spacing={v === "stack" ? -8 : 4}>
+                <AvatarGroup layout={v} spacing={v === "stack" ? -8 : 4}>
                   <Avatar name="Alice" autoColor colors={c.subtleColors} />
                   <Avatar name="Bob" autoColor colors={c.subtleColors} />
                   <Avatar name="Charlie" autoColor colors={c.subtleColors} />
@@ -854,8 +944,14 @@ const AvatarDemo = () => {
               <AvatarGroupCount
                 count={8}
                 tooltip="View all 8 members"
-                onClick={() => alert("View all clicked!")}
+                onClick={() => setGroupCountClicks((n) => n + 1)}
               />
+              <div
+                className="rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary"
+                data-demo-action
+              >
+                onClick: {groupCountClicks ? `fired ${groupCountClicks}×` : "not fired yet"}
+              </div>
             </DemoWrapper>
           </div>
         </div>
@@ -947,20 +1043,20 @@ const AvatarDemo = () => {
           </div>
           <div>
             <p className={`text-xs font-medium mb-2 ${c.label}`}>
-              Ring color on dark background
+              Ring color on a raised surface
             </p>
             <DemoWrapper isDarkMode={dark} layout="inline">
               <div className="flex items-center gap-6">
                 <div>
-                  <p className={`text-[10px] mb-1.5 ${c.label}`}>Default (white ring)</p>
-                  <div className={c.darkBg}>
+                  <p className={`text-[10px] mb-1.5 ${c.label}`}>Default (page-colored ring)</p>
+                  <div className={c.ringSurface}>
                     <AvatarGroupShimmer count={3} />
                   </div>
                 </div>
                 <div>
-                  <p className={`text-[10px] mb-1.5 ${c.label}`}>Matched ring (#111827)</p>
-                  <div className={c.darkBg}>
-                    <AvatarGroupShimmer count={3} ringColor="#111827" />
+                  <p className={`text-[10px] mb-1.5 ${c.label}`}>Matched ring (surface color)</p>
+                  <div className={c.ringSurface}>
+                    <AvatarGroupShimmer count={3} ringColor={c.ringSurfaceColor} />
                   </div>
                 </div>
               </div>
@@ -1016,11 +1112,11 @@ const AvatarDemo = () => {
             autoColor
             colors={c.subtleColors}
             onError={() => setImageError(true)}
+            imageConfig={{ loading: "eager" }}
           />
         </DemoWrapper>
       </Section>
 
-      {/* ─── Classes System ─────────────────────────────────────────────── */}
       <Section
         title="Classes System"
         description="Override internal element styling with the classes prop. Slots: root, inner, image, initials, fallback, status."
@@ -1036,13 +1132,13 @@ const AvatarDemo = () => {
                 name="Bold"
                 autoColor
                 colors={c.subtleColors}
-                classes={{ initials: "font-bold tracking-wider" }}
+                classes={{ fallback: "font-bold tracking-wider" }}
               />
               <Avatar
                 name="Italic"
                 autoColor
                 colors={c.subtleColors}
-                classes={{ initials: "italic" }}
+                classes={{ fallback: "italic" }}
               />
             </DemoWrapper>
           </div>
@@ -1072,7 +1168,7 @@ const AvatarDemo = () => {
                 unstyled
                 classes={{
                   root: "inline-flex items-center justify-center rounded-cl-lg bg-linear-to-br from-cl-accent to-cl-accent text-white font-bold",
-                  inner:
+                  control:
                     "absolute inset-0 overflow-hidden flex items-center justify-center rounded-cl-lg",
                 }}
                 size="lg"
@@ -1090,7 +1186,8 @@ const AvatarDemo = () => {
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
           <button
-            onClick={() => alert("Avatar clicked!")}
+            aria-label="Click"
+            onClick={() => setAvatarButtonClicks((n) => n + 1)}
             className="cursor-pointer hover:opacity-90 transition-opacity focus:outline-none focus:ring-2 focus:ring-cl-accent focus:ring-offset-2 rounded-full"
           >
             <Avatar
@@ -1101,8 +1198,8 @@ const AvatarDemo = () => {
             />
           </button>
           <button
-            onClick={() => alert("Profile opened!")}
-            className={`flex items-center gap-3 px-3 py-2 rounded-cl-md transition-colors focus:outline-none focus:ring-2 focus:ring-cl-accent hover:bg-cl-bg-hover dark:hover:bg-cl-bg-elevated/50`}
+            onClick={() => setProfileButtonClicks((n) => n + 1)}
+            className={`flex items-center gap-3 px-3 py-2 rounded-cl-md transition-colors focus:outline-none focus:ring-2 focus:ring-cl-accent hover:bg-cl-bg-hover cursor-pointer`}
           >
             <Avatar
               name="Jane Doe"
@@ -1116,9 +1213,15 @@ const AvatarDemo = () => {
               Jane Doe
             </span>
           </button>
+          <div
+            className="rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary"
+            data-demo-action
+          >
+            <div>avatar onClick: {avatarButtonClicks ? `fired ${avatarButtonClicks}×` : "not fired yet"}</div>
+            <div>profile onClick: {profileButtonClicks ? `fired ${profileButtonClicks}×` : "not fired yet"}</div>
+          </div>
         </DemoWrapper>
       </Section>
-
 
       {/* ─── Group Size / Shape / Bordered ─────────────────────────────── */}
       <Section
@@ -1218,7 +1321,6 @@ const AvatarDemo = () => {
         </DemoWrapper>
       </Section>
 
-
       {/* ─── Reduce Motion ──────────────────────────────────────────────── */}
       <Section
         title="Reduce Motion"
@@ -1248,509 +1350,60 @@ const AvatarDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ─── Props Tables ───────────────────────────────────────────────── */}
-      <Section title="Avatar Props" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="name"
-              type="string"
-              description="User name for initials generation"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="src"
-              type="string"
-              description="Image URL"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="alt"
-              type="string"
-              description="Image alt text"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="size"
-              type='"xs"|"sm"|"md"|"lg"|"xl"|number'
-              defaultVal='"md"'
-              description="Size preset or pixel value"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="shape"
-              type='"circle"|"rounded"|"square"'
-              defaultVal='"circle"'
-              description="Avatar shape"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="maxInitials"
-              type="number"
-              defaultVal="2"
-              description="Max characters for initials"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="fallback"
-              type="ReactNode"
-              description="Custom fallback when no name/image"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="autoColor"
-              type="boolean"
-              defaultVal="false"
-              description="Generate colors from name"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="colors"
-              type="AvatarColors"
-              description="Custom color palettes for autoColor"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="bordered"
-              type="boolean | string"
-              description="Add border (true or CSS string)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="status"
-              type="AvatarStatus | AvatarStatusConfig"
-              description="Status indicator"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="tooltip"
-              type="ReactNode | AvatarTooltipConfig"
-              description="Tooltip content or config"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="imageConfig"
-              type="AvatarImageConfig"
-              description="Image loading options (lazy, srcSet, priority, etc.)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="classes"
-              type="AvatarClasses"
-              description="Slot class overrides: root, inner, image, initials, fallback, status"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="unstyled"
-              type="boolean"
-              defaultVal="false"
-              description="Strip all default classes"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="textStyle"
-              type="CSSProperties"
-              description="Inline styles for initials text"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="loading"
-              type="boolean"
-              defaultVal="false"
-              description="Show shimmer placeholder"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="reduceMotion"
-              type='boolean | "auto"'
-              defaultVal='"auto"'
-              description="Disable fade-in and shimmer pulse"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onLoad"
-              type="() => void"
-              description="Image load success callback"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onError"
-              type="() => void"
-              description="Image load error callback"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="asChild"
-              type="boolean"
-              defaultVal="false"
-              description="Merge props onto child element"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      <Section title="AvatarGroup Props" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="max"
-              type="number"
-              description="Maximum visible avatars"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="size"
-              type="AvatarSize"
-              defaultVal='"md"'
-              description="Size for all children"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="shape"
-              type="AvatarShape"
-              defaultVal='"circle"'
-              description="Shape for all children"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="bordered"
-              type="boolean | string"
-              description="Border for all children"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="spacing"
-              type="number"
-              defaultVal="-8"
-              description="Overlap spacing in px (negative = overlap)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="ringColor"
-              type="string"
-              defaultVal='"white"'
-              description="Ring color between stacked avatars"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="variant"
-              type='"stack"|"grid"|"inline"'
-              defaultVal='"stack"'
-              description="Layout variant"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="total"
-              type="number"
-              description="Override total count for surplus calculation"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="showTooltip"
-              type="boolean"
-              defaultVal="false"
-              description="Show hidden names in surplus tooltip"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="reverseOrder"
-              type="boolean"
-              defaultVal="false"
-              description="Reverse child order"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="renderSurplus"
-              type="(count) => ReactNode"
-              description="Custom surplus renderer"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onAvatarClick"
-              type="(info, event) => void"
-              description="Click handler: {index, name}"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="classes"
-              type="AvatarGroupClasses"
-              description="Slot class overrides: root, item"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="dir"
-              type='"ltr"|"rtl"'
-              defaultVal='"ltr"'
-              description="Text direction"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="asChild"
-              type="boolean"
-              defaultVal="false"
-              description="Merge props onto child"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      <Section title="AvatarGroupCount Props" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="count"
-              type="number"
-              description="Surplus count to display"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="size"
-              type="AvatarSize"
-              defaultVal='"md"'
-              description="Size matching group avatars"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="shape"
-              type="AvatarShape"
-              defaultVal='"circle"'
-              description="Shape matching group avatars"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="max"
-              type="number"
-              description='Max before showing "+"'
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="showPlus"
-              type="boolean"
-              defaultVal="true"
-              description='Prefix with "+"'
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="format"
-              type="(count) => string"
-              description="Custom display format function"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="variant"
-              type='"solid"|"outline"|"ghost"'
-              defaultVal='"solid"'
-              description="Visual variant"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="tooltip"
-              type="ReactNode | AvatarTooltipConfig"
-              description="Tooltip on hover"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="bordered"
-              type="boolean | string"
-              description="Border style"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onClick"
-              type="() => void"
-              description="Click handler"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="asChild"
-              type="boolean"
-              defaultVal="false"
-              description="Merge props onto child"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      <Section title="AvatarBadge Props" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="count"
-              type="number"
-              description="Notification count"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="max"
-              type="number"
-              defaultVal="99"
-              description='Max before showing "+"'
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="dot"
-              type="boolean"
-              defaultVal="false"
-              description="Show dot instead of count"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="showZero"
-              type="boolean"
-              defaultVal="false"
-              description="Show badge when count is 0"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="position"
-              type="CornerPosition"
-              defaultVal='"top-right"'
-              description="Badge position corner"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="variant"
-              type='"solid"|"outline"|"soft"'
-              defaultVal='"solid"'
-              description="Visual variant"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="color"
-              type="string"
-              description="Custom badge color"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="size"
-              type='"xs"|"sm"|"md"|"lg"'
-              defaultVal='"md"'
-              description="Badge size"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="pulse"
-              type="boolean"
-              defaultVal="false"
-              description="Pulse animation"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="invisible"
-              type="boolean"
-              defaultVal="false"
-              description="Render but visually hide"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="overlap"
-              type='"circular"|"rectangular"'
-              defaultVal='"circular"'
-              description="Overlap positioning mode"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="offset"
-              type="BadgeOffset"
-              description="Fine-tune position with {x, y} px"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="asChild"
-              type="boolean"
-              defaultVal="false"
-              description="Merge props onto child"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      {/* ─── Data Attributes ──────────────────────────────────────────── */}
+      {/* ─── Avatars in rows ──────────────────────────────────────────────── */}
       <Section
-        title="Data Attributes"
-        description="Use these for CSS-based state styling."
+        title="Avatars in rows"
+        description="Avatar inside a Table cell, beside each person's name, and inside each Dropdown option, where the picked person's initials show in the list. With no image, an Avatar draws the initials of its name."
         isDarkMode={dark}
       >
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="data-has-image"
-              type="Avatar root"
-              description="Present when rendering an image (not initials/fallback)"
-              isDarkMode={dark}
+        <DemoWrapper isDarkMode={dark} layout="block">
+          <div data-demo-recipe="avatars-in-rows" className="w-full space-y-6">
+            <Table
+              caption="The team"
+              getRowId={(person) => person.id}
+              data={[
+                { id: "ada", name: "Ada Lovelace", role: "Engineer" },
+                { id: "grace", name: "Grace Hopper", role: "Admiral" },
+                { id: "alan", name: "Alan Turing", role: "Researcher" },
+              ]}
+              columns={[
+                {
+                  id: "name",
+                  accessorKey: "name",
+                  header: "Name",
+                  cell: ({ row }) => (
+                    <span className="flex items-center gap-2">
+                      <Avatar name={row.original.name} size="sm" />
+                      {row.original.name}
+                    </span>
+                  ),
+                },
+                { id: "role", accessorKey: "role", header: "Role" },
+              ]}
             />
-            <PropRow
-              name="data-shape"
-              type="Avatar root"
-              description='"circle"|"rounded"|"square"'
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-state"
-              type="AvatarBadge (via content)"
-              description="Can be used for custom state styling"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="role"
-              type="Avatar root"
-              description='role="img" when showing initials/fallback (not image)'
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="role"
-              type="AvatarGroup"
-              description='role="group" with auto-generated aria-label'
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="role"
-              type="AvatarBadge, Shimmer"
-              description='role="status" for live region semantics'
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
+            <div className="w-full sm:max-w-xs">
+              <Dropdown
+                label="Assign to"
+                options={["Ada Lovelace", "Grace Hopper", "Alan Turing"].map((name) => ({
+                  value: name,
+                  label: name,
+                  content: (
+                    <span className="flex items-center gap-2">
+                      <Avatar name={name} size="xs" />
+                      {name}
+                    </span>
+                  ),
+                }))}
+              />
+            </div>
+          </div>
+        </DemoWrapper>
       </Section>
+
+      {/* ─── Reference — generated from the schema and the .ai.md ──────── */}
+      <ComponentDocs name="Avatar" />
 
       {/* ─── Accessibility ────────────────────────────────────────────── */}
-      <Section
-        title="Accessibility"
-        description="Built-in accessibility features."
-        isDarkMode={dark}
-      >
-        <div className={c.card}>
-          <div
-            className={`space-y-2 text-sm text-cl-text-secondary`}
-          >
-            {[
-              'Avatar uses role="img" with aria-label when showing initials or fallback',
-              "Image avatars use native <img> with alt text (empty alt for decorative)",
-              "Status indicators have aria-label describing the status type",
-              'AvatarBadge uses role="status" with aria-live="polite" for screen reader announcements',
-              'Badge auto-generates aria-label: "N notification(s)" or "New notification" for dots',
-              'AvatarGroup uses role="group" with auto-generated aria-label including member count',
-              'AvatarGroupCount provides aria-label: "N more member(s) not shown"',
-              'Images default to loading="lazy" and decoding="async" for performance',
-              "prefers-reduced-motion disables image fade-in and shimmer pulse (via reduceMotion prop)",
-              'Shimmer components use role="status" with descriptive aria-label',
-            ].map((text) => (
-              <p key={text} className="flex items-start gap-2">
-                <span
-                  className={`mt-0.5 shrink-0 text-cl-success`}
-                >
-                  &#10003;
-                </span>
-                <span>{text}</span>
-              </p>
-            ))}
-          </div>
-        </div>
-      </Section>
 
       <DocControlledPattern
         isDarkMode={dark}
@@ -1777,6 +1430,8 @@ const AvatarDemo = () => {
           "Do not load huge unoptimized images without size constraints.",
         ]}
       />
+
+      <CopyPasteBlock name="Avatar" />
     </div>
   );
 };

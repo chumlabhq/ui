@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./styles/keyframes.css";
 
 /* Class-based dark mode (.dark on <html>). Dark is default for the marketing
    site; the variant is here so the library demo pages can flip when needed. */
@@ -48,6 +49,52 @@
    inverted tokens via the `.demo-light` class so component examples can show
    on a paper surface without contradicting the product brand. */
 
+/* @cl-token-intents — one line per --cl-* token: what it is FOR. Copied into
+   the header of src/styles/tokens.css by scripts/build-tokens.mjs, which
+   fails if a token has no line here or a line names no token.
+   --cl-bg                  the page ground; everything else sits on it
+   --cl-bg-elevated         a surface raised above the page (cards, frames)
+   --cl-bg-hover            a hovered surface's overlay, or a subtle resting surface set off its ground
+   --cl-bg-panel            a popup or panel surface: menus, dialogs, triggers
+   --cl-bg-item-hover       an overlay marking a hovered or highlighted item
+   --cl-bg-skeleton         a loading placeholder, an overlay on any surface
+   --cl-bg-track            the unfilled part of a range track
+   --cl-bg-input            the fill of a text field, a wash over its surface
+   --cl-bg-recessed         a surface set below the panel it sits in
+   --cl-text                content text, the primary step
+   --cl-text-chrome         interface text: labels, headers, item and trigger text
+   --cl-text-chrome-quiet   quieter interface text: hints, separators
+   --cl-text-secondary      secondary content text
+   --cl-text-tertiary       tertiary content text, still 4.5:1 or more
+   --cl-text-disabled       disabled text; exempt from the contrast floors
+   --cl-border              a decorative border or divider
+   --cl-border-strong       a decorative border stronger than --cl-border
+   --cl-border-input        a field or selection control's resting boundary, 3:1 or more
+   --cl-border-input-hover  that boundary on hover
+   --cl-border-input-focus  that boundary when focused
+   --cl-accent              the accent: fills, links, indicators
+   --cl-accent-hover        the accent on hover, and accent text on accent tints
+   --cl-accent-bg           an accent tint marking a selected or active item
+   --cl-accent-bg-hover     that tint on hover
+   --cl-accent-surface      an accent-tinted container for --cl-text or --cl-accent-hover
+   --cl-accent-halo         a soft glow beside a focus border, never the only indicator
+   --cl-on-accent           text and icons on an accent fill
+   --cl-success             success text, borders and fills
+   --cl-success-bg          a success tint behind --cl-text content
+   --cl-warning             warning fills and borders, not text
+   --cl-on-warning          text and icons on a warning fill, dark in both themes
+   --cl-error               error text, borders and fills
+   --cl-error-bg            an error tint behind content
+   --cl-on-error            text and icons on an error fill
+   --cl-code-bg             the ground of a code block
+   --cl-code-text           text in a code block
+   --cl-radius-sm           the small corner radius
+   --cl-radius-md           the medium corner radius
+   --cl-radius-lg           the large corner radius
+   --cl-shadow-sm           a low elevation shadow
+   --cl-shadow-md           a raised elevation shadow
+*/
+
 :root,
 :root[data-theme="dark"] {
   --header-height: 64px; /* header bar only — pre-launch strip disabled (was 112px: 48px strip + 64px bar) */
@@ -59,10 +106,17 @@
   --border-soft: rgba(237, 239, 244, 0.12);
   --border-active: rgba(237, 239, 244, 0.2);
 
+  /* Raised as a unit so every step clears 4.5:1 on all three grounds, the
+     way ADR 004 raised the library's. Measured on --bg-base / --bg-elevated /
+     --bg-overlay: secondary 9.12 / 8.95 / 8.74, tertiary 5.94 / 5.92 / 5.87,
+     muted 4.60 / 4.65 / 4.62. The steps stay four distinct stops — L* gaps
+     23.4 / 13.2 / 7.3, down from 33.9 / 18.5 / 9.7 because the range now
+     starts at the 4.5:1 floor rather than below it.
+     `text-scale.contract` holds this. */
   --text-primary: #edeff4;
-  --text-secondary: rgba(237, 239, 244, 0.6);
-  --text-tertiary: rgba(237, 239, 244, 0.4);
-  --text-muted: rgba(237, 239, 244, 0.3);
+  --text-secondary: rgba(237, 239, 244, 0.72);
+  --text-tertiary: rgba(237, 239, 244, 0.57);
+  --text-muted: rgba(237, 239, 244, 0.49);
 
   /* Brand accent — the same #5b9bff sky-blue used across the home page
      hero, catalog selected-row, and footer link hovers. Demos use the
@@ -98,20 +152,64 @@
   /* Surfaces */
   --cl-bg: #050608;
   --cl-bg-elevated: #0a0d12;
-  --cl-bg-hover: rgba(237, 239, 244, 0.04);
-  --cl-bg-input: #050608;
+  /* An overlay, the same step as --cl-bg-item-hover, rather than a surface
+     colour. As #0a0d12 it was the panel's own value: a hovered or keyboard-
+     highlighted row, a preset button and the clock face painted exactly the
+     surface under them — 28 of its 38 uses at 1:1, the other 10 at 1.04:1 on
+     the page. Measured after: 1.24:1 on a panel, 1.21:1 on the page, with
+     body text at 13.6:1 on it. Light is unchanged. */
+  --cl-bg-hover: rgba(237, 239, 244, 0.1);
+  --cl-bg-panel: #0a0d12;
+  --cl-bg-item-hover: rgba(237, 239, 244, 0.1);
+  /* A loading placeholder, as a foreground overlay rather than a fixed grey.
+     `bg-gray-200` measured 1.24 against the page in light and 16.37 in dark —
+     higher contrast than body text, a white block where a skeleton should be a
+     hint. An overlay composites against whatever it is laid on, so the same
+     value holds the same relationship on the page, a panel and a hovered row.
+     0.14 lands at 1.34-1.41 across every surface in both themes: above
+     `--cl-bg-item-hover`, which is meant to be felt and not seen, and far under
+     anything that could be mistaken for content. */
+  --cl-bg-skeleton: rgba(237, 239, 244, 0.14);
+  /* A groove: it has to differ from whatever surface it is drawn ON, and a
+     slider is usually inside a panel rather than on the page. Sliders used
+     --cl-bg-hover, which in dark is #0a0d12 — the same value as
+     --cl-bg-panel and --cl-bg-elevated — so the unfilled track vanished on
+     every card. A translucent step reads on all three. */
+  --cl-bg-track: rgba(237, 239, 244, 0.12);
+  /* 4% ink rather than the page colour it used to be. An input painted
+     #050608 on a #050608 page is invisible except for its border, which is
+     why six call sites overrode it with this exact wash — ADR 007 §2. */
+  --cl-bg-input: rgba(237, 239, 244, 0.04);
+  /* Sits BELOW the surface it is on: the search bar inside a menu panel.
+     SearchableDropdown wrote `bg-cl-bg-hover dark:bg-cl-bg` and
+     MultiSelectSearchableDropdown wrote `dark:bg-cl-bg-elevated`, which paints
+     #0a0d12 on a #0a0d12 panel and does nothing at all. ADR 007 §2. */
+  --cl-bg-recessed: #050608;
 
   /* Text */
   --cl-text: #edeff4;
-  --cl-text-secondary: rgba(237, 239, 244, 0.65);
-  --cl-text-tertiary: rgba(237, 239, 244, 0.45);
+  /* Interface text — labels, headers, item and trigger text, separators — as
+     opposed to content. Twenty-three call sites across sixteen components
+     wrote the primary step in light and one step down in dark, by hand; this
+     is that rule as a value rather than as `dark:` variants. ADR 007 §4.
+     Both steps are gated in contrast.contract against every surface. */
+  --cl-text-chrome: rgba(237, 239, 244, 0.72);
+  --cl-text-chrome-quiet: rgba(237, 239, 244, 0.52);
+  /* Both raised together, and that is the point: tertiary at 45% measured
+     4.02:1 on --cl-bg, under the 4.5:1 WCAG AA needs for text, and it had
+     failed in three separate places before anyone measured it. Lifting only
+     tertiary would have closed the gap to secondary from dL* 18.1 to 11.7 and
+     made the two indistinguishable, so the whole step moves up and the scale
+     keeps its spacing. Guarded by contrast.contract.test.ts. */
+  --cl-text-secondary: rgba(237, 239, 244, 0.72);
+  --cl-text-tertiary: rgba(237, 239, 244, 0.52);
   --cl-text-disabled: rgba(237, 239, 244, 0.3);
 
   /* Borders */
   --cl-border: rgba(237, 239, 244, 0.08);
   --cl-border-strong: rgba(237, 239, 244, 0.15);
-  --cl-border-input: rgba(237, 239, 244, 0.12);
-  --cl-border-input-hover: rgba(237, 239, 244, 0.25);
+  --cl-border-input: #6b7280;
+  --cl-border-input-hover: #9ca3af;
   --cl-border-input-focus: #5b9bff;
 
   /* Brand */
@@ -119,6 +217,15 @@
   --cl-accent-hover: #7eb1ff;
   --cl-accent-bg: rgba(91, 155, 255, 0.12);
   --cl-accent-bg-hover: rgba(91, 155, 255, 0.18);
+  /* T2. An accent-tinted container that carries content (a coloured callout,
+     a highlighted panel). Stronger than --cl-accent-bg in dark so it reads on
+     near-black; the demos wrote it as `bg-cl-accent/10 dark:bg-cl-accent/20`
+     at 39 sites. Text on it: cl-text and accent-hover, both >=5.5:1. */
+  --cl-accent-surface: rgba(91, 155, 255, 0.2);
+  /* T2. The soft glow beside a focus border. Never the only focus
+     indicator: the border it sits beside is. Was `ring-cl-accent/15
+     dark:ring-cl-accent/30` at 35 demo sites. */
+  --cl-accent-halo: rgba(91, 155, 255, 0.3);
   --cl-on-accent: #050608;
 
   /* Status — dark-mode green pulled back from the neon Tailwind 400-step
@@ -126,8 +233,20 @@
      still reads clearly as success at small text sizes in toasts and
      badges without screaming against the muted brand accent. */
   --cl-success: #22c55e;
+  /* T2. A success tint behind content, as --cl-error-bg is for errors.
+     Was `bg-cl-success/15 dark:bg-cl-success/10` in the demos (21 sites).
+     Its text is --cl-text (14.6:1 or more). --cl-success text on it is
+     3.9:1 in light, under AA: that is a status colour, not text for here. */
+  --cl-success-bg: rgba(34, 197, 94, 0.1);
   --cl-warning: #f59e0b;
+  --cl-on-warning: #050608;
   --cl-error: #e85d5d;
+  /* The error surface pair, minted for AvatarBadge — the one component that
+     paints a solid semantic surface rather than writing semantic text on a
+     neutral one. It had `bg-red-500 text-white` (3.76:1) and `bg-white` in the
+     outline variant, which is a light-theme assumption. */
+  --cl-error-bg: rgba(232, 93, 93, 0.12);
+  --cl-on-error: #050608;
 
   /* Code */
   --cl-code-bg: #0a0d12;
@@ -175,9 +294,9 @@
      so paragraphs read almost like solid #2a2c2f rather than a faded
      gray; captions/labels follow with usable contrast. */
   --text-primary: #0a0d12;
-  --text-secondary: rgba(10, 13, 18, 0.78);
-  --text-tertiary: rgba(10, 13, 18, 0.6);
-  --text-muted: rgba(10, 13, 18, 0.45);
+  --text-secondary: rgba(10, 13, 18, 0.83);
+  --text-tertiary: rgba(10, 13, 18, 0.69);
+  --text-muted: rgba(10, 13, 18, 0.57);
 
   /* Light-mode accent — a deeper blue with weight on the cream paper
      surface. Same hue family as the dark-mode #5b9bff. */
@@ -209,28 +328,63 @@
   --cl-bg: #ffffff;
   --cl-bg-elevated: #f8f9fb;
   --cl-bg-hover: rgba(15, 18, 24, 0.04);
+  --cl-bg-panel: #ffffff;
+  --cl-bg-item-hover: rgba(15, 18, 24, 0.04);
+  --cl-bg-skeleton: rgba(15, 18, 24, 0.14);
+  --cl-bg-track: rgba(15, 18, 24, 0.10);
   --cl-bg-input: #ffffff;
+  --cl-bg-recessed: rgba(15, 18, 24, 0.04);
 
   --cl-text: #0f1218;
-  --cl-text-secondary: rgba(15, 18, 24, 0.7);
-  --cl-text-tertiary: rgba(15, 18, 24, 0.5);
+  /* The same two roles as dark, one step up the scale: in light the primary
+     step is legible as interface text and dark's is not. */
+  --cl-text-chrome: #0f1218;
+  --cl-text-chrome-quiet: rgba(15, 18, 24, 0.8);
+  /* Light needed the bigger lift: tertiary at 50% was 3.46:1 on --cl-bg-hover,
+     and the minimum that clears 4.5:1 there is 58%. Secondary follows for the
+     same reason it does in dark — at 70% against a 62% tertiary the pair
+     collapses to dL* 7.8. */
+  --cl-text-secondary: rgba(15, 18, 24, 0.8);
+  --cl-text-tertiary: rgba(15, 18, 24, 0.62);
   --cl-text-disabled: rgba(15, 18, 24, 0.35);
 
   --cl-border: rgba(15, 18, 24, 0.1);
   --cl-border-strong: rgba(15, 18, 24, 0.18);
-  --cl-border-input: rgba(15, 18, 24, 0.15);
-  --cl-border-input-hover: rgba(15, 18, 24, 0.3);
+  --cl-border-input: #6b7280;
+  --cl-border-input-hover: #4b5563;
   --cl-border-input-focus: #2563eb;
 
   --cl-accent: #2563eb;
   --cl-accent-hover: #1d4ed8;
   --cl-accent-bg: rgba(37, 99, 235, 0.1);
   --cl-accent-bg-hover: rgba(37, 99, 235, 0.15);
+  --cl-accent-surface: rgba(37, 99, 235, 0.1);
+  --cl-accent-halo: rgba(37, 99, 235, 0.15);
   --cl-on-accent: #ffffff;
 
-  --cl-success: #16a34a;
+  /* green-700, not green-600. A success message is text, and #16a34a is
+     3.30:1 on white — under AA. The painted-contrast sweep measured it on
+     fifteen components at once; the token scale never had it, because
+     contrast.contract only knew the --cl-text-* ramp. #15803d is 5.02:1 and
+     one step down the same palette ramp, the way light's accent is a deeper
+     blue than dark's. */
+  --cl-success: #15803d;
+  --cl-success-bg: rgba(21, 128, 61, 0.15);
+  /* --cl-warning is 3.19:1 here and is deliberately NOT raised: nothing in the
+     package paints text with it — it is a dot, a border and an icon fill — so
+     raising it would move a colour to satisfy a rule that does not apply to it.
+     It is not in contrast.contract's text tokens for the same reason. */
   --cl-warning: #d97706;
-  --cl-error: #dc2626;
+  /* Dark in light too: the amber fill is light in both themes, so the text on
+     it is the light theme's ink rather than the white of --cl-on-error. */
+  --cl-on-warning: #0f1218;
+  /* red-700, for the same reason as success: #dc2626 cleared 4.83:1 on the
+     page and panel but 4.45:1 on the two hover surfaces, and a token that
+     carries content has to clear AA on every surface this package can put it
+     on rather than on the ones it happens to use today. */
+  --cl-error: #b91c1c;
+  --cl-error-bg: rgba(185, 28, 28, 0.1);
+  --cl-on-error: #ffffff;
 
   --cl-code-bg: #f4f5f7;
   --cl-code-text: rgba(15, 18, 24, 0.85);
@@ -245,16 +399,13 @@
   --cl-shadow-md: 0 4px 12px rgba(15, 18, 24, 0.08);
 }
 
-/* Docs surface — scoped to the component-demo layout. The user wants the
-   exact home-page #5b9bff sky blue used inside demos regardless of the
-   active light/dark theme. Overriding --accent on the wrapper bleeds the
-   value into every var(--accent) consumer (Tailwind utilities, inline
-   styles, the .serif-accent class) without touching the marketing
-   surface. */
-.docs-surface {
-  --accent: #5b9bff;
-  --accent-glow: rgba(91, 155, 255, 0.6);
-}
+/* Docs surface — scoped to the component-demo layout.
+   It used to pin `--accent: #5b9bff` in both themes so the docs kept the
+   home page's sky blue whatever the theme. That is the value the light
+   theme deepens to #2563eb for a reason: pinned, accent-as-text measured
+   2.77:1 on the white docs card, and every prop name in the API tables was
+   below AA. The pin is gone; `--accent` follows the theme, which is 4.94:1
+   as text on the light page and 5.17:1 on the card. */
 
 /* Backward-compat alias for the old `<main className="demo-light">`
    wrapper inside the docs layout. Gives the same overrides as the global
@@ -267,9 +418,9 @@
   --border-soft: rgba(10, 13, 18, 0.14);
   --border-active: rgba(10, 13, 18, 0.24);
   --text-primary: #0a0d12;
-  --text-secondary: rgba(10, 13, 18, 0.78);
-  --text-tertiary: rgba(10, 13, 18, 0.6);
-  --text-muted: rgba(10, 13, 18, 0.45);
+  --text-secondary: rgba(10, 13, 18, 0.83);
+  --text-tertiary: rgba(10, 13, 18, 0.69);
+  --text-muted: rgba(10, 13, 18, 0.57);
 }
 
 @theme inline {
@@ -304,10 +455,17 @@
 
   --color-cl-bg: var(--cl-bg);
   --color-cl-bg-elevated: var(--cl-bg-elevated);
+  --color-cl-bg-panel: var(--cl-bg-panel);
+  --color-cl-bg-item-hover: var(--cl-bg-item-hover);
+  --color-cl-bg-skeleton: var(--cl-bg-skeleton);
   --color-cl-bg-hover: var(--cl-bg-hover);
+  --color-cl-bg-track: var(--cl-bg-track);
   --color-cl-bg-input: var(--cl-bg-input);
+  --color-cl-bg-recessed: var(--cl-bg-recessed);
 
   --color-cl-text: var(--cl-text);
+  --color-cl-text-chrome: var(--cl-text-chrome);
+  --color-cl-text-chrome-quiet: var(--cl-text-chrome-quiet);
   --color-cl-text-secondary: var(--cl-text-secondary);
   --color-cl-text-tertiary: var(--cl-text-tertiary);
   --color-cl-text-disabled: var(--cl-text-disabled);
@@ -322,11 +480,17 @@
   --color-cl-accent-hover: var(--cl-accent-hover);
   --color-cl-accent-bg: var(--cl-accent-bg);
   --color-cl-accent-bg-hover: var(--cl-accent-bg-hover);
+  --color-cl-accent-surface: var(--cl-accent-surface);
+  --color-cl-accent-halo: var(--cl-accent-halo);
   --color-cl-on-accent: var(--cl-on-accent);
 
   --color-cl-success: var(--cl-success);
+  --color-cl-success-bg: var(--cl-success-bg);
   --color-cl-warning: var(--cl-warning);
+  --color-cl-on-warning: var(--cl-on-warning);
   --color-cl-error: var(--cl-error);
+  --color-cl-error-bg: var(--cl-error-bg);
+  --color-cl-on-error: var(--cl-on-error);
 
   --color-cl-code-bg: var(--cl-code-bg);
   --color-cl-code-text: var(--cl-code-text);
@@ -372,19 +536,29 @@ body {
   color: var(--bg-base);
 }
 
-/* Hero — full viewport height with vertical centering. The duplicated
-   `min-height` is intentional: browsers that understand `dvh` use the
-   second declaration (which accounts for mobile browser chrome collapsing
+/* Hero. Below 768 px it is as tall as its content: forced to the viewport's
+   height and centred, the headline sat under an empty band (107 px at
+   375 x 667, 222 at 414 x 896) with as much again under the buttons.
+   From 768 px up it is the full viewport height with vertical centering. The
+   duplicated `min-height` is intentional: browsers that understand `dvh` use
+   the second declaration (which accounts for mobile browser chrome collapsing
    in/out); older browsers silently ignore it and use the `vh` fallback. */
 .hero-section {
-  min-height: 100vh;
-  min-height: 100dvh;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding-top: var(--header-height);
+  padding-top: calc(var(--header-height) + 40px);
+  padding-bottom: 64px;
   position: relative;
+}
+@media (min-width: 768px) {
+  .hero-section {
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding-top: var(--header-height);
+    padding-bottom: 0;
+  }
 }
 
 /* ─── Editorial primitives ──────────────────────────────────────────────── */
@@ -432,14 +606,20 @@ body {
 }
 .animate-status-pulse { animation: status-pulse 2.4s ease-in-out infinite; }
 
-/* AI Playground demo: streaming dots fade in sequence. */
-@keyframes streaming-dot {
-  0%, 80%, 100% { opacity: 0.2; }
-  40% { opacity: 1; }
+/* A route-level Suspense fallback that is invisible until the wait is real.
+   `both` holds the 0-opacity from-state through the delay, so a chunk that
+   resolves inside 200ms unmounts the fallback before it has painted anything —
+   which is the flash this exists to avoid. 400ms, not 200: a cold load of a
+   component page keeps the fallback mounted for 250-340ms on a local server,
+   and a fallback that fades halfway in and then leaves is the flicker rather
+   than the fix. Deliberately not in the reduced-motion list below: the
+   animation is how the delay is expressed, and switching it off would show the
+   fallback instantly rather than calm it. */
+@keyframes suspense-appear {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
-.streaming-dot { animation: streaming-dot 1.2s ease-in-out infinite; }
-.streaming-dot:nth-child(2) { animation-delay: 0.2s; }
-.streaming-dot:nth-child(3) { animation-delay: 0.4s; }
+.suspense-delayed { animation: suspense-appear 150ms ease-out 400ms both; }
 
 /* Mobile menu slide-in. */
 @keyframes slide-in-right {
@@ -518,41 +698,6 @@ body {
   border-color: var(--avatar-dark-border) !important;
 }
 
-/* ─── AI Playground chat demo (Section 4) ─────────────────────────────────
-   Sparkle send-icon spins continuously while the AI is in a "working" cycle
-   phase (Planning / Coding / Rendering) and snaps back to 0deg in idle. The
-   keyframe is decoupled from React so the spin keeps a steady cadence even
-   when the component re-renders. */
-
-@keyframes ai-spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-.ai-send-btn[data-state="working"] .ai-send-icon {
-  animation: ai-spin 2s linear infinite;
-  transform-origin: center;
-}
-.ai-send-btn[data-state="idle"] .ai-send-icon {
-  animation: none;
-  transform: rotate(0deg);
-}
-
-/* Chat message slide-in. Used on every message bubble (user / AI / preview)
-   the moment it mounts. */
-@keyframes msg-in {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-.msg { animation: msg-in 0.25s ease-out both; }
-
-/* Preview body fade + scale. Slower and softer than `msg-in` so the rendered
-   component lands with intent. */
-@keyframes preview-in {
-  from { opacity: 0; transform: scale(0.96); }
-  to { opacity: 1; transform: scale(1); }
-}
-.preview-anim { animation: preview-in 0.8s cubic-bezier(0.32, 0.72, 0.24, 1) both; }
-
 /* Sidebar — scrollable but the scrollbar itself is not visible. Hides on
    Firefox via scrollbar-width:none and on Chromium/Safari/Edge via the
    ::-webkit-scrollbar pseudo (display:none, no width). The content still
@@ -567,27 +712,54 @@ body {
   height: 0;
 }
 
-/* Custom scrollbar for the chat conversation area. Stays out of the way at
-   rest, brightens slightly on hover. */
-.scrollbox {
+/* Code blocks — a scrollbar in the site's own vocabulary rather than the
+   platform's. The default macOS overlay bar is a grey slab that ignores the
+   theme and sits hard against the block's rounded corner; on a dark code
+   surface it reads as a scratch across the bottom of the panel.
+
+   Tokens, not fixed colours, so it follows light and dark with everything
+   else. The thumb is drawn with `background-clip: content-box` behind a
+   transparent border, which insets it from the edge — a slab flush to the
+   border is what made the default look bolted on. Track stays transparent so
+   the block's own background shows through.
+
+   `scrollbar-width`/`scrollbar-color` cover Firefox; the ::-webkit- pseudos
+   cover Chromium and Safari. `.sidebar-scroll` above hides its bar entirely,
+   which is right there and wrong here: a code block that scrolls has to say
+   so, or the right-hand side of a long line is undiscoverable. */
+.code-scroll {
   scrollbar-width: thin;
-  scrollbar-color: rgba(237, 239, 244, 0.1) transparent;
+  scrollbar-color: var(--cl-border-strong) transparent;
 }
-.scrollbox::-webkit-scrollbar { width: 4px; }
-.scrollbox::-webkit-scrollbar-track { background: transparent; }
-.scrollbox::-webkit-scrollbar-thumb {
-  background: rgba(237, 239, 244, 0.1);
-  border-radius: 2px;
+
+.code-scroll::-webkit-scrollbar {
+  height: 10px;
+  width: 10px;
 }
-.scrollbox::-webkit-scrollbar-thumb:hover {
-  background: rgba(237, 239, 244, 0.2);
+
+.code-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.code-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--cl-border-strong);
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+
+.code-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: var(--cl-text-tertiary);
+}
+
+.code-scroll::-webkit-scrollbar-corner {
+  background: transparent;
 }
 
 /* prefers-reduced-motion respect: kill the cosmetic animations. */
 @media (prefers-reduced-motion: reduce) {
   .animate-cursor,
   .animate-status-pulse,
-  .streaming-dot,
   .animate-slide-in-right,
   .animate-arrow-draw,
   .animate-pipeline-glow,
@@ -596,13 +768,6 @@ body {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;
-  }
-  .ai-send-btn[data-state="working"] .ai-send-icon,
-  .msg,
-  .preview-anim {
-    animation: none !important;
-    transform: none !important;
-    opacity: 1 !important;
   }
 }
 
@@ -843,137 +1008,3 @@ body {
   }
 }
 
-/* ─── AI Playground (Phase 9) ────────────────────────────────────────────
-   Petrol-biased dark ground, scoped to the playground surface only so the
-   marketing site keeps its #050608. Accent stays Chumlab blue; every
-   @chumlab/ui component inside inherits the re-pointed neutrals for free. */
-.pg-surface {
-  --bg-base: #070c10;
-  --bg-elevated: #0c141b;
-  --bg-overlay: #111c25;
-  /* Second accent (violet) for the AI gradient — pairs with the blue --accent. */
-  --pg-accent-2: #8b7bff;
-  /* Subtle hairlines matching the header rule — separators define sections
-     without reading as heavy dark bands. */
-  --border-faint: rgba(237, 239, 244, 0.06);
-  --border-soft: rgba(237, 239, 244, 0.09);
-  --border-active: rgba(237, 239, 244, 0.16);
-}
-
-/* Clickables get a pointer cursor throughout the playground (Tailwind v4's
-   preflight no longer sets it). :where() keeps specificity at 0 so explicit
-   cursor utilities still win; disabled controls read as not-allowed. */
-:where(.pg-surface) button,
-:where(.pg-surface) a[href],
-:where(.pg-surface) [role="button"],
-:where(.pg-surface) label[for],
-:where(.pg-surface) summary {
-  cursor: pointer;
-}
-:where(.pg-surface) button:disabled,
-:where(.pg-surface) [aria-disabled="true"] {
-  cursor: not-allowed;
-}
-
-/* Scroll without a visible scrollbar (used by the sidebar recents). */
-.pg-no-scrollbar {
-  scrollbar-width: none;
-}
-.pg-no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-
-/* The composer — a restrained input on the page background with a subtle,
-   slightly-bright single-hue gradient border (accent-tinted, no wash), and a
-   quiet accent moment on focus (brighter border + soft ring). */
-.pg-composer {
-  position: relative;
-  border-radius: 16px;
-  border: 1px solid transparent;
-  background:
-    linear-gradient(var(--bg-base), var(--bg-base)) padding-box,
-    linear-gradient(
-        140deg,
-        color-mix(in srgb, var(--accent) 26%, var(--border-active)),
-        var(--border-soft) 58%
-      )
-      border-box;
-  transition: box-shadow 0.18s ease, background 0.18s ease;
-}
-.pg-composer:focus-within,
-.pg-composer[data-drag="true"] {
-  background:
-    linear-gradient(var(--bg-base), var(--bg-base)) padding-box,
-    linear-gradient(
-        140deg,
-        color-mix(in srgb, var(--accent) 65%, transparent),
-        color-mix(in srgb, var(--accent) 32%, var(--border-active)) 75%
-      )
-      border-box;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 12%, transparent);
-}
-
-/* Premium "thinking" shimmer for the live build label. */
-@keyframes pg-shimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
-}
-.pg-shimmer-text {
-  background: linear-gradient(90deg, var(--text-tertiary), var(--text-primary), var(--text-tertiary));
-  background-size: 200% 100%;
-  background-clip: text;
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  color: transparent;
-  animation: pg-shimmer 1.8s linear infinite;
-}
-
-/* Live glow + relay pulse for the agent breakdown's running node. */
-@keyframes pg-pulse {
-  0%, 100% { opacity: 0.5; transform: scale(0.85); }
-  50% { opacity: 1; transform: scale(1.15); }
-}
-.pg-pulse { animation: pg-pulse 1.4s ease-in-out infinite; }
-
-/* Preview settles onto the stage with a brief accent bloom. */
-@keyframes pg-settle {
-  from { opacity: 0; transform: translateY(6px) scale(0.99); }
-  to { opacity: 1; transform: none; }
-}
-.pg-settle { animation: pg-settle 0.5s cubic-bezier(0.22, 1, 0.36, 1); }
-
-/* One orchestrated entrance: rail → conversation → stage. */
-@keyframes pg-rise {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: none; }
-}
-.pg-rise { animation: pg-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
-
-/* Loading skeleton — a subtle highlight sweeping over an elevated block. Used
-   while a re-opened chat + its preview are being fetched, in place of the idle
-   fallbacks so the switch reads as loading, not empty. */
-@keyframes pg-skeleton {
-  from { background-position: 200% 0; }
-  to { background-position: -200% 0; }
-}
-.pg-skeleton {
-  background-color: var(--bg-elevated);
-  background-image: linear-gradient(
-    90deg,
-    transparent 20%,
-    color-mix(in srgb, var(--fg) 7%, transparent) 50%,
-    transparent 80%
-  );
-  background-size: 200% 100%;
-  background-repeat: no-repeat;
-  animation: pg-skeleton 1.5s ease-in-out infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .pg-pulse, .pg-settle, .pg-rise, .pg-skeleton { animation: none !important; }
-  .pg-shimmer-text {
-    animation: none;
-    -webkit-text-fill-color: var(--text-secondary);
-    color: var(--text-secondary);
-  }
-}

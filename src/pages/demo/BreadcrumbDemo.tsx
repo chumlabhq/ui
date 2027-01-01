@@ -1,19 +1,25 @@
-import { useCallback, useState } from "react";
-import { Breadcrumb } from "../../components/Breadcrumb";
-import type { BreadcrumbItem } from "../../components/Breadcrumb";
-import { useTheme } from "./ThemeContext";
+import type { BreadcrumbClasses } from "../../components/Breadcrumb/index.js";
+import {
+  useCallback,
+  useState } from "react";
+import { Breadcrumb } from "../../components/Breadcrumb/index.js";
+import type { BreadcrumbItem } from "../../components/Breadcrumb/index.js";
+import { useTheme } from "./ThemeContext.js";
 import {
   DocsHero,
   Section,
   DemoWrapper,
-  PropsTable,
-  PropRow,
   DocControlledPattern,
   DocEdgeCases,
   DocDoDont,
-} from "./components";
-
-// ─── Icons ───────────────────────────────────────────────────────────────────
+  ComponentDocs,
+  ComponentAnatomy,
+  CopyPasteBlock,
+  SetupNote,
+} from "./components/index.js";
+import { PhoneFrame } from "./components/PhoneFrame.js";
+import { Table } from "../../components/Table/index.js";
+import { Button } from "../../components/Button/index.js";
 
 const HomeIcon = ({ className = "" }: { className?: string }) => (
   <svg viewBox="0 0 20 20" fill="currentColor" className={className}>
@@ -55,8 +61,6 @@ const ArrowIcon = ({
   </svg>
 );
 
-// ─── Data ────────────────────────────────────────────────────────────────────
-
 const basicItems: BreadcrumbItem[] = [
   { id: "home", label: "Home" },
   { id: "products", label: "Products" },
@@ -85,7 +89,7 @@ const itemsWithIcons: BreadcrumbItem[] = [
     id: "annual-report",
     label: "Annual Report",
     icon: <DocumentIcon className="w-4 h-4" />,
-    iconPosition: "right",
+    iconPosition: "end",
   },
 ];
 
@@ -121,7 +125,6 @@ const itemsWithTooltips: BreadcrumbItem[] = [
     tooltip: "Currently viewing",
     tooltipProps: { side: "bottom" },
     icon: <DocumentIcon className="w-4 h-4" />,
-    iconPosition: "right",
   },
 ];
 
@@ -132,45 +135,45 @@ const itemsWithDisabled: BreadcrumbItem[] = [
   { id: "phones", label: "Phones" },
 ];
 
-// ─── Themed Classes ──────────────────────────────────────────────────────────
-
-const getClasses = (dark: boolean) => ({
+const getClasses = () => ({
   breadcrumb: {
     list: "flex flex-wrap items-center gap-1",
-    item: `flex items-center gap-1 px-2 py-1 text-sm transition-colors cursor-pointer bg-transparent border border-none rounded text-cl-text-tertiary hover:text-cl-text hover:bg-cl-bg-hover dark:text-cl-text-tertiary dark:hover:text-cl-text dark:hover:bg-cl-bg-elevated`,
-    itemActive: `flex items-center gap-1 px-2 py-1 text-sm font-medium bg-transparent border border-none cursor-default text-cl-text`,
-    itemDisabled: dark
-      ? "opacity-40 cursor-not-allowed hover:bg-transparent hover:text-cl-text-tertiary"
-      : "opacity-40 cursor-not-allowed hover:bg-transparent hover:text-cl-text-tertiary",
-    separator: dark ? "text-cl-text-secondary" : "text-cl-text-tertiary",
+    item: `flex items-center gap-1 px-2 py-1 text-sm transition-colors cursor-pointer bg-transparent border border-none rounded text-cl-text-tertiary hover:text-cl-text hover:bg-cl-bg-hover`,
+    separator: "text-cl-text-tertiary",
+    link: `flex items-center gap-1 px-2 py-1 text-sm rounded transition-colors text-cl-accent hover:text-cl-accent hover:underline`,
+  } satisfies BreadcrumbClasses,
+
+  /* Class strings this page reuses in its own markup. Not `classes`
+     keys — Breadcrumb has no such slots, and passing them there styled
+     nothing. */
+  breadcrumbExtra: {
     icon: "shrink-0",
-    link: `flex items-center gap-1 px-2 py-1 text-sm rounded transition-colors text-cl-accent hover:text-cl-accent hover:underline dark:text-cl-accent dark:hover:text-cl-accent dark:hover:underline`,
-    ellipsisButton: `flex items-center justify-center w-8 h-8 rounded-cl-md transition-colors cursor-pointer bg-cl-bg-hover hover:bg-cl-bg-hover text-cl-text-secondary dark:bg-cl-bg-elevated dark:hover:bg-cl-bg-elevated dark:text-cl-text-tertiary`,
- dropdown: `flex flex-col min-w-40 rounded-cl-md shadow-lg py-1 bg-cl-bg-elevated border border-cl-border`,
-    dropdownItem: `flex items-center gap-2 px-3 py-2 text-sm cursor-pointer w-full text-left bg-transparent border border-none text-cl-text-secondary hover:bg-cl-bg-elevated`,
-    dropdownItemDisabled: dark
-      ? "opacity-50 cursor-not-allowed"
-      : "opacity-50 cursor-not-allowed",
+    ellipsisButton: `flex items-center justify-center w-8 h-8 rounded-cl-md transition-colors cursor-pointer bg-cl-bg-hover hover:bg-cl-text/[0.14] text-cl-text-secondary`,
+    dropdown: `flex flex-col min-w-40 rounded-cl-md shadow-lg py-1 bg-cl-bg-elevated border border-cl-border`,
+    dropdownItem: `flex items-center gap-2 px-3 py-2 text-sm cursor-pointer w-full text-start bg-transparent border border-none text-cl-text-secondary hover:bg-cl-bg-elevated`,
   },
   pill: {
     list: "flex flex-wrap items-center gap-2",
- item: `flex items-center gap-1 px-4 py-2 text-sm rounded-full transition-all cursor-pointer bg-transparent text-cl-text-secondary hover:text-cl-text bg-white hover:bg-cl-bg-hover border border-cl-border hover:shadow-sm dark:text-cl-text-tertiary dark:hover:text-cl-text dark:bg-cl-bg-elevated dark:hover:bg-cl-bg-elevated dark:border dark:border-cl-border`,
-    itemActive: `flex items-center gap-1 px-4 py-2 text-sm font-medium rounded-full border border-none cursor-default shadow-md bg-cl-text text-cl-bg dark:bg-cl-text dark:text-cl-bg`,
-    separator: dark ? "text-cl-text-secondary" : "text-cl-text-secondary",
- ellipsisButton: `flex items-center justify-center w-10 h-10 rounded-full transition-all cursor-pointer bg-white hover:bg-cl-bg-hover text-cl-text-tertiary border border-cl-border hover:shadow-sm dark:bg-cl-bg-elevated dark:hover:bg-cl-bg-elevated dark:text-cl-text-tertiary dark:border dark:border-cl-border`,
- dropdown: `flex flex-col min-w-40 rounded-cl-lg shadow-lg py-2 bg-cl-bg-elevated border border-cl-border`,
-    dropdownItem: `flex items-center gap-2 px-4 py-2 text-sm cursor-pointer w-full text-left bg-transparent border border-none text-cl-text-secondary hover:bg-cl-bg-elevated`,
-  },
+    item: `flex items-center gap-1 px-4 py-2 text-sm rounded-full transition-all cursor-pointer text-cl-text hover:text-cl-text bg-cl-bg-panel hover:bg-cl-bg-hover border border-cl-border-input hover:shadow-sm`,
+    separator: "text-cl-text-secondary",
+    ellipsisTrigger: `flex items-center justify-center w-10 h-10 rounded-full transition-all cursor-pointer bg-cl-bg-panel hover:bg-cl-bg-hover text-cl-text-secondary border border-cl-border-input hover:shadow-sm`,
+    content: `flex flex-col min-w-40 rounded-cl-lg shadow-lg py-2 bg-cl-bg-elevated border border-cl-border`,
+    collapsedItem: `flex items-center gap-2 px-4 py-2 text-sm cursor-pointer w-full text-start bg-transparent text-cl-text-secondary hover:bg-cl-bg-hover`,
+  } satisfies BreadcrumbClasses,
   colored: {
-    root: `p-4 rounded-cl-md bg-cl-accent/10 dark:bg-cl-accent/20`,
+    root: `p-4 rounded-cl-md bg-cl-accent-surface`,
     list: "flex flex-wrap items-center gap-1",
-    item: `flex items-center gap-1 px-3 py-1.5 text-sm rounded-full transition-colors cursor-pointer bg-transparent border border-none text-cl-accent hover:text-cl-accent hover:bg-cl-accent/10 dark:text-cl-accent dark:hover:text-cl-accent dark:hover:bg-cl-accent/20`,
-    itemActive: `flex items-center gap-1 px-3 py-1.5 text-sm font-medium rounded-full border border-none cursor-default text-white bg-cl-accent dark:text-white dark:bg-cl-accent`,
-    separator: dark ? "text-cl-accent" : "text-cl-accent",
-    icon: "shrink-0",
-    ellipsisButton: `flex items-center justify-center w-8 h-8 rounded-full transition-colors cursor-pointer bg-cl-accent/10 hover:bg-cl-accent/10 text-cl-accent dark:bg-cl-accent/20 dark:hover:bg-cl-accent/20 dark:text-cl-accent`,
- dropdown: `flex flex-col min-w-40 rounded-cl-md shadow-lg py-1 bg-white border border-cl-border-input-focus dark:bg-cl-bg-elevated dark:border dark:border-cl-border-input-focus`,
-    dropdownItem: `flex items-center gap-2 px-3 py-2 text-sm cursor-pointer w-full text-left bg-transparent border border-none text-cl-accent hover:bg-cl-accent/10 dark:text-cl-accent dark:hover:bg-cl-accent/20`,
+    item: `flex items-center gap-1 px-3 py-1.5 text-sm rounded-full transition-colors cursor-pointer bg-transparent border border-none text-cl-accent hover:text-cl-accent hover:bg-cl-accent-surface`,
+    separator: "text-cl-accent",
+  } satisfies BreadcrumbClasses,
+
+  /* Class strings this page reuses in its own markup. Not `classes`
+     keys — Breadcrumb has no such slots, and passing them there styled
+     nothing. */
+  coloredExtra: {
+    ellipsisButton: `flex items-center justify-center w-8 h-8 rounded-full transition-colors cursor-pointer bg-cl-accent-bg hover:bg-cl-accent-bg-hover text-cl-accent-hover`,
+    dropdown: `flex flex-col min-w-40 rounded-cl-md shadow-lg py-1 bg-cl-bg-panel border border-cl-border-input-focus`,
+    dropdownItem: `flex items-center gap-2 px-3 py-2 text-sm cursor-pointer w-full text-start bg-transparent border border-none text-cl-accent hover:bg-cl-accent-surface`,
   },
  card: `rounded-cl-lg p-5 bg-cl-bg-elevated`,
  kbd: `px-2 py-1 rounded-cl-md text-[11px] font-mono min-w-[2.5rem] text-center font-medium bg-cl-bg-elevated border border-cl-border text-cl-text-secondary`,
@@ -178,12 +181,16 @@ const getClasses = (dark: boolean) => ({
  note: `mt-3 p-3 rounded-cl-md text-xs bg-cl-bg-elevated border border-cl-border text-cl-accent`,
 });
 
-// ─── Demo ────────────────────────────────────────────────────────────────────
-
 const BreadcrumbDemo = () => {
   const { isDarkMode: dark } = useTheme();
-  const c = getClasses(dark);
+  const [folderPath, setFolderPath] = useState<string[]>(["Home"]);
+  const c = getClasses();
   const [clickedItem, setClickedItem] = useState<string | null>(null);
+  // Its own state: `onDropdownOpenChange` wrote into `clickedItem`, so opening
+  // the ellipsis anywhere on the page put "Dropdown closed" under the Per-Item
+  // Click Handlers example, which reports what was clicked.
+  const [dropdownState, setDropdownState] = useState<string | null>(null);
+  const [linkItemClicked, setLinkItemClicked] = useState("not fired yet");
 
   const handleItemClick = useCallback((item: BreadcrumbItem) => {
     setClickedItem(item.label);
@@ -198,14 +205,17 @@ const BreadcrumbDemo = () => {
         code={`import { Breadcrumb } from "@chumlab/ui/breadcrumb";`}
       />
 
-      {/* ─── Basic Usage ────────────────────────────────────────────────── */}
+      <SetupNote />
+
+      <ComponentAnatomy name="Breadcrumb" />
+
       <Section
         title="Basic Usage"
         description="Standard breadcrumb trail with default chevron separators."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
-          {/* Basic usage — works out-of-the-box with built-in styles */}
+          {}
           <Breadcrumb
             items={basicItems}
             onItemClick={handleItemClick}
@@ -213,26 +223,25 @@ const BreadcrumbDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ─── Truncation ─────────────────────────────────────────────────── */}
       <Section
-        title="Truncation (maxVisibleItems)"
-        description="When items exceed maxVisibleItems, middle items collapse into an accessible dropdown."
+        title="Truncation (maxVisible)"
+        description="When items exceed maxVisible, middle items collapse into an accessible dropdown."
         isDarkMode={dark}
       >
         <div className="space-y-4">
           <div>
             <p className={`text-xs font-medium mb-2 ${c.label}`}>
-              maxVisibleItems=3
+              maxVisible=3
             </p>
             <DemoWrapper isDarkMode={dark} layout="block">
               <Breadcrumb
                 items={longItems}
-                maxVisibleItems={3}
+                maxVisible={3}
                 classes={{
                   ...c.breadcrumb,
-                  ellipsisButton: c.breadcrumb.ellipsisButton,
-                  dropdown: c.breadcrumb.dropdown,
-                  dropdownItem: c.breadcrumb.dropdownItem,
+                  ellipsisTrigger: c.breadcrumbExtra.ellipsisButton,
+                  content: c.breadcrumbExtra.dropdown,
+                  collapsedItem: c.breadcrumbExtra.dropdownItem,
                 }}
                 onItemClick={handleItemClick}
               />
@@ -240,17 +249,17 @@ const BreadcrumbDemo = () => {
           </div>
           <div>
             <p className={`text-xs font-medium mb-2 ${c.label}`}>
-              maxVisibleItems=4
+              maxVisible=4
             </p>
             <DemoWrapper isDarkMode={dark} layout="block">
               <Breadcrumb
                 items={longItems}
-                maxVisibleItems={4}
+                maxVisible={4}
                 classes={{
                   ...c.breadcrumb,
-                  ellipsisButton: c.breadcrumb.ellipsisButton,
-                  dropdown: c.breadcrumb.dropdown,
-                  dropdownItem: c.breadcrumb.dropdownItem,
+                  ellipsisTrigger: c.breadcrumbExtra.ellipsisButton,
+                  content: c.breadcrumbExtra.dropdown,
+                  collapsedItem: c.breadcrumbExtra.dropdownItem,
                 }}
                 onItemClick={handleItemClick}
               />
@@ -268,13 +277,13 @@ const BreadcrumbDemo = () => {
       {/* ─── Icons ──────────────────────────────────────────────────────── */}
       <Section
         title="With Icons"
-        description="Items can have icons (defaults to left position). Use iconPosition to control placement."
+        description="Items can have icons (at the start of the label by default). Use iconPosition to control placement."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
           <Breadcrumb
             items={itemsWithIcons}
-            classes={{ ...c.breadcrumb, icon: c.breadcrumb.icon }}
+            classes={{ ...c.breadcrumb, itemIcon: c.breadcrumbExtra.icon }}
             onItemClick={handleItemClick}
           />
         </DemoWrapper>
@@ -313,16 +322,16 @@ const BreadcrumbDemo = () => {
                 id: "current",
                 label: "Current Page",
                 icon: <DocumentIcon className="w-4 h-4" />,
-                iconPosition: "right",
+                iconPosition: "end",
               },
             ]}
-            maxVisibleItems={3}
+            maxVisible={3}
             classes={{
               ...c.breadcrumb,
-              ellipsisButton: c.breadcrumb.ellipsisButton,
-              dropdown: c.breadcrumb.dropdown,
-              dropdownItem: c.breadcrumb.dropdownItem,
-              icon: c.breadcrumb.icon,
+              ellipsisTrigger: c.breadcrumbExtra.ellipsisButton,
+              content: c.breadcrumbExtra.dropdown,
+              collapsedItem: c.breadcrumbExtra.dropdownItem,
+              itemIcon: c.breadcrumbExtra.icon,
             }}
             onItemClick={handleItemClick}
           />
@@ -346,7 +355,7 @@ const BreadcrumbDemo = () => {
                   <span className="flex items-center gap-1.5">
                     Status{" "}
                     <span
-                      className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-cl-success/15 text-cl-success dark:bg-cl-success/20 dark:text-cl-success`}
+                      className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-cl-success-bg text-cl-text`}
                     >
                       Active
                     </span>
@@ -360,7 +369,7 @@ const BreadcrumbDemo = () => {
                   <span className="flex items-center gap-1.5">
                     Details{" "}
                     <span
-                      className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-cl-accent/10 text-cl-accent dark:bg-cl-accent/20 dark:text-cl-accent`}
+                      className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium bg-cl-accent-bg text-cl-accent-hover`}
                     >
                       New
                     </span>
@@ -385,8 +394,14 @@ const BreadcrumbDemo = () => {
           <Breadcrumb
             items={itemsWithLinks}
             classes={{ ...c.breadcrumb, link: c.breadcrumb.link }}
-            onItemClick={handleItemClick}
+            onItemClick={(item) => setLinkItemClicked(JSON.stringify(item))}
           />
+          <div
+            className="rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary"
+            data-demo-action
+          >
+            onItemClick: {linkItemClicked}
+          </div>
         </DemoWrapper>
       </Section>
 
@@ -413,7 +428,9 @@ const BreadcrumbDemo = () => {
               { id: "phones", label: "Phones" },
             ]}
             classes={c.breadcrumb}
-            onItemClick={handleItemClick}
+            onItemClick={(item) =>
+              setClickedItem(`${item.label} (onItemClick)`)
+            }
           />
         </DemoWrapper>
         {clickedItem && (
@@ -435,8 +452,8 @@ const BreadcrumbDemo = () => {
           <Breadcrumb
             items={itemsWithTooltips}
             showTooltips
-            tooltipPosition="bottom"
-            classes={{ ...c.breadcrumb, icon: c.breadcrumb.icon }}
+            tooltipSide="bottom"
+            classes={{ ...c.breadcrumb, itemIcon: c.breadcrumbExtra.icon }}
             onItemClick={handleItemClick}
           />
         </DemoWrapper>
@@ -451,15 +468,15 @@ const BreadcrumbDemo = () => {
         <DemoWrapper isDarkMode={dark} layout="block">
           <Breadcrumb
             items={longItems}
-            maxVisibleItems={3}
+            maxVisible={3}
             showTooltips
             ellipsisTooltip="Show hidden items"
             ellipsisTooltipProps={{ side: "top", delayDuration: 200 }}
             classes={{
               ...c.breadcrumb,
-              ellipsisButton: c.breadcrumb.ellipsisButton,
-              dropdown: c.breadcrumb.dropdown,
-              dropdownItem: c.breadcrumb.dropdownItem,
+              ellipsisTrigger: c.breadcrumbExtra.ellipsisButton,
+              content: c.breadcrumbExtra.dropdown,
+              collapsedItem: c.breadcrumbExtra.dropdownItem,
             }}
             onItemClick={handleItemClick}
           />
@@ -482,7 +499,6 @@ const BreadcrumbDemo = () => {
                 items={itemsWithDisabled}
                 classes={{
                   ...c.breadcrumb,
-                  itemDisabled: c.breadcrumb.itemDisabled,
                 }}
                 onItemClick={handleItemClick}
               />
@@ -502,13 +518,12 @@ const BreadcrumbDemo = () => {
                   { id: "components", label: "Components" },
                   { id: "breadcrumb", label: "Breadcrumb" },
                 ]}
-                maxVisibleItems={3}
+                maxVisible={3}
                 classes={{
                   ...c.breadcrumb,
-                  ellipsisButton: c.breadcrumb.ellipsisButton,
-                  dropdown: c.breadcrumb.dropdown,
-                  dropdownItem: c.breadcrumb.dropdownItem,
-                  dropdownItemDisabled: c.breadcrumb.dropdownItemDisabled,
+                  ellipsisTrigger: c.breadcrumbExtra.ellipsisButton,
+                  content: c.breadcrumbExtra.dropdown,
+                  collapsedItem: c.breadcrumbExtra.dropdownItem,
                 }}
                 onItemClick={handleItemClick}
               />
@@ -527,18 +542,18 @@ const BreadcrumbDemo = () => {
           {(["top", "bottom", "left", "right"] as const).map((pos) => (
             <div key={pos}>
               <p className={`text-xs font-medium mb-2 ${c.label}`}>
-                dropdownPosition=&quot;{pos}&quot;
+                dropdownSide=&quot;{pos}&quot;
               </p>
               <DemoWrapper isDarkMode={dark} layout="block">
                 <Breadcrumb
                   items={longItems}
-                  maxVisibleItems={3}
-                  dropdownPosition={pos}
+                  maxVisible={3}
+                  dropdownSide={pos}
                   classes={{
                     ...c.breadcrumb,
-                    ellipsisButton: c.breadcrumb.ellipsisButton,
-                    dropdown: c.breadcrumb.dropdown,
-                    dropdownItem: c.breadcrumb.dropdownItem,
+                    ellipsisTrigger: c.breadcrumbExtra.ellipsisButton,
+                    content: c.breadcrumbExtra.dropdown,
+                    collapsedItem: c.breadcrumbExtra.dropdownItem,
                   }}
                   onItemClick={handleItemClick}
                 />
@@ -555,7 +570,7 @@ const BreadcrumbDemo = () => {
       {/* ─── Custom Separator ───────────────────────────────────────────── */}
       <Section
         title="Custom Separator"
-        description="Replace the default chevron with any ReactNode or a custom icon component."
+        description="Replace the default chevron with any ReactNode, text or an icon, through separator."
         isDarkMode={dark}
       >
         <div className="space-y-4">
@@ -567,7 +582,7 @@ const BreadcrumbDemo = () => {
               <Breadcrumb
                 items={basicItems}
                 separator={
-                  <span className={dark ? "text-cl-text-secondary" : "text-cl-text-tertiary"}>
+                  <span className={"text-cl-text-tertiary"}>
                     /
                   </span>
                 }
@@ -578,12 +593,12 @@ const BreadcrumbDemo = () => {
           </div>
           <div>
             <p className={`text-xs font-medium mb-2 ${c.label}`}>
-              Arrow icon (separatorIcon prop)
+              Arrow icon (separator prop)
             </p>
             <DemoWrapper isDarkMode={dark} layout="block">
               <Breadcrumb
                 items={basicItems}
-                separatorIcon={ArrowIcon}
+                separator={<ArrowIcon style={{ width: 16, height: 16 }} />}
                 classes={c.breadcrumb}
                 onItemClick={handleItemClick}
               />
@@ -594,8 +609,8 @@ const BreadcrumbDemo = () => {
 
       {/* ─── Icon Size ──────────────────────────────────────────────────── */}
       <Section
-        title="Icon Size"
-        description="Control separator and ellipsis icon size via iconSize prop."
+        title="Separator & Ellipsis Icon Size"
+        description="iconSize controls the chevrons and the ellipsis glyph. An item's own icon is a node you pass, so it keeps the size you gave it."
         isDarkMode={dark}
       >
         <div className="space-y-4">
@@ -607,13 +622,13 @@ const BreadcrumbDemo = () => {
               <DemoWrapper isDarkMode={dark} layout="block">
                 <Breadcrumb
                   items={longItems}
-                  maxVisibleItems={3}
+                  maxVisible={3}
                   iconSize={size}
                   classes={{
                     ...c.breadcrumb,
-                    ellipsisButton: c.breadcrumb.ellipsisButton,
-                    dropdown: c.breadcrumb.dropdown,
-                    dropdownItem: c.breadcrumb.dropdownItem,
+                    ellipsisTrigger: c.breadcrumbExtra.ellipsisButton,
+                    content: c.breadcrumbExtra.dropdown,
+                    collapsedItem: c.breadcrumbExtra.dropdownItem,
                   }}
                   onItemClick={handleItemClick}
                 />
@@ -626,14 +641,14 @@ const BreadcrumbDemo = () => {
       {/* ─── Pill Style ─────────────────────────────────────────────────── */}
       <Section
         title="Pill Style"
-        description="Pill-shaped breadcrumb items with gradient active state using the classes prop."
+        description="Pill-shaped items, a round ellipsis trigger and a matching menu, all through the classes prop."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
           <Breadcrumb
             items={longItems}
-            maxVisibleItems={4}
-            classes={{ ...c.pill, icon: "shrink-0" }}
+            maxVisible={4}
+            classes={{ ...c.pill, itemIcon: "shrink-0" }}
             onItemClick={handleItemClick}
           />
         </DemoWrapper>
@@ -699,19 +714,19 @@ const BreadcrumbDemo = () => {
                 tooltip: "Currently viewing",
                 tooltipProps: { side: "bottom" },
                 icon: <DocumentIcon className="w-4 h-4" />,
-                iconPosition: "right",
+                iconPosition: "end",
               },
             ]}
-            maxVisibleItems={3}
+            maxVisible={3}
             showTooltips
             ellipsisTooltip="Show 3 hidden items"
             defaultTooltipProps={{ delayDuration: 150 }}
             classes={{
               ...c.colored,
-              icon: "shrink-0",
-              ellipsisButton: c.colored.ellipsisButton,
-              dropdown: c.colored.dropdown,
-              dropdownItem: c.colored.dropdownItem,
+              itemIcon: "shrink-0",
+              ellipsisTrigger: c.coloredExtra.ellipsisButton,
+              content: c.coloredExtra.dropdown,
+              collapsedItem: c.coloredExtra.dropdownItem,
             }}
             onItemClick={handleItemClick}
           />
@@ -727,453 +742,102 @@ const BreadcrumbDemo = () => {
         <DemoWrapper isDarkMode={dark} layout="block">
           <Breadcrumb
             items={longItems}
-            maxVisibleItems={3}
+            maxVisible={3}
             classes={{
               ...c.breadcrumb,
-              ellipsisButton: c.breadcrumb.ellipsisButton,
-              dropdown: c.breadcrumb.dropdown,
-              dropdownItem: c.breadcrumb.dropdownItem,
+              ellipsisTrigger: c.breadcrumbExtra.ellipsisButton,
+              content: c.breadcrumbExtra.dropdown,
+              collapsedItem: c.breadcrumbExtra.dropdownItem,
             }}
             onItemClick={handleItemClick}
             onDropdownOpenChange={(open) => {
-              setClickedItem(open ? "Dropdown opened" : "Dropdown closed");
-              setTimeout(() => setClickedItem(null), 2000);
+              setDropdownState(open ? "Dropdown opened" : "Dropdown closed");
+              setTimeout(() => setDropdownState(null), 2000);
             }}
           />
         </DemoWrapper>
-        {clickedItem && (
+        {dropdownState && (
           <p
             className={`text-sm mt-2 text-cl-accent`}
+            data-demo-action
           >
-            {clickedItem}
+            {dropdownState}
           </p>
         )}
       </Section>
 
-      {/* ─── Props Table ────────────────────────────────────────────────── */}
-      <Section title="BreadcrumbProps" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="items"
-              type="BreadcrumbItem[]"
-              defaultVal="required"
-              description="Array of breadcrumb items"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="maxVisibleItems"
-              type="number"
-              defaultVal="4"
-              description="Max items before truncation (minimum 2)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="separator"
-              type="ReactNode"
-              defaultVal="ChevronRight"
-              description="Custom separator between items"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="separatorIcon"
-              type="ComponentType"
-              defaultVal="ChevronRightIcon"
-              description="Custom separator icon component"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="ellipsisIcon"
-              type="ComponentType"
-              defaultVal="EllipsisIcon"
-              description="Custom ellipsis icon component"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onItemClick"
-              type="(item) => void"
-              description="Callback when any item is clicked"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onDropdownOpenChange"
-              type="(open: boolean) => void"
-              description="Callback when dropdown opens/closes"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="classes"
-              type="BreadcrumbClasses"
-              description="Class overrides for all 13 internal elements"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="unstyled"
-              type="boolean"
-              defaultVal="false"
-              description="Strip all default classes"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="className"
-              type="string"
-              description="Additional class on root (merged with classes.root)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="style"
-              type="CSSProperties"
-              description="Inline styles on root"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="aria-label"
-              type="string"
-              defaultVal='"Breadcrumb"'
-              description="Accessible label for the nav landmark"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="iconSize"
-              type="number | string"
-              defaultVal="16"
-              description="Size for separator/ellipsis icons"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="showTooltips"
-              type="boolean"
-              defaultVal="true"
-              description="Enable tooltips on items"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="tooltipPosition"
-              type="TooltipSide"
-              defaultVal='"bottom"'
-              description="Default tooltip position"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="tooltipOffset"
-              type="number"
-              defaultVal="4"
-              description="Tooltip offset in px"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="defaultTooltipProps"
-              type="BreadcrumbTooltipProps"
-              description="Default config for all tooltips"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="ellipsisTooltip"
-              type="ReactNode"
-              description="Tooltip content for ellipsis button"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="ellipsisTooltipProps"
-              type="BreadcrumbTooltipProps"
-              description="Tooltip config for ellipsis button"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="dropdownPosition"
-              type='"top"|"bottom"|"left"|"right"'
-              defaultVal='"top"'
-              description="Dropdown position relative to ellipsis"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="dropdownZIndex"
-              type="number"
-              defaultVal="50"
-              description="z-index of the dropdown portal"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="portalContainer"
-              type="HTMLElement | null"
-              defaultVal="document.body"
-              description="Container for dropdown portal"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="ellipsisAriaLabel"
-              type="string"
-              defaultVal='"Show collapsed..."'
-              description="Accessible label for ellipsis button"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      <Section title="BreadcrumbItem" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="id"
-              type="string"
-              defaultVal="required"
-              description="Unique identifier"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="label"
-              type="string"
-              defaultVal="required"
-              description="Display text"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="href"
-              type="string"
-              description="Link URL (renders as <a>)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onClick"
-              type="() => void"
-              description="Per-item click handler"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="icon"
-              type="ReactNode"
-              description="Icon element"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="iconPosition"
-              type='"left"|"right"'
-              defaultVal='"left"'
-              description="Icon position relative to label"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="disabled"
-              type="boolean"
-              description="Disable this item"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="content"
-              type="ReactNode"
-              description="Custom content instead of label"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="tooltip"
-              type="ReactNode"
-              description="Tooltip content"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="tooltipProps"
-              type="BreadcrumbTooltipProps"
-              description="Tooltip config override for this item"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      <Section title="BreadcrumbClasses" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="root"
-              type="string"
-              description="Root container (nav element)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="list"
-              type="string"
-              description="Breadcrumb list (ol element)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="item"
-              type="string"
-              description="Non-active breadcrumb item"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="itemActive"
-              type="string"
-              description="Current/last breadcrumb item"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="itemDisabled"
-              type="string"
-              description="Disabled breadcrumb item"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="link"
-              type="string"
-              description="Item rendered as anchor (has href)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="separator"
-              type="string"
-              description="Separator element"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="icon"
-              type="string"
-              description="Icon wrapper"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="ellipsis"
-              type="string"
-              description="Ellipsis container (li)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="ellipsisButton"
-              type="string"
-              description="Ellipsis trigger button"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="dropdown"
-              type="string"
-              description="Dropdown menu container"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="dropdownItem"
-              type="string"
-              description="Dropdown menu item"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="dropdownItemDisabled"
-              type="string"
-              description="Disabled dropdown item"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      {/* ─── Data Attributes ──────────────────────────────────────────── */}
+      {/* ─── Over a folder's contents ──────────────────────────────────────── */}
       <Section
-        title="Data Attributes"
-        description="Use these for CSS-based state styling."
+        title="Over a folder's contents"
+        description="A Breadcrumb above a Table of what the current folder holds. Opening a folder in the table adds a crumb; choosing a crumb goes back up, and the table follows."
         isDarkMode={dark}
       >
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="data-state"
-              type="item, dropdown"
-              description='"active" | "inactive" | "open"'
-              isDarkMode={dark}
+        <DemoWrapper isDarkMode={dark} layout="block">
+          <div data-demo-recipe="breadcrumb-folders" className="w-full space-y-4">
+            <Breadcrumb
+              items={folderPath.map((name, index) => ({
+                id: folderPath.slice(0, index + 1).join("/"),
+                label: name,
+                onClick: index < folderPath.length - 1 ? () => setFolderPath(folderPath.slice(0, index + 1)) : undefined,
+              }))}
             />
-            <PropRow
-              name="data-disabled"
-              type="item, dropdown item"
-              description="Present when disabled"
-              isDarkMode={dark}
+            <Table
+              caption={`Contents of ${folderPath.join(" / ")}`}
+              getRowId={(entry) => entry.name}
+              data={
+                (
+                  {
+                    Home: [
+                      { name: "Projects", kind: "Folder" },
+                      { name: "notes.txt", kind: "Text file" },
+                    ],
+                    "Home/Projects": [
+                      { name: "Chumlab", kind: "Folder" },
+                      { name: "roadmap.md", kind: "Markdown file" },
+                    ],
+                    "Home/Projects/Chumlab": [{ name: "README.md", kind: "Markdown file" }],
+                  } as Record<string, Array<{ name: string; kind: string }>>
+                )[folderPath.join("/")] ?? []
+              }
+              columns={[
+                {
+                  id: "name",
+                  accessorKey: "name",
+                  header: "Name",
+                  cell: ({ row }) =>
+                    row.original.kind === "Folder" ? (
+                      <Button
+                        className="px-0 py-0 text-cl-accent underline underline-offset-2"
+                        onClick={() => setFolderPath([...folderPath, row.original.name])}
+                      >
+                        {row.original.name}
+                      </Button>
+                    ) : (
+                      row.original.name
+                    ),
+                },
+                { id: "kind", accessorKey: "kind", header: "Kind" },
+              ]}
             />
-            <PropRow
-              name="data-truncated"
-              type="root (nav)"
-              description="Present when items are truncated"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-dropdown-open"
-              type="root (nav)"
-              description="Present when dropdown is open"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-clickable"
-              type="item (button)"
-              description="Present when item has a click handler"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-position"
-              type="dropdown (portal)"
-              description='"top" | "bottom" | "left" | "right"'
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
+          </div>
+        </DemoWrapper>
       </Section>
+
+      {/* ─── Reference — generated from the schema and the .ai.md ──────── */}
+      {/* ─── At phone width ──────────────────────────────────────────────── */}
+      <Section
+        title="At phone width"
+        codeless="the same component at phone width, in a frame; its code is in the sections above"
+      >
+        <PhoneFrame
+          route="/preview/Breadcrumb/phone"
+          lookFor="The trail keeps its first crumb and its last two, folds the rest into the ellipsis and wraps onto a second line; the ellipsis opens the folded crumbs inside the screen."
+        />
+      </Section>
+
+      <ComponentDocs name="Breadcrumb" />
 
       {/* ─── Accessibility ────────────────────────────────────────────── */}
-      <Section
-        title="Accessibility"
-        description="WAI-ARIA breadcrumb and menu pattern compliance."
-        isDarkMode={dark}
-      >
-        <div className={c.card}>
-          <div
-            className={`space-y-2 text-sm text-cl-text-secondary`}
-          >
-            {[
-              "Semantic <nav> element with aria-label for landmark navigation",
-              "Ordered list <ol> communicates hierarchy to assistive technologies",
-              'Current page marked with aria-current="page"',
-              'Separators hidden via aria-hidden="true" and role="presentation"',
-              'Icons wrapped with aria-hidden="true" (decorative)',
-              'Ellipsis button uses aria-expanded, aria-haspopup="menu", and aria-label',
-              'Dropdown implements role="menu" with role="menuitem" items',
-              "Disabled items receive aria-disabled and are skipped in keyboard navigation",
-              "Focus auto-moves to first enabled menu item when dropdown opens",
-              "Focus restores to ellipsis button when dropdown closes via Escape",
-              "Dropdown closes on focus leaving, scroll, click outside, and Escape (document level)",
-            ].map((text) => (
-              <p key={text} className="flex items-start gap-2">
-                <span
-                  className={`mt-0.5 shrink-0 text-cl-success`}
-                >
-                  &#10003;
-                </span>
-                <span>{text}</span>
-              </p>
-            ))}
-          </div>
-        </div>
-        <div className={`${c.card} mt-3`}>
-          <p
-            className={`text-xs font-semibold mb-3 text-cl-text-secondary`}
-          >
-            Keyboard Reference
-          </p>
-          <div
-            className={`space-y-2 text-sm text-cl-text-secondary`}
-          >
-            {[
-              ["Tab", "Navigate between items and ellipsis button"],
-              ["Enter / Space", "Activate item or toggle dropdown"],
-              ["Arrow Down", "Open dropdown / move to next menu item"],
-              ["Arrow Up", "Move to previous menu item"],
-              ["Home", "Move to first menu item"],
-              ["End", "Move to last menu item"],
-              ["Escape", "Close dropdown, restore focus to trigger"],
-            ].map(([key, desc]) => (
-              <div key={key} className="flex items-center gap-3">
-                <kbd className={c.kbd}>{key}</kbd>
-                <span>{desc}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </Section>
 
       <DocControlledPattern
         isDarkMode={dark}
@@ -1200,6 +864,8 @@ const BreadcrumbDemo = () => {
           "Do not render duplicate links to the same destination without clear reason.",
         ]}
       />
+
+      <CopyPasteBlock name="Breadcrumb" />
     </div>
   );
 };

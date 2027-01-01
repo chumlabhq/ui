@@ -10,7 +10,7 @@
     },
     "siblingCount": {
       "type": "number",
-      "description": "Number of sibling page buttons to show on each side of the current page.",
+      "description": "The most sibling page buttons shown on each side of the current page. When the page row would overflow its container, Pagination shows fewer, down to none, keeping the first, current and last pages with ellipses between; then it tightens the list's spacing; then the page buttons' padding; and if even that does not fit, the page list scrolls inside the row while prev and next stay on it. The server and first render show the full set.",
       "default": 1
     },
     "rowsPerPage": {
@@ -30,7 +30,8 @@
     },
     "onValueChange": {
       "type": "object",
-      "description": "(page: number) => void - Fires when the current page changes."
+      "description": "(page: number) => void - Fires when the user changes the page. A page clamped because `totalPages` fell is shown, not reported: keep your own `value` in range.",
+      "x-tsType": "((page: number) => void) | undefined"
     },
     "value": {
       "type": "number",
@@ -43,21 +44,22 @@
     },
     "onRowsPerPageChange": {
       "type": "object",
-      "description": "(rows: number) => void - Fires when the rows-per-page value changes."
+      "description": "(rows: number) => void - Fires when the rows-per-page value changes.",
+      "x-tsType": "((rows: number) => void) | undefined"
     },
     "showRowsPerPage": {
       "type": "boolean",
       "description": "Whether to show the rows-per-page selector.",
       "default": false
     },
-    "rowsPerPageLabel": {
+    "rowsPerPageSuffix": {
       "type": "string",
-      "description": "Label text for the rows-per-page selector.",
+      "description": "Visible text after the rows-per-page select (\"Show 10 rows\"). With the prefix, it names the select; with both empty the select is named \"Rows per page\".",
       "default": "rows"
     },
-    "showLabel": {
+    "rowsPerPagePrefix": {
       "type": "string",
-      "description": "Label text for the 'show' section of the rows-per-page selector.",
+      "description": "Visible text before the rows-per-page select. With the suffix, it names the select; the number is its value.",
       "default": "Show"
     },
     "dropdownAriaLabel": {
@@ -65,7 +67,7 @@
       "description": "Accessible label for the rows-per-page dropdown.",
       "default": "Rows per page"
     },
-    "dropdownPosition": {
+    "dropdownSide": {
       "type": "string",
       "enum": [
         "top",
@@ -79,30 +81,35 @@
       "description": "Z-index of the rows-per-page dropdown.",
       "default": 50
     },
-    "dropdownGap": {
+    "dropdownOffset": {
       "type": "number",
       "description": "Gap in pixels between trigger and dropdown.",
       "default": 4
     },
     "dropdownIcon": {
       "type": "object",
-      "description": "React.ComponentType<IconProps> | React.ReactNode - Custom icon for the rows-per-page dropdown."
+      "description": "ReactNode — Replaces the rows-per-page select's chevron. Rendered as given; `classes.rowsPerPage.icon` styles the default one.",
+      "x-tsType": "ReactNode"
     },
     "prevIcon": {
       "type": "object",
-      "description": "React.ComponentType<IconProps> | React.ReactNode - Custom icon for the previous page button."
+      "description": "ReactNode — Replaces the previous-page arrow. Rendered as given; `classes.navIcon` styles the default one.",
+      "x-tsType": "ReactNode"
     },
     "nextIcon": {
       "type": "object",
-      "description": "React.ComponentType<IconProps> | React.ReactNode - Custom icon for the next page button."
+      "description": "ReactNode — Replaces the next-page arrow. Rendered as given; `classes.navIcon` styles the default one.",
+      "x-tsType": "ReactNode"
     },
     "renderEllipsis": {
       "type": "object",
-      "description": "(props: EllipsisRenderProps) => ReactNode - Custom render function for the ellipsis element."
+      "description": "(props: EllipsisRenderProps) => ReactNode - Custom render function for the ellipsis element.",
+      "x-tsType": "((props: EllipsisRenderProps) => ReactNode) | undefined"
     },
     "renderPageInfo": {
       "type": "object",
-      "description": "(props: PageInfoRenderProps) => ReactNode - Custom render function for the page info display."
+      "description": "(props: PageInfoRenderProps) => ReactNode - Custom render function for the page info display.",
+      "x-tsType": "((props: PageInfoRenderProps) => ReactNode) | undefined"
     },
     "sectionOrder": {
       "type": "array",
@@ -114,7 +121,8 @@
           "pageInfo",
           "nav"
         ]
-      }
+      },
+      "x-defaultSource": "DEFAULT_SECTION_ORDER"
     },
     "reduceMotion": {
       "type": [
@@ -126,7 +134,8 @@
         true,
         false,
         "auto"
-      ]
+      ],
+      "default": "auto"
     },
     "classes": {
       "type": "object",
@@ -135,55 +144,52 @@
         "root": {
           "type": "string"
         },
-        "nav": {
+        "row": {
           "type": "string"
         },
-        "pageButtons": {
+        "list": {
           "type": "string"
         },
-        "pageButton": {
+        "item": {
           "type": "string"
         },
-        "activePageButton": {
-          "type": "string"
-        },
-        "navButton": {
+        "navTrigger": {
           "type": "string"
         },
         "ellipsis": {
           "type": "string"
         },
-        "selector": {
-          "type": "string"
-        },
-        "selectorButton": {
-          "type": "string"
-        },
-        "selectorDropdown": {
-          "type": "string"
-        },
-        "selectorDropdownWrapper": {
-          "type": "string"
-        },
-        "selectorOption": {
-          "type": "string"
+        "rowsPerPage": {
+          "type": "object",
+          "properties": {
+            "trigger": {
+              "type": "string"
+            },
+            "content": {
+              "type": "string"
+            },
+            "positioner": {
+              "type": "string"
+            },
+            "item": {
+              "type": "string"
+            },
+            "icon": {
+              "type": "string"
+            }
+          }
         },
         "label": {
           "type": "string"
         },
-        "dropdownIcon": {
-          "type": "string"
-        },
-        "prevIcon": {
-          "type": "string"
-        },
-        "nextIcon": {
+        "navIcon": {
           "type": "string"
         },
         "pageInfo": {
           "type": "string"
         }
-      }
+      },
+      "x-tsType": "PaginationClasses | undefined"
     },
     "unstyled": {
       "type": "boolean",
@@ -192,7 +198,13 @@
     },
     "portalContainer": {
       "type": "object",
-      "description": "HTMLElement | null - Portal target for the rows-per-page dropdown."
+      "description": "HTMLElement | null - Portal target for the rows-per-page dropdown.",
+      "x-tsType": "HTMLElement | null | undefined"
+    },
+    "keepMounted": {
+      "type": "boolean",
+      "description": "Keeps the rows-per-page menu mounted while closed.",
+      "default": false
     },
     "prevAriaLabel": {
       "type": "string",
@@ -210,7 +222,8 @@
     },
     "pageAriaLabel": {
       "type": "object",
-      "description": "(page: number) => string - Function to generate aria-label for each page button."
+      "description": "(page: number) => string - Function to generate aria-label for each page button.",
+      "x-tsType": "((page: number) => string) | undefined"
     }
   },
   "required": [

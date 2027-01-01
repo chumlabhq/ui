@@ -9,7 +9,7 @@
       "category": "display",
       "description": "A collapsible content panel component supporting single or multiple expanded items, keyboard navigation, and persistent state.",
       "props": [
-        "type",
+        "selectionMode",
         "orientation",
         "dir",
         "disabled",
@@ -27,7 +27,6 @@
         "defaultExpandAll",
         "expandOnPrint",
         "storageKey",
-        "onExpandedChange",
         "onKeyDown",
         "preventClose",
         "preventCloseTimeout",
@@ -38,7 +37,16 @@
         "announceExpanded"
       ],
       "states": [
-        "idle"
+        "accordion-expand-print",
+        "accordion-print-styles",
+        "disabled",
+        "orientation",
+        "pending",
+        "selection-mode",
+        "size",
+        "state",
+        "value",
+        "variant"
       ],
       "a11y": {
         "role": null,
@@ -52,7 +60,25 @@
       "path": "src/components/Accordion",
       "demo": "src/pages/demo/AccordionDemo.tsx",
       "schema": "src/components/Accordion/Accordion.schema.json",
-      "knowledge": "src/components/Accordion/ACCORDION.ai.md"
+      "knowledge": "src/components/Accordion/ACCORDION.ai.md",
+      "anatomy": {
+        "root": {
+          "item": {
+            "content": {
+              "body": {}
+            },
+            "header": {
+              "trigger": {
+                "description": {},
+                "icon": {},
+                "itemIcon": {},
+                "itemText": {},
+                "triggerActions": {}
+              }
+            }
+          }
+        }
+      }
     },
     {
       "name": "Avatar",
@@ -82,7 +108,9 @@
         "asChild"
       ],
       "states": [
-        "idle"
+        "chumlab",
+        "has-image",
+        "shape"
       ],
       "a11y": {
         "role": null,
@@ -96,7 +124,16 @@
       "path": "src/components/Avatar",
       "demo": "src/pages/demo/AvatarDemo.tsx",
       "schema": "src/components/Avatar/Avatar.schema.json",
-      "knowledge": "src/components/Avatar/AVATAR.ai.md"
+      "knowledge": "src/components/Avatar/AVATAR.ai.md",
+      "anatomy": {
+        "root": {
+          "control": {
+            "fallback": {},
+            "image": {}
+          },
+          "status": {}
+        }
+      }
     },
     {
       "name": "Breadcrumb",
@@ -104,7 +141,7 @@
       "description": "A navigation breadcrumb component with collapsible items, custom separators, tooltips, and dropdown overflow.",
       "props": [
         "items",
-        "maxVisibleItems",
+        "maxVisible",
         "separator",
         "onItemClick",
         "aria-label",
@@ -112,23 +149,29 @@
         "unstyled",
         "className",
         "style",
-        "separatorIcon",
         "ellipsisIcon",
         "iconSize",
         "showTooltips",
-        "tooltipPosition",
+        "tooltipSide",
         "tooltipOffset",
         "defaultTooltipProps",
         "ellipsisTooltip",
         "ellipsisTooltipProps",
-        "dropdownPosition",
+        "dropdownSide",
         "dropdownZIndex",
         "portalContainer",
         "ellipsisAriaLabel",
         "onDropdownOpenChange"
       ],
       "states": [
-        "idle"
+        "breadcrumb-dropdown-id",
+        "clickable",
+        "disabled",
+        "dropdown-open",
+        "position",
+        "side",
+        "state=active|closed|inactive|open",
+        "truncated"
       ],
       "a11y": {
         "role": null,
@@ -142,7 +185,21 @@
       "path": "src/components/Breadcrumb",
       "demo": "src/pages/demo/BreadcrumbDemo.tsx",
       "schema": "src/components/Breadcrumb/Breadcrumb.schema.json",
-      "knowledge": "src/components/Breadcrumb/BREADCRUMB.ai.md"
+      "knowledge": "src/components/Breadcrumb/BREADCRUMB.ai.md",
+      "anatomy": {
+        "root": {
+          "list": {
+            "ellipsis": {
+              "content": {}
+            },
+            "item": {
+              "itemIcon": {},
+              "link": {}
+            },
+            "separator": {}
+          }
+        }
+      }
     },
     {
       "name": "Button",
@@ -157,7 +214,7 @@
         "startIcon",
         "endIcon",
         "loading",
-        "loadingText",
+        "loadingContent",
         "loaderPosition",
         "loaderSize",
         "loader",
@@ -175,7 +232,12 @@
         "rel"
       ],
       "states": [
-        "idle"
+        "disabled",
+        "full-width",
+        "loading",
+        "orientation",
+        "reduce-motion",
+        "size"
       ],
       "a11y": {
         "role": null,
@@ -189,7 +251,14 @@
       "path": "src/components/Button",
       "demo": "src/pages/demo/ButtonDemo.tsx",
       "schema": "src/components/Button/Button.schema.json",
-      "knowledge": "src/components/Button/BUTTON.ai.md"
+      "knowledge": "src/components/Button/BUTTON.ai.md",
+      "anatomy": {
+        "root": {
+          "icon": {},
+          "itemText": {},
+          "loading": {}
+        }
+      }
     },
     {
       "name": "CascadingDropdown",
@@ -200,7 +269,7 @@
         "value",
         "defaultValue",
         "onValueChange",
-        "onLoadChildren",
+        "loadChildren",
         "onLoadError",
         "open",
         "defaultOpen",
@@ -219,8 +288,8 @@
         "success",
         "successMessage",
         "required",
-        "noResultsContent",
-        "loadingText",
+        "emptyContent",
+        "loadingContent",
         "shimmerCount",
         "loading",
         "clearable",
@@ -229,34 +298,46 @@
         "selectedIcon",
         "checkboxIcon",
         "fullWidth",
-        "submenuPosition",
-        "dropdownPosition",
+        "submenuSide",
+        "dropdownSide",
         "closeOnSelect",
         "classes",
         "unstyled",
         "lockScroll",
         "portalContainer",
         "dropdownZIndex",
-        "dropdownGap",
+        "dropdownOffset",
         "keepMounted",
         "className",
         "style",
-        "ClearIcon",
+        "clearIcon",
         "renderTrigger",
         "showMenuSearch",
         "showSubmenuSearch",
         "menuSearchPlaceholder",
         "submenuSearchPlaceholder",
-        "onMenuSearch",
-        "onSubmenuSearch",
-        "searchDebounceMs",
-        "SearchIcon",
+        "searchMenu",
+        "searchSubmenu",
+        "searchDebounce",
+        "searchIcon",
         "menuSearchAriaLabel",
         "submenuSearchAriaLabel",
         "aria-label"
       ],
       "states": [
-        "idle"
+        "cascading-submenu",
+        "checked",
+        "disabled",
+        "error",
+        "full-width",
+        "has-submenu",
+        "highlighted",
+        "invalid",
+        "open",
+        "selected",
+        "side",
+        "state",
+        "valid"
       ],
       "a11y": {
         "role": null,
@@ -270,7 +351,37 @@
       "path": "src/components/CascadingDropdown",
       "demo": "src/pages/demo/CascadingDropdownDemo.tsx",
       "schema": "src/components/CascadingDropdown/CascadingDropdown.schema.json",
-      "knowledge": "src/components/CascadingDropdown/CASCADINGDROPDOWN.ai.md"
+      "knowledge": "src/components/CascadingDropdown/CASCADINGDROPDOWN.ai.md",
+      "anatomy": {
+        "root": {
+          "content": {
+            "empty": {},
+            "item": {
+              "itemIcon": {},
+              "itemIndicator": {}
+            },
+            "loading": {},
+            "searchInput": {},
+            "subPositioner": {
+              "subContent": {
+                "subItem": {}
+              }
+            }
+          },
+          "control": {
+            "trigger": {
+              "clearTrigger": {},
+              "icon": {},
+              "value": {}
+            }
+          },
+          "description": {},
+          "label": {},
+          "loadingItem": {},
+          "message": {},
+          "searchIcon": {}
+        }
+      }
     },
     {
       "name": "Checkbox",
@@ -282,7 +393,6 @@
         "checked",
         "defaultChecked",
         "indeterminate",
-        "onValueChange",
         "onCheckedChange",
         "onFocus",
         "onBlur",
@@ -306,7 +416,18 @@
         "required"
       ],
       "states": [
-        "idle"
+        "checked",
+        "disabled",
+        "error",
+        "indeterminate",
+        "invalid",
+        "loading",
+        "readonly",
+        "reduce-motion",
+        "shape",
+        "size",
+        "state=checked|indeterminate|unchecked",
+        "valid"
       ],
       "a11y": {
         "role": null,
@@ -320,7 +441,18 @@
       "path": "src/components/Checkbox",
       "demo": "src/pages/demo/CheckboxDemo.tsx",
       "schema": "src/components/Checkbox/Checkbox.schema.json",
-      "knowledge": "src/components/Checkbox/CHECKBOX.ai.md"
+      "knowledge": "src/components/Checkbox/CHECKBOX.ai.md",
+      "anatomy": {
+        "root": {
+          "control": {},
+          "itemIndicator": {},
+          "group": {
+            "description": {},
+            "label": {}
+          },
+          "message": {}
+        }
+      }
     },
     {
       "name": "CountryFlag",
@@ -342,7 +474,9 @@
         "onError"
       ],
       "states": [
-        "idle"
+        "code",
+        "error",
+        "loading"
       ],
       "a11y": {
         "role": null,
@@ -356,14 +490,28 @@
       "path": "src/components/CountryFlag",
       "demo": "src/pages/demo/CountryFlagDemo.tsx",
       "schema": "src/components/CountryFlag/CountryFlag.schema.json",
-      "knowledge": "src/components/CountryFlag/COUNTRYFLAG.ai.md"
+      "knowledge": "src/components/CountryFlag/COUNTRYFLAG.ai.md",
+      "anatomy": {
+        "root": {
+          "fallback": {},
+          "image": {}
+        }
+      },
+      "subAnatomy": {
+        "CountryFlagGroup": {
+          "root": {
+            "count": {},
+            "item": {}
+          }
+        }
+      }
     },
     {
       "name": "DatePicker",
       "category": "form",
       "description": "A date picker component supporting single, range, and multiple date selection with calendar navigation, presets, and markers.",
       "props": [
-        "mode",
+        "selectionMode",
         "value",
         "onValueChange",
         "onClear",
@@ -420,14 +568,34 @@
         "portalContainer",
         "lockScroll",
         "dropdownZIndex",
-        "dropdownPosition",
-        "forceDropdownPosition",
-        "dropdownGap",
+        "dropdownSide",
+        "forceDropdownSide",
+        "dropdownOffset",
         "keepMounted",
         "reduceMotion"
       ],
       "states": [
-        "idle"
+        "active",
+        "disabled",
+        "error",
+        "highlighted",
+        "in-range",
+        "invalid",
+        "loading",
+        "marked",
+        "marker-list",
+        "marker-type",
+        "open",
+        "outside",
+        "range-end",
+        "range-start",
+        "range=end|middle|start",
+        "reduce-motion",
+        "selected",
+        "side",
+        "state=active",
+        "today",
+        "valid"
       ],
       "a11y": {
         "role": null,
@@ -441,7 +609,45 @@
       "path": "src/components/DatePicker",
       "demo": "src/pages/demo/DatePickerDemo.tsx",
       "schema": "src/components/DatePicker/DatePicker.schema.json",
-      "knowledge": "src/components/DatePicker/DATEPICKER.ai.md"
+      "knowledge": "src/components/DatePicker/DATEPICKER.ai.md",
+      "anatomy": {
+        "root": {
+          "content": {
+            "footer": {
+              "presetGroup": {
+                "presetTrigger": {}
+              }
+            },
+            "header": {
+              "monthSelect": {},
+              "navTrigger": {},
+              "row": {},
+              "yearSelect": {}
+            },
+            "list": {
+              "item": {
+                "markerIndicator": {}
+              },
+              "weekNumber": {},
+              "weekday": {}
+            },
+            "subContent": {
+              "subItem": {}
+            }
+          },
+          "description": {},
+          "label": {},
+          "listHeader": {},
+          "listRow": {},
+          "message": {},
+          "trigger": {
+            "clearTrigger": {},
+            "icon": {},
+            "input": {}
+          },
+          "triggerActions": {}
+        }
+      }
     },
     {
       "name": "Drawer",
@@ -453,12 +659,12 @@
         "onOpenChange",
         "zIndex",
         "children",
-        "direction",
+        "side",
         "size",
         "overlayColor",
         "overlayOpacity",
         "overlayBlur",
-        "duration",
+        "animationDuration",
         "lockScroll",
         "closeOnOverlayClick",
         "closeOnEscape",
@@ -475,12 +681,20 @@
         "swipeable",
         "swipeThreshold",
         "snapPoints",
-        "activeSnapPointIndex",
+        "snapPointIndex",
         "defaultSnapPointIndex",
         "onSnapPointIndexChange"
       ],
       "states": [
-        "idle"
+        "drawer-body",
+        "drawer-close",
+        "drawer-footer",
+        "drawer-handle",
+        "drawer-header",
+        "drawer-overlay",
+        "drawer-panel",
+        "side",
+        "state=closed|open"
       ],
       "a11y": {
         "role": null,
@@ -494,7 +708,13 @@
       "path": "src/components/Drawer",
       "demo": "src/pages/demo/DrawerDemo.tsx",
       "schema": "src/components/Drawer/Drawer.schema.json",
-      "knowledge": "src/components/Drawer/DRAWER.ai.md"
+      "knowledge": "src/components/Drawer/DRAWER.ai.md",
+      "anatomy": {
+        "root": {
+          "content": {},
+          "overlay": {}
+        }
+      }
     },
     {
       "name": "Dropdown",
@@ -520,13 +740,13 @@
         "successMessage",
         "required",
         "clearable",
-        "noResultsContent",
+        "emptyContent",
         "showChevron",
         "showSelectedIcon",
         "selectedIcon",
         "fullWidth",
         "loading",
-        "onLoadOptions",
+        "loadOptions",
         "loadOnOpen",
         "onLoadError",
         "shimmerCount",
@@ -537,23 +757,35 @@
         "keepMounted",
         "portalContainer",
         "lockScroll",
-        "dropdownPosition",
-        "forceDropdownPosition",
+        "dropdownSide",
+        "forceDropdownSide",
         "dropdownZIndex",
-        "dropdownGap",
+        "dropdownOffset",
         "typeaheadTimeout",
         "aria-label",
         "onBlur",
         "onFocus",
         "onKeyDown",
         "renderTrigger",
-        "ChevronIcon",
-        "CheckIcon",
-        "ClearIcon",
-        "loadingText"
+        "chevronIcon",
+        "clearIcon",
+        "loadingContent"
       ],
       "states": [
-        "idle"
+        "disabled",
+        "dropdown-id",
+        "error",
+        "full-width",
+        "highlighted",
+        "invalid",
+        "open",
+        "placeholder",
+        "position",
+        "selected",
+        "side",
+        "state=closed|open",
+        "valid",
+        "value"
       ],
       "a11y": {
         "role": null,
@@ -567,7 +799,30 @@
       "path": "src/components/Dropdown",
       "demo": "src/pages/demo/DropdownDemo.tsx",
       "schema": "src/components/Dropdown/Dropdown.schema.json",
-      "knowledge": "src/components/Dropdown/DROPDOWN.ai.md"
+      "knowledge": "src/components/Dropdown/DROPDOWN.ai.md",
+      "anatomy": {
+        "root": {
+          "content": {
+            "empty": {},
+            "list": {
+              "item": {
+                "itemIndicator": {}
+              }
+            },
+            "loading": {}
+          },
+          "control": {},
+          "description": {},
+          "label": {},
+          "loadingItem": {},
+          "message": {},
+          "trigger": {
+            "clearTrigger": {},
+            "icon": {},
+            "value": {}
+          }
+        }
+      }
     },
     {
       "name": "Input",
@@ -587,8 +842,8 @@
         "endIcon",
         "onStartIconClick",
         "onEndIconClick",
-        "startIconLabel",
-        "endIconLabel",
+        "startIconAriaLabel",
+        "endIconAriaLabel",
         "onValueChange",
         "clearable",
         "onClear",
@@ -602,7 +857,14 @@
         "unstyled"
       ],
       "states": [
-        "idle"
+        "disabled",
+        "error",
+        "invalid",
+        "loading",
+        "readonly",
+        "reduce-motion",
+        "size",
+        "valid"
       ],
       "a11y": {
         "role": null,
@@ -616,7 +878,18 @@
       "path": "src/components/Input",
       "demo": "src/pages/demo/InputDemo.tsx",
       "schema": "src/components/Input/Input.schema.json",
-      "knowledge": "src/components/Input/INPUT.ai.md"
+      "knowledge": "src/components/Input/INPUT.ai.md",
+      "anatomy": {
+        "root": {
+          "count": {},
+          "description": {},
+          "input": {},
+          "label": {},
+          "message": {},
+          "prefix": {},
+          "suffix": {}
+        }
+      }
     },
     {
       "name": "InternationalPhoneInput",
@@ -648,12 +921,13 @@
         "fullWidth",
         "validateOnBlur",
         "validationMessage",
-        "enablePasteDetection",
+        "pasteDetection",
         "copyFormat",
-        "onPasteDetected",
+        "onPasteDetect",
         "countryDropdownPlaceholder",
         "countrySearchPlaceholder",
         "countryDropdownAriaLabel",
+        "numberAriaLabel",
         "selectedIcon",
         "flagSize",
         "renderCountryOption",
@@ -664,15 +938,32 @@
         "style",
         "classes",
         "unstyled",
-        "dropdownPosition",
-        "forceDropdownPosition",
+        "dropdownSide",
+        "forceDropdownSide",
         "dropdownZIndex",
-        "dropdownGap",
+        "dropdownOffset",
         "portalContainer",
         "lockScroll"
       ],
       "states": [
-        "idle"
+        "code",
+        "disabled",
+        "dropdown-id",
+        "error",
+        "full-width",
+        "highlighted",
+        "invalid",
+        "loading",
+        "open",
+        "placeholder",
+        "position",
+        "readonly",
+        "reduce-motion",
+        "selected",
+        "side",
+        "state=closed|open",
+        "valid",
+        "value"
       ],
       "a11y": {
         "role": null,
@@ -686,7 +977,19 @@
       "path": "src/components/InternationalPhoneInput",
       "demo": "src/pages/demo/InternationalPhoneInputDemo.tsx",
       "schema": "src/components/InternationalPhoneInput/InternationalPhoneInput.schema.json",
-      "knowledge": "src/components/InternationalPhoneInput/INTERNATIONALPHONEINPUT.ai.md"
+      "knowledge": "src/components/InternationalPhoneInput/INTERNATIONALPHONEINPUT.ai.md",
+      "anatomy": {
+        "root": {
+          "control": {},
+          "countrySelect": {},
+          "description": {},
+          "flag": {},
+          "input": {},
+          "label": {},
+          "message": {},
+          "value": {}
+        }
+      }
     },
     {
       "name": "Loader",
@@ -694,7 +997,7 @@
       "description": "Loading indicator components in four variants: CircularLoader, LinearLoader, DotLoader, and PulseLoader.",
       "props": [],
       "states": [
-        "idle"
+        "reduce-motion"
       ],
       "a11y": {
         "role": null,
@@ -708,7 +1011,32 @@
       "path": "src/components/Loader",
       "demo": "src/pages/demo/LoaderDemo.tsx",
       "schema": "src/components/Loader/Loader.schema.json",
-      "knowledge": "src/components/Loader/LOADER.ai.md"
+      "knowledge": "src/components/Loader/LOADER.ai.md",
+      "anatomy": {
+        "root": {
+          "control": {
+            "range": {},
+            "track": {}
+          }
+        }
+      },
+      "subAnatomy": {
+        "DotLoader": {
+          "root": {
+            "range": {}
+          }
+        },
+        "LinearLoader": {
+          "root": {
+            "range": {}
+          }
+        },
+        "PulseLoader": {
+          "root": {
+            "range": {}
+          }
+        }
+      }
     },
     {
       "name": "Modal",
@@ -727,7 +1055,7 @@
         "closeIcon",
         "showHeader",
         "showOverlay",
-        "preventOutsideClick",
+        "closeOnOverlayClick",
         "closeOnEscape",
         "lockScroll",
         "trapFocus",
@@ -743,7 +1071,6 @@
         "overlayColor",
         "overlayOpacity",
         "animationDuration",
-        "disableAnimation",
         "reduceMotion",
         "nestingLevel",
         "maxNestingLevel",
@@ -751,13 +1078,26 @@
         "classes",
         "unstyled",
         "className",
+        "style",
         "contentStyle",
+        "id",
         "aria-label",
         "aria-labelledby",
         "aria-describedby"
       ],
       "states": [
-        "idle"
+        "centered",
+        "fullscreen",
+        "modal-body",
+        "modal-container",
+        "modal-content",
+        "modal-footer",
+        "modal-header",
+        "modal-overlay",
+        "modal-root",
+        "nesting-level",
+        "open",
+        "reduce-motion"
       ],
       "a11y": {
         "role": null,
@@ -771,7 +1111,24 @@
       "path": "src/components/Modal",
       "demo": "src/pages/demo/ModalDemo.tsx",
       "schema": "src/components/Modal/Modal.schema.json",
-      "knowledge": "src/components/Modal/MODAL.ai.md"
+      "knowledge": "src/components/Modal/MODAL.ai.md",
+      "anatomy": {
+        "root": {
+          "closeIcon": {},
+          "icon": {},
+          "overlay": {},
+          "positioner": {
+            "content": {
+              "body": {},
+              "closeTrigger": {},
+              "header": {
+                "description": {},
+                "title": {}
+              }
+            }
+          }
+        }
+      }
     },
     {
       "name": "MultiSelectDropdown",
@@ -793,16 +1150,16 @@
         "success",
         "successMessage",
         "required",
-        "noResultsContent",
+        "emptyContent",
         "clearable",
         "showChevron",
         "fullWidth",
         "loading",
-        "onLoadOptions",
+        "loadOptions",
         "loadOnOpen",
         "onLoadError",
         "shimmerCount",
-        "maxDisplayedChips",
+        "maxVisible",
         "showSelectedChips",
         "checkboxIcon",
         "unstyled",
@@ -815,21 +1172,34 @@
         "onOpenChange",
         "keepMounted",
         "portalContainer",
-        "dropdownPosition",
-        "forceDropdownPosition",
+        "dropdownSide",
+        "forceDropdownSide",
         "dropdownZIndex",
-        "dropdownGap",
+        "dropdownOffset",
         "aria-label",
         "onBlur",
         "onFocus",
         "onKeyDown",
-        "ChevronIcon",
-        "loadingText",
-        "ClearIcon",
+        "chevronIcon",
+        "loadingContent",
+        "clearIcon",
         "renderTrigger"
       ],
       "states": [
-        "idle"
+        "checked",
+        "disabled",
+        "dropdown-id",
+        "error",
+        "full-width",
+        "highlighted",
+        "invalid",
+        "open",
+        "placeholder",
+        "position",
+        "selected",
+        "side",
+        "state",
+        "valid"
       ],
       "a11y": {
         "role": null,
@@ -843,7 +1213,33 @@
       "path": "src/components/MultiSelectDropdown",
       "demo": "src/pages/demo/MultiSelectDropdownDemo.tsx",
       "schema": "src/components/MultiSelectDropdown/MultiSelectDropdown.schema.json",
-      "knowledge": "src/components/MultiSelectDropdown/MULTISELECTDROPDOWN.ai.md"
+      "knowledge": "src/components/MultiSelectDropdown/MULTISELECTDROPDOWN.ai.md",
+      "anatomy": {
+        "root": {
+          "content": {
+            "empty": {},
+            "list": {
+              "item": {
+                "itemIndicator": {}
+              }
+            },
+            "loading": {}
+          },
+          "control": {},
+          "count": {},
+          "description": {},
+          "label": {},
+          "message": {},
+          "trigger": {
+            "chip": {
+              "chipRemoveTrigger": {}
+            },
+            "clearTrigger": {},
+            "icon": {},
+            "value": {}
+          }
+        }
+      }
     },
     {
       "name": "MultiSelectSearchableDropdown",
@@ -867,20 +1263,20 @@
         "required",
         "showSearch",
         "searchPlaceholder",
-        "noResultsContent",
-        "loadingText",
+        "emptyContent",
+        "loadingContent",
         "shimmerCount",
         "clearable",
         "showChevron",
         "fullWidth",
         "loading",
-        "onSearch",
-        "searchDebounceMs",
+        "searchOptions",
+        "searchDebounce",
         "initialOptions",
-        "onLoadInitialOptions",
+        "loadInitialOptions",
         "loadInitialOnOpen",
         "onLoadError",
-        "maxDisplayedChips",
+        "maxVisible",
         "showSelectedChips",
         "checkboxIcon",
         "unstyled",
@@ -892,21 +1288,34 @@
         "defaultOpen",
         "onOpenChange",
         "portalContainer",
-        "dropdownPosition",
-        "forceDropdownPosition",
+        "dropdownSide",
+        "forceDropdownSide",
         "dropdownZIndex",
-        "dropdownGap",
+        "dropdownOffset",
         "keepMounted",
         "aria-label",
         "onBlur",
         "onFocus",
         "onKeyDown",
-        "ClearIcon",
+        "clearIcon",
         "renderTrigger",
         "searchInputAriaLabel"
       ],
       "states": [
-        "idle"
+        "checked",
+        "disabled",
+        "dropdown-id",
+        "error",
+        "full-width",
+        "highlighted",
+        "invalid",
+        "open",
+        "placeholder",
+        "position",
+        "selected",
+        "side",
+        "state",
+        "valid"
       ],
       "a11y": {
         "role": null,
@@ -920,7 +1329,35 @@
       "path": "src/components/MultiSelectSearchableDropdown",
       "demo": "src/pages/demo/MultiSelectSearchableDropdownDemo.tsx",
       "schema": "src/components/MultiSelectSearchableDropdown/MultiSelectSearchableDropdown.schema.json",
-      "knowledge": "src/components/MultiSelectSearchableDropdown/MULTISELECTSEARCHABLEDROPDOWN.ai.md"
+      "knowledge": "src/components/MultiSelectSearchableDropdown/MULTISELECTSEARCHABLEDROPDOWN.ai.md",
+      "anatomy": {
+        "root": {
+          "content": {
+            "empty": {},
+            "list": {
+              "item": {
+                "itemIndicator": {}
+              }
+            },
+            "loading": {},
+            "searchInput": {}
+          },
+          "control": {},
+          "count": {},
+          "description": {},
+          "label": {},
+          "message": {},
+          "searchIcon": {},
+          "trigger": {
+            "chip": {
+              "chipRemoveTrigger": {}
+            },
+            "clearTrigger": {},
+            "icon": {},
+            "value": {}
+          }
+        }
+      }
     },
     {
       "name": "OtpInput",
@@ -954,12 +1391,18 @@
         "renderInput",
         "validate",
         "inputAriaLabel",
-        "groupAriaLabel",
         "classes",
         "unstyled"
       ],
       "states": [
-        "idle"
+        "disabled",
+        "error",
+        "filled",
+        "group",
+        "index",
+        "invalid",
+        "loading",
+        "valid"
       ],
       "a11y": {
         "role": null,
@@ -973,7 +1416,19 @@
       "path": "src/components/OtpInput",
       "demo": "src/pages/demo/OtpInputDemo.tsx",
       "schema": "src/components/OtpInput/OtpInput.schema.json",
-      "knowledge": "src/components/OtpInput/OTPINPUT.ai.md"
+      "knowledge": "src/components/OtpInput/OTPINPUT.ai.md",
+      "anatomy": {
+        "root": {
+          "control": {},
+          "description": {},
+          "group": {
+            "input": {},
+            "separator": {}
+          },
+          "label": {},
+          "message": {}
+        }
+      }
     },
     {
       "name": "Pagination",
@@ -993,12 +1448,12 @@
         "errorMessage",
         "onRowsPerPageChange",
         "showRowsPerPage",
-        "rowsPerPageLabel",
-        "showLabel",
+        "rowsPerPageSuffix",
+        "rowsPerPagePrefix",
         "dropdownAriaLabel",
-        "dropdownPosition",
+        "dropdownSide",
         "dropdownZIndex",
-        "dropdownGap",
+        "dropdownOffset",
         "dropdownIcon",
         "prevIcon",
         "nextIcon",
@@ -1015,7 +1470,14 @@
         "pageAriaLabel"
       ],
       "states": [
-        "idle"
+        "active",
+        "direction",
+        "disabled",
+        "highlighted",
+        "reduce-motion",
+        "selected",
+        "side",
+        "state=active|closed|open"
       ],
       "a11y": {
         "role": null,
@@ -1029,7 +1491,22 @@
       "path": "src/components/Pagination",
       "demo": "src/pages/demo/PaginationDemo.tsx",
       "schema": "src/components/Pagination/Pagination.schema.json",
-      "knowledge": "src/components/Pagination/PAGINATION.ai.md"
+      "knowledge": "src/components/Pagination/PAGINATION.ai.md",
+      "anatomy": {
+        "root": {
+          "label": {},
+          "navTrigger": {},
+          "navIcon": {},
+          "pageInfo": {},
+          "row": {
+            "list": {
+              "ellipsis": {},
+              "item": {}
+            }
+          },
+          "rowsPerPage": {}
+        }
+      }
     },
     {
       "name": "RadioButton",
@@ -1040,7 +1517,16 @@
         "RadioGroup"
       ],
       "states": [
-        "idle"
+        "checked",
+        "disabled",
+        "error",
+        "invalid",
+        "loading",
+        "orientation",
+        "reduce-motion",
+        "state=checked|unchecked",
+        "valid",
+        "value"
       ],
       "a11y": {
         "role": null,
@@ -1054,7 +1540,24 @@
       "path": "src/components/RadioButton",
       "demo": "src/pages/demo/RadioButtonDemo.tsx",
       "schema": "src/components/RadioButton/RadioButton.schema.json",
-      "knowledge": "src/components/RadioButton/RADIOBUTTON.ai.md"
+      "knowledge": "src/components/RadioButton/RADIOBUTTON.ai.md",
+      "anatomy": {
+        "root": {
+          "description": {},
+          "label": {},
+          "message": {}
+        }
+      },
+      "subAnatomy": {
+        "RadioButton": {
+          "root": {
+            "control": {},
+            "description": {},
+            "itemIndicator": {},
+            "label": {}
+          }
+        }
+      }
     },
     {
       "name": "ResizablePanel",
@@ -1077,7 +1580,10 @@
         "unstyled"
       ],
       "states": [
-        "idle"
+        "direction",
+        "disabled",
+        "reduce-motion",
+        "resizing"
       ],
       "a11y": {
         "role": null,
@@ -1091,7 +1597,12 @@
       "path": "src/components/ResizablePanel",
       "demo": "src/pages/demo/ResizablePanelDemo.tsx",
       "schema": "src/components/ResizablePanel/ResizablePanel.schema.json",
-      "knowledge": "src/components/ResizablePanel/RESIZABLEPANEL.ai.md"
+      "knowledge": "src/components/ResizablePanel/RESIZABLEPANEL.ai.md",
+      "anatomy": {
+        "root": {
+          "resizeHandle": {}
+        }
+      }
     },
     {
       "name": "SearchableDropdown",
@@ -1120,16 +1631,16 @@
         "showSearch",
         "searchPlaceholder",
         "searchInputAriaLabel",
-        "noResultsContent",
+        "emptyContent",
         "showChevron",
         "showSelectedIcon",
         "selectedIcon",
         "fullWidth",
         "loading",
-        "onSearch",
-        "searchDebounceMs",
+        "searchOptions",
+        "searchDebounce",
         "initialOptions",
-        "onLoadInitialOptions",
+        "loadInitialOptions",
         "loadInitialOnOpen",
         "onLoadError",
         "shimmerCount",
@@ -1138,10 +1649,10 @@
         "style",
         "keepMounted",
         "portalContainer",
-        "dropdownPosition",
-        "forceDropdownPosition",
+        "dropdownSide",
+        "forceDropdownSide",
         "dropdownZIndex",
-        "dropdownGap",
+        "dropdownOffset",
         "typeaheadTimeout",
         "unstyled",
         "lockScroll",
@@ -1150,14 +1661,26 @@
         "onFocus",
         "onKeyDown",
         "renderTrigger",
-        "ChevronIcon",
-        "CheckIcon",
-        "ClearIcon",
-        "SearchIcon",
-        "loadingText"
+        "chevronIcon",
+        "clearIcon",
+        "searchIcon",
+        "loadingContent"
       ],
       "states": [
-        "idle"
+        "disabled",
+        "dropdown-id",
+        "error",
+        "full-width",
+        "highlighted",
+        "invalid",
+        "open",
+        "placeholder",
+        "position",
+        "selected",
+        "side",
+        "state=closed|open",
+        "valid",
+        "value"
       ],
       "a11y": {
         "role": null,
@@ -1171,7 +1694,32 @@
       "path": "src/components/SearchableDropdown",
       "demo": "src/pages/demo/SearchableDropdownDemo.tsx",
       "schema": "src/components/SearchableDropdown/SearchableDropdown.schema.json",
-      "knowledge": "src/components/SearchableDropdown/SEARCHABLEDROPDOWN.ai.md"
+      "knowledge": "src/components/SearchableDropdown/SEARCHABLEDROPDOWN.ai.md",
+      "anatomy": {
+        "root": {
+          "content": {
+            "empty": {},
+            "list": {
+              "item": {
+                "itemIndicator": {}
+              }
+            },
+            "loading": {},
+            "searchInput": {}
+          },
+          "control": {},
+          "description": {},
+          "label": {},
+          "loadingItem": {},
+          "message": {},
+          "searchIcon": {},
+          "trigger": {
+            "clearTrigger": {},
+            "icon": {},
+            "value": {}
+          }
+        }
+      }
     },
     {
       "name": "Slider",
@@ -1196,7 +1744,7 @@
         "renderThumb",
         "renderMark",
         "markDotSize",
-        "transitionDuration",
+        "animationDuration",
         "id",
         "name",
         "label",
@@ -1215,7 +1763,15 @@
         "aria-valuetext"
       ],
       "states": [
-        "idle"
+        "disabled",
+        "dragging",
+        "error",
+        "index",
+        "invalid",
+        "loading",
+        "orientation",
+        "state=active",
+        "valid"
       ],
       "a11y": {
         "role": null,
@@ -1229,7 +1785,22 @@
       "path": "src/components/Slider",
       "demo": "src/pages/demo/SliderDemo.tsx",
       "schema": "src/components/Slider/Slider.schema.json",
-      "knowledge": "src/components/Slider/SLIDER.ai.md"
+      "knowledge": "src/components/Slider/SLIDER.ai.md",
+      "anatomy": {
+        "root": {
+          "control": {},
+          "description": {},
+          "label": {},
+          "message": {},
+          "track": {
+            "mark": {},
+            "range": {},
+            "thumb": {
+              "value": {}
+            }
+          }
+        }
+      }
     },
     {
       "name": "Stepper",
@@ -1254,6 +1825,8 @@
         "errorIcon",
         "fullWidth",
         "aria-label",
+        "aria-labelledby",
+        "aria-describedby",
         "showTooltips",
         "tooltipDefaults",
         "indicatorSize",
@@ -1268,7 +1841,16 @@
         "renderStep"
       ],
       "states": [
-        "idle"
+        "align=bottom",
+        "clickable",
+        "disabled",
+        "invalid",
+        "next-status",
+        "orientation",
+        "reduce-motion",
+        "state=active|completed|inactive",
+        "status",
+        "variant"
       ],
       "a11y": {
         "role": null,
@@ -1282,7 +1864,21 @@
       "path": "src/components/Stepper",
       "demo": "src/pages/demo/StepperDemo.tsx",
       "schema": "src/components/Stepper/Stepper.schema.json",
-      "knowledge": "src/components/Stepper/STEPPER.ai.md"
+      "knowledge": "src/components/Stepper/STEPPER.ai.md",
+      "anatomy": {
+        "root": {
+          "list": {
+            "item": {
+              "description": {},
+              "itemIndicator": {},
+              "row": {
+                "itemText": {}
+              },
+              "separator": {}
+            }
+          }
+        }
+      }
     },
     {
       "name": "Switch",
@@ -1294,7 +1890,6 @@
         "description",
         "checked",
         "defaultChecked",
-        "onValueChange",
         "onCheckedChange",
         "name",
         "value",
@@ -1310,7 +1905,7 @@
         "loaderSize",
         "checkedIcon",
         "uncheckedIcon",
-        "transitionDuration",
+        "animationDuration",
         "transitionTimingFunction",
         "renderLabel",
         "renderDescription",
@@ -1320,7 +1915,14 @@
         "reduceMotion"
       ],
       "states": [
-        "idle"
+        "checked",
+        "disabled",
+        "error",
+        "invalid",
+        "loading",
+        "reduce-motion",
+        "state=checked|unchecked",
+        "valid"
       ],
       "a11y": {
         "role": null,
@@ -1334,7 +1936,22 @@
       "path": "src/components/Switch",
       "demo": "src/pages/demo/SwitchDemo.tsx",
       "schema": "src/components/Switch/Switch.schema.json",
-      "knowledge": "src/components/Switch/SWITCH.ai.md"
+      "knowledge": "src/components/Switch/SWITCH.ai.md",
+      "anatomy": {
+        "root": {
+          "loading": {},
+          "message": {},
+          "row": {
+            "control": {
+              "thumb": {}
+            },
+            "group": {
+              "description": {},
+              "label": {}
+            }
+          }
+        }
+      }
     },
     {
       "name": "Table",
@@ -1349,21 +1966,24 @@
         "showHeader",
         "tableHeader",
         "pinnedColumns",
-        "onPinColumn",
+        "onPinnedColumnsChange",
         "pinnableColumns",
         "maxPinnedColumns",
-        "onCursorPosition",
-        "onCursorOverHeader",
+        "onCursorPositionChange",
+        "onHeaderHoverChange",
         "emptyContent",
-        "ariaLabel",
+        "aria-label",
+        "id",
+        "aria-labelledby",
+        "aria-describedby",
         "caption",
         "getRowId",
         "selectedRowId",
         "onRowClick",
         "onRowHover",
         "floatingActions",
-        "isFloatingActionsHovered",
-        "isPopupOpen",
+        "floatingActionsHovered",
+        "popupOpen",
         "maxWidth",
         "maxHeight",
         "minHeight",
@@ -1373,9 +1993,9 @@
         "classes",
         "unstyled",
         "style",
-        "PinIcon",
-        "PinnedIcon",
-        "shimmerRowCount",
+        "pinIcon",
+        "pinnedIcon",
+        "shimmerCount",
         "className",
         "children",
         "sortable",
@@ -1384,34 +2004,34 @@
         "manualSorting",
         "selectionMode",
         "selectedRowIds",
-        "onSelectionChange",
+        "onSelectedRowIdsChange",
         "selectAllMode",
         "globalFilter",
         "onGlobalFilterChange",
         "columnFilters",
         "onColumnFiltersChange",
-        "enableColumnFilters",
+        "filterable",
         "filterableColumns",
-        "FilterIcon",
+        "renderFilterIcon",
         "renderColumnFilter",
         "expandable",
         "expandedRowIds",
-        "onExpandedChange",
+        "onExpandedRowIdsChange",
         "renderExpandedRow",
-        "ExpandIcon",
+        "renderExpandIcon",
         "expandColumnPosition",
         "expandOnRowClick",
         "columnVisibility",
         "onColumnVisibilityChange",
         "striped",
         "stripedClassName",
-        "density",
-        "pinnedRightColumns",
+        "size",
+        "pinnedEndColumns",
         "onExport",
         "editable",
         "editableColumns",
         "onCellEdit",
-        "enableColumnResizing",
+        "resizable",
         "columnSizing",
         "onColumnSizingChange",
         "manualPagination",
@@ -1419,15 +2039,15 @@
         "enableColumnReordering",
         "columnOrder",
         "onColumnOrderChange",
-        "enableRowDragDrop",
+        "reorderable",
         "onRowReorder",
         "dragColumnPosition",
         "showFooter",
         "footerContent",
         "onContextMenu",
-        "enableCopyOnClick",
+        "copyOnClick",
         "onCellCopy",
-        "enableInfiniteScroll",
+        "infiniteScroll",
         "onLoadMore",
         "hasMore",
         "loadingMore",
@@ -1440,15 +2060,54 @@
         "showSearch",
         "searchPlaceholder",
         "searchIconPosition",
-        "CheckboxIcon",
+        "renderCheckboxIcon",
         "checkboxColor",
-        "DragHandleIcon",
-        "SearchIcon",
+        "dragHandleIcon",
+        "searchIcon",
         "onSearchClear",
         "loadingMoreContent"
       ],
       "states": [
-        "idle"
+        "active",
+        "checked",
+        "clickable",
+        "column-index",
+        "disabled",
+        "drag-handle",
+        "dragging",
+        "edit-input",
+        "editing",
+        "error",
+        "expanded",
+        "expanded-content",
+        "group-row",
+        "grouped",
+        "highlighted",
+        "indeterminate",
+        "interactive",
+        "invalid",
+        "loading",
+        "loading-more",
+        "mobile-card",
+        "mobile-view",
+        "pinned",
+        "readonly",
+        "reduce-motion",
+        "resize-handle",
+        "resizing",
+        "selected",
+        "shape",
+        "side=end|start",
+        "size",
+        "sorted",
+        "state=active|checked|closed|indeterminate|open|unchecked",
+        "striped",
+        "table-container",
+        "table-filter-content",
+        "table-footer",
+        "table-search",
+        "testid=table-container",
+        "valid"
       ],
       "a11y": {
         "role": null,
@@ -1462,7 +2121,44 @@
       "path": "src/components/Table",
       "demo": "src/pages/demo/TableDemo.tsx",
       "schema": "src/components/Table/Table.schema.json",
-      "knowledge": "src/components/Table/TABLE.ai.md"
+      "knowledge": "src/components/Table/TABLE.ai.md",
+      "anatomy": {
+        "root": {
+          "empty": {},
+          "list": {
+            "body": {
+              "item": {
+                "cell": {
+                  "control": {},
+                  "expandTrigger": {},
+                  "input": {}
+                },
+                "dragHandle": {}
+              }
+            },
+            "footer": {},
+            "groupLabel": {},
+            "header": {
+              "headerCell": {
+                "filterTrigger": {},
+                "filterContent": {},
+                "pinTrigger": {},
+                "sortIcon": {}
+              }
+            }
+          },
+          "loading": {
+            "loadingItem": {
+              "loadingBar": {}
+            }
+          },
+          "mobileCard": {},
+          "pinnedRegion": {},
+          "resizeHandle": {},
+          "scrollRegion": {},
+          "searchInput": {}
+        }
+      }
     },
     {
       "name": "TabPanel",
@@ -1482,7 +2178,7 @@
         "showZeroCount",
         "alwaysShowLabels",
         "showTooltips",
-        "tooltipPosition",
+        "tooltipSide",
         "tooltipOffset",
         "disabled",
         "reduceMotion",
@@ -1490,14 +2186,17 @@
         "renderTab",
         "aria-label",
         "aria-labelledby",
+        "aria-describedby",
         "classes",
         "className",
         "style",
-        "forceMount",
         "keepMounted"
       ],
       "states": [
-        "idle"
+        "disabled",
+        "orientation",
+        "reduce-motion",
+        "state=active|inactive"
       ],
       "a11y": {
         "role": null,
@@ -1511,7 +2210,21 @@
       "path": "src/components/TabPanel",
       "demo": "src/pages/demo/TabPanelDemo.tsx",
       "schema": "src/components/TabPanel/TabPanel.schema.json",
-      "knowledge": "src/components/TabPanel/TABPANEL.ai.md"
+      "knowledge": "src/components/TabPanel/TABPANEL.ai.md",
+      "anatomy": {
+        "root": {
+          "content": {
+            "list": {
+              "indicator": {},
+              "item": {
+                "count": {},
+                "itemIcon": {},
+                "itemText": {}
+              }
+            }
+          }
+        }
+      }
     },
     {
       "name": "TextArea",
@@ -1529,8 +2242,8 @@
         "endIcon",
         "onStartIconClick",
         "onEndIconClick",
-        "startIconLabel",
-        "endIconLabel",
+        "startIconAriaLabel",
+        "endIconAriaLabel",
         "onValueChange",
         "clearable",
         "onClear",
@@ -1554,7 +2267,14 @@
         "defaultValue"
       ],
       "states": [
-        "idle"
+        "disabled",
+        "error",
+        "invalid",
+        "loading",
+        "readonly",
+        "reduce-motion",
+        "size",
+        "valid"
       ],
       "a11y": {
         "role": null,
@@ -1568,7 +2288,16 @@
       "path": "src/components/TextArea",
       "demo": "src/pages/demo/TextAreaDemo.tsx",
       "schema": "src/components/TextArea/TextArea.schema.json",
-      "knowledge": "src/components/TextArea/TEXTAREA.ai.md"
+      "knowledge": "src/components/TextArea/TEXTAREA.ai.md",
+      "anatomy": {
+        "root": {
+          "count": {},
+          "description": {},
+          "input": {},
+          "label": {},
+          "message": {}
+        }
+      }
     },
     {
       "name": "TimePicker",
@@ -1600,17 +2329,17 @@
         "selectedIcon",
         "renderOptionContent",
         "fullWidth",
-        "variant",
+        "mode",
         "clearable",
         "onClear",
         "open",
         "defaultOpen",
         "onOpenChange",
         "lockScroll",
-        "dropdownPosition",
-        "forceDropdownPosition",
+        "dropdownSide",
+        "forceDropdownSide",
         "dropdownZIndex",
-        "dropdownGap",
+        "dropdownOffset",
         "keepMounted",
         "portalContainer",
         "classes",
@@ -1619,10 +2348,22 @@
         "onCancel",
         "onConfirm",
         "cancelText",
-        "okText"
+        "confirmText"
       ],
       "states": [
-        "idle"
+        "active",
+        "disabled",
+        "error",
+        "highlighted",
+        "inner",
+        "invalid",
+        "loading",
+        "open",
+        "position",
+        "selected",
+        "side",
+        "state=active",
+        "valid"
       ],
       "a11y": {
         "role": null,
@@ -1636,7 +2377,40 @@
       "path": "src/components/TimePicker",
       "demo": "src/pages/demo/TimePickerDemo.tsx",
       "schema": "src/components/TimePicker/TimePicker.schema.json",
-      "knowledge": "src/components/TimePicker/TIMEPICKER.ai.md"
+      "knowledge": "src/components/TimePicker/TIMEPICKER.ai.md",
+      "anatomy": {
+        "root": {
+          "content": {
+            "clockDisplay": {
+              "periodTrigger": {},
+              "row": {}
+            },
+            "clockFace": {
+              "clockHand": {},
+              "clockNumber": {}
+            },
+            "empty": {},
+            "footer": {
+              "cancelTrigger": {},
+              "confirmTrigger": {}
+            },
+            "list": {
+              "item": {
+                "itemIndicator": {}
+              }
+            }
+          },
+          "control": {},
+          "description": {},
+          "label": {},
+          "message": {},
+          "trigger": {
+            "clearTrigger": {},
+            "icon": {},
+            "input": {}
+          }
+        }
+      }
     },
     {
       "name": "Toast",
@@ -1644,7 +2418,7 @@
       "description": "A notification toast component with success, warning, error, and info types, progress bar, and configurable position.",
       "props": [
         "id",
-        "type",
+        "variant",
         "message",
         "description",
         "content",
@@ -1659,12 +2433,15 @@
         "style",
         "pauseOnHover",
         "closeAriaLabel",
+        "aria-label",
+        "aria-labelledby",
+        "aria-describedby",
         "classes",
-        "unstyled",
-        "onRemove"
+        "unstyled"
       ],
       "states": [
-        "idle"
+        "toast-id",
+        "variant"
       ],
       "a11y": {
         "role": null,
@@ -1678,7 +2455,16 @@
       "path": "src/components/Toast",
       "demo": "src/pages/demo/ToastDemo.tsx",
       "schema": "src/components/Toast/Toast.schema.json",
-      "knowledge": "src/components/Toast/TOAST.ai.md"
+      "knowledge": "src/components/Toast/TOAST.ai.md",
+      "anatomy": {
+        "root": {
+          "closeTrigger": {},
+          "description": {},
+          "icon": {},
+          "range": {},
+          "title": {}
+        }
+      }
     },
     {
       "name": "Tooltip",
@@ -1695,7 +2481,7 @@
         "wordWrap",
         "delayDuration",
         "hideDelayDuration",
-        "disableHoverableContent",
+        "hoverableContent",
         "open",
         "defaultOpen",
         "onOpenChange",
@@ -1712,15 +2498,18 @@
         "asChild",
         "triggerDisplay",
         "className",
+        "style",
+        "id",
+        "aria-label",
+        "aria-labelledby",
+        "aria-describedby",
         "classes",
         "unstyled",
         "contentStyle",
         "arrowStyle",
         "baseArrowStyle"
       ],
-      "states": [
-        "idle"
-      ],
+      "states": [],
       "a11y": {
         "role": null,
         "keyboard": []
@@ -1733,7 +2522,17 @@
       "path": "src/components/Tooltip",
       "demo": "src/pages/demo/TooltipDemo.tsx",
       "schema": "src/components/Tooltip/Tooltip.schema.json",
-      "knowledge": "src/components/Tooltip/TOOLTIP.ai.md"
+      "knowledge": "src/components/Tooltip/TOOLTIP.ai.md",
+      "anatomy": {
+        "content": {
+          "arrow": {}
+        },
+        "trigger": {}
+      }
     }
-  ]
+  ],
+  "$anatomyComment": "ADR 002 R1: a `classes` key exists if and only if it names a part in the component's anatomy. These trees are the migration TARGET, from docs/adr/002-key-migration.json - the source still ships the pre-migration keys until Task 3 lands. Names marked in vocabularyAmendmentsNeeded there are outside R2's list and need an ADR amendment. `subAnatomy` holds the separate class sets a component ships alongside its own (RadioButton's group and item, the Loader family, CountryFlag and its group).",
+  "$ssrComment": "Each component's `ssr` is DERIVED from docs/adr/003-ssr-hydration.json, which the consumer matrix writes from what it measured: every component rendered on its own route in next-app, next-pages and react-router7, hydrated with React 19's recoverable-error channel read directly, including the states that make the question askable \u2014 a Modal open at first paint, a Dropdown kept mounted, an Accordion restored from storage. It was asserted before 2026-09-07 and was false for Toast, Modal and Drawer. `npm run verify:ssr-record` fails if this file and the record disagree, or if the record describes source that has since changed.",
+  "anatomyGeneratedAt": "2026-09-02",
+  "$shimmerIndexNote": "AccordionShimmer, AvatarShimmer and CountryFlagShimmer carry their own anatomy (ADR 002) but are not listed here: registry.tsx resolves every entry in this file to src/components/<name>/index.ts, and they live inside their parent's directory. The contract tier already discovers them from the parent barrel as Accordion/AccordionShimmer and so on, which is the same route Loader/DotLoader and RadioButton/RadioButton take. Listing them here would need this file's directory convention changed first."
 }

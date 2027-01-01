@@ -1,5 +1,7 @@
-import { test, expect } from "@playwright/test";
+import { gotoFixture } from "./_nav";
+import { test, expect } from "./_test";
 import { injectAxe, checkA11y } from "axe-playwright";
+import { motionEnded } from "./_motion";
 
 async function waitForSwitchVisible(page: import("@playwright/test").Page) {
   const switchEl = page.getByRole("switch").first();
@@ -9,7 +11,7 @@ async function waitForSwitchVisible(page: import("@playwright/test").Page) {
 
 test.describe("Switch Component", () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto("/demo/switch");
+    await page.goto("/switch");
     await page.waitForLoadState("domcontentloaded");
     await waitForSwitchVisible(page);
   });
@@ -144,7 +146,7 @@ test.describe("Switch Component", () => {
       await slowSwitch.click();
       await expect(slowSwitch).toHaveAttribute("aria-checked", "true");
 
-      await page.waitForTimeout(600);
+      await motionEnded(page);
       await expect(slowSwitch).toHaveAttribute("aria-checked", "true");
     });
   });
@@ -188,16 +190,6 @@ test.describe("Switch Component", () => {
   });
 
   test.describe("Accessibility", () => {
-    test("switch components have no accessibility violations", async ({ page }) => {
-      await injectAxe(page);
-
-      const switchSection = page.locator("section").filter({ hasText: "Basic Switch" }).first();
-      await switchSection.scrollIntoViewIfNeeded();
-
-      await checkA11y(page, '[role="switch"]', {
-        detailedReport: true,
-      });
-    });
 
     test("switch has correct role and aria attributes", async ({ page }) => {
       const switchEl = page.getByRole("switch").first();
@@ -219,7 +211,7 @@ test.describe("Switch Component", () => {
 
 test.describe("Switch - Cross Browser", () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto("/demo/switch");
+    await page.goto("/switch");
   });
 
   test("toggle works consistently", async ({ page }) => {
@@ -234,18 +226,18 @@ test.describe("Switch - Cross Browser", () => {
     await expect(basicSwitch).toHaveAttribute("aria-checked", "false");
   });
 
-  test("keyboard toggle works across browsers", async ({ page, browserName }) => {
+  // Both keys in every engine. WebKit used to press Space only, as if Enter did
+  // not toggle there; measured in webkit on the Switch's <button>, Enter turns
+  // it on and Space turns it off again, as in chromium.
+  test("keyboard toggle works across browsers", async ({ page }) => {
     const basicSwitch = page.getByRole("switch").first();
 
     await basicSwitch.focus();
 
-    if (browserName === "webkit") {
-      await page.keyboard.press("Space");
-    } else {
-      await page.keyboard.press("Enter");
-    }
-
+    await page.keyboard.press("Enter");
     await expect(basicSwitch).toHaveAttribute("aria-checked", "true");
+    await page.keyboard.press("Space");
+    await expect(basicSwitch).toHaveAttribute("aria-checked", "false");
   });
 
   test("focus visible state is applied", async ({ page }) => {
@@ -269,7 +261,7 @@ test.describe("Switch - Mobile Touch", () => {
   });
 
   test.beforeEach(async ({ page }) => {
-    await page.goto("/demo/switch");
+    await page.goto("/switch");
   });
 
   test("touch tap toggles switch", async ({ page, browserName }) => {
@@ -286,7 +278,7 @@ test.describe("Switch - Mobile Touch", () => {
     await expect(basicSwitch).toHaveAttribute("aria-checked", "true");
   });
 
-  test("label tap toggles switch on mobile", async ({ page, browserName }) => {
+  test("label tap leaves the With Label switch off (aria-checked=false)", async ({ page, browserName }) => {
     const labelSection = page.locator("section").filter({ hasText: "With Label" }).first();
     const label = labelSection.getByText("Enable notifications");
     const switchEl = labelSection.getByRole("switch");
@@ -309,7 +301,7 @@ test.describe("Switch - Mobile Viewport", () => {
   });
 
   test.beforeEach(async ({ page }) => {
-    await page.goto("/demo/switch");
+    await page.goto("/switch");
   });
 
   test("switch is accessible at mobile viewport", async ({ page }) => {
@@ -327,7 +319,7 @@ test.describe("Switch - Mobile Viewport", () => {
 
 test.describe("Switch - Full User Flow", () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto("/demo/switch");
+    await page.goto("/switch");
   });
 
   test("user can toggle multiple switches in sequence", async ({ page }) => {
@@ -381,4 +373,20 @@ test.describe("Switch - Full User Flow", () => {
     await expect(description).toContainText("Dark mode enabled");
     await expect(switchEl).toHaveAttribute("aria-checked", "true");
   });
+});
+
+/**
+ * switch.spec.ts's one stale test (E2E-TRIAGE.md), and the only axe coverage
+ * Switch has anywhere — Switch.test.tsx runs no axe at all, so this could not
+ * be deleted. Run across the labelled fixtures rather than one, since the
+ * label association is most of what axe has to check on a switch.
+ */
+test.describe("Switch (fixtures)", () => {
+  for (const fixture of ["labelled", "checked-labelled", "disabled", "error"]) {
+    test(`passes an axe audit: ${fixture}`, async ({ page }) => {
+      await gotoFixture(page, "Switch", fixture);
+      await injectAxe(page);
+      await checkA11y(page, "[data-fixture]", { detailedReport: true });
+    });
+  }
 });

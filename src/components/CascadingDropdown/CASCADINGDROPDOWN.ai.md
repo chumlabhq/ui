@@ -9,7 +9,7 @@
 
 ## Quick Answer
 
-Use `<CascadingDropdown options={[...]} />` for hierarchical data (categories → subcategories). Children can use `selectionMode: "single"` or `"multi"` independently. For async data, pass `onLoadChildren` to fetch children on hover. For search, set `showMenuSearch` and/or `showSubmenuSearch`.
+Use `<CascadingDropdown options={[...]} />` for hierarchical data (categories → subcategories). Children can use `selectionMode: "single"` or `"multi"` independently. For async data, pass `loadChildren` to fetch children on hover. For search, set `showMenuSearch` and/or `showSubmenuSearch`.
 
 ---
 
@@ -69,22 +69,38 @@ This renders correctly with built-in styles, dark mode, and keyboard navigation.
 
 | Prop | Constraint |
 |------|-----------|
-| `selectionMode` | Set on each `CascadingOption.children` parent. `"single"` = radio behavior, `"multi"` = checkbox. Defaults to `"single"`. |
-| `onLoadChildren` | Only called when `option.hasChildren` is true and `option.children` is undefined. Must return `Promise<CascadingOption[]>`. |
-| `onMenuSearch` | When provided, disables client-side menu filtering. You must return filtered results. |
-| `onSubmenuSearch` | When provided, disables client-side submenu filtering. Receives `(query, parent)`. |
+| `selectionMode` on an option | Set on each `CascadingOption.children` parent. `"single"` = radio behavior, `"multi"` = checkbox. Defaults to `"single"`. |
+| `loadChildren` | Only called when `option.hasChildren` is true and `option.children` is undefined. Must return `Promise<CascadingOption[]>`. |
+| `searchMenu` | When provided, disables client-side menu filtering. You must return filtered results. |
+| `searchSubmenu` | When provided, disables client-side submenu filtering. Receives `(query, parent)`. |
 | `value` / `onValueChange` | Controlled mode. Shape: `{ parentValue: "childValue" }` for single, `{ parentValue: ["a","b"] }` for multi. |
 | `defaultValue` | Uncontrolled mode. Cannot be used with `value`. |
 | `closeOnSelect` | Defaults to `true`. Set `false` to keep menu open after selection (useful for multi-select). |
-| `submenuSearchInput` | Falls back to `searchInput` if not set. Same for `submenuSearchInputElement` and `submenuSearchIcon`. |
+| `classes.subSearchControl` | Falls back to `searchControl` if not set. Same for `subSearchInput` and `subSearchIcon`. |
 
 ---
 
 ## Data Attributes (for CSS selectors and testing)
 
-- `data-disabled` on trigger — when `disabled={true}`
-- `data-error` on trigger — when `error={true}`
-- `data-open` on trigger — when dropdown is open
+**Root and trigger:**
+- `data-disabled` — when `disabled={true}`
+- `data-error` — when `error={true}`
+- `data-valid` — when `success={true}` and not `error`
+- `data-open` — when dropdown is open
+- `data-full-width` — on the root, when `fullWidth`
+
+**Menu items** (top level and submenu):
+- `data-highlighted` — the keyboard position
+- `data-selected` — a selected option; a selected single-select option shows the selected icon (`showSelectedIcon`)
+- `data-disabled` — a disabled option; it takes no focus or highlight, a click or a key does not select it, and a disabled parent does not open its submenu
+- `data-has-submenu` — on a top-level item that opens a submenu
+
+**Multi-select checkbox** (inside a `menuitemcheckbox`): `data-state="checked" | "unchecked"`, and `data-checked` while checked
+
+**Surfaces:** `data-cascading-submenu` marks the submenu's surface; `data-side` on each surface is the side it was placed on after any flip
+
+**Messages:** `data-invalid` on the error message, `data-valid` on the success message
+
 - `role="menu"` on the dropdown menu container
 - `role="menuitem"` on parent-level menu items
 - `role="menuitemcheckbox"` on multi-select submenu items
@@ -92,7 +108,7 @@ This renders correctly with built-in styles, dark mode, and keyboard navigation.
 - `aria-expanded` on trigger and menu items with children
 - `aria-checked` on submenu items
 
-DOM nesting: `root > wrapper > trigger + portal(menu > menuItem* + submenu > submenuItem*)`
+DOM nesting: `root > control > trigger + portal(menu > menuItem* + submenu > submenuItem*)`
 
 ---
 
@@ -102,17 +118,17 @@ DOM nesting: `root > wrapper > trigger + portal(menu > menuItem* + submenu > sub
 
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
-| `options` **(required)** | array | — | Top-level options for the dropdown. |
+| `options` **(required)** | array | `[]` | Top-level options for the dropdown. |
 | `value` | object | — | Controlled selection value as { [parentValue]: string \| string[] }. |
 | `defaultValue` | object | — | Initial selection value for uncontrolled usage. |
 | `onValueChange` | object | — | (value: CascadingValue, path: CascadingOption[]) => void |
-| `onLoadChildren` | object | — | (parent: CascadingOption) => Promise<CascadingOption[]> — Async child loader. |
+| `loadChildren` | object | — | (parent: CascadingOption) => Promise<CascadingOption[]> — Async child loader. |
 | `onLoadError` | object | — | (error: unknown) => void — Called when async child loading fails. |
 | `open` | boolean | — | Controlled open state. |
 | `defaultOpen` | boolean | `false` | Initial open state for uncontrolled usage. |
 | `onOpenChange` | object | — | (open: boolean) => void |
-| `onBlur` | object | — | () => void |
-| `onFocus` | object | — | () => void |
+| `onBlur` | object | — | (event: FocusEvent<HTMLElement>) => void — Fires when the trigger loses focus, with the native focus event. |
+| `onFocus` | object | — | (event: FocusEvent<HTMLElement>) => void — Fires when the trigger takes focus, with the native focus event. |
 | `onKeyDown` | object | — | (event: React.KeyboardEvent) => void |
 | `id` | string | — | HTML id attribute. |
 | `name` | string | — | Form field name. |
@@ -125,8 +141,8 @@ DOM nesting: `root > wrapper > trigger + portal(menu > menuItem* + submenu > sub
 | `success` | boolean | `false` | Displays success state. |
 | `successMessage` | object | — | React.ReactNode — Success message. |
 | `required` | boolean | `false` | Marks the field as required. |
-| `noResultsContent` | object | `"No options found"` | React.ReactNode — Content shown when no results match. |
-| `loadingText` | object | `"Loading..."` | React.ReactNode — Text shown during async loading. |
+| `emptyContent` | object | `"No options found"` | React.ReactNode — Content shown when no results match. |
+| `loadingContent` | object | `"Loading..."` | React.ReactNode — Text shown during async loading. |
 | `shimmerCount` | number | — | Number of shimmer placeholders during loading. |
 | `loading` | boolean | — | Shows loading state. |
 | `clearable` | boolean | `false` | Shows a clear button to reset the selection. |
@@ -135,74 +151,120 @@ DOM nesting: `root > wrapper > trigger + portal(menu > menuItem* + submenu > sub
 | `selectedIcon` | object | — | React.ReactNode — Custom icon for selected items. |
 | `checkboxIcon` | object | — | React.ReactNode — Custom checkbox icon for multi-select. |
 | `fullWidth` | boolean | `false` | Stretches the dropdown to fill its container width. |
-| `submenuPosition` | `"right"` \| `"left"` | `"right"` | Horizontal position of submenus. |
-| `dropdownPosition` | `"top"` \| `"bottom"` | `"bottom"` | Vertical position of the dropdown. |
+| `submenuSide` | `"start"` \| `"end"` | `"end"` | The side submenus open on, logical: `"end"` is the right in a left-to-right page and the left in a right-to-left one, read from the closest `dir` attribute when the submenu opens, else the document's. The chevron on an item with a submenu points to the same side. |
+| `dropdownSide` | `"top"` \| `"bottom"` | `"bottom"` | Vertical position of the dropdown. |
 | `closeOnSelect` | boolean | `true` | Closes the dropdown after an item is selected. |
 | `classes` | object | — | CSS class overrides for dropdown sub-elements. |
 | `unstyled` | boolean | `false` | Removes all default styling. |
 | `lockScroll` | boolean | `false` | Locks body scroll when the dropdown is open. |
 | `portalContainer` | object | — | HTMLElement \| null — Portal container for the dropdown. |
 | `dropdownZIndex` | number | `50` | Z-index of the dropdown. |
-| `dropdownGap` | number | `4` | Gap in pixels between trigger and dropdown. |
+| `dropdownOffset` | number | `4` | Gap in pixels between trigger and dropdown. |
 | `keepMounted` | boolean | `false` | Keep the dropdown DOM mounted when closed. |
 | `className` | string | — | CSS class for the root element. |
 | `style` | object | — | CSSProperties — Inline styles. |
-| `ClearIcon` | object | — | React.ComponentType<{ className?: string }> — Custom clear icon component. |
-| `renderTrigger` | object | — | (props: CascadingDropdownTriggerRenderProps) => React.ReactNode — Custom trigger render function. |
+| `clearIcon` | object | — | ReactNode — Replaces the clear button's glyph. Rendered as given. |
+| `renderTrigger` | object | — | (triggerProps: CascadingDropdownTriggerRenderProps, state: CascadingDropdownTriggerState) => ReactNode - Custom render function for the trigger element. Spread triggerProps onto a <button>; draw from state (isOpen, displayValue, placeholder). |
 | `showMenuSearch` | boolean | `false` | Show a search input inside the main menu. |
 | `showSubmenuSearch` | boolean | `false` | Show a search input inside submenus. |
 | `menuSearchPlaceholder` | string | `"Search..."` | Placeholder text for the main menu search input. |
 | `submenuSearchPlaceholder` | string | `"Search..."` | Placeholder text for the submenu search input. |
-| `onMenuSearch` | object | — | (query: string) => Promise<CascadingOption[]> — Async search for main menu. |
-| `onSubmenuSearch` | object | — | (query: string, parent: CascadingOption) => Promise<CascadingOption[]> — Async search for submenu. |
-| `searchDebounceMs` | number | `300` | Debounce delay in ms for async search callbacks. |
-| `SearchIcon` | object | — | React.ComponentType<{ className?: string }> — Custom search icon component. |
+| `searchMenu` | object | — | (query: string) => Promise<CascadingOption[]> — Async search for main menu. |
+| `searchSubmenu` | object | — | (query: string, parent: CascadingOption) => Promise<CascadingOption[]> — Async search for submenu. |
+| `searchDebounce` | number | `300` | Debounce delay in ms for async search callbacks. |
+| `searchIcon` | object | — | ReactNode — Replaces the search field's magnifier. Rendered as given; `classes.searchIcon` styles the default one. |
 | `menuSearchAriaLabel` | string | `"Search menu"` | Accessible label for the menu search input. |
 | `submenuSearchAriaLabel` | string | `"Search submenu"` | Accessible label for the submenu search input. |
 | `aria-label` | string | — | Accessible label for the dropdown. |
+| `aria-labelledby` | string | — | Names the field by another element, and wins over `label` and `aria-label`. Lands on the trigger. |
+| `aria-describedby` | string | — | Lands on the trigger, joined with the component's own error message. |
 
 ## Styling Guide
+
+> **A plain utility replaces the library's for that property, in every state.**
+> `classes={{ slot: "text-red-500" }}` drops the library's `hover:text-…` and
+> `data-[state=…]:text-…` on that slot as well — otherwise they would sit beside
+> your class and win in their own state, leaving your override in the DOM and
+> inert. Pass your own variant to keep one: `"text-red-500 hover:text-red-400"`.
+> A variant YOU pass is never dropped.
 
 ### How class merging works
 
 1. **Default** (no classes, no unstyled) — uses `DEFAULT_CASCADINGDROPDOWN_CLASSES` with full dark mode
-2. **Partial override** (`classes={{ trigger: "..." }}`) — REPLACES that slot only, others keep defaults
+2. **Partial override** (`classes={{ trigger: "..." }}`) — your classes compose with that slot's defaults; slots you don't name keep theirs.
+
+**A plain utility of yours wins over every default in its group on that slot, states included.**
+`classes={{ control: "bg-green-500" }}` paints green in every state, where a default
+`data-[state=checked]:` background would otherwise keep winning. To restyle one state only,
+pass that state's own variant (`data-[state=checked]:bg-green-500`). Defaults in other groups stay.
+
 3. **Unstyled** (`unstyled={true}`) — all slots empty, you provide everything
+
+```tsx
+// `item` carries the base AND 2 state variants. Overriding it
+// replaces all of them, so write them together:
+<CascadingDropdown
+  options={options}
+  classes={{
+    item:
+      "rounded-cl-md px-2 py-1 " +           // base
+      "data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed " +
+      "data-[highlighted]:bg-cl-bg-hover ",
+  }}
+/>
+
+// Passing only `item: "data-[disabled]:…"` drops the base and the other
+// 1 states.
+```
 
 ### Slot → visual mapping
 
 ```
 root
-└── wrapper
-    ├── label
-    ├── description
-    ├── trigger [chevron, clearIcon, selectedContent]
-    ├── errorMessage / successMessage
-    └── portal
-        └── menu
-            ├── searchInput [searchIcon + searchInputElement]
-            ├── menuItem* [submenuChevron]
-            │   └── submenuContainer
-            │       └── submenu
-            │           ├── submenuSearchInput [submenuSearchIcon + submenuSearchInputElement]
-            │           └── submenuItem* [checkbox/checkboxChecked, checkIcon]
-            ├── noResults
-            ├── loading
-            └── shimmer > shimmerItem*
+├── label
+├── description
+├── control
+│   ├── trigger [icon, selectedContent]
+│   └── clearTrigger
+├── errorMessage / successMessage
+└── portal
+    ├── content
+    │   ├── searchControl [searchIcon + searchInput]
+    │   ├── item* [itemIcon]
+    │   ├── empty
+    │   ├── loading
+    │   └── loading > loadingItem*
+    └── subPositioner            (its own portal, anchored to the open item)
+        └── subContent
+            ├── subSearchControl [subSearchIcon + subSearchInput]
+            └── subItem* [itemControl data-state=checked, itemIndicator]
 ```
+
+**`subPositioner` changed meaning in 0.1.0.** It used to be an
+`absolute left-full top-0` wrapper *inside* the menu item, so a consumer could
+move the submenu by overriding it with their own offsets. It is now the root of
+the submenu's own portal, positioned by `useAnchoredPosition` — the same
+clamp-and-flip every other floating surface in the package uses. Positioning
+utilities on this key no longer do anything: `top`, `left` and `position` are
+inline styles, and inline wins. Everything else it carried still applies; the
+default value (`z-[9999]`) is unchanged. Use `submenuSide` to choose a side:
+`"end"` (the default) or `"start"`, logical, so `"end"` opens right in a
+left-to-right page and left in a right-to-left one, read from the closest `dir`
+attribute when the submenu opens; its chevron points to the same side. The
+physical side actually used, after any flip, is on the element as `data-side`.
 
 | "I want to change..." | Slot to use | Notes |
 |------------------------|-------------|-------|
 | Trigger button style | `trigger` | |
-| Dropdown background | `menu` | |
-| Menu item hover | `menuItem` | Uses hover: pseudo-class |
-| Selected item highlight | `menuItemSelected` | Stacks on top of menuItem |
+| Dropdown background | `content` | |
+| Menu item hover | `item` | Uses hover: pseudo-class |
+| Selected item highlight | `subItem` + `data-selected:` | The selected item is the same slot in a state |
 | Focused item (keyboard) | `menuItemFocused` | Stacks on top of menuItem |
-| Submenu panel | `submenu` | |
-| Checkbox style | `checkbox` + `checkboxChecked` | checkboxChecked applied when checked |
-| Search bar in menu | `searchInput`, `searchInputElement`, `searchIcon` | |
-| Search bar in submenu | `submenuSearchInput` | Falls back to `searchInput` if empty |
-| Loading state | `loading`, `shimmer`, `shimmerItem` | |
+| Submenu panel | `subContent` | |
+| Checkbox style | `itemControl` + `data-[state=checked]:` | The checked box is the same slot in a state |
+| Search bar in menu | `searchControl`, `searchInput`, `searchIcon` | |
+| Search bar in submenu | `subSearchControl` | Falls back to `searchControl` if empty |
+| Loading state | `loading`, `loading`, `loadingItem` | |
 
 ### Dark mode
 
@@ -220,7 +282,7 @@ classes={{
 /* Style trigger when open */
 [data-open] { border-color: blue; }
 
-/* Style when in error state */
+/* Style when in message state */
 [data-error] { border-color: red; }
 ```
 
@@ -234,16 +296,14 @@ classes={{
   onValueChange={setValue}
   placeholder="Pick a category"
   classes={{
-    wrapper: "relative w-64",
+    control: "relative w-64",
     trigger: "flex items-center justify-between w-full px-4 py-2.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-white hover:border-blue-400 focus:ring-2 focus:ring-blue-500",
-    menu: "mt-1 rounded-lg shadow-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 py-1",
-    menuItem: "px-3 py-2 cursor-pointer text-gray-700 dark:text-gray-200 hover:bg-blue-50 dark:hover:bg-blue-900/30 flex items-center justify-between",
-    menuItemSelected: "bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300",
-    submenu: "rounded-lg shadow-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 py-1",
-    submenuItem: "px-3 py-2 cursor-pointer text-gray-700 dark:text-gray-200 hover:bg-blue-50 dark:hover:bg-blue-900/30 flex items-center gap-2",
-    checkbox: "w-4 h-4 rounded border border-gray-300 dark:border-gray-600 flex items-center justify-center",
-    checkboxChecked: "bg-blue-600 border-blue-600 text-white",
-    chevron: "w-4 h-4 text-gray-400",
+    content: "mt-1 rounded-lg shadow-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 py-1",
+    item: "px-3 py-2 cursor-pointer text-gray-700 dark:text-gray-200 hover:bg-blue-50 dark:hover:bg-blue-900/30 flex items-center justify-between",
+    subContent: "rounded-lg shadow-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 py-1",
+    subItem: "px-3 py-2 cursor-pointer text-gray-700 dark:text-gray-200 hover:bg-blue-50 dark:hover:bg-blue-900/30 flex items-center gap-2 data-selected:bg-blue-50 data-selected:text-blue-700 dark:data-selected:bg-blue-900/40 dark:data-selected:text-blue-300",
+    itemControl: "w-4 h-4 rounded border border-gray-300 dark:border-gray-600 flex items-center justify-center data-[state=checked]:bg-blue-600 data-[state=checked]:border-blue-600 data-[state=checked]:text-white",
+    icon: "w-4 h-4 text-gray-400",
   }}
 />
 ```
@@ -265,7 +325,7 @@ const loadChildren = async (parent: CascadingOption) => {
     { value: "electronics", label: "Electronics", hasChildren: true },
     { value: "clothing", label: "Clothing", hasChildren: true },
   ]}
-  onLoadChildren={loadChildren}
+  loadChildren={loadChildren}
   value={value}
   onValueChange={setValue}
 />
@@ -308,8 +368,8 @@ const searchCountries = async (query: string) => {
 <CascadingDropdown
   options={regions}
   showMenuSearch
-  onMenuSearch={searchCountries}
-  searchDebounceMs={300}
+  searchMenu={searchCountries}
+  searchDebounce={300}
 />
 ```
 
@@ -330,6 +390,37 @@ const searchCountries = async (query: string) => {
 
 ---
 
+## Forms
+
+- **Submitted value.** With `name`, it submits one entry, the value object as JSON (`{"fruit":"a"}`), or `{}` when nothing is selected.
+- **Reset.** A form reset — a `type="reset"` button or `form.reset()` — restores an uncontrolled selection to `defaultValue` (or `{}`), and the submitted value with it. Like a native input it fires no change callback: `onValueChange` is not called. A controlled CascadingDropdown is left alone: it keeps the `value` you pass and calls nothing, as a controlled React `<input>` does. Reset your own state in the form's `onReset` if you want the field cleared.
+- **Required.** A `required` CascadingDropdown needs at least one selection: with none, it blocks the form's submit with the browser's own "fill out this field" message and moves focus to the trigger. The field shows an error state only when you pass `error` and `errorMessage`.
+- **Disabled.** A disabled CascadingDropdown submits nothing, as a disabled native control doesn't.
+
+## Keyboard Interactions
+
+| Key | Behaviour |
+|-----|-----------|
+| `Enter`, `Space` | Opens the menu from the trigger, and selects the focused item. |
+| `ArrowDown`, `ArrowUp` | Moves between items in the open menu. |
+| `ArrowRight` | Opens the focused item's submenu and moves into it. `ArrowLeft` closes it and returns to the parent. |
+| `Home`, `End` | Jumps to the first or last item of the current level. |
+| `Escape` | Closes the deepest open menu and returns focus to its trigger. Always: there is no prop to turn it off, because the APG menu button pattern requires Escape to close the menu. |
+| `Tab` | Closes the menu and moves focus on. |
+| Printable characters | Type-ahead: jumps to the first item starting with what you typed. |
+
+---
+
+## Ref API
+
+The ref lands on the trigger, the menu `<button>` a keyboard user tabs to, so `ref.current.focus()` focuses the field — which is what a form library calls on the first invalid field. With `renderTrigger`, it is the element your trigger attaches `triggerProps.ref` to.
+
+```tsx
+const ref = useRef<HTMLButtonElement>(null);
+<CascadingDropdown ref={ref} options={options} />
+// ref.current is the trigger <button>
+```
+
 ## Accessibility
 
 - `role="menu"` on dropdown container, `role="menuitem"` / `role="menuitemcheckbox"` / `role="menuitemradio"` on items
@@ -338,7 +429,7 @@ const searchCountries = async (query: string) => {
 - `aria-checked` on selectable submenu items
 - `aria-haspopup="true"` on trigger
 - `aria-label` for search inputs (configurable via `menuSearchAriaLabel`, `submenuSearchAriaLabel`)
-- Focus management: focus moves into menu on open, returns to trigger on close
+- Focus management: focus moves into the menu when the reader opens it, and returns to the trigger on close without scrolling the page. A menu open at mount (`defaultOpen`) takes no focus.
 - Hidden `<input>` for form integration with `name` prop
 
 ---
@@ -348,12 +439,12 @@ const searchCountries = async (query: string) => {
 | Problem | Cause | Fix |
 |---------|-------|-----|
 | Submenu clipped/hidden | Parent has `overflow: hidden` | Menu renders in portal — check `portalContainer` and z-index |
-| No submenu appears on hover | `children` is empty or undefined | Provide `children` or set `hasChildren: true` with `onLoadChildren` |
+| No submenu appears on hover | `children` is empty or undefined | Provide `children` or set `hasChildren: true` with `loadChildren` |
 | Async children load every hover | Children not cached | Hook caches loaded children by parent value automatically |
-| Search not calling API | `showMenuSearch` is true but no `onMenuSearch` | Without `onMenuSearch`, search is client-side filtering only |
-| Stale search results | Race condition with fast typing | Built-in version tracking prevents stale results; increase `searchDebounceMs` if needed |
-| Submenu search styling same as menu | `submenuSearchInput` not set | Set `submenuSearchInput`, `submenuSearchInputElement`, `submenuSearchIcon` for independent styles |
-| Classes override doesn't work | Expected additive behavior | Classes REPLACE per slot, not merge. Provide full styling for overridden slots |
+| Search not calling API | `showMenuSearch` is true but no `searchMenu` | Without `searchMenu`, search is client-side filtering only |
+| Stale search results | Race condition with fast typing | Built-in version tracking prevents stale results; increase `searchDebounce` if needed |
+| Submenu search styling same as menu | `subSearchControl` not set | Set `subSearchControl`, `subSearchInput`, `subSearchIcon` for independent styles |
+| Classes override doesn't work | Your class composes with the slot's defaults; only a utility in the same group replaces a default | Pass the utility that conflicts (a plain one overrides every state too), or use `unstyled` to start from nothing |
 | Value shape wrong | Using string instead of object | Value must be `{ parentValue: "childValue" }` or `{ parentValue: ["a","b"] }` |
 
 ---
@@ -368,9 +459,9 @@ const searchCountries = async (query: string) => {
 | Async single-select | `title="Async Single-Select (Countries API)"` | REST Countries API integration |
 | Async multi-select | `title="Async Multi-Select (Countries API)"` | Multi-select with API |
 | Client-side search | `title="Client-Side Search"` | showMenuSearch + showSubmenuSearch |
-| Async search | `title="Async Server-Side Search (Debounced)"` | onMenuSearch + onSubmenuSearch with debounce |
+| Async search | `title="Async Server-Side Search (Debounced)"` | searchMenu + searchSubmenu with debounce |
 | Custom search styling | `title="Custom Search Styling: Teal"` | Independent menu/submenu search styles |
-| Custom checkbox | `title="Custom Checkbox - Green Rounded"` | checkbox + checkboxChecked classes |
+| Custom checkbox | `title="Custom Checkbox - Green Rounded"` | `itemControl` with a `data-[state=checked]:` variant |
 | Disabled options | `title="Disabled Options"` | Per-option disabled |
 
 Source file index:

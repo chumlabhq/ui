@@ -6,14 +6,24 @@ import {
   useRef,
   type ChangeEvent,
 } from "react";
-import type { InputProps, InputClasses } from "./utils/types";
-import { DEFAULT_INPUT_CLASSES, UNSTYLED_INPUT_CLASSES } from "./utils/constants";
-import { FieldLabel } from "../../utils/FieldLabel";
-import { FieldWrapper } from "../../utils/FieldWrapper";
-import { cn } from "../../utils/cn";
-import { mergeRefs } from "../../utils/mergeRefs";
-import { useControllableState } from "../../utils/useControllableState";
+import type { InputProps, InputClasses } from "./utils/types.js";
+import {
+  DEFAULT_INPUT_CLASSES,
+  UNSTYLED_INPUT_CLASSES,
+  INPUT_SIZE_CLASSES,
+  DEFAULT_INPUT_SIZE,
+} from "./utils/constants.js";
+import { FieldLabel } from "../../utils/FieldLabel.js";
+import { FieldWrapper } from "../../utils/FieldWrapper.js";
+import { cn } from "../../utils/scopedCn.js";
+import { mergeSlot } from "../../utils/mergeSlot.js";
+import { useAccessibleNameWarning } from "../../utils/useAccessibleNameWarning.js";
+import { mergeRefs } from "../../utils/mergeRefs.js";
+import { useControllableState } from "../../utils/useControllableState.js";
+import { useFormReset } from "../../utils/FormValue.js";
 
+import { motionSafeClasses, structuralOnly } from "../../utils/classLayers.js";
+import { useReducedMotion } from "../../utils/useReducedMotion.js";
 export const InputLabel = FieldLabel;
 
 /**
@@ -54,8 +64,8 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
       endIcon,
       onStartIconClick,
       onEndIconClick,
-      startIconLabel,
-      endIconLabel,
+      startIconAriaLabel,
+      endIconAriaLabel,
       onValueChange,
       onChange,
       clearable = false,
@@ -66,6 +76,7 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
       loaderSize = 16,
       fullWidth = false,
       className,
+      style,
       classes: classesProp,
       unstyled = false,
       readOnly,
@@ -78,6 +89,13 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
   ) => {
     const generatedId = useId();
     const inputId = id || generatedId;
+
+    useAccessibleNameWarning("Input", {
+      label,
+      "aria-label": (rest as Record<string, unknown>)["aria-label"],
+      "aria-labelledby": (rest as Record<string, unknown>)["aria-labelledby"],
+      title: (rest as Record<string, unknown>).title,
+    });
     const errorId = `${inputId}-error`;
     const successId = `${inputId}-success`;
     const descriptionId = `${inputId}-description`;
@@ -85,18 +103,20 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
     const isDisabled = disabled;
     const isInteractive = !isDisabled && !readOnly && !loading;
 
-    const [currentValue, setCurrentValue] = useControllableState({
+    const [currentValue, setCurrentValue, resetValue] = useControllableState({
       value: value !== undefined ? String(value) : undefined,
       defaultValue: (defaultValue as string) ?? "",
       onChange: onValueChange,
+      component: "Input",
     });
 
     const internalRef = useRef<HTMLInputElement | null>(null);
     const mergedRef = useMemo(() => mergeRefs(internalRef, ref), [ref]);
+    useFormReset(internalRef, resetValue, rest.form);
 
-    // Build aria-describedby from description + error/success/count IDs
     const ariaDescribedBy =
       [
+        rest["aria-describedby"],
         description ? descriptionId : null,
         error && errorMessage ? errorId : null,
         !error && success && successMessage ? successId : null,
@@ -105,22 +125,29 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
         .filter(Boolean)
         .join(" ") || undefined;
 
-    // ─── Merged classes ─────────────────────────────────────────────────
-    const baseClasses = unstyled ? UNSTYLED_INPUT_CLASSES : DEFAULT_INPUT_CLASSES;
+    const prefersReducedMotion = useReducedMotion();
+    const baseClassesRaw = unstyled ? UNSTYLED_INPUT_CLASSES : DEFAULT_INPUT_CLASSES;
+    const baseClasses = motionSafeClasses(baseClassesRaw, prefersReducedMotion);
+    // Resolved even when `size` is absent, so an unset prop paints `md` — the
+    // field as it was. `data-size` still reports what the consumer asked for
+    // rather than what was rendered.
+    const sizeClassesRaw = INPUT_SIZE_CLASSES[size ?? DEFAULT_INPUT_SIZE];
+    const sizeClasses = unstyled ? structuralOnly(sizeClassesRaw) : sizeClassesRaw;
     const mergedClasses: Required<InputClasses> = useMemo(
       () => ({
-        root: classesProp?.root ?? baseClasses.root,
-        wrapper: classesProp?.wrapper ?? baseClasses.wrapper,
-        label: classesProp?.label ?? baseClasses.label,
-        description: classesProp?.description ?? baseClasses.description,
-        input: classesProp?.input ?? baseClasses.input,
-        prefix: classesProp?.prefix ?? baseClasses.prefix,
-        suffix: classesProp?.suffix ?? baseClasses.suffix,
-        error: classesProp?.error ?? baseClasses.error,
-        success: classesProp?.success ?? baseClasses.success,
-        count: classesProp?.count ?? baseClasses.count,
+        root: mergeSlot(baseClasses.root, classesProp?.root),
+        // Size ahead of the consumer's classes and in the same merge groups, so
+        // `px-5` loses to their `px-8` instead of sitting beside it.
+        control: mergeSlot(cn(baseClasses.control, sizeClasses.control), classesProp?.control),
+        label: mergeSlot(baseClasses.label, classesProp?.label),
+        description: mergeSlot(baseClasses.description, classesProp?.description),
+        input: mergeSlot(cn(baseClasses.input, sizeClasses.input), classesProp?.input),
+        prefix: mergeSlot(cn(baseClasses.prefix, sizeClasses.prefix), classesProp?.prefix),
+        suffix: mergeSlot(cn(baseClasses.suffix, sizeClasses.suffix), classesProp?.suffix),
+        message: mergeSlot(baseClasses.message, classesProp?.message),
+        count: mergeSlot(baseClasses.count, classesProp?.count),
       }),
-      [classesProp, baseClasses],
+      [classesProp, baseClasses, sizeClasses],
     );
 
     const handleChange = useCallback(
@@ -132,15 +159,9 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
     );
 
     const handleClear = useCallback(() => {
-      if (onClear) {
-        onClear();
-        return;
-      }
-
       const input = internalRef.current;
       if (!input) return;
 
-      // Set native input value to empty via the prototype setter
       const nativeInputValueSetter = Object.getOwnPropertyDescriptor(
         HTMLInputElement.prototype,
         "value",
@@ -166,6 +187,7 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
         value: input,
       });
       onChange?.(event as unknown as ChangeEvent<HTMLInputElement>);
+      onClear?.();
     }, [onClear, onChange, setCurrentValue]);
 
     return (
@@ -186,8 +208,8 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
         endIcon={endIcon}
         onStartIconClick={onStartIconClick}
         onEndIconClick={onEndIconClick}
-        startIconLabel={startIconLabel}
-        endIconLabel={endIconLabel}
+        startIconAriaLabel={startIconAriaLabel}
+        endIconAriaLabel={endIconAriaLabel}
         clearable={clearable && isInteractive}
         onClearClick={handleClear}
         clearLabel="Clear input"
@@ -199,10 +221,11 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
         loaderSize={loaderSize}
         fullWidth={fullWidth}
         className={cn(mergedClasses.root, fullWidth && "w-full", className)}
-        wrapperClassName={mergedClasses.wrapper}
+        style={style}
+        wrapperClassName={mergedClasses.control}
         labelClassName={mergedClasses.label}
-        errorClassName={mergedClasses.error}
-        successClassName={mergedClasses.success}
+        errorClassName={mergedClasses.message}
+        successClassName={mergedClasses.message}
         descriptionClassName={mergedClasses.description}
         prefixClassName={mergedClasses.prefix}
         suffixClassName={mergedClasses.suffix}
@@ -222,14 +245,14 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
           readOnly={readOnly}
           maxLength={maxLength}
           data-slot="input"
-          className={cn("flex-1 min-w-0", mergedClasses.input)}
+          className={cn(mergedClasses.input)}
           aria-invalid={error || undefined}
           aria-describedby={ariaDescribedBy}
           aria-required={required || undefined}
           aria-busy={loading || undefined}
           data-disabled={isDisabled || undefined}
           data-error={error || undefined}
-          data-success={(!error && success) || undefined}
+          data-valid={(!error && success) || undefined}
           data-readonly={readOnly || undefined}
           onChange={handleChange}
           value={currentValue}

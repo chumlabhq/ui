@@ -57,11 +57,11 @@ export default function Example() {
 | `value` requires `onValueChange` | Controlled mode — both needed together. |
 | `open` requires `onOpenChange` | Controlled open state — both needed together. |
 | `clearable` | Only works when a value is selected. Adds a clear button and allows deselect via click. |
-| `onLoadOptions` | Requires `loadOnOpen={true}` to trigger. Returns `Promise<DropdownOption[]>`. |
-| `loadOnOpen` | Only works when `onLoadOptions` is provided. |
-| `forceDropdownPosition` | Only meaningful with `dropdownPosition`. Disables auto-flip. |
+| `loadOptions` | Requires `loadOnOpen={true}` to trigger. Returns `Promise<DropdownOption[]>`. |
+| `loadOnOpen` | Only works when `loadOptions` is provided. |
+| `forceDropdownSide` | Only meaningful with `dropdownSide`. Disables auto-flip. |
 | `lockScroll` | Prevents body scroll while open. Default: `false`. |
-| `renderTrigger` | Replaces the default `<button>`. You must spread all provided props and attach the `ref`. |
+| `renderTrigger` | `renderTrigger(triggerProps, state)` replaces the default `<button>`. Spread `triggerProps` onto a `<button>`: it is exactly what the default trigger renders, ref and `type="button"` included. Draw from `state` (`isOpen`, `selectedOption`, `placeholder`), which never reaches the DOM. |
 | `name` | Renders a hidden `<input>` for native form submission. |
 
 ---
@@ -73,19 +73,22 @@ export default function Example() {
 - `data-error` — when `error={true}`
 - `data-open` — when dropdown is open
 - `data-full-width` — when `fullWidth={true}`
-- `data-success` — when `success={true}`
+- `data-valid` — when `success={true}`
 
 **Trigger element:**
 - `data-disabled`, `data-error`, `data-open` — mirrors root
-- `data-placeholder` — when no option is selected
+- `data-placeholder` — when no option is selected; the placeholder text is tertiary
 
 **Content (portal):**
 - `data-state="open|closed"`
 - `data-position="top|bottom"` — actual rendered position
 - `data-dropdown-id` — unique ID for click-outside detection
+- `data-side` — on the surface, the side it was placed on after any flip
 
 **Options:**
-- `data-selected`, `data-focused`, `data-disabled`, `data-value`
+- `data-selected`, `data-highlighted`, `data-disabled`, `data-value`
+
+**Messages:** `data-invalid` on the error message
 
 **DOM nesting:** `root > label? + description? + wrapper > trigger + content(portal) > optionList > option*`
 
@@ -97,7 +100,7 @@ export default function Example() {
 
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
-| `options` | array | — | List of selectable options. |
+| `options` | array | `[]` | List of selectable options. |
 | `value` | string \| null | — | Controlled selected value. |
 | `defaultValue` | string | — | Initial selected value for uncontrolled usage. |
 | `onValueChange` | object | — | (value: string \| null, option: DropdownOption \| null) => void - Fires when the selected value changes. |
@@ -116,14 +119,14 @@ export default function Example() {
 | `successMessage` | object | — | React.ReactNode - Success message displayed below the dropdown. |
 | `required` | boolean | `false` | Marks the field as required. |
 | `clearable` | boolean | `false` | Shows a clear button to deselect the current value. |
-| `noResultsContent` | object | `"No options available"` | React.ReactNode - Content shown when no options are available. |
+| `emptyContent` | object | `"No options available"` | React.ReactNode - Content shown when no options are available. |
 | `showChevron` | boolean | `true` | Whether to show the chevron icon in the trigger. |
 | `showSelectedIcon` | boolean | `true` | Whether to show a check icon next to the selected option. |
 | `selectedIcon` | object | — | React.ReactNode - Custom icon for the selected option indicator. |
 | `fullWidth` | boolean | `false` | Makes the dropdown span the full width of its container. |
 | `loading` | boolean | — | Shows a loading/shimmer state. |
-| `onLoadOptions` | object | — | () => Promise<DropdownOption[]> - Async function to load options. |
-| `loadOnOpen` | boolean | `false` | When true, calls onLoadOptions each time the dropdown opens. |
+| `loadOptions` | object | — | () => Promise<DropdownOption[]> - Async function to load options. Requires `loadOnOpen`; alone it never fires. |
+| `loadOnOpen` | boolean | `false` | When true, calls loadOptions each time the dropdown opens. Requires `loadOptions`; alone it has nothing to load. |
 | `onLoadError` | object | — | (error: unknown) => void - Called when async option loading fails. |
 | `shimmerCount` | number | `5` | Number of shimmer placeholder items shown during loading. |
 | `unstyled` | boolean | `false` | Removes all default styling. |
@@ -133,28 +136,59 @@ export default function Example() {
 | `keepMounted` | boolean | `false` | Keeps the dropdown DOM mounted when closed. |
 | `portalContainer` | object | — | HTMLElement \| null - Portal target for the dropdown popup. |
 | `lockScroll` | boolean | `false` | Locks body scroll while the dropdown is open. |
-| `dropdownPosition` | `"top"` \| `"bottom"` | `"bottom"` | Vertical placement of the dropdown relative to the trigger. |
-| `forceDropdownPosition` | boolean | `false` | Locks the dropdown to the specified position without auto-flipping. |
+| `dropdownSide` | `"top"` \| `"bottom"` | `"bottom"` | Vertical placement of the dropdown relative to the trigger. |
+| `forceDropdownSide` | boolean | `false` | Locks the dropdown to the specified position without auto-flipping. |
 | `dropdownZIndex` | number | `50` | Z-index of the dropdown popup. |
-| `dropdownGap` | number | `4` | Gap in pixels between trigger and dropdown popup. |
+| `dropdownOffset` | number | `4` | Gap in pixels between trigger and dropdown popup. |
 | `typeaheadTimeout` | number | `500` | Timeout in milliseconds for keyboard typeahead matching. |
 | `aria-label` | string | — | Accessible label for the dropdown. |
-| `onBlur` | object | — | () => void - Fires when the dropdown loses focus. |
-| `onFocus` | object | — | () => void - Fires when the dropdown receives focus. |
+| `aria-labelledby` | string | — | Names the field by another element, and wins over `label` and `aria-label`. Lands on the trigger. |
+| `aria-describedby` | string | — | Lands on the trigger, joined with the component's own error message. |
+| `onBlur` | object | — | (event: FocusEvent<HTMLElement>) => void - Fires when the trigger loses focus, with the native focus event. |
+| `onFocus` | object | — | (event: FocusEvent<HTMLElement>) => void - Fires when the trigger takes focus, with the native focus event. |
 | `onKeyDown` | object | — | (event: React.KeyboardEvent) => void - Fires on keydown events. |
-| `renderTrigger` | object | — | (props: DropdownTriggerRenderProps) => ReactNode - Custom render function for the trigger element. |
-| `ChevronIcon` | object | — | React.ComponentType<{ className?: string; style?: CSSProperties }> - Custom chevron icon component. |
-| `CheckIcon` | object | — | React.ComponentType<{ className?: string; style?: CSSProperties }> - Custom check icon component. |
-| `ClearIcon` | object | — | React.ComponentType<{ className?: string; style?: CSSProperties }> - Custom clear icon component. |
-| `loadingText` | object | `"Loading..."` | React.ReactNode - Text shown during async loading. |
+| `renderTrigger` | object | — | (triggerProps: DropdownTriggerRenderProps, state: DropdownTriggerState) => ReactNode - Custom render function for the trigger element. Spread triggerProps onto a <button>; draw from state (isOpen, selectedOption, placeholder). |
+| `chevronIcon` | object | — | ReactNode — Replaces the trigger's chevron. Rendered inside a box carrying `classes.icon`, which turns it over while the menu is open. |
+| `clearIcon` | object | — | ReactNode — Replaces the clear button's glyph. Rendered as given. |
+| `loadingContent` | object | `"Loading..."` | React.ReactNode - Text shown during async loading. |
 
 ## Styling Guide
+
+> **A plain utility replaces the library's for that property, in every state.**
+> `classes={{ slot: "text-red-500" }}` drops the library's `hover:text-…` and
+> `data-[state=…]:text-…` on that slot as well — otherwise they would sit beside
+> your class and win in their own state, leaving your override in the DOM and
+> inert. Pass your own variant to keep one: `"text-red-500 hover:text-red-400"`.
+> A variant YOU pass is never dropped.
 
 ### How class merging works
 
 1. **Default** (no `classes`, no `unstyled`) — uses built-in Tailwind classes with dark mode support
-2. **Partial override** (`classes={{ trigger: "..." }}`) — **replaces** that slot entirely, not additive
+2. **Partial override** (`classes={{ trigger: "..." }}`) — your classes compose with that slot's defaults; slots you don't name keep theirs.
+
+**A plain utility of yours wins over every default in its group on that slot, states included.**
+`classes={{ control: "bg-green-500" }}` paints green in every state, where a default
+`data-[state=checked]:` background would otherwise keep winning. To restyle one state only,
+pass that state's own variant (`data-[state=checked]:bg-green-500`). Defaults in other groups stay.
+
 3. **Unstyled** (`unstyled={true}`) — all slots empty, you provide everything via `classes`
+
+```tsx
+// `item` carries the base AND 3 state variants. Overriding it
+// replaces all of them, so write them together:
+<Dropdown
+  classes={{
+    item:
+      "rounded-cl-md px-2 py-1 " +           // base
+      "data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed " +
+      "data-[highlighted]:bg-cl-bg-hover " +
+      "data-[selected]:bg-cl-accent/15 data-[selected]:text-cl-accent ",
+  }}
+/>
+
+// Passing only `item: "data-[disabled]:…"` drops the base and the other
+// 2 states.
+```
 
 ### Slot → visual mapping
 
@@ -162,38 +196,38 @@ export default function Example() {
 root
 ├── label
 ├── description
-└── wrapper (relative container)
+└── control (relative container)
     ├── trigger (button)
-    │   ├── triggerText (selected value or placeholder)
-    │   └── chevron (icon)
-    ├── clearIcon (button, absolute positioned)
+    │   ├── value (selected value or placeholder)
+    │   └── icon (icon)
+    ├── clearTrigger (button, absolute positioned)
     └── content (portal → fixed position)
-        └── optionList (scrollable)
-            └── option (repeated)
+        └── list (scrollable)
+            └── item (repeated)
                 ├── label/content
-                └── checkIcon (when selected)
-    noResults (when empty)
-    shimmer / shimmerItem (when loading)
-error
-success
+                └── itemIndicator (when selected)
+    empty (when empty)
+    loading / loadingItem (when loading)
+message
+message
 ```
 
 | "I want to change..." | Slot | Notes |
 |------------------------|------|-------|
 | Trigger button style | `trigger` | Includes border, bg, focus ring |
-| Selected text appearance | `triggerText` | Has `truncate` by default |
+| Selected text appearance | `value` | Has `truncate` by default |
 | Popup container | `content` | Border, shadow, bg |
-| Option row | `option` | Hover/cursor styles |
-| Selected option highlight | `optionSelected` | Applied on top of `option` |
-| Keyboard-focused option | `optionFocused` | Applied on top of `option` |
+| Option row | `item` | Hover/cursor styles |
+| Selected option highlight |  | Applied on top of `item` |
+| Keyboard-focused option |  | Applied on top of `item` |
 | Disabled option | `optionDisabled` | Includes `pointer-events-none` |
-| Dropdown arrow icon | `chevron` | Size, color, transition |
-| Check mark on selected | `checkIcon` | Size, color |
-| Clear/X button | `clearIcon` | Absolutely positioned |
-| Empty state | `noResults` | Centered text |
+| Dropdown arrow icon | `icon` | Size, color, transition |
+| Check mark on selected | `itemIndicator` | Size, color |
+| Clear/X button | `clearTrigger` | Absolutely positioned |
+| Empty state | `empty` | Centered text |
 | Label text | `label` | Font, color, spacing |
-| Error message | `error` | Below dropdown |
-| Success message | `success` | Below dropdown |
+| Error message | `message` | Below dropdown |
+| Success message | `message` | Below dropdown |
 
 ### Dark mode
 
@@ -207,7 +241,7 @@ classes={{ trigger: "bg-white dark:bg-gray-900 text-black dark:text-white ..." }
 
 ```css
 /* Tailwind arbitrary variant */
-<Dropdown classes={{ trigger: "data-[open]:ring-2 data-[error]:border-red-500" }} />
+<Dropdown classes={{ trigger: "data-[open]:ring-2 data-[message]:border-red-500" }} />
 
 /* Plain CSS */
 [data-state="open"] { ... }
@@ -224,14 +258,12 @@ classes={{ trigger: "bg-white dark:bg-gray-900 text-black dark:text-white ..." }
   onValueChange={setValue}
   classes={{
     trigger: "flex items-center justify-between w-full px-3 py-2 text-sm border border-gray-300 rounded-md bg-white text-gray-900 shadow-sm hover:border-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 dark:bg-gray-800 dark:border-gray-600 dark:text-white",
-    triggerText: "flex-1 text-left truncate",
+    value: "flex-1 text-left truncate",
     content: "rounded-md shadow-lg bg-white border border-gray-200 dark:bg-gray-800 dark:border-gray-700",
-    optionList: "max-h-60 overflow-y-auto py-1",
-    option: "flex items-center justify-between px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700 cursor-pointer",
-    optionSelected: "bg-indigo-50 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300",
-    optionFocused: "bg-gray-100 dark:bg-gray-700",
-    checkIcon: "w-4 h-4 text-indigo-600 dark:text-indigo-400",
-    chevron: "w-4 h-4 text-gray-400 transition-transform duration-200",
+    list: "max-h-60 overflow-y-auto py-1",
+    item: "flex items-center justify-between px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 dark:text-gray-200 dark:hover:bg-gray-700 cursor-pointer data-selected:bg-indigo-50 data-selected:text-indigo-700 dark:data-selected:bg-indigo-900/30 dark:data-selected:text-indigo-300 data-highlighted:bg-gray-100 dark:data-highlighted:bg-gray-700",
+    itemIndicator: "w-4 h-4 text-indigo-600 dark:text-indigo-400",
+    icon: "w-4 h-4 text-gray-400 transition-transform duration-200",
   }}
 />
 ```
@@ -252,7 +284,7 @@ const [value, setValue] = useState<string | null>(null);
 ```tsx
 <Dropdown
   loadOnOpen
-  onLoadOptions={async () => {
+  loadOptions={async () => {
     const res = await fetch("/api/options");
     return res.json();
   }}
@@ -283,22 +315,56 @@ const [value, setValue] = useState<string | null>(null);
   options={options}
   value={value}
   onValueChange={setValue}
-  renderTrigger={(props) => (
-    <div ref={props.ref} {...props} className="custom-trigger">
-      {props.selectedOption?.label || props.placeholder}
-    </div>
+  renderTrigger={(triggerProps, { selectedOption, placeholder }) => (
+    <button {...triggerProps} className="custom-trigger">
+      {selectedOption?.label ?? placeholder}
+    </button>
   )}
 />
 ```
 
 ---
 
+## Forms
+
+- **Submitted value.** With `name`, it submits one entry, the selected option's `value`, or an empty string when nothing is selected.
+- **Reset.** A form reset — a `type="reset"` button or `form.reset()` — restores an uncontrolled selection to `defaultValue` (or no selection), and the submitted value with it. Like a native input it fires no change callback: `onValueChange` is not called. A controlled Dropdown is left alone: it keeps the `value` you pass and calls nothing, as a controlled React `<input>` does. Reset your own state in the form's `onReset` if you want the field cleared.
+- **Required.** An empty `required` Dropdown blocks the form's submit, and the browser's validation moves focus to the trigger. The field shows an error state only when you pass `error` and `errorMessage`.
+- **Disabled.** A disabled Dropdown submits nothing, as a disabled native control doesn't.
+
+## Keyboard Interactions
+
+| Key | Behaviour |
+|-----|-----------|
+| `Enter`, `Space` | Opens the menu from the trigger, and selects the focused option. |
+| `ArrowDown`, `ArrowUp` | Moves between options, opening the menu first if it is closed. |
+| `Home`, `End` | Jumps to the first or last option. |
+| `Escape` | Closes the menu and returns focus to the trigger. Always: there is no prop to turn it off, because the APG combobox pattern requires Escape to close the popup. |
+| `Tab` | Closes the menu and moves focus on. |
+| `Backspace`, `Delete` | Clears the selection when the trigger has focus and `clearable` is set. |
+| Printable characters | Type-ahead within `typeaheadTimeout` of the last keystroke. |
+
+---
+
+## Ref API
+
+The ref lands on the trigger, the `<button role="combobox">` a keyboard user tabs to, so `ref.current.focus()` focuses the field — which is what a form library calls on the first invalid field. With `renderTrigger`, it is the element your trigger attaches `triggerProps.ref` to.
+
+```tsx
+const ref = useRef<HTMLButtonElement>(null);
+<Dropdown ref={ref} options={options} />
+// ref.current is the trigger <button>
+```
+
 ## Accessibility
 
 - Trigger: `role="combobox"` with `aria-expanded`, `aria-haspopup="listbox"`, `aria-controls`
 - Popup: `role="listbox"` with `role="option"` children
 - `aria-activedescendant` tracks focused option for screen readers
-- Label linked via `htmlFor` + `aria-labelledby`; falls back to `aria-label`
+- Named by `label` (via `aria-labelledby`), then `aria-label`. With neither, the name
+  falls back to the element showing the value or placeholder — `combobox` is not a
+  name-from-content role, so without that the trigger has no accessible name at all.
+  A development warning still asks for a real label.
 - Error messages linked via `aria-describedby` with `role="alert"`
 - `aria-live="polite"` status region announces loading state and option count
 - Keyboard: ArrowDown/Up, Home, End, Enter, Space, Escape, Tab, Delete/Backspace (clear)
@@ -313,9 +379,9 @@ const [value, setValue] = useState<string | null>(null);
 | Problem | Cause | Fix |
 |---------|-------|-----|
 | Dropdown clipped by parent overflow | Not using portal | Default behavior uses portal — ensure `portalContainer` is not set to a clipped container |
-| Styles look wrong after setting one class | `classes` replaces per slot, not merges | Provide full class string for each slot you override |
-| Dropdown opens in wrong direction | Auto-flip chose different position | Use `forceDropdownPosition={true}` to lock direction |
-| Options don't load on open | Missing `loadOnOpen` prop | Add `loadOnOpen` alongside `onLoadOptions` |
+| Styles look wrong after setting one class | Your class composes with the slot's defaults; only a utility in the same group replaces a default | Pass the utility that conflicts (a plain one overrides every state too), or use `unstyled` to start from nothing |
+| Dropdown opens in wrong direction | Auto-flip chose different position | Use `forceDropdownSide={true}` to lock direction |
+| Options don't load on open | Missing `loadOnOpen` prop | Add `loadOnOpen` alongside `loadOptions` |
 | Controlled value doesn't update | Missing `onValueChange` | Always pair `value` with `onValueChange` |
 | Clear button not visible | `clearable` not set | Add `clearable` prop |
 | Form doesn't submit value | Missing `name` prop | Add `name` to render hidden input |
@@ -337,9 +403,9 @@ const [value, setValue] = useState<string | null>(null);
 | Clearable | `title="Clearable"` | clearable prop demo |
 | Custom trigger | `title="Custom Trigger (renderTrigger)"` | renderTrigger usage |
 | Rich content | `title="With Custom Content"` | option.content with JSX |
-| Async loading | `title="Async Data Fetching with Shimmer"` | loadOnOpen + onLoadOptions |
+| Async loading | `title="Async Data Fetching with Shimmer"` | loadOnOpen + loadOptions |
 | Custom themes | `title="Custom Theme Examples"` | Multiple themed styles |
-| Force position | `forceDropdownPosition` | Forced top/bottom |
+| Force position | `forceDropdownSide` | Forced top/bottom |
 | Lock scroll | `lockScroll` | Scroll lock + force position |
 | Form integration | `title="Form Integration (onBlur / onFocus)"` | onBlur, onFocus callbacks |
 | All features | `title="Combined: All Features"` | Every prop on one dropdown |

@@ -7,7 +7,7 @@
 <p align="center">
   <a href="https://www.npmjs.com/package/@chumlab/ui"><img src="https://img.shields.io/npm/v/@chumlab/ui?color=blue&label=npm" alt="npm version" /></a>
   <a href="https://github.com/chumlabhq/ui/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License" /></a>
-  <img src="https://img.shields.io/badge/react-18%2B-blue" alt="React 18+" />
+  <img src="https://img.shields.io/badge/react-18%20%7C%2019-blue" alt="React 18 and 19" />
   <img src="https://img.shields.io/badge/tailwind-v4-blue" alt="Tailwind CSS v4" />
   <img src="https://img.shields.io/badge/typescript-strict-blue" alt="TypeScript" />
 </p>
@@ -31,6 +31,7 @@ An open-source React component library with **30 production-ready components** �
 ## 30-Second Example
 
 ```tsx
+import "@chumlab/ui/styles.css";
 import { Button, Input, Modal } from "@chumlab/ui";
 import { useState } from "react";
 
@@ -42,7 +43,7 @@ export default function App() {
       <Input label="Email" placeholder="you@example.com" clearable />
 
       <Button
-        className="bg-blue-600 text-white hover:bg-blue-700 px-4 py-2 rounded-lg"
+        className="px-4 py-2 rounded-cl-md bg-cl-accent text-cl-on-accent"
         onClick={() => setOpen(true)}
       >
         Open Modal
@@ -56,6 +57,12 @@ export default function App() {
 }
 ```
 
+The `styles.css` import is required — without it the components render unstyled.
+It carries the `cl-*` design tokens and the components' own layout rules, so this
+works with no Tailwind in your project. It is not a general Tailwind build, so
+utilities of your own (`bg-blue-600`, `rounded-lg`) still need Tailwind or your
+own CSS.
+
 ---
 
 ## Why Chumlab UI?
@@ -66,13 +73,20 @@ export default function App() {
 | Fully unstyled mode             | Yes                       | No                 | Yes                 |
 | Per-element `classes` overrides | Yes                       | Theme overrides    | BYO                 |
 | Runtime CSS-in-JS               | None                      | Yes (Emotion)      | None                |
-| Dark mode                       | Built-in `dark:` variants | Theme provider     | BYO                 |
+| Dark mode                       | Design tokens, no provider | Theme provider     | BYO                 |
 | Responsive (320px+)             | Yes, mobile-first         | Partial            | BYO                 |
 | SSR safe                        | Yes                       | Yes                | Yes                 |
-| Accessibility                   | WCAG 2.1 AA               | Partial            | Strong              |
+| Accessibility                   | [WCAG 2.2 AA, per criterion](ACCESSIBILITY.md) | Partial            | Strong              |
 | Tree-shakeable                  | Yes                       | Large bundle       | Yes                 |
 
 **The sweet spot:** production-ready defaults with full escape hatches. Ship fast, then customize any element when your design system demands it.
+
+**On accessibility:** the target is WCAG 2.2 Level AA, and
+[`ACCESSIBILITY.md`](ACCESSIBILITY.md) records every Level A and AA criterion with a status,
+a justification and the test that holds it. A criterion is only marked as supported when a
+test fails if the behaviour regresses, so the document names several criteria the package
+does not yet claim — including the ones it is known to fail. Read it rather than this table if
+conformance matters to you.
 
 ---
 
@@ -82,24 +96,47 @@ export default function App() {
 npm install @chumlab/ui
 ```
 
-Add the library to your Tailwind CSS content sources so its classes are included in your build:
+Then import the stylesheet:
+
+```js
+import "@chumlab/ui/styles.css";
+```
+
+That is the whole setup. `styles.css` is precompiled — it carries the design
+tokens *and* the layout rules the components are built from, so they render
+correctly with no Tailwind in your project. It contains no CSS reset, so your
+own page styling is untouched.
+
+### Using Tailwind yourself
+
+If your project already runs Tailwind and you would rather it generate the
+utilities (so they dedupe against your own), import the tokens instead and point
+Tailwind at the package:
 
 ```css
 @import "tailwindcss";
+@import "@chumlab/ui/tokens.css";
 
-@source "../node_modules/@chumlab/ui/dist/**/*.js";
+@source "../node_modules/@chumlab/ui/dist";
 ```
 
-Add the `@source` line right below your existing `@import "tailwindcss"` — typically in `app.css`, `globals.css`, or `index.css`.
+The `@source` path is resolved **relative to the CSS file** — the example assumes
+the common layout with your stylesheet in `src/`. Import one or the other, not
+both.
 
 ### Peer dependencies
 
 | Package | Required | Notes |
 |---------|----------|-------|
-| `react` >= 18 | Yes | |
-| `react-dom` >= 18 | Yes | |
-| `@tanstack/react-table` ^8 | Only for Table | `npm install @tanstack/react-table` |
-| `date-fns` ^4 | Only for DatePicker | `npm install date-fns` |
+| `react` 18 or 19 | Yes | |
+| `react-dom` 18 or 19 | Yes | |
+| `@tanstack/react-table` ^8 | Only for Table | Declared optional; npm will not install it for you |
+| `date-fns` ^4 | Only for DatePicker | Declared optional; npm will not install it for you |
+
+The last two are marked `optional` in `peerDependenciesMeta`, so an app that imports neither
+Table nor DatePicker installs neither. Import from the subpaths to keep it that way — the
+root barrel re-exports every component, so it pulls both chunks in whether you render them
+or not.
 
 ---
 
@@ -108,7 +145,9 @@ Add the `@source` line right below your existing `@import "tailwindcss"` — typ
 ```tsx
 // Full library
 import { Button, Modal, Table } from "@chumlab/ui";
+```
 
+```tsx
 // Per-component (recommended — only ships what you use)
 import { Button } from "@chumlab/ui/button";
 import { Modal } from "@chumlab/ui/modal";
@@ -186,19 +225,31 @@ import { Table } from "@chumlab/ui/table";
   classes={{
     trigger: "border-2 border-indigo-500 rounded-xl",
     content: "shadow-2xl",
-    option: "px-4 py-3",
-    optionSelected: "bg-indigo-100 font-bold",
+    item: "px-4 py-3 data-[selected]:bg-indigo-100 data-[selected]:font-bold",
   }}
 />
 ```
 
 ### Go fully unstyled
 
+Every component takes an `unstyled` prop that drops its default classes while
+keeping the behaviour, ARIA wiring, and keyboard handling:
+
 ```tsx
-import { UNSTYLED_DROPDOWN_CLASSES } from "@chumlab/ui";
+<Dropdown options={options} unstyled classes={{ trigger: "my-trigger", item: "my-item" }} />
+```
+
+Every component also ships a ready-made empty class map, exported from its own
+subpath, if you would rather start from the slot names:
+
+```tsx
+import { Dropdown, UNSTYLED_DROPDOWN_CLASSES } from "@chumlab/ui/dropdown";
 
 <Dropdown options={options} classes={UNSTYLED_DROPDOWN_CLASSES} />;
 ```
+
+`DEFAULT_*_CLASSES` is exported the same way if you want to extend the defaults
+rather than replace them.
 
 ### Target states with CSS
 
@@ -221,7 +272,9 @@ import { UNSTYLED_DROPDOWN_CLASSES } from "@chumlab/ui";
 
 ## Controlled & Uncontrolled
 
-Every stateful component supports both:
+Every component that owns state supports both. Omit the value prop and the component keeps
+its own; pass it with its change callback (`onValueChange`, or `checked` with
+`onCheckedChange` on Checkbox and Switch) and you own it.
 
 ```tsx
 // Uncontrolled — component manages state
@@ -231,15 +284,25 @@ Every stateful component supports both:
 <Input value={text} onValueChange={setText} />
 ```
 
+21 components take an explicit `default*` seed (`defaultValue`, `defaultOpen`,
+`defaultChecked`); Input and TextArea inherit `defaultValue` from the native element.
+Table is the exception: its `sorting`, `globalFilter` and `selectedRowIds` can be
+controlled or left to the component, but there is no `default*` prop to seed them with.
+
 ---
 
 ## Dark Mode
 
-Add `class="dark"` to `<html>` — every component adapts automatically:
+Dark is the default. To opt into light, set either switch on `<html>`:
 
 ```html
-<html class="dark"></html>
+<html class="light">          <!-- or -->
+<html data-theme="light">
 ```
+
+Both are honoured, and both drive the design tokens and the components' own
+`dark:` styles together — so they can never disagree. `class="dark"` /
+`data-theme="dark"` are accepted too if you prefer to be explicit.
 
 No theme provider, no configuration, no extra imports.
 
@@ -247,14 +310,38 @@ No theme provider, no configuration, no extra imports.
 
 ## Accessibility
 
-Every component ships with:
+[`ACCESSIBILITY.md`](ACCESSIBILITY.md) is the document to read: it records every WCAG 2.2
+Level A and AA criterion with a status, a justification, and the test that holds it —
+including the ones this package does not claim, and the ones it is known to fail.
 
-- ARIA roles and states (WAI-ARIA 1.2)
-- Full keyboard navigation (arrows, Tab, Enter, Space, Escape, Home/End)
-- Focus trapping and restoration (Modal, Drawer)
-- Screen reader announcements (`aria-live`)
-- `prefers-reduced-motion` support
-- 44px+ touch targets
+The behaviours below are the ones with a contract test behind them, named so you can check:
+
+| | Held by |
+|---|---|
+| ARIA relationships point at elements that exist | `aria-relationships.contract` |
+| Every interactive element is keyboard reachable | `keyboard-reachable.contract` |
+| Arrow-key roving focus in menus, tabs and the calendar grid | `roving-focus.contract` |
+| Focus trapped and restored in Modal and Drawer | `overlay-focus.contract` |
+| Status and error messages are announced | `status-messages.contract` |
+| `prefers-reduced-motion` is honoured — and motion exists when it is not set | `reduced-motion.contract` |
+| Text contrast meets the AA ratio in both themes | `contrast.contract` |
+
+"WAI-ARIA 1.2" is not claimed as a conformance statement; the contracts above test specific
+behaviours, not the whole specification.
+
+### Right-to-left
+
+Put `dir="rtl"` on the page, or on any ancestor, and the components follow it: spacing and
+alignment are logical, menus open from the trigger's inline-start edge, arrow keys move to
+the element they point at, Slider, Switch and Table's resize handles are placed from the
+inline start, directional icons mirror, and text the library writes ("+3", "+44", "09:30",
+"Search…") reads in its own order. Props that name a side take `start`/`end` (Drawer `side`,
+ToastProvider `position`, Avatar's badge and status corners, Button's `slideStart`/`slideEnd`,
+ResizablePanel `resizeDirection`), so one value is right in both directions.
+
+Each part is held by a gate in five browsers: `e2e/rtl-surfaces.spec.ts`,
+`e2e/rtl-keys.spec.ts` and `e2e/rtl-paint.spec.ts`. `ACCESSIBILITY.md` lists them, and what
+stays the same in both directions by decision (digit rows, Tooltip's `side`, the clock dial).
 
 ---
 
@@ -262,24 +349,50 @@ Every component ships with:
 
 | Export                      | Description                                          |
 | --------------------------- | ---------------------------------------------------- |
-| `cn`                        | Tailwind-aware class merging (clsx + tailwind-merge) |
+| `cn`                        | Tailwind-aware class merging (clsx + tailwind-merge). Merges your classes only — it adds nothing of the library's own, so it is safe to use on your own markup. |
 | `Slot`                      | Composition primitive for `asChild` pattern          |
 | `mergeRefs`                 | Combine multiple React refs                          |
 | `useControllableState`      | Dual controlled/uncontrolled state hook              |
 | `useReducedMotion`          | Respects `prefers-reduced-motion`                    |
 | `useIsomorphicLayoutEffect` | SSR safe `useLayoutEffect`                           |
 | `SR_ONLY_STYLE`             | Screen-reader-only inline styles                     |
+| `copyToClipboard`           | `(text) => Promise<boolean>` — clipboard write with a success flag |
+| `isInteractiveElement`      | `(target) => boolean` — is an event target a control? |
+| `exportTableToCSV`          | `(data, columns, filename?)` — download table rows as CSV |
+| `getColumnId`               | Resolve a TanStack column's id from its definition    |
+| `getSortDirection`          | Map a sort state to an `aria-sort` value              |
+| `useModal` / `useToast` / `useTimePicker` | Hooks powering Modal, Toast and TimePicker |
 
 ---
 
-## Browser Support
+## Supported runtimes
 
-| Browser                | Versions |
-| ---------------------- | -------- |
-| Chrome / Edge          | Latest 2 |
-| Firefox                | Latest 2 |
-| Safari                 | Latest 2 |
-| Mobile Chrome / Safari | Latest 2 |
+| | Supported | How it is checked |
+|---|---|---|
+| React | 18 and 19 | Both majors build, typecheck and render all thirty components against the packed tarball in the consumer matrix |
+| React DOM | 18 and 19 | As above |
+| Node | >= 18 | The `engines` floor. Only the current LTS is exercised in CI |
+| TypeScript | 5.x, `bundler` / `node16` / node10 resolution | `attw` checks all three against the tarball on every build |
+
+React 17 is not supported: the components use the automatic JSX runtime and
+`useSyncExternalStore`.
+
+### Browsers
+
+| Engine                 | How it is checked |
+| ---------------------- | ----------------- |
+| Chromium (Chrome, Edge) | Full e2e suite, every release |
+| Firefox                | Full e2e suite, every release |
+| WebKit (Safari)        | Full e2e suite, every release |
+| Mobile Chrome (Pixel 7) | Full e2e suite, every release |
+| Mobile Safari (iPhone 14) | Full e2e suite, every release |
+
+Those are the five Playwright projects the release matrix runs, at the engine version
+Playwright ships. "Latest two versions" is the intent, but only one version of each engine
+is actually exercised, so it is not claimed here.
+
+Layout is verified at 320, 375, 768, 1024, 1440 and 1920 px in both themes, against
+recorded screenshots.
 
 ---
 
@@ -288,10 +401,23 @@ Every component ships with:
 ```bash
 git clone https://github.com/chumlabhq/ui.git && cd ui && npm install
 npm run dev            # Dev server at localhost:5173
-npm run test:run       # Unit tests (Vitest, 3,000+ tests)
-npm run test:e2e       # E2E tests (Playwright)
+npm run test:run       # Unit and contract tests (Vitest)
+npm run test:e2e       # E2E, Chromium only (Playwright)
+npm run test:e2e:all   # The five-engine matrix
+npm run verify:consumers  # Installs the packed tarball into each framework app in scripts/consumers
 npm run build:lib      # Build library
 ```
+
+---
+
+## Project documents
+
+| | |
+|---|---|
+| [CHANGELOG.md](CHANGELOG.md) | What changed, including the behavioural changes made before the first release |
+| [VERSIONING.md](VERSIONING.md) | What counts as public API, and which changes are major, minor or patch |
+| [ACCESSIBILITY.md](ACCESSIBILITY.md) | Every WCAG 2.2 Level A and AA criterion, with a status and the test that holds it |
+| [SECURITY.md](https://github.com/chumlabhq/ui/blob/main/SECURITY.md) | How to report a vulnerability |
 
 ---
 
@@ -299,7 +425,7 @@ npm run build:lib      # Build library
 
 1. Fork the repo
 2. Create your branch (`git checkout -b feat/my-feature`)
-3. Make changes and run `npm run test:run && npx tsc --noEmit`
+3. Make changes and run `npm run test:run && npm run typecheck`
 4. Open a pull request
 
 ---
@@ -307,10 +433,29 @@ npm run build:lib      # Build library
 ## FAQ
 
 **Does it work with Next.js?**
-Yes. Compatible with App Router and Pages Router. Use `"use client"` for interactive components.
+Yes — App Router and Pages Router, and React Router 7 in SSR mode. The interactive components
+ship with `"use client"`, so you can import them straight into a Server Component. Import
+`@chumlab/ui/styles.css` once in your root layout.
+
+This is checked rather than assumed: `npm run verify:consumers` packs the library, installs
+the tarball into throwaway apps for Vite (React 18 and 19), both Next.js routers and React
+Router 7, renders **all thirty components** in each — every one from its own subpath, on its
+own route — and fails if any will not build, will not server-render, does not hydrate
+cleanly, or stops responding to the control it advertises.
+
+Hydration is asserted per component, in the state that makes it interesting: a `Modal` and a
+`Drawer` open at first paint, a `Dropdown` open and a `Dropdown` kept mounted, a `Tooltip`
+portalled, an `Accordion` restoring from `localStorage`, a `Table` switching to cards below
+its breakpoint. **Zero recoverable errors across all of them in all three frameworks**, read
+through React 19's `onRecoverableError` rather than the console. What that means concretely:
+anything portalled — a modal, a drawer, a menu, a toast — is absent from the server HTML
+*and* from the first client render, and appears on the render after, so the two trees React
+compares are identical. Recorded in `docs/adr/003-ssr-hydration.md`.
 
 **Can I use it without Tailwind CSS?**
-Yes. Use the `unstyled` prop or pass `UNSTYLED_*_CLASSES` constants and apply your own CSS.
+Yes — that is the default path. `import "@chumlab/ui/styles.css"` is precompiled
+and needs no Tailwind. If you want to drop the styling entirely and supply your
+own, use the `unstyled` prop or the `UNSTYLED_*_CLASSES` constants.
 
 **How do I report a bug?**
 Open an issue on [GitHub](https://github.com/chumlabhq/ui/issues).
@@ -319,7 +464,7 @@ Open an issue on [GitHub](https://github.com/chumlabhq/ui/issues).
 
 ## License
 
-[MIT](LICENSE) &copy; 2026 Chumlab
+[MIT](LICENSE) &copy; 2025-2026 Chumlab
 
 ---
 

@@ -1,19 +1,25 @@
-import { useState, useRef } from "react";
-import { TextArea, TextAreaLabel } from "../../components/TextArea";
-import type { TextAreaClasses } from "../../components/TextArea";
-import { useTheme } from "./ThemeContext";
+import {
+  useState,
+  useRef } from "react";
+import { Input } from "../../components/Input/index.js";
+import { Button } from "../../components/Button/index.js";
+import { TextArea,
+  TextAreaLabel } from "../../components/TextArea/index.js";
+import type { TextAreaClasses } from "../../components/TextArea/index.js";
+import { useTheme } from "./ThemeContext.js";
 import {
   DocsHero,
   Section,
   DemoWrapper,
-  PropsTable,
-  PropRow,
   DocControlledPattern,
   DocEdgeCases,
   DocDoDont,
-} from "./components";
-
-// ─── Icons ───────────────────────────────────────────────────────────────────
+  ComponentDocs,
+  ComponentAnatomy,
+  CopyPasteBlock,
+  SetupNote,
+} from "./components/index.js";
+import { FormDemo } from "./components/FormDemo.js";
 
 const MessageIcon = ({ className = "" }: { className?: string }) => (
   <svg
@@ -63,23 +69,6 @@ const FileIcon = ({ className = "" }: { className?: string }) => (
   >
     <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
     <path d="M14 2v4a2 2 0 0 0 2 2h4" />
-  </svg>
-);
-const MailIcon = ({ className = "" }: { className?: string }) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="16"
-    height="16"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-  >
-    <rect width="20" height="16" x="2" y="4" rx="2" />
-    <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
   </svg>
 );
 const LockIcon = ({ className = "" }: { className?: string }) => (
@@ -135,63 +124,72 @@ const AlertIcon = ({ className = "" }: { className?: string }) => (
   </svg>
 );
 
-// ─── Themed Classes (identical structure to InputDemo) ───────────────────────
-
-const getClasses = (dark: boolean) => ({
-  // ── TextAreaClasses object for the `classes` prop ──
+const getClasses = () => ({
   textarea: {
-    wrapper: `px-3.5 py-2.5 rounded-cl-lg border gap-2.5 transition-all duration-150 text-cl-text border-cl-border bg-white shadow-sm shadow-black/[0.04] focus-within:ring-2 focus-within:ring-cl-accent/15 focus-within:border-cl-border-input-focus dark:text-cl-text-secondary dark:border dark:border-cl-text/10 dark:bg-cl-text/4 dark:focus-within:ring-2 dark:focus-within:ring-cl-accent/30 dark:focus-within:border-cl-border-input-focus/50`,
-    textarea: `w-full bg-transparent outline-none text-sm resize-y text-cl-text placeholder:text-cl-text-disabled`,
+    control: `rounded-cl-lg border gap-2.5 transition-all duration-150 text-cl-text-chrome border-cl-text/10 bg-cl-bg-input shadow-sm shadow-black/[0.04] focus-within:ring-2 focus-within:ring-cl-accent-halo focus-within:border-cl-border-input-focus`,
+    input: `w-full bg-transparent outline-none text-sm resize-y text-cl-text placeholder:text-cl-text-tertiary`,
     label: `text-[13px] font-medium mb-1.5 block text-cl-text-secondary`,
     description: `text-xs mt-1 mb-1.5 text-cl-text-tertiary`,
-    error: `text-xs mt-1.5 flex items-center gap-1.5 text-cl-error`,
-    success: `text-xs mt-1.5 flex items-center gap-1.5 text-cl-success`,
-    count: `text-[11px] mt-1 text-right tabular-nums text-cl-text-tertiary`,
+    /* No colour here on purpose. The library paints this slot
+       `data-[invalid]:text-cl-error data-[valid]:text-cl-success`; a plain
+       colour token drops both variants and then only the last one survives,
+       which is how every error message on this page rendered green. */
+    message: "text-xs mt-1.5 flex items-center gap-1.5",
+    count: `text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary`,
   } satisfies TextAreaClasses,
 
-  // ── Wrapper variants for validation states ──
-  wrapperError: `px-3.5 py-2.5 rounded-cl-lg border gap-2.5 transition-all duration-150 text-cl-text border-cl-error bg-cl-error/40 shadow-sm shadow-danger/0.04 focus-within:ring-2 focus-within:ring-cl-error/15 dark:text-cl-text-secondary dark:border dark:border-cl-error/40 dark:bg-cl-error/0.06 dark:focus-within:ring-2 dark:focus-within:ring-cl-error/25`,
-  wrapperSuccess: `px-3.5 py-2.5 rounded-cl-lg border gap-2.5 transition-all duration-150 text-cl-text border-cl-success bg-cl-success/40 shadow-sm shadow-success/0.04 focus-within:ring-2 focus-within:ring-cl-success/15 dark:text-cl-text-secondary dark:border dark:border-cl-success/40 dark:bg-cl-success/0.06 dark:focus-within:ring-2 dark:focus-within:ring-cl-success/25`,
-  wrapperDisabled: `px-3.5 py-2.5 rounded-cl-lg border gap-2.5 opacity-50 cursor-not-allowed border-cl-border bg-cl-bg-hover dark:border dark:border-cl-text/5 dark:bg-cl-text/[0.02]`,
-  disabledTextarea: `w-full bg-transparent outline-none text-sm resize-none cursor-not-allowed text-cl-text-tertiary placeholder:text-cl-text-disabled`,
+  /* The one native field this page renders, for the TextAreaLabel section
+     where pairing with a non-Chumlab control is the point. Written once so it
+     cannot drift from the component's own look. */
+  nativeField: `w-full px-3.5 py-2.5 rounded-cl-lg border outline-none text-sm resize-y transition-all duration-150 bg-cl-bg-input border-cl-border text-cl-text placeholder:text-cl-text-tertiary shadow-sm focus:ring-2 focus:ring-cl-accent/15 focus:border-cl-border-input-focus`,
+  input: {
+    root: "flex flex-col",
+    label: `block text-[13px] font-medium mb-1.5 text-cl-text-chrome`,
+  },
+  wrapperError: `rounded-cl-lg border gap-2.5 transition-all duration-150 text-cl-text-chrome border-cl-error shadow-sm shadow-danger/0.04 focus-within:ring-2 focus-within:ring-cl-error/15`,
+  wrapperSuccess: `rounded-cl-lg border gap-2.5 transition-all duration-150 text-cl-text-chrome border-cl-success shadow-sm shadow-success/0.04 focus-within:ring-2 focus-within:ring-cl-success/15`,
+  wrapperDisabled: `rounded-cl-lg border gap-2.5 opacity-50 cursor-not-allowed border-cl-border bg-cl-bg-hover`,
+  disabledTextarea: `w-full bg-transparent outline-none text-sm resize-none cursor-not-allowed text-cl-text-tertiary placeholder:text-cl-text-tertiary`,
 
-  // ── Misc UI helpers ──
   container: "flex flex-col",
-  icon: dark ? "text-cl-text-tertiary" : "text-cl-text-tertiary",
-  iconHover: dark
-    ? "text-cl-text-tertiary hover:text-cl-text-secondary"
-    : "text-cl-text-tertiary hover:text-cl-text-secondary",
-  sectionLabel: `text-[11px] font-semibold uppercase tracking-wider text-cl-text-disabled`,
+  icon: "text-cl-text-tertiary",
+  iconHover: "text-cl-text-tertiary hover:text-cl-text-secondary",
+  sectionLabel: `text-[11px] font-semibold uppercase tracking-wider text-cl-text-tertiary`,
  card: `rounded-cl-lg p-5 bg-cl-bg-elevated`,
  cardDense: `rounded-cl-lg p-4 bg-cl-bg-elevated`,
   propName: `font-mono text-xs text-cl-accent`,
   propType: `font-mono text-[11px] text-cl-text-tertiary`,
-  propDefault: `font-mono text-[11px] text-cl-text-disabled`,
+  propDefault: `font-mono text-[11px] text-cl-text-tertiary`,
   propDesc: `text-xs text-cl-text-secondary`,
   code: `px-1.5 py-0.5 rounded-cl-md text-[11px] font-mono font-medium bg-cl-bg-elevated text-cl-text-secondary`,
  kbd: `px-2 py-1 rounded-cl-md text-[11px] font-mono min-w-[2.5rem] text-center font-medium bg-cl-bg-elevated border border-cl-border text-cl-text-secondary`,
-  tableHead: `text-left py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-cl-text-tertiary`,
+  tableHead: `text-start py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-cl-text-tertiary`,
   tableCell: "py-2.5 px-4",
   divider: `border-t border-cl-border`,
 });
 
-// ─── Demo ────────────────────────────────────────────────────────────────────
-
 const TextAreaDemo = () => {
   const { isDarkMode: dark } = useTheme();
-  const c = getClasses(dark);
+  const c = getClasses();
   const textAreaRef = useRef<HTMLTextAreaElement>(null);
 
   const [message, setMessage] = useState("");
+  // An alert() here blocks the page and every automated check with it.
+  const [lastAction, setLastAction] = useState("");
+  const [refReadValue, setRefReadValue] = useState("not fired yet");
+  const [contactSubmit, setContactSubmit] = useState("not fired yet");
   const [bio, setBio] = useState("");
+  const [bio2, setBio2] = useState("");
   const [feedback, setFeedback] = useState("");
+  const [feedback2, setFeedback2] = useState("");
   const [notes, setNotes] = useState("");
+  const [notes2, setNotes2] = useState("");
 
   const bioOk = bio.length >= 10;
   const bioBad = bio.length > 0 && bio.length < 10;
 
   const wrapperFor = (err: boolean, ok: boolean) =>
-    err ? c.wrapperError : ok ? c.wrapperSuccess : c.textarea.wrapper;
+    err ? c.wrapperError : ok ? c.wrapperSuccess : c.textarea.control;
 
   return (
     <div className="space-y-10">
@@ -201,9 +199,11 @@ const TextAreaDemo = () => {
         code={`import { TextArea, TextAreaLabel } from "@chumlab/ui/textarea";`}
       />
 
-      {/* ─── Examples ───────────────────────────────────────────────── */}
+      <SetupNote />
+
+      <ComponentAnatomy name="TextArea" />
+
       <div className="space-y-8">
-        {/* Basic */}
         <Section
           title="Basic Usage"
           description="Works out-of-the-box with built-in styles, dark mode, and focus states. No custom classes needed."
@@ -211,7 +211,7 @@ const TextAreaDemo = () => {
         >
           <DemoWrapper isDarkMode={dark} layout="block">
             <div className="flex flex-col gap-4 w-full sm:max-w-md">
-              {/* Basic usage — works out-of-the-box with built-in styles */}
+              {}
               <TextArea label="Message" placeholder="Write your message..." />
               <TextArea
                 label="Bio"
@@ -224,7 +224,6 @@ const TextAreaDemo = () => {
           </DemoWrapper>
         </Section>
 
-        {/* Size Variants */}
         <Section
           title="Size Variants"
           description="The size prop emits data-size on the container for CSS targeting."
@@ -236,7 +235,7 @@ const TextAreaDemo = () => {
                 <div key={s} className="space-y-1.5">
                   <span className={c.sectionLabel}>{s}</span>
                   <TextArea
-                    aria-label={`Size ${s}`}
+                    aria-label={s}
                     placeholder={`Size ${s}...`}
                     size={s}
                     classes={c.textarea}
@@ -311,40 +310,40 @@ const TextAreaDemo = () => {
           <DemoWrapper isDarkMode={dark}>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 w-full">
               <div className="space-y-1.5">
-                <span className={c.sectionLabel}>Vertical only (resize-y)</span>
+                <span id="textarea-resize-vertical" className={c.sectionLabel}>Vertical only (resize-y)</span>
                 <TextArea
-                  aria-label="Resize vertical"
+                  aria-labelledby="textarea-resize-vertical"
                   placeholder="Drag the bottom edge..."
                   rows={3}
                   classes={{
                     ...c.textarea,
-                    textarea: `${c.textarea.textarea} resize-y`,
+                    input: `${c.textarea.input} resize-y`,
                   }}
                 />
               </div>
               <div className="space-y-1.5">
-                <span className={c.sectionLabel}>
+                <span id="textarea-resize-none" className={c.sectionLabel}>
                   Fixed height (resize-none)
                 </span>
                 <TextArea
-                  aria-label="Fixed height"
+                  aria-labelledby="textarea-resize-none"
                   placeholder="Cannot resize this..."
                   rows={3}
                   classes={{
                     ...c.textarea,
-                    textarea: `${c.textarea.textarea} resize-none`,
+                    input: `${c.textarea.input} resize-none`,
                   }}
                 />
               </div>
               <div className="space-y-1.5">
-                <span className={c.sectionLabel}>Both axes (resize)</span>
+                <span id="textarea-resize-both" className={c.sectionLabel}>Both axes (resize)</span>
                 <TextArea
-                  aria-label="Resize both"
+                  aria-labelledby="textarea-resize-both"
                   placeholder="Drag any corner..."
                   rows={3}
                   classes={{
                     ...c.textarea,
-                    textarea: `${c.textarea.textarea} resize`,
+                    input: `${c.textarea.input} resize`,
                   }}
                 />
               </div>
@@ -361,14 +360,14 @@ const TextAreaDemo = () => {
           <DemoWrapper isDarkMode={dark}>
             <div className="w-full max-w-md space-y-3">
               <TextArea
-                label="Auto-resizing textarea"
+                label="Message"
                 placeholder="Start typing — the textarea grows as you type..."
                 autoResize
                 rows={2}
                 classes={c.textarea}
               />
               <TextArea
-                label="Auto-resize with max length"
+                label="Summary"
                 placeholder="Grows up to 200 characters..."
                 autoResize
                 rows={2}
@@ -389,38 +388,41 @@ const TextAreaDemo = () => {
           <DemoWrapper isDarkMode={dark}>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 w-full max-w-2xl">
               <div className="space-y-1.5">
-                <span className={c.sectionLabel}>Start icon</span>
+                <span id="textarea-icon-start" className={c.sectionLabel}>Start icon</span>
                 <TextArea
-                  aria-label="With start icon"
+                  aria-labelledby="textarea-icon-start"
                   placeholder="Write a message..."
                   startIcon={<MessageIcon className={c.icon} />}
                   classes={c.textarea}
                 />
               </div>
               <div className="space-y-1.5">
-                <span className={c.sectionLabel}>Clickable end icon</span>
+                <span id="textarea-icon-end" className={c.sectionLabel}>Clickable end icon</span>
+                <span className={c.sectionLabel} data-demo-action>
+                  {lastAction}
+                </span>
                 <TextArea
-                  aria-label="With send button"
+                  aria-labelledby="textarea-icon-end"
                   placeholder="Type and send..."
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   endIcon={<SendIcon className={c.iconHover} />}
                   onEndIconClick={() => {
-                    alert(`Sent: ${message}`);
+                    setLastAction(`Sent: ${message}`);
                     setMessage("");
                   }}
-                  endIconLabel="Send message"
+                  endIconAriaLabel="Send message"
                   classes={c.textarea}
                 />
               </div>
               <div className="space-y-1.5">
-                <span className={c.sectionLabel}>Clickable start icon</span>
+                <span id="textarea-icon-attach" className={c.sectionLabel}>Clickable start icon</span>
                 <TextArea
-                  aria-label="With attach button"
+                  aria-labelledby="textarea-icon-attach"
                   placeholder="Click the icon to attach..."
                   startIcon={<FileIcon className={c.iconHover} />}
-                  onStartIconClick={() => alert("Attach file clicked")}
-                  startIconLabel="Attach file"
+                  onStartIconClick={() => setLastAction("Attach file clicked")}
+                  startIconAriaLabel="Attach file"
                   classes={c.textarea}
                 />
               </div>
@@ -437,7 +439,7 @@ const TextAreaDemo = () => {
           <DemoWrapper isDarkMode={dark}>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 w-full max-w-2xl">
               <TextArea
-                label="Controlled"
+                label="Message"
                 placeholder="Type something..."
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
@@ -447,7 +449,7 @@ const TextAreaDemo = () => {
                 className={c.container}
               />
               <TextArea
-                label="Uncontrolled"
+                label="Note"
                 placeholder="Type and clear..."
                 clearable
                 defaultValue=""
@@ -481,7 +483,7 @@ const TextAreaDemo = () => {
                 }
                 error={bioBad}
                 errorMessage="At least 10 characters required"
-                classes={{ ...c.textarea, wrapper: wrapperFor(bioBad, bioOk) }}
+                classes={{ ...c.textarea, control: wrapperFor(bioBad, bioOk) }}
                 className={c.container}
               />
               <TextArea
@@ -490,9 +492,9 @@ const TextAreaDemo = () => {
                 maxLength={100}
                 showCount
                 clearable
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                onClear={() => setNotes("")}
+                value={notes2}
+                onChange={(e) => setNotes2(e.target.value)}
+                onClear={() => setNotes2("")}
                 classes={c.textarea}
                 className={c.container}
               />
@@ -509,13 +511,13 @@ const TextAreaDemo = () => {
           <DemoWrapper isDarkMode={dark}>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 w-full">
               <TextArea
-                label="Default"
+                label="Description"
                 placeholder="Normal state"
                 classes={c.textarea}
                 className={c.container}
               />
               <TextArea
-                label="Error"
+                label="Description"
                 value="Too short"
                 error
                 errorMessage={
@@ -523,19 +525,19 @@ const TextAreaDemo = () => {
                     <AlertIcon /> Minimum 20 characters required
                   </>
                 }
-                classes={{ ...c.textarea, wrapper: c.wrapperError }}
+                classes={{ ...c.textarea, control: c.wrapperError }}
                 className={c.container}
               />
               <TextArea
-                label="Success"
-                value="This is a properly written description that meets the requirements."
+                label="Description"
+                value="A hand-bound notebook with 120 dot-grid pages and a linen cover."
                 success
                 successMessage={
                   <>
                     <CheckIcon /> Content looks good
                   </>
                 }
-                classes={{ ...c.textarea, wrapper: c.wrapperSuccess }}
+                classes={{ ...c.textarea, control: c.wrapperSuccess }}
                 className={c.container}
               />
             </div>
@@ -556,9 +558,9 @@ const TextAreaDemo = () => {
                 maxLength={200}
                 showCount
                 clearable
-                value={bio}
-                onChange={(e) => setBio(e.target.value)}
-                onClear={() => setBio("")}
+                value={bio2}
+                onChange={(e) => setBio2(e.target.value)}
+                onClear={() => setBio2("")}
                 error={bioBad}
                 errorMessage={
                   <>
@@ -571,7 +573,7 @@ const TextAreaDemo = () => {
                     <CheckIcon /> Looks great!
                   </>
                 }
-                classes={{ ...c.textarea, wrapper: wrapperFor(bioBad, bioOk) }}
+                classes={{ ...c.textarea, control: wrapperFor(bioBad, bioOk) }}
                 className={c.container}
               />
             </div>
@@ -587,7 +589,7 @@ const TextAreaDemo = () => {
           <DemoWrapper isDarkMode={dark}>
             <div className="w-full max-w-md space-y-3">
               <TextArea
-                label="Type anything"
+                label="Message"
                 placeholder="Watch the value below..."
                 value={feedback}
                 onValueChange={setFeedback}
@@ -598,6 +600,7 @@ const TextAreaDemo = () => {
               />
               <div
                 className={`rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary`}
+                data-demo-action
               >
                 value: {JSON.stringify(feedback)}
               </div>
@@ -614,18 +617,18 @@ const TextAreaDemo = () => {
           <DemoWrapper isDarkMode={dark}>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 w-full max-w-2xl">
               <div className="space-y-1.5">
-                <span className={c.sectionLabel}>Default loader</span>
+                <span id="textarea-loading-default" className={c.sectionLabel}>Default loader</span>
                 <TextArea
-                  aria-label="Loading"
+                  aria-labelledby="textarea-loading-default"
                   placeholder="Loading..."
                   loading
                   classes={c.textarea}
                 />
               </div>
               <div className="space-y-1.5">
-                <span className={c.sectionLabel}>Custom loader</span>
+                <span id="textarea-loading-custom" className={c.sectionLabel}>Custom loader</span>
                 <TextArea
-                  aria-label="Saving"
+                  aria-labelledby="textarea-loading-custom"
                   placeholder="Saving..."
                   loading
                   loader={
@@ -639,11 +642,11 @@ const TextAreaDemo = () => {
                 />
               </div>
               <div className="space-y-1.5">
-                <span className={c.sectionLabel}>
+                <span id="textarea-loading-size" className={c.sectionLabel}>
                   Custom loader size (24px)
                 </span>
                 <TextArea
-                  aria-label="Loading large"
+                  aria-labelledby="textarea-loading-size"
                   placeholder="Loading..."
                   loading
                   loaderSize={24}
@@ -663,39 +666,39 @@ const TextAreaDemo = () => {
           <DemoWrapper isDarkMode={dark}>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 w-full">
               <TextArea
-                label="Disabled"
-                value="Cannot edit this content"
+                label="Description"
+                value="Approved by the review board on 4 March."
                 disabled
                 startIcon={
                   <LockIcon
-                    className={dark ? "text-cl-text-secondary" : "text-cl-text-secondary"}
+                    className={"text-cl-text-secondary"}
                   />
                 }
                 classes={{
                   ...c.textarea,
-                  textarea: c.disabledTextarea,
-                  wrapper: c.wrapperDisabled,
+                  input: c.disabledTextarea,
+                  control: c.wrapperDisabled,
                 }}
                 className={c.container}
               />
               <TextArea
-                label="Disabled empty"
-                placeholder="Disabled placeholder"
+                label="Notes"
+                placeholder="Add a note"
                 disabled
                 classes={{
                   ...c.textarea,
-                  textarea: c.disabledTextarea,
-                  wrapper: c.wrapperDisabled,
+                  input: c.disabledTextarea,
+                  control: c.wrapperDisabled,
                 }}
                 className={c.container}
               />
               <TextArea
-                label="Read-only"
-                value="This content can be selected and copied but not edited."
+                label="Terms"
+                value="Payment is due within 30 days of the invoice date."
                 readOnly
                 classes={{
                   ...c.textarea,
-                  wrapper: `${c.textarea.wrapper} cursor-default`,
+                  control: `${c.textarea.control} cursor-default`,
                 }}
                 className={c.container}
               />
@@ -712,7 +715,7 @@ const TextAreaDemo = () => {
           <DemoWrapper isDarkMode={dark}>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 w-full max-w-2xl">
               <TextArea
-                label="Spellcheck disabled"
+                label="Code snippet"
                 placeholder="Code snippets, IDs..."
                 spellCheck={false}
                 autoCapitalize="off"
@@ -720,19 +723,19 @@ const TextAreaDemo = () => {
                 rows={3}
                 classes={{
                   ...c.textarea,
-                  textarea: `${c.textarea.textarea} resize-none`,
+                  input: `${c.textarea.input} resize-none`,
                 }}
                 className={c.container}
               />
               <TextArea
-                label="Hard wrap"
+                label="Message"
                 placeholder="Text wraps at width..."
                 wrap="hard"
                 cols={40}
                 rows={3}
                 classes={{
                   ...c.textarea,
-                  textarea: `${c.textarea.textarea} resize-none`,
+                  input: `${c.textarea.input} resize-none`,
                 }}
                 className={c.container}
               />
@@ -749,7 +752,7 @@ const TextAreaDemo = () => {
           <DemoWrapper isDarkMode={dark}>
             <div className="w-full space-y-4">
               <TextArea
-                label="Full width with all features"
+                label="Message"
                 placeholder="Enter your message..."
                 fullWidth
                 clearable
@@ -773,27 +776,31 @@ const TextAreaDemo = () => {
             <div className="space-y-4 w-full max-w-md">
               <TextArea
                 ref={textAreaRef}
-                aria-label="Ref demo"
+                aria-label="Note"
                 placeholder="Click buttons below"
                 classes={c.textarea}
               />
               <div className="flex gap-2 flex-wrap">
                 {(["Focus", "Select All", "Get Value"] as const).map((lbl) => (
-                  <button
+                  <Button
                     key={lbl}
+                    size="sm"
                     onClick={() => {
                       if (lbl === "Focus") textAreaRef.current?.focus();
                       else if (lbl === "Select All") {
                         textAreaRef.current?.focus();
                         textAreaRef.current?.select();
                       } else if (lbl === "Get Value")
-                        alert(`"${textAreaRef.current?.value}"`);
+                        setRefReadValue(JSON.stringify(textAreaRef.current?.value));
                     }}
-                    className={`px-3 py-1.5 text-[11px] font-medium rounded-cl-md transition-colors bg-cl-bg-hover text-cl-text-tertiary hover:bg-cl-bg-hover ring-1 ring-inset ring-border-soft dark:bg-cl-text/4 dark:text-cl-text-tertiary dark:hover:bg-cl-text/8 dark:ring-1 dark:ring-inset dark:ring-cl-text/6`}
+                    className="rounded-cl-md bg-cl-text/4 text-cl-text-tertiary hover:bg-cl-bg-hover ring-1 ring-inset ring-border-soft"
                   >
                     {lbl}
-                  </button>
+                  </Button>
                 ))}
+              </div>
+              <div className="rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary" data-demo-action>
+                ref.current.value: {refReadValue}
               </div>
             </div>
           </DemoWrapper>
@@ -806,32 +813,38 @@ const TextAreaDemo = () => {
           isDarkMode={dark}
         >
           <DemoWrapper isDarkMode={dark}>
-            <div className="space-y-4 w-full max-w-md">
-              <div>
+            <div className="space-y-4 w-full max-w-xl">
+              {/* Beside the field, not above it: `TextArea`'s own `label` prop
+                  stacks, so a row is the arrangement that needs the label
+                  standalone. Paired with a native textarea on purpose — with
+                  `TextArea` you would pass `label` and never reach for this. */}
+              <div className="flex items-start gap-3">
                 <TextAreaLabel
-                  label="Custom Layout"
+                  label="Notes"
                   htmlFor="custom-ta"
-                  className={c.textarea.label}
+                  className={`${c.textarea.label} mb-0 mt-2 shrink-0 w-32`}
                 />
                 <textarea
                   id="custom-ta"
-                  placeholder="Native textarea with TextAreaLabel"
+                  placeholder="Add a note"
                   rows={3}
-                  className={`w-full px-3.5 py-2.5 rounded-cl-lg border outline-none text-sm resize-y transition-all duration-150 bg-white border-cl-border text-cl-text placeholder:text-cl-text-tertiary shadow-sm focus:ring-2 focus:ring-cl-accent/15 focus:border-cl-border-input-focus dark:bg-cl-text/4 dark:border dark:border-cl-text/10 dark:text-white dark:placeholder:text-cl-text-tertiary dark:focus:ring-2 dark:focus:ring-cl-accent/30 dark:focus:border-cl-border-input-focus/50`}
+                  className={c.nativeField}
                 />
               </div>
-              <div>
+              <div className="flex items-start gap-3">
                 <TextAreaLabel
-                  label="Required Field"
+                  label="Reason"
                   htmlFor="req-ta"
                   required
-                  className={c.textarea.label}
+                  className={`${c.textarea.label} mb-0 mt-2 shrink-0 w-32`}
                 />
-                <p
-                  className={`text-xs text-cl-text-tertiary`}
-                >
-                  Required indicator (*) is automatically added
-                </p>
+                <textarea
+                  id="req-ta"
+                  required
+                  rows={3}
+                  placeholder="The * comes from `required`"
+                  className={c.nativeField}
+                />
               </div>
             </div>
           </DemoWrapper>
@@ -846,26 +859,26 @@ const TextAreaDemo = () => {
           <DemoWrapper isDarkMode={dark}>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 w-full">
               <div className="space-y-1.5">
-                <span className={c.sectionLabel}>Underline</span>
+                <span id="textarea-theme-underline" className={c.sectionLabel}>Underline</span>
                 <TextArea
-                  aria-label="Underline theme"
+                  aria-labelledby="textarea-theme-underline"
                   placeholder="Enter text..."
                   rows={3}
                   classes={{
                     ...c.textarea,
-                    wrapper: `px-0.5 py-2.5 border-b-2 gap-2.5 transition-all duration-150 border border-cl-border focus-within:border-cl-border-input-focus dark:border dark:border-cl-text/10 dark:focus-within:border-cl-border-input-focus`,
+                    control: `px-0 gap-2.5 transition-all duration-150 rounded-none border-0 border-b-2 bg-transparent border-cl-text/10 focus-within:ring-0 focus-within:border-cl-border-input-focus`,
                   }}
                 />
               </div>
               <div className="space-y-1.5">
-                <span className={c.sectionLabel}>Blue accent</span>
+                <span id="textarea-theme-blue" className={c.sectionLabel}>Blue accent</span>
                 <TextArea
-                  aria-label="Blue accent theme"
+                  aria-labelledby="textarea-theme-blue"
                   placeholder="Blue accent theme..."
                   rows={3}
                   classes={{
                     ...c.textarea,
-                    wrapper: `px-3.5 py-2.5 rounded-cl-lg border gap-2.5 transition-all duration-150 border-cl-border-input-focus bg-cl-accent/[0.08] shadow-sm focus-within:ring-2 focus-within:ring-cl-accent/15 dark:border dark:border-cl-border-input-focus/30 dark:bg-cl-accent/[0.10] dark:focus-within:ring-2 dark:focus-within:ring-cl-accent/25`,
+                    control: `rounded-cl-lg border gap-2.5 transition-all duration-150 border-cl-border-input-focus bg-cl-accent/[0.08] shadow-sm focus-within:ring-2 focus-within:ring-cl-accent-halo`,
                   }}
                 />
               </div>
@@ -879,11 +892,11 @@ const TextAreaDemo = () => {
           description="Real-world composition with multiple features."
           isDarkMode={dark}
         >
-          <DemoWrapper isDarkMode={dark}>
+          <DemoWrapper isDarkMode={dark} className="sm:w-fit">
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                alert("Message sent!");
+                setContactSubmit(JSON.stringify([...new FormData(e.currentTarget).entries()]));
               }}
               className="w-full max-w-md space-y-4"
             >
@@ -900,31 +913,26 @@ const TextAreaDemo = () => {
                 </p>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className={c.container}>
-                  <label htmlFor="contact-name" className={c.textarea.label}>
-                    Name
-                  </label>
-                  <input
-                    id="contact-name"
-                    placeholder="John Doe"
-                    required
-                    className={`px-3.5 py-2.5 rounded-cl-lg border outline-none text-sm transition-all duration-150 bg-white border-cl-border text-cl-text placeholder:text-cl-text-tertiary shadow-sm focus:ring-2 focus:ring-cl-accent/15 dark:bg-cl-text/4 dark:border dark:border-cl-text/10 dark:text-white dark:placeholder:text-cl-text-tertiary dark:focus:ring-2 dark:focus:ring-cl-accent/30`}
-                  />
-                </div>
-                <div className={c.container}>
-                  <label htmlFor="contact-email" className={c.textarea.label}>
-                    Email
-                  </label>
-                  <input
-                    id="contact-email"
-                    type="email"
-                    placeholder="you@example.com"
-                    required
-                    className={`px-3.5 py-2.5 rounded-cl-lg border outline-none text-sm transition-all duration-150 bg-white border-cl-border text-cl-text placeholder:text-cl-text-tertiary shadow-sm focus:ring-2 focus:ring-cl-accent/15 dark:bg-cl-text/4 dark:border dark:border-cl-text/10 dark:text-white dark:placeholder:text-cl-text-tertiary dark:focus:ring-2 dark:focus:ring-cl-accent/30`}
-                  />
-                </div>
+                <Input
+                  name="name"
+                  label="Name"
+                  id="contact-name"
+                  placeholder="John Doe"
+                  required
+                  classes={c.input}
+                />
+                <Input
+                  name="email"
+                  label="Email"
+                  id="contact-email"
+                  type="email"
+                  placeholder="you@example.com"
+                  required
+                  classes={c.input}
+                />
               </div>
               <TextArea
+                name="message"
                 label="Message"
                 placeholder="How can we help?"
                 required
@@ -932,391 +940,44 @@ const TextAreaDemo = () => {
                 maxLength={500}
                 showCount
                 clearable
-                value={feedback}
-                onChange={(e) => setFeedback(e.target.value)}
-                onClear={() => setFeedback("")}
-                startIcon={<MailIcon className={c.icon} />}
+                value={feedback2}
+                onChange={(e) => setFeedback2(e.target.value)}
+                onClear={() => setFeedback2("")}
                 classes={c.textarea}
                 className={c.container}
               />
-              <button
+              <Button
                 type="submit"
-                className={`w-full py-2.5 rounded-cl-lg font-medium text-sm text-cl-bg transition-all bg-cl-text text-cl-bg hover:opacity-90 shadow-lg shadow-accent/20`}
+                fullWidth
+                className="bg-cl-text text-cl-bg hover:opacity-90"
               >
                 Send Message
-              </button>
+              </Button>
             </form>
+            <div className="mt-3 rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary" data-demo-action>
+              onSubmit: {contactSubmit}
+            </div>
           </DemoWrapper>
         </Section>
       </div>
 
-      {/* ─── Props Tables ───────────────────────────────────────────────── */}
-      <Section title="TextArea Props" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="label"
-              type="ReactNode"
-              description="Label above the textarea"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="description"
-              type="ReactNode"
-              description="Helper text below the label"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="required"
-              type="boolean"
-              defaultVal="false"
-              description="Shows * and sets aria-required"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="disabled"
-              type="boolean"
-              defaultVal="false"
-              description="Disables the textarea"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="readOnly"
-              type="boolean"
-              defaultVal="false"
-              description="Makes textarea read-only"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="rows"
-              type="number"
-              defaultVal="4"
-              description="Visible row count"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="error"
-              type="boolean"
-              defaultVal="false"
-              description="Error state (sets aria-invalid)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="errorMessage"
-              type="ReactNode"
-              description="Error text (role=alert)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="success"
-              type="boolean"
-              defaultVal="false"
-              description="Success validation state"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="successMessage"
-              type="ReactNode"
-              description="Success text (role=status)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="startIcon"
-              type="ReactNode"
-              description="Icon before textarea"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="endIcon"
-              type="ReactNode"
-              description="Icon after textarea"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onStartIconClick"
-              type="() => void"
-              description="Makes start icon a button"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onEndIconClick"
-              type="() => void"
-              description="Makes end icon a button"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="startIconLabel"
-              type="string"
-              description="Accessible label for start icon button"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="endIconLabel"
-              type="string"
-              description="Accessible label for end icon button"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="clearable"
-              type="boolean"
-              defaultVal="false"
-              description="Shows clear button when has value"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onClear"
-              type="() => void"
-              description="Callback when clear clicked"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="showCount"
-              type="boolean"
-              defaultVal="false"
-              description="Show character count (needs maxLength)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="autoResize"
-              type="boolean"
-              defaultVal="false"
-              description="Auto-grow/shrink height to fit content"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onValueChange"
-              type="(val: string) => void"
-              description="Convenience callback with string value"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="loading"
-              type="boolean"
-              defaultVal="false"
-              description="Shows loader, disables textarea"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="loader"
-              type="ReactNode"
-              defaultVal="CircularLoader"
-              description="Custom loader component"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="loaderSize"
-              type="number"
-              defaultVal="16"
-              description="Default loader size in px"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="fullWidth"
-              type="boolean"
-              defaultVal="false"
-              description="Spans full container width"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="size"
-              type='"sm" | "md" | "lg"'
-              description="Size variant (emits data-size)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="className"
-              type="string"
-              description="CSS class for the root container element"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="classes"
-              type="TextAreaClasses"
-              description="Slot-based class overrides for internal elements"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="unstyled"
-              type="boolean"
-              defaultVal="false"
-              description="When true, all default classes are removed; only classes overrides apply"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      <Section title="TextAreaClasses Slots" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="root"
-              type="string"
-              description="Outermost container (same element as className)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="wrapper"
-              type="string"
-              description="Textarea row wrapper (icons + textarea)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="label"
-              type="string"
-              description="Label element"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="description"
-              type="string"
-              description="Helper/description text"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="textarea"
-              type="string"
-              description="Native <textarea> element"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="error"
-              type="string"
-              description="Error message"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="success"
-              type="string"
-              description="Success message"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="count"
-              type="string"
-              description="Character count display"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      {/* ─── Data Attributes ──────────────────────────────────────────── */}
+      {/* ─── In a form ───────────────────────────────────────────────────── */}
       <Section
-        title="Data Attributes"
-        description="Use for CSS-based state styling."
+        title="In a form"
+        description="A real form: the field with name and required, Submit and Reset, and the FormData the browser built, read back."
         isDarkMode={dark}
       >
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="data-disabled"
-              type="container, textarea"
-              description="Present when disabled or loading"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-error"
-              type="container, textarea"
-              description="Present when error = true"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-success"
-              type="container, textarea"
-              description="Present when success = true (without error)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-loading"
-              type="container"
-              description="Present when loading = true"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-size"
-              type="container"
-              description="Present when size is set"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-readonly"
-              type="container, textarea"
-              description="Present when readOnly = true"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-slot"
-              type="every sub-element"
-              description="Always present — identifies structural parts"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
+        <DemoWrapper isDarkMode={dark}>
+          <FormDemo onEmpty="Submit empty: the browser blocks the submit and focuses the field.">
+            <TextArea name="message" label="Message" required />
+          </FormDemo>
+        </DemoWrapper>
       </Section>
+
+      {/* ─── Reference — generated from the schema and the .ai.md ──────── */}
+      <ComponentDocs name="TextArea" />
 
       {/* ─── Accessibility ────────────────────────────────────────────── */}
-      <Section
-        title="Accessibility"
-        description="Built-in accessibility features."
-        isDarkMode={dark}
-      >
-        <div className={c.card}>
-          <div
-            className={`space-y-2 text-sm text-cl-text-secondary`}
-          >
-            {[
-              "Label auto-associated via htmlFor",
-              'Required textareas set aria-required="true"',
-              "Error state sets aria-invalid",
-              "Error connected via aria-describedby",
-              'Error messages use role="alert"',
-              'Success messages use role="status"',
-              'Loading state sets aria-busy="true"',
-              'Clear button has aria-label="Clear textarea"',
-              'Character count uses aria-live="polite"',
-              "Clickable icons are <button> with aria-label",
-              "Provide `label` or `aria-label` / `aria-labelledby` for an accessible name",
-            ].map((text) => (
-              <p key={text} className="flex items-start gap-2">
-                <span
-                  className={`mt-0.5 shrink-0 text-cl-success`}
-                >
-                  &#10003;
-                </span>
-                <span>{text}</span>
-              </p>
-            ))}
-          </div>
-        </div>
-        <div className={`${c.card} mt-3`}>
-          <p
-            className={`text-xs font-semibold mb-3 text-cl-text-secondary`}
-          >
-            Keyboard Reference
-          </p>
-          <div
-            className={`space-y-2 text-sm text-cl-text-secondary`}
-          >
-            {[
-              [
-                "Tab",
-                "Move focus to/from textarea, icon buttons, and clear button",
-              ],
-              [
-                "Enter",
-                "Activate focused icon or clear button (newline in textarea)",
-              ],
-              ["Space", "Activate focused icon or clear button"],
-            ].map(([key, desc]) => (
-              <div key={key} className="flex items-center gap-3">
-                <kbd className={c.kbd}>{key}</kbd>
-                <span>{desc}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </Section>
 
       <DocControlledPattern
         isDarkMode={dark}
@@ -1343,6 +1004,8 @@ const TextAreaDemo = () => {
           "Do not rely on placeholder for the accessible name.",
         ]}
       />
+
+      <CopyPasteBlock name="TextArea" />
     </div>
   );
 };

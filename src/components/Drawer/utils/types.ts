@@ -1,11 +1,18 @@
 import type { HTMLAttributes, ReactNode, RefObject } from "react";
 
-export type DrawerDirection = "left" | "right" | "top" | "bottom";
+export type DrawerSide = "start" | "end" | "top" | "bottom";
 
 export interface DrawerClasses {
+  /** The fixed layer the panel and its scrim share. */
   root?: string;
+  /** The scrim over the page behind. */
   overlay?: string;
-  panel?: string;
+  /** The panel itself, which is the element that slides in from `side`. */
+  content?: string;
+  /** The drag handle's hit area at the panel's leading edge. Rendered only when `swipeable`. */
+  handle?: string;
+  /** The bar drawn inside the handle, which is the part a pointer user sees. */
+  handleBar?: string;
 }
 
 /**
@@ -13,7 +20,7 @@ export interface DrawerClasses {
  *
  * @example
  * ```tsx
- * <Drawer open={isOpen} onOpenChange={setIsOpen} direction="right">...</Drawer>
+ * <Drawer open={isOpen} onOpenChange={setIsOpen} side="end">...</Drawer>
  * ```
  */
 export interface DrawerProps
@@ -27,15 +34,22 @@ export interface DrawerProps
   /** CSS z-index for the drawer layer. */
   zIndex?: number;
   children?: ReactNode;
-  /** Slide-in direction. Not `side` or `placement`. */
-  direction?: DrawerDirection;
+  /** The edge the drawer slides in from. Not `direction` or `placement`. Default: `"start"`. */
+  side?: DrawerSide;
   size?: string;
   overlayColor?: string;
+  /**
+   * How strongly `overlayColor` tints the page (0–1), applied as the
+   * background's alpha. The overlay element itself stays opaque, so
+   * `overlayBlur` is not diluted by the sharp page behind it.
+   */
   overlayOpacity?: number;
   overlayBlur?: number;
-  duration?: number;
+  /** Open and close animation length, in milliseconds. Default: 300. */
+  animationDuration?: number;
   lockScroll?: boolean;
   closeOnOverlayClick?: boolean;
+  /** Enables closing via the Escape key. Default: `true`. */
   closeOnEscape?: boolean;
   classes?: DrawerClasses;
   unstyled?: boolean;
@@ -50,24 +64,32 @@ export interface DrawerProps
   swipeable?: boolean;
   swipeThreshold?: number;
   snapPoints?: number[];
-  activeSnapPointIndex?: number;
+  /** Controlled index into `snapPoints`. Pairs with `defaultSnapPointIndex` and `onSnapPointIndexChange`. */
+  snapPointIndex?: number;
   defaultSnapPointIndex?: number;
   onSnapPointIndexChange?: (index: number) => void;
 }
 
 export interface DrawerHeaderProps extends HTMLAttributes<HTMLDivElement> {
-  children?: ReactNode;
+  // Required, as ModalHeader's is: the header is what names the drawer, and
+  // `<DrawerHeader title="…" />` put the text in a tooltip attribute and
+  // rendered an empty header.
+  /** Content rendered inside this element. */
+  children: ReactNode;
 }
 
 export interface DrawerBodyProps extends HTMLAttributes<HTMLDivElement> {
+  /** Content rendered inside this element. */
   children?: ReactNode;
 }
 
 export interface DrawerFooterProps extends HTMLAttributes<HTMLDivElement> {
+  /** Content rendered inside this element. */
   children?: ReactNode;
 }
 
 export interface DrawerCloseButtonProps
   extends HTMLAttributes<HTMLButtonElement> {
+  /** Content rendered inside this element. */
   children?: ReactNode;
 }

@@ -1,8 +1,14 @@
-import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { InternationalPhoneInput } from "../index";
-import type { PhoneNumberData } from "../utils/types";
+import { InternationalPhoneInput } from "../index.js";
+import type { PhoneNumberData } from "../utils/types.js";
+
+import { setReducedMotion } from "../../../test/matchMedia.js";
+
+// The stub answers nothing by default, so every file that renders a
+// motion-aware component states the preference it is testing under.
+beforeEach(() => setReducedMotion(false));
 
 describe("InternationalPhoneInput", () => {
   describe("Rendering", () => {
@@ -99,7 +105,6 @@ describe("InternationalPhoneInput", () => {
       const input = screen.getByPlaceholderText("Enter phone number");
       await user.type(input, "2025551234");
 
-      // The input should have the formatted value
       expect((input as HTMLInputElement).value).toBeTruthy();
       expect((input as HTMLInputElement).value.length).toBeGreaterThan(0);
     });
@@ -113,7 +118,6 @@ describe("InternationalPhoneInput", () => {
       await user.type(input, "2025551234");
 
       expect(onValueChange).toHaveBeenCalled();
-      // The last call should contain phoneNumber data
       const lastCall = onValueChange.mock.calls[onValueChange.mock.calls.length - 1][0];
       expect(lastCall).toHaveProperty("phoneNumber");
       expect(lastCall).toHaveProperty("countryCode");
@@ -150,7 +154,6 @@ describe("InternationalPhoneInput", () => {
       const input = screen.getByPlaceholderText(
         "Enter phone number"
       ) as HTMLInputElement;
-      // Should have formatted phone number
       expect(input.value).toBeTruthy();
     });
 
@@ -248,7 +251,7 @@ describe("InternationalPhoneInput", () => {
           defaultValue={{ countryCode: "US", phoneNumber: "2025551234" }}
         />
       );
-      const hiddenInputs = document.querySelectorAll("input[type='hidden']");
+      const hiddenInputs = document.querySelectorAll("input[aria-hidden='true']");
       expect(hiddenInputs.length).toBe(2); // country + full number
     });
   });
@@ -269,7 +272,6 @@ describe("InternationalPhoneInput", () => {
       await user.type(input, "123"); // Too short for US
       await user.tab(); // Blur
 
-      // Should show validation error message
       expect(
         screen.getByText("Please enter a valid phone number")
       ).toBeInTheDocument();
@@ -322,13 +324,13 @@ describe("InternationalPhoneInput", () => {
 
   describe("Paste detection", () => {
     it("detects and parses international numbers when pasted", async () => {
-      const onPasteDetected = vi.fn();
+      const onPasteDetect = vi.fn();
       const onCountryChange = vi.fn();
       const onValueChange = vi.fn();
       render(
         <InternationalPhoneInput
-          enablePasteDetection
-          onPasteDetected={onPasteDetected}
+          pasteDetection
+          onPasteDetect={onPasteDetect}
           onCountryChange={onCountryChange}
           onValueChange={onValueChange}
         />
@@ -336,7 +338,6 @@ describe("InternationalPhoneInput", () => {
 
       const input = screen.getByPlaceholderText("Enter phone number");
 
-      // Simulate pasting a UK number
       const pasteEvent = new Event("paste", { bubbles: true, cancelable: true });
       Object.defineProperty(pasteEvent, "clipboardData", {
         value: {
@@ -345,15 +346,22 @@ describe("InternationalPhoneInput", () => {
       });
       input.dispatchEvent(pasteEvent);
 
-      // Should have detected the country from the paste
-      // The paste handler parses the international number
+      // The expectation used to sit in a comment. It is the whole point of the
+      // test: a pasted +44 number switches the country and reports the parse.
+      await waitFor(() => {
+        expect(onPasteDetect).toHaveBeenCalled();
+      });
+      expect(onCountryChange).toHaveBeenCalledWith(
+        expect.objectContaining({ value: "GB" }),
+      );
+      expect(onValueChange).toHaveBeenCalled();
     });
 
-    it("does not detect paste when enablePasteDetection is false", async () => {
-      const onPasteDetected = vi.fn();
+    it("does not detect paste when pasteDetection is false", async () => {
+      const onPasteDetect = vi.fn();
       render(
         <InternationalPhoneInput
-          onPasteDetected={onPasteDetected}
+          onPasteDetect={onPasteDetect}
         />
       );
 
@@ -367,16 +375,16 @@ describe("InternationalPhoneInput", () => {
       });
       input.dispatchEvent(pasteEvent);
 
-      expect(onPasteDetected).not.toHaveBeenCalled();
+      expect(onPasteDetect).not.toHaveBeenCalled();
     });
 
     it("does not detect paste when readOnly", async () => {
-      const onPasteDetected = vi.fn();
+      const onPasteDetect = vi.fn();
       render(
         <InternationalPhoneInput
-          enablePasteDetection
+          pasteDetection
           readOnly
-          onPasteDetected={onPasteDetected}
+          onPasteDetect={onPasteDetect}
         />
       );
 
@@ -390,7 +398,7 @@ describe("InternationalPhoneInput", () => {
       });
       input.dispatchEvent(pasteEvent);
 
-      expect(onPasteDetected).not.toHaveBeenCalled();
+      expect(onPasteDetect).not.toHaveBeenCalled();
     });
   });
 
@@ -402,12 +410,18 @@ describe("InternationalPhoneInput", () => {
         <InternationalPhoneInput onCountryChange={onCountryChange} />
       );
 
-      // Open the country dropdown - click on the trigger that shows "+1"
       const dialCode = screen.getByText("+1");
-      const trigger = dialCode.closest("button") || dialCode.parentElement;
-      if (trigger) {
-        await user.click(trigger);
-      }
+      const trigger = dialCode.closest("button") ?? dialCode.parentElement;
+      expect(trigger, "no country trigger to click").not.toBeNull();
+      await user.click(trigger!);
+
+      // Opening the list is not the assertion — picking from it is.
+      const option = await screen.findByText(/United Kingdom/i);
+      await user.click(option);
+
+      expect(onCountryChange).toHaveBeenCalledWith(
+        expect.objectContaining({ value: "GB" }),
+      );
     });
   });
 
@@ -430,7 +444,6 @@ describe("InternationalPhoneInput", () => {
 
       await user.type(input, "999");
 
-      // Value should not change when readOnly
       expect(input.value).toBe(initialValue);
     });
   });
@@ -447,14 +460,17 @@ describe("InternationalPhoneInput", () => {
   });
 
   describe("Unstyled mode", () => {
-    it("uses unstyled classes when unstyled is true", () => {
+    // ADR 001: the root default is "flex flex-col gap-1". Display and
+    // flex-direction are structural; gap-* is spacing, so it is decorative.
+    it("keeps structural layout and strips decoration when unstyled is true", () => {
       const { container } = render(
         <InternationalPhoneInput unstyled />
       );
 
-      const root = container.firstElementChild;
-      // Unstyled classes are empty strings, so the root should not have default styled classes
-      expect(root?.className).not.toContain("flex-col");
+      const root = container.firstElementChild!;
+
+      expect(root).toHaveClass("flex", "flex-col");
+      expect(root).not.toHaveClass("gap-1");
     });
   });
 
@@ -467,7 +483,7 @@ describe("InternationalPhoneInput", () => {
         />
       );
 
-      const hiddenInputs = document.querySelectorAll("input[type='hidden']");
+      const hiddenInputs = document.querySelectorAll("input[aria-hidden='true']");
       expect(hiddenInputs.length).toBe(2);
 
       const names = Array.from(hiddenInputs).map((i) =>
@@ -494,11 +510,11 @@ describe("InternationalPhoneInput", () => {
   });
 
   describe("Success state", () => {
-    it("sets data-success on root when success is true", () => {
+    it("sets data-valid on root when success is true", () => {
       const { container } = render(
         <InternationalPhoneInput success />
       );
-      expect(container.firstElementChild).toHaveAttribute("data-success");
+      expect(container.firstElementChild).toHaveAttribute("data-valid");
     });
   });
 
@@ -524,12 +540,12 @@ describe("InternationalPhoneInput", () => {
 
   describe("Paste detection — phone-only (no country detected)", () => {
     it("formats pasted digits without '+' prefix using current country", () => {
-      const onPasteDetected = vi.fn();
+      const onPasteDetect = vi.fn();
       const onValueChange = vi.fn();
       render(
         <InternationalPhoneInput
-          enablePasteDetection
-          onPasteDetected={onPasteDetected}
+          pasteDetection
+          onPasteDetect={onPasteDetect}
           onValueChange={onValueChange}
         />
       );
@@ -543,8 +559,7 @@ describe("InternationalPhoneInput", () => {
       });
       input.dispatchEvent(pasteEvent);
 
-      // onPasteDetected should be called with detectedCountry: null
-      expect(onPasteDetected).toHaveBeenCalledWith(
+      expect(onPasteDetect).toHaveBeenCalledWith(
         expect.objectContaining({
           rawValue: "2025551234",
           detectedCountry: null,
@@ -556,7 +571,7 @@ describe("InternationalPhoneInput", () => {
       const onValueChange = vi.fn();
       render(
         <InternationalPhoneInput
-          enablePasteDetection
+          pasteDetection
           onValueChange={onValueChange}
         />
       );
@@ -572,11 +587,11 @@ describe("InternationalPhoneInput", () => {
     });
 
     it("does nothing when pasted text is empty", () => {
-      const onPasteDetected = vi.fn();
+      const onPasteDetect = vi.fn();
       render(
         <InternationalPhoneInput
-          enablePasteDetection
-          onPasteDetected={onPasteDetected}
+          pasteDetection
+          onPasteDetect={onPasteDetect}
         />
       );
 
@@ -587,7 +602,7 @@ describe("InternationalPhoneInput", () => {
       });
       input.dispatchEvent(pasteEvent);
 
-      expect(onPasteDetected).not.toHaveBeenCalled();
+      expect(onPasteDetect).not.toHaveBeenCalled();
     });
   });
 
@@ -613,7 +628,6 @@ describe("InternationalPhoneInput", () => {
 
       input.dispatchEvent(copyEvent);
 
-      // The handler should have written to clipboard (e164 format by default)
       expect(clipboardData["text/plain"]).toBeTruthy();
       expect(clipboardData["text/plain"]).toContain("2025551234");
     });
@@ -856,5 +870,26 @@ describe("InternationalPhoneInput", () => {
       last = onValueChange.mock.calls[onValueChange.mock.calls.length - 1][0];
       expect(last.isValid).toBe(false);
     });
+  });
+});
+
+describe("loading", () => {
+  // The group's `data-[loading]:` dimming sat on a wrapper that never carried
+  // the attribute, and the number input stayed enabled: a loading field looked
+  // and typed like an idle one.
+  it("disables the number input, marks the group data-loading, and shows a spinner", () => {
+    render(<InternationalPhoneInput loading />);
+    const group = screen.getByRole("group");
+    expect(group).toHaveAttribute("data-loading", "true");
+    expect(group).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByRole("textbox", { name: "Number" })).toBeDisabled();
+    expect(group.querySelector('[role="status"]')).not.toBeNull();
+  });
+});
+
+describe("InternationalPhoneInput dial code reads in its own order in a right-to-left page", () => {
+  it("lets the trigger's dial code take its own direction, so +44 is not painted 44+", () => {
+    render(<InternationalPhoneInput defaultValue={{ countryCode: "GB", phoneNumber: "" }} />);
+    expect(screen.getAllByText("+44").find((el) => el.tagName === "SPAN")).toHaveAttribute("dir", "auto");
   });
 });

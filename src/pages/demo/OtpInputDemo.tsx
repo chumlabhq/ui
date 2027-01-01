@@ -1,48 +1,55 @@
-import { useState, useRef } from "react";
-import { OtpInput } from "../../components/OtpInput";
-import { useTheme } from "./ThemeContext";
+import type { OtpInputClasses } from "../../components/OtpInput/index.js";
+import {
+  useState,
+  useRef } from "react";
+import { OtpInput } from "../../components/OtpInput/index.js";
+import { Button } from "../../components/Button/index.js";
+import { useTheme } from "./ThemeContext.js";
 import {
   DocsHero,
   Section,
   DemoWrapper,
-  PropsTable,
-  PropRow,
   DocControlledPattern,
   DocEdgeCases,
   DocDoDont,
-} from "./components";
+  ComponentDocs,
+  ComponentAnatomy,
+  CopyPasteBlock,
+  SetupNote,
+} from "./components/index.js";
+import { FormDemo } from "./components/FormDemo.js";
+import { PhoneFrame } from "./components/PhoneFrame.js";
+import { Modal } from "../../components/Modal/index.js";
 
-// ─── Themed Classes ──────────────────────────────────────────────────────────
-
-const getClasses = (_dark: boolean) => ({
+const getClasses = () => ({
   otp: {
-    wrapper: "flex items-center gap-2",
     group: "flex items-center gap-2",
-    input: `w-12 h-12 text-center text-lg font-semibold border-2 rounded-cl-lg transition-all focus:outline-none bg-white border-cl-border-input text-cl-text focus:border-cl-border-input-focus focus:ring-2 focus:ring-cl-accent/20 disabled:opacity-50 disabled:cursor-not-allowed dark:bg-cl-bg-elevated dark:border dark:border-cl-border dark:text-cl-text dark:focus:border-cl-border-input-focus dark:focus:ring-2 dark:focus:ring-cl-accent/20 dark:disabled:opacity-50 dark:disabled:cursor-not-allowed`,
+    input: `w-12 h-12 text-center text-lg font-semibold border-2 rounded-cl-lg transition-all focus:outline-none bg-cl-bg-panel border-cl-border-input text-cl-text focus:border-cl-border-input-focus focus:ring-2 focus:ring-cl-accent/20 disabled:opacity-50 disabled:cursor-not-allowed data-[error]:border-cl-error data-[valid]:border-cl-success`,
     label: `block text-sm font-medium mb-2 text-cl-text-secondary`,
-    error: `text-xs mt-2 text-cl-error`,
-    success: `text-sm mt-2 text-cl-success`,
-    separator: `text-lg select-none text-cl-text-disabled`,
-  },
+    separator: `text-lg select-none text-cl-text-tertiary`,
+  } satisfies OtpInputClasses,
  card: `rounded-cl-lg p-5 bg-cl-bg-elevated`,
  kbd: `px-2 py-1 rounded-cl-md text-[11px] font-mono min-w-[2.5rem] text-center font-medium bg-cl-bg-elevated border border-cl-border text-cl-text-secondary`,
   label: `text-xs font-medium text-cl-text-tertiary`,
-  btn: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-bg-elevated text-cl-text hover:bg-cl-bg-elevated`,
+  btn: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-bg-elevated text-cl-text border border-cl-border hover:bg-cl-bg-hover hover:border-cl-border-input-hover cursor-pointer`,
   btnPrimary:
-    "px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-accent text-white hover:bg-cl-accent/90",
+    "px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-accent text-cl-on-accent hover:bg-cl-accent/90 cursor-pointer",
  note: `mt-3 p-3 rounded-cl-md text-xs bg-cl-bg-elevated border border-cl-border text-cl-accent`,
 });
 
-// ─── Demo ────────────────────────────────────────────────────────────────────
-
 const OtpInputDemo = () => {
   const { isDarkMode: dark } = useTheme();
-  const c = getClasses(dark);
+  const [codeDialogOpen, setCodeDialogOpen] = useState(false);
+  const [verifiedCode, setVerifiedCode] = useState<string | null>(null);
+  const c = getClasses();
   const otpRef = useRef<HTMLInputElement>(null);
+
+  const [showAutoFocus, setShowAutoFocus] = useState(false);
 
   const [basic, setBasic] = useState("");
   const [controlled, setControlled] = useState("123");
   const [completed, setCompleted] = useState<string | null>(null);
+  const [formSubmit, setFormSubmit] = useState("not fired yet");
   const [grouped, setGrouped] = useState("");
   const [errorVal, setErrorVal] = useState("");
   const [custom, setCustom] = useState("");
@@ -55,7 +62,10 @@ const OtpInputDemo = () => {
         code={`import { OtpInput } from "@chumlab/ui/otp-input";`}
       />
 
-      {/* ─── Basic ──────────────────────────────────────────────────────── */}
+      <SetupNote />
+
+      <ComponentAnatomy name="OtpInput" />
+
       <Section
         title="Basic Usage"
         description="Works out-of-the-box with built-in styles, dark mode, and keyboard navigation. No custom classes needed."
@@ -63,7 +73,7 @@ const OtpInputDemo = () => {
       >
         <DemoWrapper isDarkMode={dark} layout="block">
           <div className="flex flex-col gap-4">
-            {/* Basic usage — works out-of-the-box with built-in styles */}
+            {}
             <OtpInput
               label="Verification Code"
               description="Enter the 6-digit code sent to your phone"
@@ -74,7 +84,6 @@ const OtpInputDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ─── With Label ─────────────────────────────────────────────────── */}
       <Section
         title="With Label"
         description="Accessible labeling via the label prop."
@@ -85,7 +94,6 @@ const OtpInputDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ─── With Description ────────────────────────────────────────── */}
       <Section
         title="With Description"
         description="Add helper text below the label."
@@ -101,7 +109,6 @@ const OtpInputDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ─── Required ───────────────────────────────────────────────────── */}
       <Section
         title="Required"
         description="Shows asterisk and sets aria-required."
@@ -112,7 +119,6 @@ const OtpInputDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ─── Lengths ────────────────────────────────────────────────────── */}
       <Section
         title="Custom Length"
         description="Control the number of fields."
@@ -175,7 +181,7 @@ const OtpInputDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
-          <OtpInput inputType="password" label="Masked PIN" classes={c.otp} />
+          <OtpInput inputType="password" label="PIN" classes={c.otp} />
         </DemoWrapper>
       </Section>
 
@@ -189,7 +195,8 @@ const OtpInputDemo = () => {
           <OtpInput onComplete={(val) => setCompleted(val)} classes={c.otp} />
           {completed && (
             <div
-              className={`mt-3 px-3 py-2 rounded-cl-md text-sm font-mono bg-cl-success/15 text-cl-success border border-cl-success dark:bg-cl-success/30 dark:text-cl-success dark:border dark:border-cl-success`}
+              className={`mt-3 px-3 py-2 rounded-cl-md text-sm font-mono bg-cl-success-bg text-cl-text border border-cl-success`}
+              data-demo-action
             >
               Completed: {completed}
             </div>
@@ -203,33 +210,33 @@ const OtpInputDemo = () => {
         description="External state via value + onValueChange."
         isDarkMode={dark}
       >
-        <div
-          className={`mb-3 p-3 rounded-cl-md flex flex-wrap items-center gap-3 bg-cl-bg-elevated`}
-        >
-          <span
-            className={`text-xs font-medium text-cl-text-secondary`}
-          >
-            Value:
-          </span>
-          <span
-            className={`text-sm font-mono text-cl-text-secondary`}
-          >
-            &quot;{controlled}&quot;
-          </span>
-          <button
-            className={`ml-auto ${c.btn}`}
-            onClick={() => setControlled("")}
-          >
-            Clear
-          </button>
-          <button
-            className={c.btnPrimary}
-            onClick={() => setControlled("123456")}
-          >
-            Set 123456
-          </button>
-        </div>
         <DemoWrapper isDarkMode={dark} layout="block">
+          <div
+            className={`w-full mb-3 p-3 rounded-cl-md flex flex-wrap items-center gap-3 bg-cl-bg-elevated`}
+          >
+            <span
+              className={`text-xs font-medium text-cl-text-secondary`}
+            >
+              Value:
+            </span>
+            <span
+              className={`text-sm font-mono text-cl-text-secondary`}
+            >
+              &quot;{controlled}&quot;
+            </span>
+            <Button
+              className={`ms-auto ${c.btn}`}
+              onClick={() => setControlled("")}
+            >
+              Clear
+            </Button>
+            <Button
+              className={c.btnPrimary}
+              onClick={() => setControlled("123456")}
+            >
+              Set 123456
+            </Button>
+          </div>
           <OtpInput
             value={controlled}
             onValueChange={setControlled}
@@ -255,10 +262,7 @@ const OtpInputDemo = () => {
                 ? "Please enter all 6 digits"
                 : undefined
             }
-            classes={{
-              ...c.otp,
-              input: `${c.otp.input} ${errorVal.length > 0 && errorVal.length < 6 ? (dark ? "border border-cl-error focus:border-cl-error focus:ring-cl-error/20" : "border-cl-error focus:border-cl-error focus:ring-cl-error/20") : ""}`,
-            }}
+            classes={c.otp}
           />
         </DemoWrapper>
       </Section>
@@ -289,7 +293,7 @@ const OtpInputDemo = () => {
       >
         <DemoWrapper isDarkMode={dark} layout="block">
           <OtpInput
-            label="Verifying..."
+            label="Verification code"
             value="123456"
             loading
             length={6}
@@ -321,7 +325,7 @@ const OtpInputDemo = () => {
             <DemoWrapper isDarkMode={dark} layout="block">
               <OtpInput
                 validate={(char) => /\d/.test(char)}
-                label="PIN (digits only)"
+                label="PIN"
                 classes={c.otp}
               />
             </DemoWrapper>
@@ -334,7 +338,7 @@ const OtpInputDemo = () => {
               <OtpInput
                 length={4}
                 validate={(char) => /[a-zA-Z]/.test(char)}
-                label="Code (letters only)"
+                label="Code"
                 classes={c.otp}
               />
             </DemoWrapper>
@@ -349,7 +353,22 @@ const OtpInputDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
-          <OtpInput autoFocusFirst label="Auto-focused" classes={c.otp} />
+          {/* Mounted on demand. `autoFocusFirst` focuses on mount, and this
+              section sits 5,500px down the page — so on load the browser
+              scrolled the reader to it, the same shape as DatePicker's
+              `defaultOpen`. Behind a button the prop still demonstrates itself,
+              at the moment a reader asks for it. */}
+          {showAutoFocus ? (
+            <OtpInput autoFocusFirst label="Verification code" classes={c.otp} />
+          ) : (
+            <Button
+              type="button"
+              className={c.btn}
+              onClick={() => setShowAutoFocus(true)}
+            >
+              Mount an auto-focused OtpInput
+            </Button>
+          )}
         </DemoWrapper>
       </Section>
 
@@ -360,7 +379,7 @@ const OtpInputDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
-          <OtpInput allowPaste={false} label="No paste" classes={c.otp} />
+          <OtpInput allowPaste={false} label="Verification code" classes={c.otp} />
         </DemoWrapper>
       </Section>
 
@@ -371,15 +390,15 @@ const OtpInputDemo = () => {
         isDarkMode={dark}
       >
         <div className="mb-3">
-          <button
+          <Button
             className={c.btnPrimary}
             onClick={() => otpRef.current?.focus()}
           >
             Focus First Input
-          </button>
+          </Button>
         </div>
         <DemoWrapper isDarkMode={dark} layout="block">
-          <OtpInput ref={otpRef} label="Ref demo" classes={c.otp} />
+          <OtpInput ref={otpRef} label="Verification code" classes={c.otp} />
         </DemoWrapper>
       </Section>
 
@@ -399,21 +418,16 @@ const OtpInputDemo = () => {
                 {...inputProps}
                 className={`w-14 h-14 text-center text-xl font-bold rounded-cl-lg border-2 transition-all focus:outline-none ${
                   filled
-                    ? dark
-                      ? "border-cl-border-input-focus bg-cl-accent/10 text-cl-accent"
-                      : "border-cl-border-input-focus bg-cl-accent/10 text-cl-accent"
-                    : dark
-                      ? "border-cl-border bg-cl-bg-elevated text-cl-text"
-                      : "border-cl-border-input bg-white text-cl-text"
-                } focus:border-cl-border-input-focus focus:ring-2 focus:ring-cl-accent/20 dark:focus:border-cl-border-input-focus dark:focus:ring-2 dark:focus:ring-cl-accent/20`}
+                    ? "border-cl-border-input-focus bg-cl-accent/10 text-cl-text"
+                    : "border-cl-border-input bg-cl-bg-input text-cl-text"
+                } focus:border-cl-border-input-focus focus:ring-2 focus:ring-cl-accent/20`}
               />
             )}
-            classes={{ wrapper: "flex items-center gap-3" }}
+            classes={{ control: "flex items-center gap-3" }}
           />
         </DemoWrapper>
       </Section>
 
-      {/* ─── Classes System ─────────────────────────────────────────────── */}
       <Section
         title="Classes System"
         description="Override styling with the classes prop — 8 slots."
@@ -429,7 +443,7 @@ const OtpInputDemo = () => {
                 length={4}
                 classes={{
                   ...c.otp,
-                  input: `w-14 h-14 text-center text-xl font-bold rounded-full border-2 transition-all focus:outline-none bg-white border-cl-border-input text-cl-text focus:border-cl-border-input-focus focus:ring-2 focus:ring-cl-accent/20 dark:bg-cl-bg-elevated dark:border dark:border-cl-border dark:text-cl-text dark:focus:border-cl-border-input-focus dark:focus:ring-2 dark:focus:ring-cl-accent/20`,
+                  input: `w-14 h-14 text-center text-xl font-bold rounded-full border-2 transition-all focus:outline-none bg-cl-bg-panel border-cl-border-input text-cl-text focus:border-cl-border-input-focus focus:ring-2 focus:ring-cl-accent/20`,
                 }}
               />
             </DemoWrapper>
@@ -441,8 +455,8 @@ const OtpInputDemo = () => {
                 length={6}
                 classes={{
                   ...c.otp,
-                  wrapper: "flex items-center gap-1.5",
- input: `w-9 h-9 text-center text-sm font-semibold rounded-cl-md transition-all focus:outline-none bg-white border border-cl-border text-cl-text focus:border-cl-border-input-focus focus:ring-2 focus:ring-cl-accent/20 dark:bg-cl-bg-elevated dark:border dark:border-cl-border dark:text-cl-text dark:focus:border-cl-border-input-focus dark:focus:ring-2 dark:focus:ring-cl-accent/20`,
+                  control: "flex items-center gap-1.5",
+ input: `w-9 h-9 text-center text-sm font-semibold rounded-cl-md transition-all focus:outline-none bg-cl-bg-panel border border-cl-border text-cl-text focus:border-cl-border-input-focus focus:ring-2 focus:ring-cl-accent/20`,
                 }}
               />
             </DemoWrapper>
@@ -456,8 +470,8 @@ const OtpInputDemo = () => {
                 length={6}
                 classes={{
                   ...c.otp,
-                  wrapper: "flex items-center gap-3",
-                  input: `w-10 h-12 text-center text-lg font-semibold border-0 border-b-2 rounded-none bg-transparent transition-all focus:outline-none border-cl-border-input text-cl-text focus:border-cl-border-input-focus dark:border dark:border-cl-border dark:text-cl-text dark:focus:border-cl-border-input-focus`,
+                  control: "flex items-center gap-3",
+                  input: `w-10 h-12 text-center text-lg font-semibold border-0 border-b-2 rounded-none bg-transparent transition-all focus:outline-none focus-visible:ring-0 border-cl-border-input text-cl-text focus:border-cl-border-input-focus`,
                 }}
               />
             </DemoWrapper>
@@ -475,15 +489,17 @@ const OtpInputDemo = () => {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              const fd = new FormData(e.currentTarget);
-              alert(`OTP: ${fd.get("otp")}`);
+              setFormSubmit(JSON.stringify([...new FormData(e.currentTarget).entries()]));
             }}
           >
             <OtpInput name="otp" label="Enter OTP" classes={c.otp} />
-            <button type="submit" className={`mt-3 ${c.btnPrimary}`}>
+            <Button type="submit" className={`mt-3 ${c.btnPrimary}`}>
               Submit
-            </button>
+            </Button>
           </form>
+          <div className="mt-3 rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary" data-demo-action>
+            onSubmit: {formSubmit}
+          </div>
         </DemoWrapper>
         <div className={c.note}>
           A hidden{" "}
@@ -496,14 +512,13 @@ const OtpInputDemo = () => {
         </div>
       </Section>
 
-      {/* ─── Tel Input Type ────────────────────────────────────────────── */}
       <Section
         title="Telephone Input Type"
         description='inputType="tel" shows number pad on mobile devices.'
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
-          <OtpInput inputType="tel" label="Phone OTP (tel)" classes={c.otp} />
+          <OtpInput inputType="tel" label="SMS code" classes={c.otp} />
         </DemoWrapper>
       </Section>
 
@@ -517,12 +532,12 @@ const OtpInputDemo = () => {
           <OtpInput
             length={4}
             inputClassNames={[
-              `w-12 h-12 text-center text-lg font-semibold border-2 rounded-cl-lg transition-all focus:outline-none bg-white border-cl-error text-cl-error focus:border-cl-error focus:ring-2 focus:ring-cl-error/20 dark:bg-cl-bg-elevated dark:border dark:border-cl-error dark:text-cl-error dark:focus:border-cl-error dark:focus:ring-2 dark:focus:ring-cl-error/20`,
-              `w-12 h-12 text-center text-lg font-semibold border-2 rounded-cl-lg transition-all focus:outline-none bg-white border-cl-warning text-cl-warning focus:border-cl-warning focus:ring-2 focus:ring-cl-warning/20 dark:bg-cl-bg-elevated dark:border dark:border-cl-warning dark:text-cl-warning dark:focus:border-cl-warning dark:focus:ring-2 dark:focus:ring-cl-warning/20`,
-              `w-12 h-12 text-center text-lg font-semibold border-2 rounded-cl-lg transition-all focus:outline-none bg-white border-cl-success text-cl-success focus:border-cl-success focus:ring-2 focus:ring-cl-success/20 dark:bg-cl-bg-elevated dark:border dark:border-cl-success dark:text-cl-success dark:focus:border-cl-success dark:focus:ring-2 dark:focus:ring-cl-success/20`,
-              `w-12 h-12 text-center text-lg font-semibold border-2 rounded-cl-lg transition-all focus:outline-none bg-white border-cl-border-input-focus text-cl-accent focus:border-cl-border-input-focus focus:ring-2 focus:ring-cl-accent/20 dark:bg-cl-bg-elevated dark:border dark:border-cl-border-input-focus dark:text-cl-accent dark:focus:border-cl-border-input-focus dark:focus:ring-2 dark:focus:ring-cl-accent/20`,
+              `w-12 h-12 text-center text-lg font-semibold border-2 rounded-cl-lg transition-all focus:outline-none bg-cl-bg-panel border-cl-error text-cl-error focus:border-cl-error focus:ring-2 focus:ring-cl-error/20`,
+              `w-12 h-12 text-center text-lg font-semibold border-2 rounded-cl-lg transition-all focus:outline-none bg-cl-bg-panel border-cl-warning text-cl-warning focus:border-cl-warning focus:ring-2 focus:ring-cl-warning/20`,
+              `w-12 h-12 text-center text-lg font-semibold border-2 rounded-cl-lg transition-all focus:outline-none bg-cl-bg-panel border-cl-success text-cl-success focus:border-cl-success focus:ring-2 focus:ring-cl-success/20`,
+              `w-12 h-12 text-center text-lg font-semibold border-2 rounded-cl-lg transition-all focus:outline-none bg-cl-bg-panel border-cl-border-input-focus text-cl-accent focus:border-cl-border-input-focus focus:ring-2 focus:ring-cl-accent/20`,
             ]}
-            classes={{ wrapper: "flex items-center gap-2" }}
+            classes={{ control: "flex items-center gap-2" }}
           />
         </DemoWrapper>
       </Section>
@@ -534,7 +549,7 @@ const OtpInputDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
-          <OtpInput fullWidth label="Full width OTP" classes={c.otp} />
+          <OtpInput fullWidth label="Verification code" classes={c.otp} />
         </DemoWrapper>
       </Section>
 
@@ -550,8 +565,8 @@ const OtpInputDemo = () => {
             inputAriaLabel={(index, len) =>
               `Code field ${index + 1} out of ${len}`
             }
-            groupAriaLabel="Verification code entry"
-            label="Custom a11y labels"
+            aria-label="Verification code entry"
+            label="Verification code"
             classes={c.otp}
           />
         </DemoWrapper>
@@ -570,269 +585,77 @@ const OtpInputDemo = () => {
         <DemoWrapper isDarkMode={dark} layout="block">
           <OtpInput
             defaultValue="42"
-            label="Pre-filled (uncontrolled)"
+            label="Verification code"
             classes={c.otp}
           />
         </DemoWrapper>
       </Section>
 
-      {/* ─── Props Table ────────────────────────────────────────────────── */}
-      <Section title="OtpInput Props" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="length"
-              type="number"
-              defaultVal="6"
-              description="Number of input fields"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="value"
-              type="string"
-              description="Controlled value"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="defaultValue"
-              type="string"
-              description="Initial value (uncontrolled)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onValueChange"
-              type="(value) => void"
-              description="Value change callback"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onComplete"
-              type="(value) => void"
-              description="Fires when all fields filled"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="label"
-              type="ReactNode"
-              description="Label text"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="description"
-              type="ReactNode"
-              description="Helper text below label"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="required"
-              type="boolean"
-              defaultVal="false"
-              description="Required field"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="error"
-              type="boolean"
-              defaultVal="false"
-              description="Error state"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="errorMessage"
-              type="ReactNode"
-              description="Error text"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="success"
-              type="boolean"
-              defaultVal="false"
-              description="Success state"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="successMessage"
-              type="ReactNode"
-              description="Success text"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="loading"
-              type="boolean"
-              defaultVal="false"
-              description="Loading state"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="disabled"
-              type="boolean"
-              defaultVal="false"
-              description="Disable all inputs"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="groups"
-              type="number[]"
-              description="Split into groups"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="separator"
-              type="ReactNode"
-              description="Between groups"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="allowPaste"
-              type="boolean"
-              defaultVal="true"
-              description="Allow paste"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="autoFocusFirst"
-              type="boolean"
-              defaultVal="false"
-              description="Auto-focus first"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="inputType"
-              type='"text"|"password"|"tel"'
-              defaultVal='"text"'
-              description="Input type"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="validate"
-              type="(char) => boolean"
-              description="Character validation"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="renderInput"
-              type="(props) => ReactNode"
-              description="Custom field render"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="name"
-              type="string"
-              description="Hidden input name"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="fullWidth"
-              type="boolean"
-              defaultVal="false"
-              description="Full width"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="classes"
-              type="OtpInputClasses"
-              description="Slot overrides (8 slots)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="unstyled"
-              type="boolean"
-              defaultVal="false"
-              description="Strip defaults"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
+      {/* ─── In a form ───────────────────────────────────────────────────── */}
+      <Section
+        title="In a form"
+        description="A real form: the field with name and required, Submit and Reset, and the FormData the browser built, read back."
+        isDarkMode={dark}
+      >
+        <DemoWrapper isDarkMode={dark}>
+          <FormDemo onEmpty="Submit with no digits: the browser blocks the submit and focuses the first digit. A partly filled code counts as filled.">
+            <OtpInput name="code" label="Code" required />
+          </FormDemo>
+        </DemoWrapper>
       </Section>
 
-      <Section title="Data Attributes" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="data-index"
-              type="input"
-              description="Field index"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-filled"
-              type="input"
-              description="Has value"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-disabled"
-              type="root, input"
-              description="Disabled"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-error"
-              type="root, input"
-              description="Error state"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-group"
-              type="group div"
-              description="Group index"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
+      {/* ─── A code in a dialog ───────────────────────────────────────────── */}
+      <Section
+        title="A code in a dialog"
+        description="An OtpInput inside a Modal. Entering the last digit completes the code: onComplete closes the dialog and the page shows the result."
+        isDarkMode={dark}
+      >
+        <DemoWrapper isDarkMode={dark} layout="block">
+          <div data-demo-recipe="code-in-dialog" className="w-full space-y-4">
+            <Button
+              className="border border-cl-border bg-cl-bg-elevated text-cl-text"
+              onClick={() => {
+                setVerifiedCode(null);
+                setCodeDialogOpen(true);
+              }}
+            >
+              Verify your phone
+            </Button>
+            <Modal
+              open={codeDialogOpen}
+              onOpenChange={setCodeDialogOpen}
+              title="Enter the code"
+              description="We sent a six-digit code by text message."
+            >
+              <OtpInput
+                label="Verification code"
+                length={6}
+                onComplete={(code) => {
+                  setVerifiedCode(code);
+                  setCodeDialogOpen(false);
+                }}
+              />
+            </Modal>
+            <p aria-live="polite" data-demo-otp-result="" className="text-sm text-cl-text">
+              {verifiedCode ? `Verified with code ${verifiedCode}.` : "Not verified yet."}
+            </p>
+          </div>
+        </DemoWrapper>
       </Section>
 
-      <Section title="Accessibility" isDarkMode={dark}>
-        <div className={c.card}>
-          <div
-            className={`space-y-2 text-sm text-cl-text-secondary`}
-          >
-            {[
-              'Each input has aria-label: "Digit N of M"',
-              'Wrapper uses role="group" with aria-label',
-              "aria-invalid and aria-required on each input",
-              'Error message uses role="alert"',
-              "Label auto-associated via htmlFor",
-              'autoComplete="one-time-code" on first input',
-              'inputMode="numeric" for mobile keyboards',
-              "Provide `label` or `aria-label` / `aria-labelledby` for the group",
-            ].map((text) => (
-              <p key={text} className="flex items-start gap-2">
-                <span
-                  className={`mt-0.5 shrink-0 text-cl-success`}
-                >
-                  &#10003;
-                </span>
-                <span>{text}</span>
-              </p>
-            ))}
-          </div>
-        </div>
-        <div className={`${c.card} mt-3`}>
-          <p
-            className={`text-xs font-semibold mb-3 text-cl-text-secondary`}
-          >
-            Keyboard Reference
-          </p>
-          <div
-            className={`space-y-2 text-sm text-cl-text-secondary`}
-          >
-            {[
-              ["0-9 / A-Z", "Type character, auto-advance"],
-              ["Backspace", "Clear current, move to previous"],
-              ["Delete", "Clear current field"],
-              ["Arrow Left / Right", "Move between fields"],
-              ["Home / End", "First / last field"],
-              ["Ctrl+V", "Paste full OTP"],
-            ].map(([key, desc]) => (
-              <div key={key} className="flex items-center gap-3">
-                <kbd className={c.kbd}>{key}</kbd>
-                <span>{desc}</span>
-              </div>
-            ))}
-          </div>
-        </div>
+      {/* ─── Reference — generated from the schema and the .ai.md ──────── */}
+      {/* ─── At phone width ──────────────────────────────────────────────── */}
+      <Section
+        title="At phone width"
+        codeless="the same component at phone width, in a frame; its code is in the sections above"
+      >
+        <PhoneFrame
+          route="/preview/OtpInput/phone"
+          lookFor="All six cells fit on one row."
+        />
       </Section>
+
+      <ComponentDocs name="OtpInput" />
 
       <DocControlledPattern
         isDarkMode={dark}
@@ -859,6 +682,8 @@ const OtpInputDemo = () => {
           "Do not shrink hit targets below accessible size on mobile.",
         ]}
       />
+
+      <CopyPasteBlock name="OtpInput" />
     </div>
   );
 };

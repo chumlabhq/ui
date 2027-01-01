@@ -4,14 +4,17 @@ import {
   useRef,
   useCallback,
   useMemo,
+  useContext,
   type KeyboardEvent,
 } from "react";
-import { useAccordionConfig, useAccordionDispatch, useAccordionItemContext } from "../utils/context";
-import { ChevronDownIcon } from "../utils/icons";
-import { Slot } from "../../../utils/Slot";
-import { mergeRefs } from "../../../utils/mergeRefs";
-import type { AccordionTriggerProps } from "../utils/types";
-import { cn } from "../../../utils/cn";
+import { useAccordionConfig, useAccordionDispatch, useAccordionItemContext, AccordionTriggerIdContext } from "../utils/context.js";
+import { useIsomorphicLayoutEffect } from "../../../utils/useIsomorphicLayoutEffect.js";
+import { ChevronDownIcon } from "../utils/icons.js";
+import { Slot } from "../../../utils/Slot.js";
+import { mergeRefs } from "../../../utils/mergeRefs.js";
+import type { AccordionTriggerProps } from "../utils/types.js";
+import { cn } from "../../../utils/scopedCn.js";
+import { isRtl } from "../../../utils/isBrowser.js";
 
 const AccordionTrigger = forwardRef<HTMLButtonElement, AccordionTriggerProps>(
   (
@@ -19,7 +22,7 @@ const AccordionTrigger = forwardRef<HTMLButtonElement, AccordionTriggerProps>(
       children,
       expandedIcon,
       collapsedIcon,
-      iconPosition = "right",
+      iconPosition = "end",
       className,
       asChild = false,
       subtitle,
@@ -37,6 +40,12 @@ const AccordionTrigger = forwardRef<HTMLButtonElement, AccordionTriggerProps>(
     const buttonRef = useRef<HTMLButtonElement | null>(null);
 
     const { registerItem, unregisterItem } = dispatch;
+
+    const setTriggerId = useContext(AccordionTriggerIdContext);
+    useIsomorphicLayoutEffect(() => {
+      setTriggerId?.(rest.id);
+      return () => setTriggerId?.(undefined);
+    }, [setTriggerId, rest.id]);
 
     useEffect(() => {
       const button = buttonRef.current;
@@ -58,7 +67,7 @@ const AccordionTrigger = forwardRef<HTMLButtonElement, AccordionTriggerProps>(
 
     const handleKeyDown = useCallback((event: KeyboardEvent<HTMLButtonElement>) => {
       const isVertical = config.orientation === "vertical";
-      const isRtl = config.dir === "rtl";
+      const rtl = isRtl(event.currentTarget);
 
       let nextKey: string;
       let prevKey: string;
@@ -67,8 +76,8 @@ const AccordionTrigger = forwardRef<HTMLButtonElement, AccordionTriggerProps>(
         nextKey = "ArrowDown";
         prevKey = "ArrowUp";
       } else {
-        nextKey = isRtl ? "ArrowLeft" : "ArrowRight";
-        prevKey = isRtl ? "ArrowRight" : "ArrowLeft";
+        nextKey = rtl ? "ArrowLeft" : "ArrowRight";
+        prevKey = rtl ? "ArrowRight" : "ArrowLeft";
       }
 
       switch (event.key) {
@@ -89,7 +98,7 @@ const AccordionTrigger = forwardRef<HTMLButtonElement, AccordionTriggerProps>(
           dispatch.focusItem("last");
           break;
       }
-    }, [config.orientation, config.dir, dispatch]);
+    }, [config.orientation, dispatch]);
 
     const getIconAnimationClass = () => {
       if (iconAnimation === "none" || config.reduceMotion) return "";
@@ -116,14 +125,14 @@ const AccordionTrigger = forwardRef<HTMLButtonElement, AccordionTriggerProps>(
 
       return (
         <ChevronDownIcon
-          className={cn(config.classes.icon, getIconAnimationClass()) || undefined}
+          className={cn(config.classes.itemIndicator, getIconAnimationClass()) || undefined}
         />
       );
     };
 
     const shouldShowIcon = iconPosition !== "none";
     const iconElement = shouldShowIcon && (
-      <span className={config.classes.iconWrapper || undefined} aria-hidden="true">
+      <span className={config.classes.icon || undefined} aria-hidden="true" inert>
         {renderIcon()}
       </span>
     );
@@ -138,12 +147,14 @@ const AccordionTrigger = forwardRef<HTMLButtonElement, AccordionTriggerProps>(
       className: cn(
         config.classes.trigger,
         className,
-        iconPosition === "left" && "gap-2"
+        iconPosition === "start" && "gap-2"
       ) || undefined,
       onClick: handleClick,
       onKeyDown: handleKeyDown,
       "aria-expanded": item.isExpanded,
-      "aria-controls": item.contentId,
+      "aria-controls": item.isExpanded ? item.contentId : undefined,
+      "aria-label": item.ariaLabel,
+      "aria-labelledby": item.ariaLabelledBy,
       "aria-describedby": ariaDescribedBy ?? item.descriptionId,
       disabled: item.disabled,
       "data-state": dataState,
@@ -159,22 +170,22 @@ const AccordionTrigger = forwardRef<HTMLButtonElement, AccordionTriggerProps>(
     ) : (
       <>
         {leftSlot && (
-          <span className={config.classes.triggerLeft || undefined} aria-hidden="true">
+          <span className={config.classes.itemIcon || undefined} aria-hidden="true" inert>
             {leftSlot}
           </span>
         )}
-        {iconPosition === "left" && iconElement}
-        <span className={config.classes.triggerInner || undefined}>
+        {iconPosition === "start" && iconElement}
+        <span className={config.classes.itemText || undefined}>
           <span>{children}</span>
           {subtitle && (
-            <span className={cn("block", config.classes.subtitle) || undefined}>
+            <span className={cn(config.classes.description) || undefined}>
               {subtitle}
             </span>
           )}
         </span>
-        {iconPosition === "right" && iconElement}
+        {iconPosition === "end" && iconElement}
         {rightSlot && (
-          <span className={config.classes.triggerRight || undefined} aria-hidden="true">
+          <span className={config.classes.triggerActions || undefined} aria-hidden="true" inert>
             {rightSlot}
           </span>
         )}
@@ -182,7 +193,7 @@ const AccordionTrigger = forwardRef<HTMLButtonElement, AccordionTriggerProps>(
     );
 
     return (
-      <HeadingTag className={config.classes.heading || undefined}>
+      <HeadingTag className={config.classes.header || undefined}>
         <Comp ref={mergedButtonRef} {...triggerProps}>
           {content}
         </Comp>

@@ -8,42 +8,51 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import type { DrawerProps, DrawerClasses } from "./utils/types";
+import { LAYERS, OverlayLayerContext } from "../../utils/layers.js";
+import type { DrawerProps, DrawerClasses } from "./utils/types.js";
+import { cycleTabWithin } from "../../utils/focusUtils.js";
+import { focusAndReveal } from "../../utils/focusAndReveal.js";
 import {
-  getDirectionStyles,
+  getSideStyles,
   getFocusableElements,
   getClosingDelta,
   getTransformString,
-  isHorizontalDirection,
+  isHorizontalSide,
   getTouchAction,
   pushDrawer,
   popDrawer,
   isTopDrawer,
   acquireScrollLock,
   releaseScrollLock,
-} from "./utils/helpers";
-import { useReducedMotion } from "../../utils/useReducedMotion";
+} from "./utils/helpers.js";
+import { useReducedMotion } from "../../utils/useReducedMotion.js";
 import {
   DEFAULT_DRAWER_CLASSES,
   UNSTYLED_DRAWER_CLASSES,
-  DEFAULT_DIRECTION,
+  DEFAULT_SIDE,
   DEFAULT_SIZE,
   DEFAULT_OVERLAY_COLOR,
   DEFAULT_OVERLAY_OPACITY,
   DEFAULT_OVERLAY_BLUR,
-  DEFAULT_DURATION,
+  DEFAULT_ANIMATION_DURATION,
   DEFAULT_SWIPE_THRESHOLD,
   DEFAULT_SNAP_POINT_INDEX,
   SWIPE_DEADZONE,
   VELOCITY_THRESHOLD,
-} from "./utils/constants";
-import { DrawerContext } from "./utils/context";
-import { useControllableState } from "../../utils/useControllableState";
-import { cn } from "../../utils/cn";
-import { mergeRefs } from "../../utils/mergeRefs";
+  SWIPEABLE_PANEL_CLASS,
+  DRAWER_HANDLE_ROW_CLASS,
+} from "./utils/constants.js";
+import { DrawerContext } from "./utils/context.js";
+import { useControllableState } from "../../utils/useControllableState.js";
+import { cn } from "../../utils/scopedCn.js";
+import { mergeSlot } from "../../utils/mergeSlot.js";
+import { mergeRefs } from "../../utils/mergeRefs.js";
 
-import { isBrowser } from "../../utils/isBrowser";
+import { useHydrated } from "../../utils/useHydrated.js";
+import { isBrowser, isRtl, INLINE_SIGN } from "../../utils/isBrowser.js";
+import { useAccessibleNameWarning } from "../../utils/useAccessibleNameWarning.js";
 
+import { motionSafeClasses } from "../../utils/classLayers.js";
 /**
  * Component: Drawer
  *
@@ -51,7 +60,7 @@ import { isBrowser } from "../../utils/isBrowser";
  * snap points, stacked drawer support, and accessible keyboard navigation.
  *
  * AI Usage Guidelines:
- * - Use `direction` for slide direction (left/right/top/bottom)
+ * - Use `side` for the edge it slides in from (start/end/top/bottom)
  * - Use DrawerHeader/Body/Footer/CloseButton as children
  * - Use `swipeable` + `snapPoints` for bottom sheet patterns
  * - Focus is trapped and restored automatically
@@ -64,20 +73,20 @@ const Drawer = forwardRef<HTMLDivElement, DrawerProps>(
       open,
       defaultOpen = false,
       onOpenChange,
-      zIndex = 9999,
+      zIndex = LAYERS.overlay,
       children,
-      direction = DEFAULT_DIRECTION,
+      side = DEFAULT_SIDE,
       size = DEFAULT_SIZE,
       overlayColor = DEFAULT_OVERLAY_COLOR,
       overlayOpacity = DEFAULT_OVERLAY_OPACITY,
       overlayBlur = DEFAULT_OVERLAY_BLUR,
-      duration = DEFAULT_DURATION,
+      animationDuration = DEFAULT_ANIMATION_DURATION,
       lockScroll = true,
       closeOnOverlayClick = true,
       closeOnEscape = true,
       classes: classesProp,
       unstyled = false,
-      reduceMotion: reduceMotionProp,
+      reduceMotion: reduceMotionProp = "auto",
       trapFocus = true,
       restoreFocus = true,
       portalContainer,
@@ -88,10 +97,12 @@ const Drawer = forwardRef<HTMLDivElement, DrawerProps>(
       swipeable = false,
       swipeThreshold = DEFAULT_SWIPE_THRESHOLD,
       snapPoints,
-      activeSnapPointIndex,
+      snapPointIndex,
       defaultSnapPointIndex = DEFAULT_SNAP_POINT_INDEX,
       onSnapPointIndexChange,
       className,
+      style,
+      id,
       "aria-label": ariaLabel,
       "aria-labelledby": ariaLabelledBy,
       "aria-describedby": ariaDescribedBy,
@@ -112,16 +123,31 @@ const Drawer = forwardRef<HTMLDivElement, DrawerProps>(
     const generatedId = useId();
     const drawerId = `drawer-${generatedId}`;
     const titleId = `drawer-title-${generatedId}`;
+    const [hasTitle, setHasTitle] = useState(false);
+
     const panelRef = useRef<HTMLDivElement>(null);
     const mergedPanelRef = useMemo(() => mergeRefs(panelRef, ref), [ref]);
     const triggerRef = useRef<Element | null>(null);
     const [mounted, setMounted] = useState(isOpen);
+    // Same as Modal: open on first paint is the case that mismatched.
+    const hydrated = useHydrated();
     const [visualOpen, setVisualOpen] = useState(false);
-    const prefersReducedMotion = useReducedMotion(reduceMotionProp);
+    /**
+     * A dialog is not named by its contents, so a drawer composed without a
+     * `DrawerHeader` and without `aria-label` has no name at all. It used to
+     * point `aria-labelledby` at the header's id regardless, which was a name
+     * that resolved to nothing; removing that made the silence visible.
+     */
+    useAccessibleNameWarning("Drawer", {
+      label: !visualOpen || hasTitle || undefined,
+      "aria-label": ariaLabel,
+      "aria-labelledby": ariaLabelledBy,
+    });
+    const prefersReducedMotion = useReducedMotion(reduceMotionProp, unstyled);
 
     const safeActiveSnap =
-      activeSnapPointIndex !== undefined
-        ? Math.max(0, Math.floor(activeSnapPointIndex))
+      snapPointIndex !== undefined
+        ? Math.max(0, Math.floor(snapPointIndex))
         : undefined;
 
     const [currentSnapIndex, setSnapIndex] = useControllableState({
@@ -130,7 +156,7 @@ const Drawer = forwardRef<HTMLDivElement, DrawerProps>(
       onChange: onSnapPointIndexChange,
     });
 
-    const effectiveDuration = prefersReducedMotion ? 0 : duration;
+    const effectiveDuration = prefersReducedMotion ? 0 : animationDuration;
 
     const hasSnapPoints = snapPoints !== undefined && snapPoints.length > 0;
     const clampedSnapIndex = hasSnapPoints
@@ -146,19 +172,23 @@ const Drawer = forwardRef<HTMLDivElement, DrawerProps>(
         : 1
       : 0;
 
-    const baseClasses = unstyled ? UNSTYLED_DRAWER_CLASSES : DEFAULT_DRAWER_CLASSES;
+    const baseClassesRaw = unstyled ? UNSTYLED_DRAWER_CLASSES : DEFAULT_DRAWER_CLASSES;
+
+    const baseClasses = motionSafeClasses(baseClassesRaw, prefersReducedMotion);
     const mergedClasses: Required<DrawerClasses> = useMemo(
       () => ({
-        root: classesProp?.root ?? baseClasses.root,
-        overlay: classesProp?.overlay ?? baseClasses.overlay,
-        panel: classesProp?.panel ?? baseClasses.panel,
+        root: mergeSlot(baseClasses.root, classesProp?.root),
+        overlay: mergeSlot(baseClasses.overlay, classesProp?.overlay),
+        handle: mergeSlot(baseClasses.handle, classesProp?.handle),
+      handleBar: mergeSlot(baseClasses.handleBar, classesProp?.handleBar),
+        content: mergeSlot(baseClasses.content, classesProp?.content),
       }),
       [classesProp, baseClasses],
     );
 
     const drawerStyles = useMemo(
-      () => getDirectionStyles(direction, size, fraction, effectiveDuration),
-      [direction, size, fraction, effectiveDuration],
+      () => getSideStyles(side, size, fraction, effectiveDuration),
+      [side, size, fraction, effectiveDuration],
     );
 
     /* eslint-disable react-hooks/set-state-in-effect -- synchronizes mount/visual state with isOpen prop */
@@ -188,18 +218,19 @@ const Drawer = forwardRef<HTMLDivElement, DrawerProps>(
       }
     }, [mounted, isOpen]);
 
-    const prevOpenRef = useRef(isOpen);
+    const onTransitionEndRef = useRef(onTransitionEndProp);
     useEffect(() => {
-      const changed = prevOpenRef.current !== isOpen;
-      prevOpenRef.current = isOpen;
-
-      if (!changed || !onTransitionEndProp) return;
-      const timer = setTimeout(
-        () => onTransitionEndProp(isOpen),
-        effectiveDuration,
-      );
+      onTransitionEndRef.current = onTransitionEndProp;
+    });
+    const reportedOpenRef = useRef(false);
+    useEffect(() => {
+      if (reportedOpenRef.current === isOpen) return;
+      const timer = setTimeout(() => {
+        reportedOpenRef.current = isOpen;
+        onTransitionEndRef.current?.(isOpen);
+      }, effectiveDuration);
       return () => clearTimeout(timer);
-    }, [isOpen, effectiveDuration, onTransitionEndProp]);
+    }, [isOpen, effectiveDuration]);
 
     const prevOpenForCapture = useRef(false);
     useEffect(() => {
@@ -221,21 +252,31 @@ const Drawer = forwardRef<HTMLDivElement, DrawerProps>(
       }
     }, [isOpen, restoreFocus, modal]);
 
+    /**
+     * `mounted` is in the deps because the panel is portalled by a LATER
+     * effect: on the commit where `isOpen` flips, `panelRef.current` is still
+     * null and this returned early, so a drawer opened from closed left focus
+     * on the trigger — `initialFocus` and `data-autofocus` both dead. The unit
+     * tests could not see it; they render with `open` already true, which is
+     * the one path where the portal exists on the first run.
+     */
     useEffect(() => {
       if (isOpen && modal) {
         const panel = panelRef.current;
         if (!panel) return;
 
+        let observer: ResizeObserver | undefined;
         const timer = requestAnimationFrame(() => {
-          if (initialFocus?.current) {
-            initialFocus.current.focus({ preventScroll: true });
-            return;
-          }
-
-          const autoFocusEl =
-            panel.querySelector<HTMLElement>("[data-autofocus]");
-          if (autoFocusEl) {
-            autoFocusEl.focus({ preventScroll: true });
+          const target =
+            initialFocus?.current ?? panel.querySelector<HTMLElement>("[data-autofocus]");
+          if (target) {
+            focusAndReveal(target);
+            if (typeof ResizeObserver === "undefined") return;
+            observer = new ResizeObserver(() => {
+              if (document.activeElement === target) focusAndReveal(target);
+              else observer?.disconnect();
+            });
+            for (const child of panel.children) observer.observe(child);
             return;
           }
 
@@ -248,9 +289,12 @@ const Drawer = forwardRef<HTMLDivElement, DrawerProps>(
           panel.focus({ preventScroll: true });
         });
 
-        return () => cancelAnimationFrame(timer);
+        return () => {
+          cancelAnimationFrame(timer);
+          observer?.disconnect();
+        };
       }
-    }, [isOpen, modal, initialFocus]);
+    }, [isOpen, modal, initialFocus, mounted]);
 
     useEffect(() => {
       if (isOpen) {
@@ -261,8 +305,12 @@ const Drawer = forwardRef<HTMLDivElement, DrawerProps>(
 
     const handleKeyDown = useCallback(
       (event: KeyboardEvent) => {
-        if (event.key === "Escape" && closeOnEscape) {
+        if (event.key === "Escape") {
           if (!isTopDrawer(drawerId)) return;
+          // Marked even when it declines to close, as Modal does: nothing
+          // behind an open drawer may act on the key.
+          event.preventDefault();
+          if (!closeOnEscape) return;
           event.stopImmediatePropagation();
           handleClose();
           return;
@@ -271,23 +319,7 @@ const Drawer = forwardRef<HTMLDivElement, DrawerProps>(
         if (event.key === "Tab" && trapFocus && modal) {
           const panel = panelRef.current;
           if (!panel) return;
-
-          const focusable = getFocusableElements(panel);
-          if (focusable.length === 0) {
-            event.preventDefault();
-            return;
-          }
-
-          const first = focusable[0];
-          const last = focusable[focusable.length - 1];
-
-          if (event.shiftKey && document.activeElement === first) {
-            event.preventDefault();
-            last.focus({ preventScroll: true });
-          } else if (!event.shiftKey && document.activeElement === last) {
-            event.preventDefault();
-            first.focus({ preventScroll: true });
-          }
+          cycleTabWithin(panel, event);
         }
       },
       [handleClose, closeOnEscape, trapFocus, modal, drawerId],
@@ -315,17 +347,62 @@ const Drawer = forwardRef<HTMLDivElement, DrawerProps>(
       }
     }, [isOpen, handleKeyDown]);
 
-    const dragRef = useRef({
+    const dragRef = useRef<{
+      startX: number;
+      startY: number;
+      startTime: number;
+      isDragging: boolean;
+      hasMoved: boolean;
+      frame: number;
+      pending: { closingDelta: number; panelSize: number; baseFraction: number; canExpand: boolean; maxFraction: number } | null;
+    }>({
       startX: 0,
       startY: 0,
       startTime: 0,
       isDragging: false,
       hasMoved: false,
+      frame: 0,
+      pending: null,
     });
+
+    /** Put the panel back and forget the drag. The one way out of a drag. */
+    const endDrag = useCallback(() => {
+      if (dragRef.current.frame !== 0) {
+        cancelAnimationFrame(dragRef.current.frame);
+        dragRef.current.frame = 0;
+      }
+      dragRef.current.pending = null;
+      dragRef.current.isDragging = false;
+      dragRef.current.hasMoved = false;
+      const panel = panelRef.current;
+      if (panel) {
+        panel.style.transition = "";
+        panel.style.transform = "";
+      }
+    }, []);
 
     const handlePanelPointerDown = useCallback(
       (e: React.PointerEvent) => {
         if (!swipeable || !isOpen) return;
+        // Secondary and middle buttons do not drag anything.
+        if (e.button !== 0) return;
+        /**
+         * A mouse drags from the handle; a finger drags from anywhere on a
+         * side drawer, and from the handle or the header on a top or bottom
+         * sheet, whose content scrolls along the same axis it dismisses on.
+         *
+         * Swipe-to-dismiss is a touch gesture and the whole panel is the
+         * target for it. A mouse is different: the panel is full of text, and
+         * a press-and-move on text means select, not drag. The handle exists
+         * to say where the mouse can grab, and gating on it is what makes that
+         * promise true rather than decorative. `swipeable` is not gated to
+         * coarse pointers because that would leave the handle rendered on a
+         * desktop where nothing it advertises works.
+         */
+        const mouse = e.pointerType === "mouse";
+        if ((mouse || !isHorizontalSide(side)) && !(e.target as Element).closest?.(mouse ? "[data-drawer-handle]" : "[data-drawer-handle], [data-drawer-header]")) {
+          return;
+        }
 
         dragRef.current = {
           startX: e.clientX,
@@ -333,14 +410,33 @@ const Drawer = forwardRef<HTMLDivElement, DrawerProps>(
           startTime: Date.now(),
           isDragging: true,
           hasMoved: false,
+          frame: dragRef.current.frame,
+          pending: null,
         };
+        // Captured here, not after the deadzone. Capture is what guarantees
+        // the matching pointerup arrives on this element; without it a release
+        // outside the panel never reached the handler below, `isDragging`
+        // stayed true, and the next bare cursor move dragged the panel with no
+        // button held.
+        (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
       },
-      [swipeable, isOpen],
+      [swipeable, isOpen, side],
     );
 
     const handlePanelPointerMove = useCallback(
       (e: React.PointerEvent) => {
         if (!dragRef.current.isDragging) return;
+        /**
+         * No button held means no drag, whatever the latch says.
+         *
+         * `buttons` is a bitmask of what is currently pressed, so this is the
+         * authoritative answer rather than a remembered one, and it ends the
+         * drag rather than merely skipping the frame.
+         */
+        if (e.buttons === 0) {
+          endDrag();
+          return;
+        }
 
         const deltaX = e.clientX - dragRef.current.startX;
         const deltaY = e.clientY - dragRef.current.startY;
@@ -351,30 +447,47 @@ const Drawer = forwardRef<HTMLDivElement, DrawerProps>(
           const totalDelta = Math.abs(deltaX) + Math.abs(deltaY);
           if (totalDelta < SWIPE_DEADZONE) return;
           dragRef.current.hasMoved = true;
-          panel.setPointerCapture(e.pointerId);
         }
 
-        const closingDelta = getClosingDelta(direction, deltaX, deltaY);
-
-        if (closingDelta <= 0) {
-          panel.style.transform = "";
-          panel.style.transition = "";
-          return;
-        }
-
-        const horizontal = isHorizontalDirection(direction);
+        const closingDelta = getClosingDelta(side, deltaX, deltaY, isRtl(panel));
+        const horizontal = isHorizontalSide(side);
         const panelSize = horizontal ? panel.offsetWidth : panel.offsetHeight;
-        const baseFraction = hasSnapPoints
-          ? snapPoints![clampedSnapIndex]
-          : 1;
-        const dragFraction = closingDelta / panelSize;
-        const newFraction = Math.max(0, baseFraction - dragFraction);
-        const closedPercent = (1 - newFraction) * 100;
+        const baseFraction = hasSnapPoints ? snapPoints![clampedSnapIndex] : 1;
 
-        panel.style.transition = "none";
-        panel.style.transform = getTransformString(direction, closedPercent);
+        /**
+         * One write per frame, not one per event.
+         *
+         * A pointermove stream runs well ahead of the compositor, and this set
+         * `transform` on every event — so a fast drag queued dozens of style
+         * writes and layout reads between two painted frames, which is the lag
+         * reported on desktop. The latest position is the only one worth
+         * painting, so the frame keeps that and drops the rest.
+         */
+        dragRef.current.pending = {
+          closingDelta,
+          panelSize,
+          baseFraction,
+          canExpand: hasSnapPoints,
+          maxFraction: hasSnapPoints ? Math.max(...snapPoints!) : 1,
+        };
+        if (dragRef.current.frame !== 0) return;
+        dragRef.current.frame = requestAnimationFrame(() => {
+          dragRef.current.frame = 0;
+          const next = dragRef.current.pending;
+          const el = panelRef.current;
+          if (!next || !el) return;
+          if (next.closingDelta <= 0 && !next.canExpand) {
+            el.style.transform = "";
+            el.style.transition = "";
+            return;
+          }
+          const dragFraction = next.closingDelta / next.panelSize;
+          const newFraction = Math.min(next.maxFraction, Math.max(0, next.baseFraction - dragFraction));
+          el.style.transition = "none";
+          el.style.transform = getTransformString(side, (1 - newFraction) * 100);
+        });
       },
-      [direction, hasSnapPoints, snapPoints, clampedSnapIndex],
+      [side, hasSnapPoints, snapPoints, clampedSnapIndex, endDrag],
     );
 
     const handlePanelPointerUp = useCallback(
@@ -382,6 +495,11 @@ const Drawer = forwardRef<HTMLDivElement, DrawerProps>(
         if (!dragRef.current.isDragging) return;
 
         const { startX, startY, startTime, hasMoved } = dragRef.current;
+        if (dragRef.current.frame !== 0) {
+          cancelAnimationFrame(dragRef.current.frame);
+          dragRef.current.frame = 0;
+        }
+        dragRef.current.pending = null;
         dragRef.current.isDragging = false;
         dragRef.current.hasMoved = false;
 
@@ -401,18 +519,18 @@ const Drawer = forwardRef<HTMLDivElement, DrawerProps>(
         const deltaX = e.clientX - startX;
         const deltaY = e.clientY - startY;
         const elapsed = Date.now() - startTime;
-        const closingDelta = getClosingDelta(direction, deltaX, deltaY);
+        const closingDelta = getClosingDelta(side, deltaX, deltaY, isRtl(panel));
 
-        if (closingDelta <= 0) return;
+        if (closingDelta <= 0 && !hasSnapPoints) return;
 
-        const horizontal = isHorizontalDirection(direction);
+        const horizontal = isHorizontalSide(side);
         const panelSize = panel
           ? horizontal
             ? panel.offsetWidth
             : panel.offsetHeight
           : 300;
         const dragFraction = closingDelta / panelSize;
-        const velocity = closingDelta / Math.max(elapsed, 1);
+        const velocity = Math.max(closingDelta, 0) / Math.max(elapsed, 1);
 
         if (hasSnapPoints && snapPoints!.length > 0) {
           const baseFraction = snapPoints![clampedSnapIndex];
@@ -453,7 +571,7 @@ const Drawer = forwardRef<HTMLDivElement, DrawerProps>(
         }
       },
       [
-        direction,
+        side,
         hasSnapPoints,
         snapPoints,
         clampedSnapIndex,
@@ -463,24 +581,12 @@ const Drawer = forwardRef<HTMLDivElement, DrawerProps>(
       ],
     );
 
-    const handlePanelPointerCancel = useCallback(() => {
-      if (dragRef.current.isDragging || dragRef.current.hasMoved) {
-        dragRef.current.isDragging = false;
-        dragRef.current.hasMoved = false;
-        const panel = panelRef.current;
-        if (panel) {
-          panel.style.transition = "";
-          panel.style.transform = "";
-        }
-      }
-    }, []);
-
     const contextValue = useMemo(
-      () => ({ onClose: handleClose, titleId }),
-      [handleClose, titleId],
+      () => ({ onClose: handleClose, titleId, registerTitle: setHasTitle, swipeGrip: swipeable && !isHorizontalSide(side) }),
+      [handleClose, titleId, setHasTitle, swipeable, side],
     );
 
-    if (!isBrowser) return null;
+    if (!hydrated) return null;
     if (!keepMounted && !mounted) return null;
 
     const container = portalContainer ?? document.body;
@@ -488,6 +594,9 @@ const Drawer = forwardRef<HTMLDivElement, DrawerProps>(
     const isHiddenMounted = keepMounted && isClosed;
 
     return (
+      // ADR: the drawer publishes its layer so floating content opened inside
+      // it stacks above rather than at the dropdown tier.
+      <OverlayLayerContext.Provider value={zIndex}>
       <DrawerContext.Provider value={contextValue}>
         {createPortal(
           <div
@@ -503,11 +612,12 @@ const Drawer = forwardRef<HTMLDivElement, DrawerProps>(
                       : "pointer-events-none"
                     : "pointer-events-none"),
                 mergedClasses.root,
+                className,
               ) || undefined
             }
-            style={{ zIndex }}
+            style={{ ...style, zIndex }}
             data-state={isOpen ? "open" : "closed"}
-            data-direction={direction}
+            data-side={side}
             aria-hidden={isHiddenMounted || undefined}
           >
             {modal && (
@@ -519,8 +629,26 @@ const Drawer = forwardRef<HTMLDivElement, DrawerProps>(
                   ) || undefined
                 }
                 style={{
-                  backgroundColor: overlayColor,
-                  opacity: visualOpen ? overlayOpacity : 0,
+                  /**
+                   * The tint is the background's alpha, not the element's
+                   * opacity, and that is what makes `overlayBlur` visible.
+                   *
+                   * `opacity` composites the element AND its filtered backdrop
+                   * back against the UNFILTERED backdrop, so at the default
+                   * 0.3 seven tenths of the sharp page came through and the
+                   * blur read as "not working". It was working: measured as
+                   * edge energy over the region behind the panel, removing the
+                   * filter moved it 1.274 -> 1.790, so the filter was painting
+                   * about a quarter of the detail away. Moving the tint to the
+                   * background and leaving the element opaque takes the same
+                   * region to 0.052 — a 24x collapse, which is what blur(8px)
+                   * should look like.
+                   *
+                   * Opacity still runs the fade, 0 to 1, because that is a
+                   * transition and not a resting state.
+                   */
+                  backgroundColor: `color-mix(in srgb, ${overlayColor} ${overlayOpacity * 100}%, transparent)`,
+                  opacity: visualOpen ? 1 : 0,
                   transitionDuration: `${effectiveDuration}ms`,
                   ...(overlayBlur > 0 && visualOpen
                     ? {
@@ -537,47 +665,71 @@ const Drawer = forwardRef<HTMLDivElement, DrawerProps>(
 
             <div
               ref={mergedPanelRef}
+              id={id}
               role="dialog"
               aria-modal={modal || undefined}
-              aria-label={ariaLabel ?? (!ariaLabelledBy && !titleId ? "Dialog" : undefined)}
+              aria-label={ariaLabel}
+              // `hasTitle`, not `titleId`: the id is a template string and
+              // therefore always truthy, so guarding on it would point the panel
+              // at an element that exists only while a `DrawerHeader` renders.
+              // A dangling reference is a name the platform cannot compute.
               aria-labelledby={
-                ariaLabelledBy ?? (!ariaLabel ? titleId : undefined)
+                ariaLabelledBy ?? (!ariaLabel && hasTitle ? titleId : undefined)
               }
               aria-describedby={ariaDescribedBy}
               tabIndex={-1}
               inert={isHiddenMounted || undefined}
               className={
                 cn(
-                  mergedClasses.panel,
+                  mergedClasses.content,
+                  INLINE_SIGN,
+                  swipeable && SWIPEABLE_PANEL_CLASS,
                   modal && !lockScroll && "pointer-events-auto",
                   !modal &&
                     (visualOpen
                       ? "pointer-events-auto"
                       : "pointer-events-none"),
-                  className,
                 ) || undefined
               }
               style={{
                 ...drawerStyles,
                 ...(swipeable
-                  ? { touchAction: getTouchAction(direction) }
+                  ? { touchAction: getTouchAction(side) }
                   : {}),
               }}
               data-drawer-panel
-              data-direction={direction}
+              data-side={side}
               onPointerDown={swipeable ? handlePanelPointerDown : undefined}
               onPointerMove={swipeable ? handlePanelPointerMove : undefined}
               onPointerUp={swipeable ? handlePanelPointerUp : undefined}
-              onPointerCancel={
-                swipeable ? handlePanelPointerCancel : undefined
-              }
+              // A cancelled pointer never sends pointerup, so without this the
+              // drag latched exactly the way a release outside the panel did.
+              // Cancel was already handled; what it did not do was drop the
+              // frame this drag had queued, so a cancelled drag could still be
+              // repainted one more time from a stale position.
+              onPointerCancel={swipeable ? endDrag : undefined}
             >
+              {/* Pointer-only. Escape and the close button already cover the
+                  keyboard, and the handle is not focusable because it offers
+                  nothing a keyboard user cannot already do — announcing it
+                  would be a stop with no action behind it. */}
+              {swipeable && (
+                <div
+                  className={cn(DRAWER_HANDLE_ROW_CLASS, mergedClasses.handle)}
+                  style={{ touchAction: "none" }}
+                  data-drawer-handle
+                  aria-hidden="true"
+                >
+                  <span className={mergedClasses.handleBar || undefined} />
+                </div>
+              )}
               {children}
             </div>
           </div>,
           container,
         )}
       </DrawerContext.Provider>
+      </OverlayLayerContext.Provider>
     );
   },
 );

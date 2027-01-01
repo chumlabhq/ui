@@ -1,20 +1,25 @@
-import { useState, useRef } from "react";
-import { ResizablePanel } from "../../components/ResizablePanel";
+import {
+  useState,
+  useRef } from "react";
+import { ResizablePanel } from "../../components/ResizablePanel/index.js";
+import { Slider } from "../../components/Slider/index.js";
 import {
   DocsHero,
   Section,
   DemoWrapper,
-  PropsTable,
-  PropRow,
   DocControlledPattern,
   DocEdgeCases,
   DocDoDont,
-} from "./components";
-import { useTheme } from "./ThemeContext";
+  ComponentDocs,
+  ComponentAnatomy,
+  CopyPasteBlock,
+  SetupNote,
+} from "./components/index.js";
+import { Button } from "../../components/Button/index.js";
+import { useTheme } from "./ThemeContext.js";
+import { PhoneFrame } from "./components/PhoneFrame.js";
 
-// ─── Themed Classes ──────────────────────────────────────────────────────────
-
-const getClasses = (_dark: boolean) => ({
+const getClasses = () => ({
   panel: {
     root: "",
     handle: "",
@@ -23,15 +28,13 @@ const getClasses = (_dark: boolean) => ({
  kbd: `px-2 py-1 rounded-cl-md text-[11px] font-mono min-w-[2.5rem] text-center font-medium bg-cl-bg-elevated border border-cl-border text-cl-text-secondary`,
   label: `text-xs font-medium text-cl-text-tertiary`,
  note: `mt-3 p-3 rounded-cl-md text-xs bg-cl-bg-elevated border border-cl-border text-cl-accent`,
-  btn: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-bg-elevated text-cl-text hover:bg-cl-bg-elevated`,
-  btnPrimary: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-text text-cl-bg hover:opacity-90`,
+  btn: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover cursor-pointer`,
+  btnPrimary: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-text text-cl-bg hover:opacity-90 cursor-pointer`,
 });
-
-// ─── Demo ────────────────────────────────────────────────────────────────────
 
 const ResizablePanelDemo = () => {
   const { isDarkMode: dark } = useTheme();
-  const c = getClasses(dark);
+  const c = getClasses();
 
   const [rightWidth, setRightWidth] = useState(300);
   const [leftWidth, setLeftWidth] = useState(350);
@@ -67,7 +70,7 @@ const ResizablePanelDemo = () => {
         {["Dashboard", "Projects", "Team", "Settings"].map((item) => (
           <div
             key={item}
-            className={`px-3 py-1.5 rounded-cl-md text-sm text-cl-text-secondary hover:bg-cl-bg-hover dark:text-cl-text-secondary dark:hover:bg-cl-text/4 cursor-pointer transition-colors`}
+            className={`px-3 py-1.5 rounded-cl-md text-sm text-cl-text-secondary hover:bg-cl-text/4 cursor-pointer transition-colors`}
           >
             {item}
           </div>
@@ -112,32 +115,32 @@ const ResizablePanelDemo = () => {
   const simpleContent = (color: string, label: string, size: number) => {
     const cl = {
       blue: {
-        text: dark ? "text-cl-accent" : "text-cl-accent",
-        muted: dark ? "text-cl-accent/60" : "text-cl-accent/60",
+        text: "text-cl-accent",
+        muted: "text-cl-accent",
       },
       green: {
-        text: dark ? "text-cl-success" : "text-cl-success",
-        muted: dark ? "text-cl-success/60" : "text-cl-success/60",
+        text: "text-cl-success",
+        muted: "text-cl-success",
       },
       amber: {
-        text: dark ? "text-cl-warning" : "text-cl-warning",
-        muted: dark ? "text-cl-warning/60" : "text-cl-warning/60",
+        text: "text-cl-warning",
+        muted: "text-cl-warning",
       },
       indigo: {
-        text: dark ? "text-cl-accent" : "text-cl-accent",
-        muted: dark ? "text-cl-accent/60" : "text-cl-accent/60",
+        text: "text-cl-accent",
+        muted: "text-cl-accent",
       },
       teal: {
-        text: dark ? "text-cl-accent" : "text-cl-accent",
-        muted: dark ? "text-cl-accent/60" : "text-cl-accent/60",
+        text: "text-cl-accent",
+        muted: "text-cl-accent",
       },
       purple: {
-        text: dark ? "text-cl-accent" : "text-cl-accent",
-        muted: dark ? "text-cl-accent/60" : "text-cl-accent/60",
+        text: "text-cl-accent",
+        muted: "text-cl-accent",
       },
     }[color] ?? {
-      text: dark ? "text-cl-text-tertiary" : "text-cl-text-secondary",
-      muted: dark ? "text-cl-text-tertiary" : "text-cl-text-tertiary",
+      text: "text-cl-text-secondary",
+      muted: "text-cl-text-tertiary",
     };
     return (
       <div className="h-full p-4 flex flex-col justify-between">
@@ -166,9 +169,9 @@ const ResizablePanelDemo = () => {
     const map: Record<string, string> = {
       blue: `h-40 ${base} rounded-cl-md`,
       green: `h-40 ${base} rounded-cl-md`,
-      purple: `${base} rounded-l-lg`,
-      indigo: `${base} rounded-l-lg`,
-      teal: `${base} rounded-r-lg`,
+      purple: `${base} rounded-s-lg`,
+      indigo: `${base} rounded-s-lg`,
+      teal: `${base} rounded-e-lg`,
       amber: `h-40 ${base} rounded-cl-md`,
     };
     return map[color] ?? map.blue;
@@ -181,6 +184,10 @@ const ResizablePanelDemo = () => {
         description="A panel component with a draggable separator handle for resizing. Supports horizontal and vertical orientations, keyboard navigation, pointer events for mouse and touch, controlled and uncontrolled modes, custom constraints, resize callbacks, Escape to cancel, handle content slots, CSS custom properties, and full accessibility via WAI-ARIA separator semantics."
         code={`import { ResizablePanel } from "@chumlab/ui/resizable-panel";`}
       />
+
+      <SetupNote />
+
+      <ComponentAnatomy name="ResizablePanel" />
 
       {/* ─── Basic Usage ────────────────────────────────────────────────── */}
       <Section
@@ -204,8 +211,8 @@ const ResizablePanelDemo = () => {
 
       {/* ─── Right Resize (Default) ───────────────────────────────────── */}
       <Section
-        title="Right Resize (Default)"
-        description="Drag the right edge to resize. A classic sidebar layout pattern — the default resizeDirection is 'right'."
+        title="End Resize (Default)"
+        description="Drag the panel's inline-end edge to resize: the right in a left-to-right page, the left in a right-to-left one. A classic sidebar layout pattern — the default resizeDirection is 'end'."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
@@ -228,8 +235,8 @@ const ResizablePanelDemo = () => {
 
       {/* ─── Left Resize ──────────────────────────────────────────────── */}
       <Section
-        title="Left Resize"
-        description="Set resizeDirection='left' to place the drag handle on the left edge."
+        title="Start Resize"
+        description="Set resizeDirection='start' to place the drag handle on the panel's inline-start edge."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
@@ -239,7 +246,7 @@ const ResizablePanelDemo = () => {
               minValue={200}
               maxValue={600}
               onValueChange={setLeftWidth}
-              resizeDirection="left"
+              resizeDirection="start"
               classes={{
                 root: panelRootClass("green"),
                 handle: handleClass("green"),
@@ -345,22 +352,21 @@ const ResizablePanelDemo = () => {
               >
                 Width: {controlledWidth}px
               </label>
-              <input
-                type="range"
+              <Slider
                 min={150}
                 max={500}
                 value={controlledWidth}
-                onChange={(e) => setControlledWidth(Number(e.target.value))}
+                onValueChange={(v) => setControlledWidth(v as number)}
                 className="flex-1"
                 aria-label="Panel width"
               />
-              <button
-                type="button"
+              <Button
+                size="sm"
                 onClick={() => setControlledWidth(320)}
-                className={c.btnPrimary}
+                className="rounded-cl-md bg-cl-text text-cl-bg hover:opacity-90"
               >
                 Reset
-              </button>
+              </Button>
             </div>
             <ResizablePanel
               value={controlledWidth}
@@ -438,17 +444,17 @@ const ResizablePanelDemo = () => {
         <DemoWrapper isDarkMode={dark} layout="flex-col">
           <div className="w-full space-y-4">
             <div className="flex items-center gap-3">
-              <button
-                type="button"
+              <Button
+                size="sm"
                 onClick={() => setDisabledToggle((p) => !p)}
                 className={
                   disabledToggle
-                    ? `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-error hover:bg-cl-error text-cl-bg dark:bg-cl-error dark:hover:bg-cl-error dark:text-cl-bg`
-                    : `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-success hover:bg-cl-success text-cl-bg dark:bg-cl-success dark:hover:bg-cl-success dark:text-cl-bg`
+                    ? "rounded-cl-md bg-cl-error hover:bg-cl-error text-cl-bg"
+                    : "rounded-cl-md bg-cl-success hover:bg-cl-success text-cl-bg"
                 }
               >
                 {disabledToggle ? "Disabled" : "Enabled"} — Click to toggle
-              </button>
+              </Button>
             </div>
             <ResizablePanel
               defaultValue={280}
@@ -475,7 +481,7 @@ const ResizablePanelDemo = () => {
 
       {/* ─── Keyboard Navigation ──────────────────────────────────────── */}
       <Section
-        title="Keyboard Navigation"
+        title="Try it: Keyboard Navigation"
         description="Focus the resize handle (Tab to it) and use arrow keys to resize. Shift+Arrow moves by 5x the step. Home and End jump to min/max. Press Escape during a drag to cancel and restore the original size."
         isDarkMode={dark}
       >
@@ -576,10 +582,10 @@ const ResizablePanelDemo = () => {
             </ResizablePanel>
             <div
               ref={logRef}
-              className={`h-28 overflow-y-auto rounded-cl-md border p-3 font-mono text-xs bg-cl-bg-hover border-cl-border text-cl-text-secondary dark:bg-cl-bg dark:border dark:border-cl-border dark:text-cl-text-secondary`}
+              className={`h-28 overflow-y-auto rounded-cl-md border p-3 font-mono text-xs bg-cl-bg-recessed border-cl-border text-cl-text-secondary`}
             >
               {callbackLog.length === 0 ? (
-                <span className={dark ? "text-cl-text-tertiary" : "text-cl-text-tertiary"}>
+                <span className={"text-cl-text-tertiary"}>
                   Drag the handle to see resize events...
                 </span>
               ) : (
@@ -603,8 +609,8 @@ const ResizablePanelDemo = () => {
             maxValue={500}
             onValueChange={setStyledWidth}
             classes={{
-              root: `h-32 rounded-cl-md border bg-linear-to-r from-cl-accent/10 to-cl-accent/10 border-cl-border-input-focus dark:bg-linear-to-r dark:from-cl-accent/60 dark:to-cl-accent/60 dark:border dark:border-cl-border-input-focus`,
-              handle: `rounded-full bg-linear-to-b from-cl-accent/30 to-cl-accent/30 hover:from-cl-accent hover:to-cl-accent dark:bg-linear-to-b dark:from-cl-accent dark:to-cl-accent dark:hover:from-cl-accent/30 dark:hover:to-cl-accent/30 transition-colors`,
+              root: `h-32 rounded-cl-md border bg-linear-to-r from-cl-accent-surface to-cl-accent-surface border-cl-border-input-focus`,
+              handle: `rounded-full bg-linear-to-b from-cl-accent to-cl-accent hover:from-cl-accent-hover hover:to-cl-accent-hover transition-colors`,
             }}
           >
             <div className="p-4">
@@ -644,7 +650,7 @@ const ResizablePanelDemo = () => {
                 height="16"
                 viewBox="0 0 4 16"
                 fill="currentColor"
-                className={dark ? "text-cl-accent" : "text-cl-accent"}
+                className={"text-cl-accent"}
                 aria-hidden="true"
               >
                 <circle cx="2" cy="2" r="1.5" />
@@ -743,7 +749,7 @@ const ResizablePanelDemo = () => {
               </div>
             </ResizablePanel>
             <div
- className={`flex-1 p-4 rounded-b-lg sm:rounded-b-none sm:rounded-r-lg sm:border-l-0 bg-cl-bg-hover border border-cl-border dark:bg-cl-bg-elevated dark:border dark:border-cl-border`}
+ className={`flex-1 p-4 rounded-b-lg sm:rounded-b-none sm:rounded-e-lg sm:border-s-0 bg-cl-bg-hover border border-cl-border`}
             >
               <p
                 className={`font-medium text-cl-text`}
@@ -781,7 +787,7 @@ const ResizablePanelDemo = () => {
             >
               <div className="p-4 h-full flex flex-col">
                 <p
-                  className={`font-medium text-cl-accent dark:text-cl-accent`}
+                  className={`font-medium text-cl-accent`}
                 >
                   Left Panel
                 </p>
@@ -808,7 +814,7 @@ const ResizablePanelDemo = () => {
             </ResizablePanel>
 
             <div
-              className={`flex-1 p-4 flex flex-col border sm:border-x-0 sm:border-y bg-cl-bg-hover border-cl-border dark:bg-cl-bg-elevated dark:border dark:border-cl-border`}
+              className={`flex-1 p-4 flex flex-col border sm:border-x-0 sm:border-y bg-cl-bg-hover border-cl-border`}
             >
               <p
                 className={`font-medium text-cl-text`}
@@ -821,7 +827,7 @@ const ResizablePanelDemo = () => {
                 Flexible width &mdash; expands to fill available space
               </p>
               <div
-                className={`mt-4 flex-1 rounded border p-4 bg-white border-cl-border dark:bg-cl-bg dark:border dark:border-cl-border`}
+                className={`mt-4 flex-1 rounded border p-4 bg-cl-bg border-cl-border`}
               >
                 <p
                   className={`text-sm text-cl-text-tertiary`}
@@ -836,7 +842,7 @@ const ResizablePanelDemo = () => {
               minValue={150}
               maxValue={350}
               onValueChange={setRightPanelWidth}
-              resizeDirection="left"
+              resizeDirection="start"
               aria-label="Resize right panel"
               classes={{
                 root: `h-full ${panelRootClass("teal")}`,
@@ -845,12 +851,12 @@ const ResizablePanelDemo = () => {
             >
               <div className="p-4 h-full flex flex-col">
                 <p
-                  className={`font-medium text-cl-accent dark:text-cl-accent`}
+                  className={`font-medium text-cl-accent`}
                 >
                   Right Panel
                 </p>
                 <p
-                  className={`text-sm mt-2 text-cl-accent dark:text-cl-accent`}
+                  className={`text-sm mt-2 text-cl-accent`}
                 >
                   Width: {Math.round(rightPanelWidth)}px
                 </p>
@@ -873,7 +879,7 @@ const ResizablePanelDemo = () => {
       {/* ─── Custom ID ────────────────────────────────────────────────── */}
       <Section
         title="Custom ID"
-        description="Use the id prop for deterministic IDs useful for SSR and testing. When omitted, a unique ID is auto-generated via useId()."
+        description="The id prop names the resize handle, the control a test or a label reaches, so it is deterministic for SSR and testing. The panel keeps an auto-generated ID, which the handle points at with aria-controls."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
@@ -936,288 +942,41 @@ const ResizablePanelDemo = () => {
         </DemoWrapper>
       </Section>
 
-      {/* ─── Props ────────────────────────────────────────────────────── */}
-      <Section title="ResizablePanel Props" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="children"
-              type="ReactNode"
-              description="Content to render inside the panel"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="value"
-              type="number"
-              description="Controlled panel size in pixels (width or height depending on resizeDirection)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="defaultValue"
-              type="number"
-              defaultVal="300"
-              description="Initial size for uncontrolled mode (clamped to [minValue, maxValue])"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onValueChange"
-              type="(value: number) => void"
-              description="Callback fired continuously as size changes during resize"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onResizeStart"
-              type="(value: number) => void"
-              description="Callback fired when a resize gesture begins, receiving the current size"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="onResizeEnd"
-              type="(value: number) => void"
-              description="Callback fired when a resize gesture ends, with the final size"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="minValue"
-              type="number"
-              defaultVal="200"
-              description="Minimum size constraint in pixels"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="maxValue"
-              type="number"
-              defaultVal="800"
-              description="Maximum size constraint in pixels"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="resizeDirection"
-              type='"left" | "right" | "top" | "bottom"'
-              defaultVal='"right"'
-              description='Which edge has the resize handle. "left"/"right" manage width; "top"/"bottom" manage height.'
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="step"
-              type="number"
-              defaultVal="10"
-              description="Keyboard arrow key increment in pixels (Shift multiplies by 5)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="disabled"
-              type="boolean"
-              defaultVal="false"
-              description="Disable all resize interactions (pointer, keyboard, and focus)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="aria-label"
-              type="string"
-              defaultVal='"Resize panel"'
-              description="Accessible label for the separator handle element"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="classes"
-              type="ResizablePanelClasses"
-              defaultVal="{}"
-              description="Object of class overrides for internal slots (root, handle)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="handleContent"
-              type="ReactNode"
-              description="Content rendered inside the separator handle (e.g. grip icon)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="className"
-              type="string"
-              description="Shorthand for classes.root — merged with classes.root when both are provided"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="style"
-              type="CSSProperties"
-              description="Inline styles merged onto the root element (managed size property cannot be overridden)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="id"
-              type="string"
-              defaultVal="auto-generated"
-              description="Deterministic ID for the root element (auto-generated via useId if omitted)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="unstyled"
-              type="boolean"
-              defaultVal="false"
-              description="Strip all default classes"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="...rest"
-              type="HTMLDivElement props"
-              description="All standard HTML div attributes are forwarded to the root element (e.g. data-testid, event handlers)"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      <Section title="ResizablePanelClasses Slots" isDarkMode={dark}>
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="root"
-              type="string"
-              description="Root container div that wraps children and the handle"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="handle"
-              type="string"
-              description='Drag handle element (role="separator") — positioned on the edge specified by resizeDirection'
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
-      </Section>
-
-      {/* ─── Data Attributes ──────────────────────────────────────────── */}
+      {/* ─── Long labels ─────────────────────────────────────────────────── */}
       <Section
-        title="Data Attributes"
-        description="Use for CSS-based state styling."
+        title="Long labels"
+        description="The text wraps to the panel's width as you drag the edge, and scrolls inside the panel once it is taller than it (overflow-y-auto on the content)."
         isDarkMode={dark}
       >
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="data-resizing"
-              type="root, handle"
-              description="Present during an active pointer drag"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-disabled"
-              type="root, handle"
-              description="Present when the component is disabled"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="data-direction"
-              type="handle"
-              description='"left", "right", "top", or "bottom" — which edge the handle is on'
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
+        <DemoWrapper isDarkMode={dark} layout="block">
+          <ResizablePanel
+            defaultValue={260}
+            minValue={160}
+            maxValue={480}
+            classes={{ root: "h-48 rounded-cl-md border border-cl-border bg-cl-bg-elevated" }}
+          >
+            <div className="h-full overflow-y-auto p-4 text-sm text-cl-text-secondary">
+              Release notes for version 4.2: saved filters now sync across devices, exports include hidden columns when you ask for them, and the activity feed groups repeated edits by the same person into a single entry.
+            </div>
+          </ResizablePanel>
+        </DemoWrapper>
       </Section>
 
-      {/* ─── CSS Custom Properties ────────────────────────────────────── */}
+      {/* ─── Reference — generated from the schema and the .ai.md ──────── */}
+      {/* ─── At phone width ──────────────────────────────────────────────── */}
       <Section
-        title="CSS Custom Properties"
-        description="The component exposes CSS custom properties on the root element for flexible styling and integration with external CSS."
-        isDarkMode={dark}
+        title="At phone width"
+        codeless="the same component at phone width, in a frame; its code is in the sections above"
       >
-        <div className={c.card}>
-          <PropsTable isDarkMode={dark}>
-            <PropRow
-              name="--resizable-panel-size"
-              type="root"
-              description="Current size in pixels (rounded)"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="--resizable-panel-min"
-              type="root"
-              description="Minimum size constraint in pixels"
-              isDarkMode={dark}
-            />
-            <PropRow
-              name="--resizable-panel-max"
-              type="root"
-              description="Maximum size constraint in pixels"
-              isDarkMode={dark}
-            />
-          </PropsTable>
-        </div>
+        <PhoneFrame
+          route="/preview/ResizablePanel/phone"
+          lookFor="Drag the edge: the panel stops at its maxValue of 320 px, inside the screen."
+        />
       </Section>
+
+      <ComponentDocs name="ResizablePanel" />
 
       {/* ─── Accessibility ────────────────────────────────────────────── */}
-      <Section
-        title="Accessibility"
-        description="Built-in accessibility features."
-        isDarkMode={dark}
-      >
-        <div className={c.card}>
-          <div
-            className={`space-y-2 text-sm text-cl-text-secondary`}
-          >
-            {[
-              'Handle has role="separator" with aria-orientation set per the WAI-ARIA window splitter pattern',
-              "aria-controls on the separator references the panel's id, linking the handle to the element it controls",
-              "aria-valuenow, aria-valuemin, and aria-valuemax expose current and allowed size range to assistive technology",
-              'aria-valuetext provides a human-readable announcement (e.g. "300 pixels")',
-              "aria-label on the handle for screen reader identification (customizable via prop)",
-              "Full keyboard navigation: ArrowLeft/ArrowRight for horizontal, ArrowUp/ArrowDown for vertical, Home/End, Shift for large increments, Escape to cancel drag",
-              "Keyboard resizing fires onResizeStart and onResizeEnd per key press for consistent lifecycle hooks",
-              "Handle is focusable via tabIndex=0 (disabled handle gets tabIndex=-1)",
-              "aria-disabled on the handle when disabled",
-              "Pointer events (not mouse events) for cross-device support including touch, pen, and mouse",
-              "setPointerCapture ensures drag events are received even when pointer leaves the browser window",
-              "Handles pointercancel for interrupted touch gestures (e.g. incoming calls)",
-              "touch-none and select-none on the handle prevent browser scroll and text selection interference",
-              "motion-reduce:transition-none respects reduced-motion preferences",
-              "No opinionated focus ring styles — browser native focus indicator preserved",
-              "Deterministic IDs via useId() for SSR safety, overridable with the id prop",
-              "Only primary pointer button (button === 0) initiates drag",
-              "Body cursor and user-select overrides are saved and restored, preventing conflicts",
-              "CSS custom properties (--resizable-panel-size, --resizable-panel-min, --resizable-panel-max) for external CSS integrations",
-              "All standard HTML div attributes forwarded via rest props",
-            ].map((text) => (
-              <p key={text} className="flex items-start gap-2">
-                <span
-                  className={`mt-0.5 shrink-0 text-cl-success`}
-                >
-                  &#10003;
-                </span>
-                <span>{text}</span>
-              </p>
-            ))}
-          </div>
-        </div>
-        <div className={`${c.card} mt-3`}>
-          <p
-            className={`text-xs font-semibold mb-3 text-cl-text-secondary`}
-          >
-            Keyboard Reference
-          </p>
-          <div
-            className={`space-y-2 text-sm text-cl-text-secondary`}
-          >
-            {[
-              ["Tab", "Focus the resize handle"],
-              ["\u2192", "Increase width (horizontal panels)"],
-              ["\u2190", "Decrease width (horizontal panels)"],
-              ["\u2193", "Increase height (vertical panels)"],
-              ["\u2191", "Decrease height (vertical panels)"],
-              ["Shift+Arrow", "Resize by 5\u00D7 step size"],
-              ["Home", "Jump to minimum size (minValue)"],
-              ["End", "Jump to maximum size (maxValue)"],
-              ["Escape", "Cancel active drag and restore original size"],
-            ].map(([key, desc]) => (
-              <div key={key} className="flex items-center gap-3">
-                <kbd className={c.kbd}>{key}</kbd>
-                <span>{desc}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </Section>
 
       <DocControlledPattern
         isDarkMode={dark}
@@ -1244,6 +1003,8 @@ const ResizablePanelDemo = () => {
           "Do not block critical content behind a zero-size panel.",
         ]}
       />
+
+      <CopyPasteBlock name="ResizablePanel" />
     </div>
   );
 };

@@ -1,10 +1,14 @@
-import { useId, useMemo, forwardRef, useCallback } from "react";
-import type { SwitchProps, SwitchClasses, SwitchRenderProps } from "./utils/types";
-import { DEFAULT_SWITCH_CLASSES, UNSTYLED_SWITCH_CLASSES } from "./utils/constants";
-import { useControllableState } from "../../utils/useControllableState";
-import { useReducedMotion } from "../../utils/useReducedMotion";
-import { cn } from "../../utils/cn";
+import { useId, useMemo, useRef, forwardRef, useCallback } from "react";
+import type { SwitchProps, SwitchClasses, SwitchRenderProps } from "./utils/types.js";
+import { DEFAULT_SWITCH_CLASSES, UNSTYLED_SWITCH_CLASSES } from "./utils/constants.js";
+import { useControllableState } from "../../utils/useControllableState.js";
+import { FormValue, SuccessStatus, ErrorAlert } from "../../utils/FormValue.js";
+import { mergeRefs } from "../../utils/mergeRefs.js";
+import { useReducedMotion } from "../../utils/useReducedMotion.js";
+import { cn } from "../../utils/scopedCn.js";
+import { mergeSlot } from "../../utils/mergeSlot.js";
 
+import { motionSafeClasses } from "../../utils/classLayers.js";
 /**
  * Component: Switch
  *
@@ -13,7 +17,7 @@ import { cn } from "../../utils/cn";
  *
  * AI Usage Guidelines:
  * - Use `label` for visible labeling, or `aria-label` for icon-only
- * - Use `checked` + `onValueChange` for controlled mode
+ * - Use `checked` + `onCheckedChange` for controlled mode
  * - Use `checkedIcon`/`uncheckedIcon` for thumb icons
  * - CSS custom properties available for easy theming
  *
@@ -27,7 +31,7 @@ const Switch = forwardRef<HTMLButtonElement, SwitchProps>(
       description,
       checked: controlledChecked,
       defaultChecked = false,
-      onValueChange,
+      onCheckedChange,
       name,
       value = "on",
       required = false,
@@ -44,14 +48,15 @@ const Switch = forwardRef<HTMLButtonElement, SwitchProps>(
       unstyled = false,
       checkedIcon,
       uncheckedIcon,
-      transitionDuration,
+      animationDuration,
       transitionTimingFunction,
       renderLabel,
       renderDescription,
       style,
-      reduceMotion,
+      reduceMotion = "auto",
       "aria-label": ariaLabel,
       "aria-labelledby": ariaLabelledBy,
+      "aria-describedby": ariaDescribedBy,
       ...buttonProps
     },
     ref,
@@ -60,13 +65,16 @@ const Switch = forwardRef<HTMLButtonElement, SwitchProps>(
     const generatedId = useId();
     const switchId = id || generatedId;
     const errorId = `${switchId}-error`;
+    const successId = `${switchId}-success`;
     const descriptionId =
       description || renderDescription ? `${switchId}-description` : undefined;
 
-    const [isChecked, setIsChecked] = useControllableState({
+    const buttonRef = useRef<HTMLButtonElement>(null);
+    const mergedRef = useMemo(() => mergeRefs(buttonRef, ref), [ref]);
+    const [isChecked, setIsChecked, resetChecked] = useControllableState({
       value: controlledChecked,
       defaultValue: defaultChecked,
-      onChange: onValueChange,
+      onChange: onCheckedChange,
     });
 
     const handleToggle = useCallback(() => {
@@ -75,26 +83,19 @@ const Switch = forwardRef<HTMLButtonElement, SwitchProps>(
       }
     }, [disabled, isChecked, setIsChecked]);
 
-    // ─── Merged classes ─────────────────────────────────────────────────
-    const baseClasses = unstyled ? UNSTYLED_SWITCH_CLASSES : DEFAULT_SWITCH_CLASSES;
+    const baseClassesRaw = unstyled ? UNSTYLED_SWITCH_CLASSES : DEFAULT_SWITCH_CLASSES;
+    const baseClasses = motionSafeClasses(baseClassesRaw, prefersReducedMotion);
     const mergedClasses: Required<SwitchClasses> = useMemo(
       () => ({
-        root: classesProp?.root ?? baseClasses.root,
-        innerRow: classesProp?.innerRow ?? baseClasses.innerRow,
-        labelContainer: classesProp?.labelContainer ?? baseClasses.labelContainer,
-        label: classesProp?.label ?? baseClasses.label,
-        disabledLabel: classesProp?.disabledLabel ?? baseClasses.disabledLabel,
-        description: classesProp?.description ?? baseClasses.description,
-        tracker: classesProp?.tracker ?? baseClasses.tracker,
-        disabledTracker: classesProp?.disabledTracker ?? baseClasses.disabledTracker,
-        thumb: classesProp?.thumb ?? baseClasses.thumb,
-        checkedTracker: classesProp?.checkedTracker ?? baseClasses.checkedTracker,
-        uncheckedTracker: classesProp?.uncheckedTracker ?? baseClasses.uncheckedTracker,
-        checkedThumb: classesProp?.checkedThumb ?? baseClasses.checkedThumb,
-        uncheckedThumb: classesProp?.uncheckedThumb ?? baseClasses.uncheckedThumb,
-        error: classesProp?.error ?? baseClasses.error,
-        success: classesProp?.success ?? baseClasses.success,
-        loading: classesProp?.loading ?? baseClasses.loading,
+        root: mergeSlot(baseClasses.root, classesProp?.root),
+        row: mergeSlot(baseClasses.row, classesProp?.row),
+        group: mergeSlot(baseClasses.group, classesProp?.group),
+        label: mergeSlot(baseClasses.label, classesProp?.label),
+        description: mergeSlot(baseClasses.description, classesProp?.description),
+        control: mergeSlot(baseClasses.control, classesProp?.control),
+        thumb: mergeSlot(baseClasses.thumb, classesProp?.thumb),
+        message: mergeSlot(baseClasses.message, classesProp?.message),
+        loading: mergeSlot(baseClasses.loading, classesProp?.loading),
       }),
       [classesProp, baseClasses],
     );
@@ -106,14 +107,14 @@ const Switch = forwardRef<HTMLButtonElement, SwitchProps>(
 
     const transitionStyle = useMemo(() => {
       if (prefersReducedMotion) return { transitionDuration: "0ms" };
-      if (!transitionDuration && !transitionTimingFunction) return undefined;
+      if (!animationDuration && !transitionTimingFunction) return undefined;
       return {
-        transitionDuration: transitionDuration
-          ? `${transitionDuration}ms`
+        transitionDuration: animationDuration
+          ? `${animationDuration}ms`
           : undefined,
         transitionTimingFunction: transitionTimingFunction,
       };
-    }, [transitionDuration, transitionTimingFunction, prefersReducedMotion]);
+    }, [animationDuration, transitionTimingFunction, prefersReducedMotion]);
 
     const hasLabelContent =
       label || description || renderLabel || renderDescription;
@@ -124,22 +125,26 @@ const Switch = forwardRef<HTMLButtonElement, SwitchProps>(
         style={style}
         data-disabled={disabled || undefined}
         data-checked={isChecked || undefined}
+        data-state={isChecked ? "checked" : "unchecked"}
         data-error={error || undefined}
         data-loading={loading || undefined}
-        data-success={success || undefined}
+        data-valid={(!error && success) || undefined}
         data-reduce-motion={prefersReducedMotion || undefined}
       >
-        <div className={mergedClasses.innerRow || undefined}>
+        <div className={mergedClasses.row || undefined}>
           {hasLabelContent && (
-            <div className={mergedClasses.labelContainer || undefined}>
+            <div className={mergedClasses.group || undefined}>
               {renderLabel
                 ? renderLabel(renderProps)
                 : label && (
                     <label
                       htmlFor={switchId}
+                      // ADR 002 R4: the state the disabledLabel key named. The
+                      // attribute has to sit on the element `label` styles, or
+                      // the replacement variant has nothing to match.
+                      data-disabled={disabled || undefined}
                       className={cn(
                         mergedClasses.label,
-                        disabled && mergedClasses.disabledLabel,
                       ) || undefined}
                     >
                       {label}
@@ -162,15 +167,23 @@ const Switch = forwardRef<HTMLButtonElement, SwitchProps>(
           )}
 
           <button
-            ref={ref}
+            ref={mergedRef}
             type="button"
             id={switchId}
             role="switch"
             aria-checked={isChecked}
+            aria-invalid={error || undefined}
+            // Input, OtpInput and Checkbox all expose this in their error
+            // state; Switch linked the message with `aria-describedby` and
+            // stopped there, so the message was read out while the control
+            // itself was still announced as valid.
+            // `disabled` alone is not exposed on a custom role in every AT, and
+            // the ARIA switch pattern expects the state explicitly.
+            aria-disabled={disabled || loading || undefined}
             aria-label={ariaLabel}
             aria-labelledby={ariaLabelledBy}
             aria-describedby={
-              [descriptionId, error && errorMessage ? errorId : undefined]
+              [ariaDescribedBy, descriptionId, error && errorMessage ? errorId : undefined, success && !error && successMessage ? successId : undefined]
                 .filter(Boolean)
                 .join(" ") || undefined
             }
@@ -178,21 +191,18 @@ const Switch = forwardRef<HTMLButtonElement, SwitchProps>(
             disabled={disabled || loading}
             onClick={handleToggle}
             className={cn(
-              mergedClasses.tracker,
-              disabled && mergedClasses.disabledTracker,
-              isChecked ? mergedClasses.checkedTracker : mergedClasses.uncheckedTracker,
-              loading && "opacity-50 pointer-events-none",
+              mergedClasses.control,
             ) || undefined}
             style={transitionStyle}
             data-disabled={disabled || undefined}
+            data-loading={loading || undefined}
             data-checked={isChecked || undefined}
+            data-state={isChecked ? "checked" : "unchecked"}
             {...buttonProps}
           >
             <span
-              className={cn(
-                mergedClasses.thumb,
-                isChecked ? mergedClasses.checkedThumb : mergedClasses.uncheckedThumb,
-              ) || undefined}
+              className={mergedClasses.thumb || undefined}
+              data-state={isChecked ? "checked" : "unchecked"}
               style={transitionStyle}
             >
               {isChecked ? checkedIcon : uncheckedIcon}
@@ -204,7 +214,7 @@ const Switch = forwardRef<HTMLButtonElement, SwitchProps>(
               <svg
                 role="status"
                 aria-label="Loading"
-                className={cn("animate-spin", mergedClasses.loading) || undefined}
+                className={cn(mergedClasses.loading) || undefined}
                 width={loaderSize}
                 height={loaderSize}
                 viewBox="0 0 24 24"
@@ -231,22 +241,20 @@ const Switch = forwardRef<HTMLButtonElement, SwitchProps>(
           )}
 
           {name && (
-            <input
-              type="hidden"
-              name={name}
-              value={isChecked ? value : ""}
+            <FormValue
+              entries={isChecked ? [[name, value]] : []}
+              required={required}
               disabled={disabled}
+              form={buttonProps.form}
+              onReset={resetChecked}
+              focusTarget={buttonRef}
             />
           )}
         </div>
 
-        {error && errorMessage && (
-          <div id={errorId} role="alert" className={mergedClasses.error || undefined}>{errorMessage}</div>
-        )}
+        <ErrorAlert id={errorId} className={mergedClasses.message || undefined} message={error && errorMessage} />
 
-        {success && successMessage && !error && (
-          <div className={mergedClasses.success || undefined}>{successMessage}</div>
-        )}
+        <SuccessStatus id={successId} className={mergedClasses.message || undefined} message={success && !error && successMessage} />
       </div>
     );
   },

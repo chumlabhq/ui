@@ -1,6 +1,12 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { setReducedMotion } from "../../../test/matchMedia.js";
+
+// The stub answers nothing by default, so every file that renders a
+// motion-aware component states the preference it is testing under.
+beforeEach(() => setReducedMotion(false));
+
 import {
   Avatar,
   AvatarGroup,
@@ -8,7 +14,7 @@ import {
   AvatarBadge,
   AvatarShimmer,
   AvatarGroupShimmer,
-} from "../index";
+} from "../index.js";
 
 describe("Avatar", () => {
   describe("Rendering", () => {
@@ -63,6 +69,7 @@ describe("Avatar", () => {
       fireEvent.load(img);
 
       expect(onLoad).toHaveBeenCalledTimes(1);
+      expect(onLoad).toHaveBeenCalledWith(expect.objectContaining({ type: "load", target: img }));
     });
 
     it("calls onError and shows initials when image fails", async () => {
@@ -73,6 +80,7 @@ describe("Avatar", () => {
       fireEvent.error(img);
 
       expect(onError).toHaveBeenCalledTimes(1);
+      expect(onError).toHaveBeenCalledWith(expect.objectContaining({ type: "error", target: img }));
       await waitFor(() => {
         expect(screen.getByText("JD")).toBeInTheDocument();
       });
@@ -109,7 +117,7 @@ describe("Avatar", () => {
       render(
         <Avatar
           name="John"
-          status={{ type: "busy", position: "top-left" }}
+          status={{ type: "busy", position: "top-start" }}
         />
       );
 
@@ -252,6 +260,22 @@ describe("Avatar", () => {
 
 describe("AvatarBadge", () => {
   describe("Rendering", () => {
+    it("places the default top-end badge from the inline end, its overhang signed by the page direction", () => {
+      render(<AvatarBadge count={5} />);
+      const badge = screen.getByRole("status");
+      expect(badge.style.insetInlineEnd).toBe("calc(14.6% + 0px)");
+      expect(badge.style.right).toBe("");
+      expect(badge.style.transform).toBe("translate(calc(var(--cl-inline-sign, 1) * 50%), -50%)");
+      expect(badge).toHaveClass("rtl:[--cl-inline-sign:-1]");
+    });
+
+    it("places a top-start badge from the inline start", () => {
+      render(<AvatarBadge count={5} position="top-start" />);
+      const badge = screen.getByRole("status");
+      expect(badge.style.insetInlineStart).toBe("calc(14.6% - 0px)");
+      expect(badge.style.left).toBe("");
+    });
+
     it("renders count badge", () => {
       render(<AvatarBadge count={5} />);
 
@@ -296,7 +320,10 @@ describe("AvatarBadge", () => {
       render(<AvatarBadge count={5} />);
 
       const badge = screen.getByRole("status");
-      expect(badge).toHaveClass("bg-red-500");
+      // Accent, not error: a count is how many things are waiting, not a fault.
+      // A token either way — `bg-red-500` under `text-white` is 3.76:1, and a
+      // fixed ramp colour cannot follow the theme.
+      expect(badge).toHaveClass("bg-cl-accent");
     });
 
     it("applies outline variant", () => {
@@ -310,7 +337,24 @@ describe("AvatarBadge", () => {
       render(<AvatarBadge count={5} variant="soft" />);
 
       const badge = screen.getByRole("status");
-      expect(badge).toHaveClass("bg-red-100");
+      expect(badge).toHaveClass("bg-cl-accent-bg");
+    });
+  });
+
+  describe("Tone", () => {
+    it("draws from the error family when the badge reports a fault", () => {
+      render(<AvatarBadge count={5} tone="error" />);
+
+      expect(screen.getByRole("status")).toHaveClass("bg-cl-error");
+    });
+
+    it("crosses tone with variant", () => {
+      // The two axes are independent: the tone picks the family, the variant
+      // picks the treatment. Asserting only the solid pair would let a soft
+      // error fall back to accent unnoticed.
+      render(<AvatarBadge count={5} tone="error" variant="soft" />);
+
+      expect(screen.getByRole("status")).toHaveClass("bg-cl-error-bg");
     });
   });
 
@@ -363,6 +407,28 @@ describe("AvatarBadge", () => {
 });
 
 describe("AvatarGroup", () => {
+  describe("Direction", () => {
+    it("writes no dir of its own, so it inherits the page's", () => {
+      render(
+        <div dir="rtl">
+          <AvatarGroup aria-label="Team">
+            <Avatar name="John Doe" />
+          </AvatarGroup>
+        </div>
+      );
+      expect(screen.getByRole("group", { name: "Team" })).not.toHaveAttribute("dir");
+    });
+
+    it("sets an explicit dir", () => {
+      render(
+        <AvatarGroup aria-label="Team" dir="rtl">
+          <Avatar name="John Doe" />
+        </AvatarGroup>
+      );
+      expect(screen.getByRole("group", { name: "Team" })).toHaveAttribute("dir", "rtl");
+    });
+  });
+
   describe("Rendering", () => {
     it("renders all children when no max", () => {
       render(
@@ -380,7 +446,7 @@ describe("AvatarGroup", () => {
 
     it("limits visible avatars when max is set", () => {
       render(
-        <AvatarGroup max={2}>
+        <AvatarGroup maxVisible={2}>
           <Avatar name="John Doe" />
           <Avatar name="Jane Smith" />
           <Avatar name="Bob Lee" />
@@ -394,7 +460,7 @@ describe("AvatarGroup", () => {
 
     it("shows surplus count when max exceeded", () => {
       render(
-        <AvatarGroup max={2}>
+        <AvatarGroup maxVisible={2}>
           <Avatar name="John" />
           <Avatar name="Jane" />
           <Avatar name="Bob" />
@@ -406,7 +472,7 @@ describe("AvatarGroup", () => {
 
     it("shows total-based surplus when total prop provided", () => {
       render(
-        <AvatarGroup max={2} total={10}>
+        <AvatarGroup maxVisible={2} total={10}>
           <Avatar name="John" />
           <Avatar name="Jane" />
         </AvatarGroup>
@@ -414,13 +480,114 @@ describe("AvatarGroup", () => {
 
       expect(screen.getByText("+8")).toBeInTheDocument();
     });
+
+    it("renders a single child with no surplus and no leading offset", () => {
+      const { container } = render(
+        <AvatarGroup>
+          <Avatar name="John Doe" />
+        </AvatarGroup>,
+      );
+
+      expect(screen.getByText("JD")).toBeInTheDocument();
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+      // The first member never carries the overlap; with one child that is the
+      // only member, so a stray margin would show as the group being indented.
+      const first = container.querySelector('[role="group"]')
+        ?.firstElementChild as HTMLElement;
+      // React serialises a numeric 0 without a unit, unlike the -8 below it.
+      expect(first.style.marginInlineStart).toBe("0");
+    });
+
+    it("renders an empty group without a surplus", () => {
+      render(<AvatarGroup />);
+
+      const group = screen.getByRole("group");
+      expect(group).toBeEmptyDOMElement();
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+      // Still announces itself honestly rather than claiming members it has not
+      // got — `total` is what a caller uses to say there are more elsewhere.
+      expect(group).toHaveAccessibleName("Avatar group with 0 members");
+    });
+
+    it("does not show a surplus when max covers every child", () => {
+      render(
+        <AvatarGroup maxVisible={3}>
+          <Avatar name="John Doe" />
+          <Avatar name="Jane Smith" />
+          <Avatar name="Bob Lee" />
+        </AvatarGroup>,
+      );
+
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    });
+  });
+
+  describe("Surplus in the stack", () => {
+    const renderSurplusGroup = (count: number) =>
+      render(
+        <AvatarGroup maxVisible={1} total={count + 1}>
+          <Avatar name="John Doe" />
+        </AvatarGroup>,
+      );
+
+    it("caps the count at 99 so three digits never reach the circle", () => {
+      renderSurplusGroup(1200);
+
+      // `+99`, not `+99+`: the `+` prefix already says "more".
+      expect(screen.getByRole("status")).toHaveTextContent("+99");
+      expect(screen.getByRole("status")).not.toHaveTextContent("+99+");
+    });
+
+    it("leaves an explicit max alone inside a group", () => {
+      render(
+        <AvatarGroup maxVisible={1} total={51}>
+          <Avatar name="John Doe" />
+        </AvatarGroup>,
+      );
+      expect(screen.getByRole("status")).toHaveTextContent("+50");
+    });
+
+    it("is the same fixed width as the avatars beside it", () => {
+      renderSurplusGroup(47);
+
+      // The defect this replaces: `minWidth` alone let a two-digit count widen
+      // the circle into a pill and push the rest of the row along.
+      const surplus = screen.getByRole("status");
+      expect(surplus.style.width).toBe("40px");
+      expect(surplus.style.maxWidth).toBe("40px");
+      expect(surplus.style.height).toBe("40px");
+    });
+
+    it("overlaps its neighbour by the same margin every avatar gets", () => {
+      renderSurplusGroup(2);
+
+      const group = screen.getByRole("group");
+      const wrappers = [...group.children] as HTMLElement[];
+      const margins = wrappers.slice(1).map((w) => w.style.marginInlineStart);
+      // Reported three times as "a gap between the last avatar and the
+      // surplus". The surplus wrapper is a stack slot like any other.
+      expect(margins).toEqual(margins.map(() => "-8px"));
+      expect(wrappers[wrappers.length - 1]).toContainElement(
+        screen.getByRole("status"),
+      );
+    });
+
+    it("keeps the standalone pill, which was never the problem", () => {
+      render(<AvatarGroupCount count={1200} />);
+
+      const count = screen.getByRole("status");
+      // No group context: no cap, no fixed width, symmetric padding.
+      expect(count).toHaveTextContent("+1200");
+      expect(count.style.width).toBe("");
+      expect(count.style.minWidth).toBe("40px");
+    });
   });
 
   describe("Custom Surplus", () => {
     it("renders custom surplus element", () => {
       render(
         <AvatarGroup
-          max={2}
+          maxVisible={2}
           renderSurplus={(count) => (
             <span data-testid="custom-surplus">{count} more</span>
           )}
@@ -502,7 +669,7 @@ describe("AvatarGroup", () => {
   describe("Tooltip Content", () => {
     it("builds tooltip content from remaining children names", () => {
       render(
-        <AvatarGroup max={2} showTooltip>
+        <AvatarGroup maxVisible={2} showTooltip>
           <Avatar name="John Doe" />
           <Avatar name="Jane Smith" />
           <Avatar name="Bob Lee" />
@@ -516,7 +683,7 @@ describe("AvatarGroup", () => {
 
     it("builds tooltip content using alt when name not present", () => {
       render(
-        <AvatarGroup max={1} showTooltip>
+        <AvatarGroup maxVisible={1} showTooltip>
           <Avatar name="John" />
           <Avatar alt="Jane alt" />
         </AvatarGroup>
@@ -531,7 +698,7 @@ describe("AvatarGroup", () => {
       // but we can pass {false} or {null} which React.Children.toArray skips,
       // and a valid React element with no name/alt to exercise the '' fallback on line 82
       render(
-        <AvatarGroup max={1} showTooltip>
+        <AvatarGroup maxVisible={1} showTooltip>
           <Avatar name="John" />
           <Avatar />
         </AvatarGroup>
@@ -579,7 +746,7 @@ describe("AvatarGroup", () => {
 
     it("has descriptive aria-label", () => {
       render(
-        <AvatarGroup max={2}>
+        <AvatarGroup maxVisible={2}>
           <Avatar name="John" />
           <Avatar name="Jane" />
           <Avatar name="Bob" />
@@ -660,7 +827,7 @@ describe("AvatarGroupCount", () => {
     it("applies solid variant by default", () => {
       render(<AvatarGroupCount count={5} />);
 
-      expect(screen.getByRole("status")).toHaveClass("bg-gray-200");
+      expect(screen.getByRole("status")).toHaveClass("bg-cl-bg-item-hover");
     });
 
     it("applies outline variant", () => {
@@ -672,7 +839,7 @@ describe("AvatarGroupCount", () => {
     it("applies ghost variant", () => {
       render(<AvatarGroupCount count={5} variant="ghost" />);
 
-      expect(screen.getByRole("status")).not.toHaveClass("bg-gray-200");
+      expect(screen.getByRole("status")).not.toHaveClass("bg-cl-bg-item-hover");
       expect(screen.getByRole("status")).not.toHaveClass("border-2");
     });
   });
@@ -719,9 +886,12 @@ describe("AvatarShimmer", () => {
       );
     });
 
-    it("applies animate class by default", () => {
-      render(<AvatarShimmer />);
-
+    it("takes its animation from the parent's `loading` key, and keeps it by default", () => {
+      // ADR 002: AvatarShimmer is a sub-component, not a documented component in
+      // its own right — no export subpath, no schema, no index entry — so it is
+      // styled through Avatar's `classes.loading` rather than a second route of
+      // its own. Rendered by Avatar, the animation arrives in className.
+      render(<Avatar loading />);
       expect(screen.getByRole("status")).toHaveClass("animate-pulse");
     });
 
@@ -824,5 +994,59 @@ describe("AvatarGroupShimmer", () => {
       expect(ref).toHaveBeenCalled();
       expect(ref.mock.calls[0][0]).toBeInstanceOf(HTMLDivElement);
     });
+  });
+});
+
+describe("Library text reads in its own order in a right-to-left page", () => {
+  it("lets the surplus count take its own direction, so +3 is not painted 3+", () => {
+    render(<AvatarGroupCount count={3} />);
+    const text = screen.getByText("+3");
+    expect(text).toHaveAttribute("dir", "auto");
+  });
+
+  it("lets the badge's cap take its own direction, so 99+ is not painted +99", () => {
+    render(<AvatarBadge count={120} max={99} />);
+    expect(screen.getByText("99+")).toHaveAttribute("dir", "auto");
+  });
+});
+
+describe("AvatarGroup counts the avatars in a Fragment", () => {
+  // Children.toArray flattens arrays and leaves a Fragment whole, so a group
+  // handed `<>…</>` counted one member, showed every avatar, and never drew
+  // its surplus.
+  const four = (
+    <>
+      <Avatar name="Ada" />
+      <Avatar name="Grace" />
+      <Avatar name="Alan" />
+      <Avatar name="Edsger" />
+    </>
+  );
+
+  it("counts each avatar inside a Fragment, and caps them at maxVisible", () => {
+    render(<AvatarGroup maxVisible={2}>{four}</AvatarGroup>);
+    const group = screen.getByRole("group");
+    expect(group).toHaveAttribute("aria-label", "Avatar group with 4 members, 2 more not shown");
+    expect(screen.getByText("+2")).toBeInTheDocument();
+    expect(group.children).toHaveLength(3);
+  });
+
+  it("gives each avatar its own overlapping wrapper, nested Fragments too", () => {
+    render(
+      <AvatarGroup>
+        <>
+          <Avatar name="Ada" />
+          <>
+            <Avatar name="Grace" />
+            <Avatar name="Alan" />
+          </>
+        </>
+        <Avatar name="Edsger" />
+      </AvatarGroup>,
+    );
+    const group = screen.getByRole("group");
+    expect(group).toHaveAttribute("aria-label", "Avatar group with 4 members");
+    expect(group.children).toHaveLength(4);
+    expect([...group.children].map((w) => (w as HTMLElement).style.zIndex)).toEqual(["4", "3", "2", "1"]);
   });
 });

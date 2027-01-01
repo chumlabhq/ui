@@ -43,7 +43,8 @@
     },
     "id": {
       "type": "string",
-      "description": "HTML id attribute."
+      "description": "HTML id attribute.",
+      "x-defaultSource": "generatedId"
     },
     "value": {
       "type": "string",
@@ -55,11 +56,13 @@
     },
     "onValueChange": {
       "type": "object",
-      "description": "(tabId: string) => void — Callback fired when the active tab changes."
+      "description": "(tabId: string) => void — Callback fired when the active tab changes.",
+      "x-tsType": "((tabId: string) => void) | undefined"
     },
     "children": {
       "type": "object",
-      "description": "React.ReactNode | ((tab: Tab) => ReactNode) — Tab panel content, either static or a render function."
+      "description": "React.ReactNode | ((tab: Tab) => ReactNode) — Tab panel content, either static or a render function.",
+      "x-tsType": "ReactNode | ((tab: Tab) => ReactNode)"
     },
     "orientation": {
       "type": "string",
@@ -87,11 +90,11 @@
     "iconPosition": {
       "type": "string",
       "enum": [
-        "left",
-        "right"
+        "start",
+        "end"
       ],
-      "description": "Position of tab icons relative to the label.",
-      "default": "left"
+      "description": "Which end of the tab label its icon sits at: `start` before the text, `end` after it.",
+      "default": "start"
     },
     "showZeroCount": {
       "type": "boolean",
@@ -108,7 +111,7 @@
       "description": "Whether to show tooltips on tabs.",
       "default": true
     },
-    "tooltipPosition": {
+    "tooltipSide": {
       "type": "string",
       "enum": [
         "top",
@@ -139,7 +142,8 @@
           "const": "auto"
         }
       ],
-      "description": "Controls motion preferences. 'auto' respects the user's OS setting."
+      "description": "Controls motion preferences. 'auto' respects the user's OS setting.",
+      "default": "auto"
     },
     "unstyled": {
       "type": "boolean",
@@ -148,7 +152,8 @@
     },
     "renderTab": {
       "type": "object",
-      "description": "(props: TabRenderProps, defaultElement: React.ReactElement) => ReactNode — Custom tab render function."
+      "description": "(props: TabRenderProps, defaultElement: React.ReactElement) => ReactNode — Custom tab render function.",
+      "x-tsType": "((props: TabRenderProps, defaultElement: ReactElement<unknown, string | JSXElementConstructor<any>>) => ReactNode) | undefined"
     },
     "aria-label": {
       "type": "string",
@@ -158,6 +163,10 @@
       "type": "string",
       "description": "ID of the element that labels the tab list."
     },
+    "aria-describedby": {
+      "type": "string",
+      "description": "Ids of the elements that describe the tab list."
+    },
     "classes": {
       "type": "object",
       "description": "CSS class overrides for sub-elements.",
@@ -165,58 +174,29 @@
         "root": {
           "type": "string"
         },
-        "tabList": {
+        "list": {
           "type": "string"
         },
-        "tab": {
+        "item": {
           "type": "string"
         },
-        "tabActive": {
+        "itemText": {
           "type": "string"
         },
-        "tabInactive": {
-          "type": "string"
-        },
-        "tabDisabled": {
-          "type": "string"
-        },
-        "tabFocus": {
-          "type": "string"
-        },
-        "label": {
-          "type": "string"
-        },
-        "labelActive": {
-          "type": "string"
-        },
-        "labelInactive": {
-          "type": "string"
-        },
-        "icon": {
-          "type": "string"
-        },
-        "iconActive": {
-          "type": "string"
-        },
-        "iconInactive": {
+        "itemIcon": {
           "type": "string"
         },
         "count": {
           "type": "string"
         },
-        "countActive": {
-          "type": "string"
-        },
-        "countInactive": {
-          "type": "string"
-        },
         "indicator": {
           "type": "string"
         },
-        "panel": {
+        "content": {
           "type": "string"
         }
-      }
+      },
+      "x-tsType": "TabPanelClasses | undefined"
     },
     "className": {
       "type": "string",
@@ -224,16 +204,20 @@
     },
     "style": {
       "type": "object",
-      "description": "Inline styles applied to the root element."
-    },
-    "forceMount": {
-      "type": "boolean",
-      "description": "Force mount all tab panels regardless of active state.",
-      "default": false
+      "description": "Inline styles applied to the root element.",
+      "x-tsType": "CSSProperties | undefined"
     },
     "keepMounted": {
-      "type": "boolean",
-      "description": "Keep previously mounted tab panels in the DOM.",
+      "type": [
+        "boolean",
+        "string"
+      ],
+      "enum": [
+        false,
+        "visited",
+        true
+      ],
+      "description": "Which panels' content is in the DOM: `false` the active panel only, `\"visited\"` every panel opened so far, `true` every panel, including ones never opened.",
       "default": false
     }
   },

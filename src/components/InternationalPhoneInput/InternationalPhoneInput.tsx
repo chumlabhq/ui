@@ -14,14 +14,14 @@ import type {
   CountryOption,
   PhoneNumberValue,
   PhoneNumberData,
-} from "./utils/types";
+} from "./utils/types.js";
 import {
   DEFAULT_COUNTRIES,
   DEFAULT_PREFERRED_COUNTRIES,
   DEFAULT_COUNTRY,
   DEFAULT_INTERNATIONAL_PHONE_INPUT_CLASSES,
   UNSTYLED_INTERNATIONAL_PHONE_INPUT_CLASSES,
-} from "./constants";
+} from "./constants.js";
 import {
   findCountryByCode,
   formatPhoneNumber,
@@ -31,16 +31,22 @@ import {
   parseInternationalNumber,
   formatForCopy,
   computeCursorPosition,
-} from "./utils";
-import { CountryFlag } from "../CountryFlag";
-import { SearchableDropdown } from "../SearchableDropdown";
-import type { SearchableDropdownOption } from "../SearchableDropdown";
-import { useControllableState } from "../../utils/useControllableState";
-import { useIsomorphicLayoutEffect } from "../../utils/useIsomorphicLayoutEffect";
-import { cn } from "../../utils/cn";
-import { mergeRefs } from "../../utils/mergeRefs";
-import { SR_ONLY_STYLE } from "../../utils/srOnlyStyle";
+} from "./utils.js";
+import { CountryFlag } from "../CountryFlag/index.js";
+import { CircularLoader } from "../Loader/index.js";
+import { SearchableDropdown } from "../SearchableDropdown/index.js";
+import type { SearchableDropdownOption } from "../SearchableDropdown/index.js";
+import { useControllableState } from "../../utils/useControllableState.js";
+import { FormValue, MessageRegionsContext, SuccessStatus, ErrorAlert } from "../../utils/FormValue.js";
+import { useIsomorphicLayoutEffect } from "../../utils/useIsomorphicLayoutEffect.js";
+import { cn, composeClasses } from "../../utils/scopedCn.js";
+import { useAccessibleNameWarning } from "../../utils/useAccessibleNameWarning.js";
+import { mergeRefs } from "../../utils/mergeRefs.js";
+import { SR_ONLY_STYLE } from "../../utils/srOnlyStyle.js";
 
+import { motionSafeClasses } from "../../utils/classLayers.js";
+import { useReducedMotion } from "../../utils/useReducedMotion.js";
+import { mergeSlot } from "../../utils/mergeSlot.js";
 function resolveInitialCountry(
   value: PhoneNumberValue | undefined,
   defaultValue: PhoneNumberValue | undefined,
@@ -84,13 +90,13 @@ function resolveInitialPhone(
  * - Use for any phone number entry requiring country selection
  * - Minimum: `<InternationalPhoneInput label="Phone" onValueChange={handler} />`
  * - Pair `value` with `onValueChange` for controlled mode
- * - Set `enablePasteDetection` for international number paste handling
+ * - Set `pasteDetection` for international number paste handling
  *
  * Behavior:
  * - Auto-formats numbers per country-specific patterns
  * - Validates phone length on blur (configurable via `validateOnBlur`)
  * - Country dropdown rendered via portal (never clipped by overflow)
- * - Auto-flips dropdown position when insufficient viewport space (disable with `forceDropdownPosition`)
+ * - Auto-flips dropdown position when insufficient viewport space (disable with `forceDropdownSide`)
  * - Copies in E.164, international, or national format
  *
  * Reference:
@@ -129,12 +135,13 @@ const InternationalPhoneInput = forwardRef<
       validateOnBlur = true,
       validationMessage,
       validate,
-      enablePasteDetection = false,
+      pasteDetection = false,
       copyFormat = "e164",
-      onPasteDetected,
+      onPasteDetect,
       countryDropdownPlaceholder = "Country",
       countrySearchPlaceholder = "Search countries...",
       countryDropdownAriaLabel = "Select country",
+      numberAriaLabel = "Number",
       selectedIcon,
       flagSize = 22,
       renderCountryOption,
@@ -145,64 +152,42 @@ const InternationalPhoneInput = forwardRef<
       style,
       classes: classesProp,
       unstyled = false,
-      dropdownPosition,
-      forceDropdownPosition,
+      dropdownSide,
+      forceDropdownSide,
       dropdownZIndex,
-      dropdownGap,
+      dropdownOffset,
       portalContainer,
       lockScroll,
       onFocus,
       onBlur,
       "aria-label": ariaLabel,
       "aria-labelledby": ariaLabelledBy,
+      "aria-describedby": groupDescribedBy,
       ...rest
     },
     ref,
   ) => {
-    const baseClasses = unstyled
+    const prefersReducedMotion = useReducedMotion();
+    const baseClassesRaw = unstyled
       ? UNSTYLED_INTERNATIONAL_PHONE_INPUT_CLASSES
       : DEFAULT_INTERNATIONAL_PHONE_INPUT_CLASSES;
+    const baseClasses = motionSafeClasses(baseClassesRaw, prefersReducedMotion);
 
     const mergedClasses: Required<InternationalPhoneInputClasses> = useMemo(
       () => ({
-        root: classesProp?.root ?? baseClasses.root,
-        label: classesProp?.label ?? baseClasses.label,
-        description: classesProp?.description ?? baseClasses.description,
-        wrapper: classesProp?.wrapper ?? baseClasses.wrapper,
-        input: classesProp?.input ?? baseClasses.input,
-        error: classesProp?.error ?? baseClasses.error,
-        success: classesProp?.success ?? baseClasses.success,
-        countrySelect: classesProp?.countrySelect ?? baseClasses.countrySelect,
-        countrySelectTrigger:
-          classesProp?.countrySelectTrigger ?? baseClasses.countrySelectTrigger,
-        countrySelectDropdown:
-          classesProp?.countrySelectDropdown ??
-          baseClasses.countrySelectDropdown,
-        countrySelectSearchInput:
-          classesProp?.countrySelectSearchInput ??
-          baseClasses.countrySelectSearchInput,
-        countrySelectSearchInputElement:
-          classesProp?.countrySelectSearchInputElement ??
-          baseClasses.countrySelectSearchInputElement,
-        countrySelectOption:
-          classesProp?.countrySelectOption ?? baseClasses.countrySelectOption,
-        countrySelectOptionSelected:
-          classesProp?.countrySelectOptionSelected ??
-          baseClasses.countrySelectOptionSelected,
-        countrySelectOptionList:
-          classesProp?.countrySelectOptionList ??
-          baseClasses.countrySelectOptionList,
-        countrySelectChevron:
-          classesProp?.countrySelectChevron ?? baseClasses.countrySelectChevron,
-        countrySelectCheckIcon:
-          classesProp?.countrySelectCheckIcon ??
-          baseClasses.countrySelectCheckIcon,
-        countrySelectSearchIcon:
-          classesProp?.countrySelectSearchIcon ??
-          baseClasses.countrySelectSearchIcon,
-        countrySelectNoResults:
-          classesProp?.countrySelectNoResults ??
-          baseClasses.countrySelectNoResults,
+        root: mergeSlot(baseClasses.root, classesProp?.root),
+        label: mergeSlot(baseClasses.label, classesProp?.label),
+        description: mergeSlot(baseClasses.description, classesProp?.description),
+        control: mergeSlot(baseClasses.control, classesProp?.control),
+        input: mergeSlot(baseClasses.input, classesProp?.input),
+        message: mergeSlot(baseClasses.message, classesProp?.message),
+        countrySelect: composeClasses(baseClasses.countrySelect, classesProp?.countrySelect),
+        itemRow: mergeSlot(baseClasses.itemRow, classesProp?.itemRow),
+        itemIcon: mergeSlot(baseClasses.itemIcon, classesProp?.itemIcon),
+        itemText: mergeSlot(baseClasses.itemText, classesProp?.itemText),
+        triggerRow: mergeSlot(baseClasses.triggerRow, classesProp?.triggerRow),
+        flag: mergeSlot(baseClasses.flag, classesProp?.flag),
+        value: mergeSlot(baseClasses.value, classesProp?.value),
       }),
       [classesProp, baseClasses],
     );
@@ -210,6 +195,15 @@ const InternationalPhoneInput = forwardRef<
     const generatedId = useId();
     const inputId = id || generatedId;
     const labelId = `${inputId}-label`;
+
+    // The phone field is a textbox with a placeholder and, without `label`, no
+    // name — the placeholder is not one. The group around it carries a hardcoded
+    // "Phone number input", which names the group and not the control.
+    useAccessibleNameWarning("InternationalPhoneInput", {
+      label,
+      "aria-label": ariaLabel,
+      "aria-labelledby": ariaLabelledBy,
+    });
     const descriptionId = `${inputId}-description`;
     const errorId = `${inputId}-error`;
     const successId = `${inputId}-success`;
@@ -227,7 +221,7 @@ const InternationalPhoneInput = forwardRef<
       resolveInitialPhone(value, defaultValue, defaultCountry, sortedCountries),
     );
 
-    const [selectedCountryCode, setSelectedCountryCode] =
+    const [selectedCountryCode, setSelectedCountryCode, resetCountryCode] =
       useControllableState<string>({
         value: value?.countryCode
           ? findCountryByCode(value.countryCode, sortedCountries)?.value
@@ -235,7 +229,7 @@ const InternationalPhoneInput = forwardRef<
         defaultValue: initialCountry,
       });
 
-    const [phoneInput, setPhoneInput] = useControllableState<string>({
+    const [phoneInput, setPhoneInput, resetPhoneInput] = useControllableState<string>({
       value: value
         ? formatPhoneNumber(
             value.phoneNumber,
@@ -288,14 +282,15 @@ const InternationalPhoneInput = forwardRef<
               isSelected: country.value === selectedCountryCode,
             })
           ) : (
-            <div className="flex items-center gap-2 min-w-0">
+            <div className={mergedClasses.itemRow || undefined}>
               <CountryFlag
                 code={country.flag}
                 size={flagSize}
-                className="shrink-0 rounded-cl-sm"
+                unstyled={unstyled}
+                className={mergedClasses.itemIcon || undefined}
                 style={{ height: Math.round((flagSize * 17) / 22) }}
               />
-              <span className="text-sm wrap-break-word min-w-0">
+              <span className={mergedClasses.itemText || undefined}>
                 {country.name} ({country.dialCode})
               </span>
             </div>
@@ -303,14 +298,15 @@ const InternationalPhoneInput = forwardRef<
           selectedContent: renderSelectedCountry ? (
             renderSelectedCountry(country)
           ) : (
-            <div className="flex items-center gap-2">
+            <div className={mergedClasses.triggerRow || undefined}>
               <CountryFlag
                 code={country.flag}
                 size={flagSize}
-                className="rounded-cl-sm"
+                unstyled={unstyled}
+                className={mergedClasses.flag || undefined}
                 style={{ height: Math.round((flagSize * 17) / 22) }}
               />
-              <span className="text-sm">{country.dialCode}</span>
+              <span className={mergedClasses.value || undefined} dir="auto">{country.dialCode}</span>
             </div>
           ),
         })),
@@ -320,11 +316,16 @@ const InternationalPhoneInput = forwardRef<
         renderSelectedCountry,
         selectedCountryCode,
         flagSize,
+        unstyled,
+        mergedClasses.itemRow,
+        mergedClasses.itemIcon,
+        mergedClasses.itemText,
+        mergedClasses.triggerRow,
+        mergedClasses.flag,
+        mergedClasses.value,
       ],
     );
 
-    // Apply the authoritative custom validator (if any) on top of the built-in
-    // result, returning the final validity + optional message.
     const runValidate = useCallback(
       (data: PhoneNumberData): { isValid: boolean; message?: string } => {
         if (!validate) return { isValid: data.isValid };
@@ -439,7 +440,7 @@ const InternationalPhoneInput = forwardRef<
 
     const handlePaste = useCallback(
       (e: React.ClipboardEvent<HTMLInputElement>) => {
-        if (!enablePasteDetection || readOnly) return;
+        if (!pasteDetection || readOnly) return;
 
         const pastedText = e.clipboardData.getData("text");
         if (!pastedText) return;
@@ -465,7 +466,7 @@ const InternationalPhoneInput = forwardRef<
           onCountryChange?.(parsed.detectedCountry);
           emitChange(parsed.phoneNumber, parsed.detectedCountry);
 
-          onPasteDetected?.({
+          onPasteDetect?.({
             rawValue: pastedText,
             detectedCountry: parsed.detectedCountry,
             phoneNumber: parsed.phoneNumber,
@@ -482,7 +483,7 @@ const InternationalPhoneInput = forwardRef<
           setHasValidationError(false);
           emitChange(parsed.phoneNumber, selectedCountry);
 
-          onPasteDetected?.({
+          onPasteDetect?.({
             rawValue: pastedText,
             detectedCountry: null,
             phoneNumber: parsed.phoneNumber,
@@ -490,14 +491,14 @@ const InternationalPhoneInput = forwardRef<
         }
       },
       [
-        enablePasteDetection,
+        pasteDetection,
         readOnly,
         sortedCountries,
         preferredCountries,
         selectedCountry,
         onCountryChange,
         emitChange,
-        onPasteDetected,
+        onPasteDetect,
         setSelectedCountryCode,
         setPhoneInput,
         formatPatterns,
@@ -522,13 +523,10 @@ const InternationalPhoneInput = forwardRef<
     );
 
     const handleClear = useCallback(() => {
-      if (onClear) {
-        onClear();
-        return;
-      }
       setPhoneInput("");
       setHasValidationError(false);
       emitChange("", selectedCountry);
+      onClear?.();
     }, [onClear, setPhoneInput, emitChange, selectedCountry]);
 
     const displayError = error || hasValidationError;
@@ -567,7 +565,7 @@ const InternationalPhoneInput = forwardRef<
         data-slot="root"
         data-disabled={disabled || undefined}
         data-error={displayError || undefined}
-        data-success={displaySuccess || undefined}
+        data-valid={displaySuccess || undefined}
         data-readonly={readOnly || undefined}
         data-full-width={fullWidth || undefined}
         data-loading={loading || undefined}
@@ -589,44 +587,42 @@ const InternationalPhoneInput = forwardRef<
         )}
 
         <div
-          className={cn(mergedClasses.wrapper, loading && "opacity-50 pointer-events-none") || undefined}
+          className={cn(mergedClasses.control) || undefined}
           data-slot="wrapper"
+          data-disabled={disabled || undefined}
+          data-loading={loading || undefined}
+          aria-busy={loading || undefined}
           role="group"
-          aria-labelledby={label ? labelId : undefined}
-          aria-label={!label ? (ariaLabel || "Phone number input") : undefined}
+          aria-labelledby={ariaLabelledBy ?? (label ? labelId : undefined)}
+          aria-label={label ? undefined : ariaLabel || "Phone number input"}
+          aria-describedby={groupDescribedBy}
         >
-          <SearchableDropdown
-            options={dropdownOptions}
-            value={selectedCountryCode}
-            onValueChange={handleCountrySelect}
-            placeholder={countryDropdownPlaceholder}
-            disabled={disabled || readOnly || loading}
-            showSearch={true}
-            searchPlaceholder={countrySearchPlaceholder}
-            showChevron={true}
-            selectedIcon={selectedIcon}
-            aria-label={countryDropdownAriaLabel}
-            dropdownPosition={dropdownPosition}
-            forceDropdownPosition={forceDropdownPosition}
-            dropdownZIndex={dropdownZIndex}
-            dropdownGap={dropdownGap}
-            portalContainer={portalContainer}
-            lockScroll={lockScroll}
-            classes={{
-              root: mergedClasses.countrySelect,
-              trigger: mergedClasses.countrySelectTrigger,
-              content: mergedClasses.countrySelectDropdown,
-              searchInput: mergedClasses.countrySelectSearchInput,
-              searchInputElement: mergedClasses.countrySelectSearchInputElement,
-              option: mergedClasses.countrySelectOption,
-              optionSelected: mergedClasses.countrySelectOptionSelected,
-              optionList: mergedClasses.countrySelectOptionList,
-              chevron: mergedClasses.countrySelectChevron,
-              checkIcon: mergedClasses.countrySelectCheckIcon,
-              searchIcon: mergedClasses.countrySelectSearchIcon,
-              noResults: mergedClasses.countrySelectNoResults,
-            }}
-          />
+          {/* The picker never shows a message: the phone field's own regions speak for both. */}
+          <MessageRegionsContext.Provider value={false}>
+            <SearchableDropdown
+              options={dropdownOptions}
+              value={selectedCountryCode}
+              onValueChange={handleCountrySelect}
+              placeholder={countryDropdownPlaceholder}
+              disabled={disabled || readOnly || loading}
+              showSearch={true}
+              searchPlaceholder={countrySearchPlaceholder}
+              showChevron={true}
+              selectedIcon={selectedIcon}
+              aria-label={countryDropdownAriaLabel}
+              dropdownSide={dropdownSide}
+              forceDropdownSide={forceDropdownSide}
+              dropdownZIndex={dropdownZIndex}
+              dropdownOffset={dropdownOffset}
+              portalContainer={portalContainer}
+              lockScroll={lockScroll}
+              // ADR 002 R6: the child's own bag, handed over whole. `unstyled`
+              // travels the same path — baseClasses is already the unstyled set
+              // when the prop is on, and structuralOnly recurses into this object.
+              unstyled={unstyled}
+              classes={mergedClasses.countrySelect}
+            />
+          </MessageRegionsContext.Provider>
 
           <input
             ref={mergedInputRef}
@@ -643,26 +639,27 @@ const InternationalPhoneInput = forwardRef<
             onPaste={handlePaste}
             onCopy={handleCopy}
             placeholder={placeholder}
-            disabled={disabled}
+            disabled={disabled || loading}
             readOnly={readOnly}
             required={required}
             aria-invalid={displayError || undefined}
             aria-describedby={ariaDescribedBy}
             aria-required={required || undefined}
-            aria-label={!label ? ariaLabel : undefined}
-            aria-labelledby={!label ? ariaLabelledBy : undefined}
+            aria-label={numberAriaLabel}
             className={mergedClasses.input || undefined}
             data-slot="input"
             data-disabled={disabled || undefined}
             data-error={displayError || undefined}
-            data-success={displaySuccess || undefined}
+            data-valid={displaySuccess || undefined}
             data-readonly={readOnly || undefined}
             {...rest}
           />
-          {clearable && phoneInput && !disabled && !readOnly && (
+          {loading && (
+            <CircularLoader size={16} thickness={2} unstyled={unstyled} style={{ alignSelf: "center" }} />
+          )}
+          {clearable && phoneInput && !disabled && !readOnly && !loading && (
             <button
               type="button"
-              tabIndex={-1}
               aria-label="Clear phone number"
               onClick={handleClear}
               style={{ cursor: "pointer" }}
@@ -675,24 +672,24 @@ const InternationalPhoneInput = forwardRef<
         </div>
 
         {name && (
-          <>
-            <input
-              type="hidden"
-              name={`${name}_country`}
-              value={selectedCountryCode}
-              aria-hidden="true"
-            />
-            <input
-              type="hidden"
-              name={name}
-              value={
+          <FormValue
+            entries={[
+              [`${name}_country`, selectedCountryCode],
+              [
+                name,
                 selectedCountry
                   ? `${selectedCountry.dialCode}${getDigitsOnly(phoneInput)}`
-                  : getDigitsOnly(phoneInput)
-              }
-              aria-hidden="true"
-            />
-          </>
+                  : getDigitsOnly(phoneInput),
+              ],
+            ]}
+            disabled={disabled}
+            form={rest.form}
+            onReset={() => {
+              if (!resetCountryCode()) return;
+              resetPhoneInput();
+              setHasValidationError(false);
+            }}
+          />
         )}
 
         <div
@@ -705,27 +702,14 @@ const InternationalPhoneInput = forwardRef<
           {statusMessage}
         </div>
 
-        {displayError && displayErrorMessage && (
-          <div
-            id={errorId}
-            role="alert"
-            className={mergedClasses.error || undefined}
-            data-slot="error"
-          >
-            {displayErrorMessage}
-          </div>
-        )}
+        <ErrorAlert
+          id={errorId}
+          data-slot={displayError && displayErrorMessage ? "error" : undefined}
+          className={mergedClasses.message || undefined}
+          message={displayError && displayErrorMessage}
+        />
 
-        {displaySuccess && displaySuccessMessage && (
-          <div
-            id={successId}
-            role="status"
-            className={mergedClasses.success || undefined}
-            data-slot="success"
-          >
-            {displaySuccessMessage}
-          </div>
-        )}
+        <SuccessStatus id={successId} data-slot={displaySuccess && displaySuccessMessage ? "success" : undefined} className={mergedClasses.message || undefined} message={displaySuccess ? displaySuccessMessage : undefined} />
       </div>
     );
   },

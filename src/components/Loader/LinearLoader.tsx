@@ -1,21 +1,23 @@
 import { forwardRef, useMemo, type CSSProperties } from "react";
-import type { LinearLoaderProps, LinearLoaderClasses } from "./utils/types";
+import type { LinearLoaderProps, LinearLoaderClasses } from "./utils/types.js";
 import {
   DEFAULT_LINEAR_LOADER_CLASSES,
   UNSTYLED_LINEAR_LOADER_CLASSES,
-} from "./utils/constants";
-import { cn } from "../../utils/cn";
-import { useReducedMotion } from "../../utils/useReducedMotion";
+} from "./utils/constants.js";
+import { cn } from "../../utils/scopedCn.js";
+import { mergeSlot } from "../../utils/mergeSlot.js";
+import { useReducedMotion } from "../../utils/useReducedMotion.js";
 
+import { motionSafeClasses } from "../../utils/classLayers.js";
 const LinearLoader = forwardRef<HTMLDivElement, LinearLoaderProps>(
   (
     {
       height = 4,
       width = "100%",
-      speed = 1.5,
+      animationDuration = 1500,
       trackColor,
       borderRadius = 9999,
-      reduceMotion,
+      reduceMotion = "auto",
       classes: classesProp,
       unstyled = false,
       className = "",
@@ -24,17 +26,25 @@ const LinearLoader = forwardRef<HTMLDivElement, LinearLoaderProps>(
     },
     ref,
   ) => {
-    const prefersReducedMotion = useReducedMotion(reduceMotion);
-    const trackBg = trackColor ?? "currentColor";
+    const prefersReducedMotion = useReducedMotion(reduceMotion, unstyled);
+    // The default track is the indicator's colour at 20%, painted on the track
+    // alone. It was `currentColor` with `opacity: 0.2` on the root, and the bar
+    // is inside the root, so the bar faded with it: 1:1, nothing visible moving.
+    const trackBg = trackColor ?? "color-mix(in srgb, currentColor 20%, transparent)";
     const w = typeof width === "number" ? `${width}px` : width;
 
-    const baseClasses = unstyled
+    const baseClassesRaw = unstyled
       ? UNSTYLED_LINEAR_LOADER_CLASSES
       : DEFAULT_LINEAR_LOADER_CLASSES;
+
+    const baseClasses = motionSafeClasses(
+      baseClassesRaw,
+      useReducedMotion(reduceMotion),
+    );
     const mergedClasses: Required<LinearLoaderClasses> = useMemo(
       () => ({
-        root: classesProp?.root ?? baseClasses.root,
-        bar: classesProp?.bar ?? baseClasses.bar,
+        root: mergeSlot(baseClasses.root, classesProp?.root),
+        range: mergeSlot(baseClasses.range, classesProp?.range),
       }),
       [classesProp, baseClasses],
     );
@@ -44,7 +54,6 @@ const LinearLoader = forwardRef<HTMLDivElement, LinearLoaderProps>(
       height: `${height}px`,
       borderRadius: `${borderRadius}px`,
       backgroundColor: trackBg,
-      opacity: trackColor ? undefined : 0.2,
       overflow: "hidden",
       position: "relative",
       ...style,
@@ -55,7 +64,7 @@ const LinearLoader = forwardRef<HTMLDivElement, LinearLoaderProps>(
       inset: 0,
       borderRadius: "inherit",
       backgroundColor: "currentColor",
-      animation: prefersReducedMotion ? "none" : `linear-loader-slide ${speed}s ease-in-out infinite`,
+      animation: prefersReducedMotion ? "none" : `linear-loader-slide ${animationDuration}ms ease-in-out infinite`,
     };
 
     return (
@@ -69,7 +78,7 @@ const LinearLoader = forwardRef<HTMLDivElement, LinearLoaderProps>(
         data-reduce-motion={prefersReducedMotion || undefined}
         {...rest}
       >
-        <div className={mergedClasses.bar || undefined} style={barStyle} />
+        <div className={mergedClasses.range || undefined} style={barStyle} />
         <style>{`@keyframes linear-loader-slide{0%{transform:translateX(-100%)}50%{transform:translateX(0%)}100%{transform:translateX(100%)}}`}</style>
       </div>
     );

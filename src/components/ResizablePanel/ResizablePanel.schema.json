@@ -15,15 +15,18 @@
     },
     "onValueChange": {
       "type": "object",
-      "description": "(value: number) => void — Callback fired when the panel size changes."
+      "description": "(value: number) => void — Callback fired when the panel size changes.",
+      "x-tsType": "((value: number) => void) | undefined"
     },
     "onResizeStart": {
       "type": "object",
-      "description": "(value: number) => void — Callback fired when a resize drag begins."
+      "description": "(value: number) => void — Fires when a drag starts moving, and before each keyboard step. A press with no movement fires neither this nor `onResizeEnd`.",
+      "x-tsType": "((value: number) => void) | undefined"
     },
     "onResizeEnd": {
       "type": "object",
-      "description": "(value: number) => void — Callback fired when a resize drag ends."
+      "description": "(value: number) => void — Fires when a drag ends, with the restored size if Escape abandoned it, and after each keyboard step.",
+      "x-tsType": "((value: number) => void) | undefined"
     },
     "minValue": {
       "type": "number",
@@ -38,13 +41,13 @@
     "resizeDirection": {
       "type": "string",
       "enum": [
-        "left",
-        "right",
+        "start",
+        "end",
         "top",
         "bottom"
       ],
-      "description": "Direction from which the panel can be resized.",
-      "default": "right"
+      "description": "The panel edge the resize handle sits on. Not `orientation`.",
+      "default": "end"
     },
     "step": {
       "type": "number",
@@ -66,7 +69,8 @@
           "const": "auto"
         }
       ],
-      "description": "Controls motion preferences. 'auto' respects the user's OS setting."
+      "description": "Controls motion preferences. 'auto' respects the user's OS setting.",
+      "default": "auto"
     },
     "classes": {
       "type": "object",
@@ -78,11 +82,13 @@
         "handle": {
           "type": "string"
         }
-      }
+      },
+      "x-tsType": "ResizablePanelClasses | undefined"
     },
     "handleContent": {
       "type": "object",
-      "description": "React.ReactNode — Custom content rendered inside the resize handle."
+      "description": "React.ReactNode — Custom content rendered inside the resize handle.",
+      "x-tsType": "ReactNode"
     },
     "unstyled": {
       "type": "boolean",

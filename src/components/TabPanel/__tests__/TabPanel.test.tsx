@@ -1,10 +1,16 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { renderHook } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { TabPanel } from "../index";
-import type { Tab } from "../index";
-import { useTabPanelContext } from "../utils/context";
+import { TabPanel } from "../index.js";
+import type { Tab } from "../index.js";
+import { useTabPanelContext } from "../utils/context.js";
+
+import { setReducedMotion } from "../../../test/matchMedia.js";
+
+// The stub answers nothing by default, so every file that renders a
+// motion-aware component states the preference it is testing under.
+beforeEach(() => setReducedMotion(false));
 
 const tabs: Tab[] = [
   { id: "home", label: "Home" },
@@ -610,7 +616,7 @@ describe("TabPanel", () => {
 
     it("renders icons in right position when configured", () => {
       render(
-        <TabPanel tabs={tabsWithIcons} defaultValue="home" iconPosition="right">
+        <TabPanel tabs={tabsWithIcons} defaultValue="home" iconPosition="end">
           Content
         </TabPanel>,
       );
@@ -725,7 +731,7 @@ describe("TabPanel", () => {
         <TabPanel
           tabs={tabs}
           defaultValue="home"
-          classes={{ panel: "panel-class" }}
+          classes={{ content: "panel-class" }}
         >
           Content
         </TabPanel>,
@@ -800,4 +806,37 @@ describe("useTabPanelContext", () => {
       "TabPanel compound components must be used within a <TabPanel> component",
     );
   });
+});
+
+/**
+ * `forceMount` folded into `keepMounted`, which gained `"visited"` for what
+ * `keepMounted` used to mean. Each old combination with the panels HEAD had
+ * mounted (recorded with the old props before the merge) at each step:
+ * start on Home, open Profile, return to Home. Settings is never opened.
+ */
+describe("TabPanel keepMounted keeps every old forceMount/keepMounted behaviour", () => {
+  const CASES = [
+    { forceMount: false, oldKeepMounted: false, keepMounted: false, start: "home", onProfile: "profile", backHome: "home" },
+    { forceMount: false, oldKeepMounted: true, keepMounted: "visited", start: "home", onProfile: "home,profile", backHome: "home,profile" },
+    { forceMount: true, oldKeepMounted: false, keepMounted: true, start: "home,profile,settings", onProfile: "home,profile,settings", backHome: "home,profile,settings" },
+    { forceMount: true, oldKeepMounted: true, keepMounted: true, start: "home,profile,settings", onProfile: "home,profile,settings", backHome: "home,profile,settings" },
+  ] as const;
+
+  it.each(CASES)(
+    "forceMount=$forceMount keepMounted=$oldKeepMounted → keepMounted=$keepMounted",
+    async ({ keepMounted, start, onProfile, backHome }) => {
+      const user = userEvent.setup();
+      render(
+        <TabPanel tabs={tabs} defaultValue="home" keepMounted={keepMounted}>
+          {(tab: Tab) => <span data-testid={`body-${tab.id}`}>{tab.id}</span>}
+        </TabPanel>,
+      );
+      const mounted = () => tabs.filter((t) => screen.queryByTestId(`body-${t.id}`)).map((t) => t.id).join(",");
+      expect(mounted()).toBe(start);
+      await user.click(screen.getByRole("tab", { name: "Profile" }));
+      expect(mounted()).toBe(onProfile);
+      await user.click(screen.getByRole("tab", { name: "Home" }));
+      expect(mounted()).toBe(backHome);
+    },
+  );
 });

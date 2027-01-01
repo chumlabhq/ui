@@ -1,7 +1,13 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { Checkbox } from "../index";
+import { Checkbox } from "../index.js";
+
+import { setReducedMotion } from "../../../test/matchMedia.js";
+
+// The stub answers nothing by default, so every file that renders a
+// motion-aware component states the preference it is testing under.
+beforeEach(() => setReducedMotion(false));
 
 describe("Checkbox", () => {
   describe("Rendering", () => {
@@ -52,7 +58,7 @@ describe("Checkbox", () => {
 
   describe("Controlled Behavior", () => {
     it("reflects checked state", () => {
-      render(<Checkbox checked onValueChange={() => {}} />);
+      render(<Checkbox checked onCheckedChange={() => {}} />);
 
       expect(screen.getByRole("checkbox")).toBeChecked();
     });
@@ -63,27 +69,27 @@ describe("Checkbox", () => {
       expect(screen.getByRole("checkbox")).not.toBeChecked();
     });
 
-    it("calls onValueChange with checked value when clicked", async () => {
+    it("calls onCheckedChange with checked value when clicked", async () => {
       const user = userEvent.setup();
-      const onValueChange = vi.fn();
+      const onCheckedChange = vi.fn();
 
-      render(<Checkbox checked={false} onValueChange={onValueChange} />);
+      render(<Checkbox checked={false} onCheckedChange={onCheckedChange} />);
 
       await user.click(screen.getByRole("checkbox"));
 
-      expect(onValueChange).toHaveBeenCalledTimes(1);
-      expect(onValueChange).toHaveBeenCalledWith(true);
+      expect(onCheckedChange).toHaveBeenCalledTimes(1);
+      expect(onCheckedChange).toHaveBeenCalledWith(true);
     });
 
-    it("calls onValueChange with unchecked value when unchecking", async () => {
+    it("calls onCheckedChange with unchecked value when unchecking", async () => {
       const user = userEvent.setup();
-      const onValueChange = vi.fn();
+      const onCheckedChange = vi.fn();
 
-      render(<Checkbox checked={true} onValueChange={onValueChange} />);
+      render(<Checkbox checked={true} onCheckedChange={onCheckedChange} />);
 
       await user.click(screen.getByRole("checkbox"));
 
-      expect(onValueChange).toHaveBeenCalledWith(false);
+      expect(onCheckedChange).toHaveBeenCalledWith(false);
     });
   });
 
@@ -120,15 +126,15 @@ describe("Checkbox", () => {
       expect(screen.getByRole("checkbox")).toBeDisabled();
     });
 
-    it("does not call onValueChange when disabled", async () => {
+    it("does not call onCheckedChange when disabled", async () => {
       const user = userEvent.setup();
-      const onValueChange = vi.fn();
+      const onCheckedChange = vi.fn();
 
-      render(<Checkbox disabled onValueChange={onValueChange} />);
+      render(<Checkbox disabled onCheckedChange={onCheckedChange} />);
 
       await user.click(screen.getByRole("checkbox"));
 
-      expect(onValueChange).not.toHaveBeenCalled();
+      expect(onCheckedChange).not.toHaveBeenCalled();
     });
 
     it("sets data-disabled attribute when disabled", () => {
@@ -152,10 +158,11 @@ describe("Checkbox", () => {
       expect(screen.getByRole("alert")).toHaveTextContent("This field is required");
     });
 
-    it("does not render error message when error=false", () => {
+    it("renders no error message when error=false: its alert region is present and empty", () => {
       render(<Checkbox error={false} errorMessage="Error" />);
 
-      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      // The region is there before any error (S6, run H), so the message is announced when it arrives.
+      expect(screen.getByRole("alert")).toBeEmptyDOMElement();
     });
 
     it("sets aria-describedby to error element", () => {
@@ -173,7 +180,7 @@ describe("Checkbox", () => {
     });
 
     it("applies classes.error to error message", () => {
-      render(<Checkbox error errorMessage="Error" classes={{ error: "custom-error" }} />);
+      render(<Checkbox error errorMessage="Error" classes={{ message: "custom-error" }} />);
 
       expect(screen.getByRole("alert")).toHaveClass("custom-error");
     });
@@ -205,7 +212,7 @@ describe("Checkbox", () => {
       render(
         <Checkbox
           checked
-          onValueChange={() => {}}
+          onCheckedChange={() => {}}
           checkedIcon={<span data-testid="custom-check">✓</span>}
         />
       );
@@ -236,7 +243,7 @@ describe("Checkbox", () => {
     });
 
     it("renders default check icon when checked without custom icon", () => {
-      render(<Checkbox checked onValueChange={() => {}} />);
+      render(<Checkbox checked onCheckedChange={() => {}} />);
 
       const svg = document.querySelector("svg");
       expect(svg).toBeInTheDocument();
@@ -273,7 +280,7 @@ describe("Checkbox", () => {
     });
 
     it("applies shape class from shape prop", () => {
-      render(<Checkbox shape="circle" classes={{ checkbox: "checkbox" }} />);
+      render(<Checkbox shape="circle" classes={{ control: "checkbox" }} />);
 
       const checkboxSpan = document.querySelector(".checkbox");
       expect(checkboxSpan).toHaveClass("rounded-full");
@@ -293,30 +300,30 @@ describe("Checkbox", () => {
 
     it("toggles checkbox with Space key", async () => {
       const user = userEvent.setup();
-      const onValueChange = vi.fn();
+      const onCheckedChange = vi.fn();
 
-      render(<Checkbox checked={false} onValueChange={onValueChange} />);
+      render(<Checkbox checked={false} onCheckedChange={onCheckedChange} />);
 
       const checkbox = screen.getByRole("checkbox");
       checkbox.focus();
 
       await user.keyboard(" ");
 
-      expect(onValueChange).toHaveBeenCalledWith(true);
+      expect(onCheckedChange).toHaveBeenCalledWith(true);
     });
 
     it("does not toggle disabled checkbox with Space key", async () => {
       const user = userEvent.setup();
-      const onValueChange = vi.fn();
+      const onCheckedChange = vi.fn();
 
-      render(<Checkbox disabled onValueChange={onValueChange} />);
+      render(<Checkbox disabled onCheckedChange={onCheckedChange} />);
 
       const checkbox = screen.getByRole("checkbox");
       checkbox.focus();
 
       await user.keyboard(" ");
 
-      expect(onValueChange).not.toHaveBeenCalled();
+      expect(onCheckedChange).not.toHaveBeenCalled();
     });
   });
 
@@ -406,7 +413,7 @@ describe("Checkbox", () => {
             inputRef = el;
           }}
           checked
-          onValueChange={() => {}}
+          onCheckedChange={() => {}}
         />
       );
 
@@ -431,42 +438,25 @@ describe("Checkbox", () => {
     });
   });
 
-  describe("State ClassNames", () => {
-    it("applies classes.checked when checked", () => {
-      render(
-        <Checkbox
-          checked
-          onValueChange={() => {}}
-          classes={{ checkbox: "checkbox", checked: "is-checked" }}
-        />
-      );
-
-      const checkboxSpan = document.querySelector(".checkbox");
-      expect(checkboxSpan).toHaveClass("is-checked");
+  /**
+   * ADR 002 R4: `checked`, `unchecked` and `indeterminate` are gone. The state
+   * they named is `data-state` on `control`, which is what a consumer targets
+   * now — so that is what these assert.
+   */
+  describe("State attributes on control", () => {
+    it("marks control checked", () => {
+      render(<Checkbox checked onCheckedChange={() => {}} classes={{ control: "checkbox" }} />);
+      expect(document.querySelector(".checkbox")).toHaveAttribute("data-state", "checked");
     });
 
-    it("applies classes.unchecked when unchecked", () => {
-      render(
-        <Checkbox
-          checked={false}
-          classes={{ checkbox: "checkbox", unchecked: "is-unchecked" }}
-        />
-      );
-
-      const checkboxSpan = document.querySelector(".checkbox");
-      expect(checkboxSpan).toHaveClass("is-unchecked");
+    it("marks control unchecked", () => {
+      render(<Checkbox checked={false} classes={{ control: "checkbox" }} />);
+      expect(document.querySelector(".checkbox")).toHaveAttribute("data-state", "unchecked");
     });
 
-    it("applies classes.indeterminate when indeterminate", () => {
-      render(
-        <Checkbox
-          indeterminate
-          classes={{ checkbox: "checkbox", indeterminate: "is-indeterminate" }}
-        />
-      );
-
-      const checkboxSpan = document.querySelector(".checkbox");
-      expect(checkboxSpan).toHaveClass("is-indeterminate");
+    it("marks control indeterminate", () => {
+      render(<Checkbox indeterminate classes={{ control: "checkbox" }} />);
+      expect(document.querySelector(".checkbox")).toHaveAttribute("data-state", "indeterminate");
     });
   });
 
@@ -520,13 +510,13 @@ describe("Checkbox", () => {
   describe("Label Association", () => {
     it("clicking label toggles checkbox", async () => {
       const user = userEvent.setup();
-      const onValueChange = vi.fn();
+      const onCheckedChange = vi.fn();
 
-      render(<Checkbox label="Click me" onValueChange={onValueChange} />);
+      render(<Checkbox label="Click me" onCheckedChange={onCheckedChange} />);
 
       await user.click(screen.getByText("Click me"));
 
-      expect(onValueChange).toHaveBeenCalledTimes(1);
+      expect(onCheckedChange).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -535,8 +525,8 @@ describe("Checkbox", () => {
       render(
         <Checkbox
           checked
-          onValueChange={() => {}}
-          classes={{ checkbox: "checkbox" }}
+          onCheckedChange={() => {}}
+          classes={{ control: "checkbox" }}
         />
       );
 
@@ -545,14 +535,14 @@ describe("Checkbox", () => {
     });
 
     it("sets data-disabled on checkbox span when disabled", () => {
-      render(<Checkbox disabled classes={{ checkbox: "checkbox" }} />);
+      render(<Checkbox disabled classes={{ control: "checkbox" }} />);
 
       const checkboxSpan = document.querySelector(".checkbox");
       expect(checkboxSpan).toHaveAttribute("data-disabled", "true");
     });
 
     it("sets data-error on checkbox span when error", () => {
-      render(<Checkbox error classes={{ checkbox: "checkbox" }} />);
+      render(<Checkbox error classes={{ control: "checkbox" }} />);
 
       const checkboxSpan = document.querySelector(".checkbox");
       expect(checkboxSpan).toHaveAttribute("data-error", "true");

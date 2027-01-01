@@ -1,8 +1,8 @@
-import { forwardRef, useMemo, useEffect, useRef } from "react";
-import { useAccordionConfig, useAccordionContext, useIsItemExpanded, AccordionItemContext } from "../utils/context";
-import { Slot } from "../../../utils/Slot";
-import type { AccordionItemProps, AccordionItemContextValue } from "../utils/types";
-import { cn } from "../../../utils/cn";
+import { forwardRef, useMemo, useEffect, useRef, useState } from "react";
+import { useAccordionConfig, useAccordionContext, useIsItemExpanded, AccordionItemContext, AccordionTriggerIdContext } from "../utils/context.js";
+import { Slot } from "../../../utils/Slot.js";
+import type { AccordionItemProps, AccordionItemContextValue } from "../utils/types.js";
+import { cn } from "../../../utils/scopedCn.js";
 
 const AccordionItem = forwardRef<HTMLDivElement, AccordionItemProps>(
   ({
@@ -12,6 +12,9 @@ const AccordionItem = forwardRef<HTMLDivElement, AccordionItemProps>(
     className,
     asChild = false,
     onExpandedChange,
+    id,
+    "aria-label": ariaLabel,
+    "aria-labelledby": ariaLabelledBy,
     "aria-describedby": ariaDescribedBy,
     ...rest
   }, ref) => {
@@ -22,7 +25,8 @@ const AccordionItem = forwardRef<HTMLDivElement, AccordionItemProps>(
 
     const disabled = itemDisabled ?? config.disabled;
 
-    const triggerId = `${config.accordionId}-trigger-${value}`;
+    const [triggerIdOverride, setTriggerIdOverride] = useState<string>();
+    const triggerId = triggerIdOverride ?? id ?? `${config.accordionId}-trigger-${value}`;
     const contentId = `${config.accordionId}-content-${value}`;
     const isPending = context.pendingItem === value;
 
@@ -44,9 +48,11 @@ const AccordionItem = forwardRef<HTMLDivElement, AccordionItemProps>(
         // Only set descriptionId when explicitly provided — auto-generating
         // an ID that points to a non-existent DOM element is an a11y anti-pattern
         descriptionId: ariaDescribedBy,
+        ariaLabel,
+        ariaLabelledBy,
         onToggle: resolvedCallback,
       }),
-      [value, disabled, isExpanded, triggerId, contentId, ariaDescribedBy, resolvedCallback]
+      [value, disabled, isExpanded, triggerId, contentId, ariaDescribedBy, ariaLabel, ariaLabelledBy, resolvedCallback]
     );
 
     const dataState = isExpanded ? "open" : "closed";
@@ -55,18 +61,20 @@ const AccordionItem = forwardRef<HTMLDivElement, AccordionItemProps>(
 
     return (
       <AccordionItemContext.Provider value={itemContextValue}>
-        <Comp
-          ref={ref}
-          className={cn(config.classes.item, className) || undefined}
-          data-state={dataState}
-          data-disabled={disabled || undefined}
-          data-pending={isPending || undefined}
-          data-orientation={config.orientation}
-          data-value={value}
-          {...rest}
-        >
-          {children}
-        </Comp>
+        <AccordionTriggerIdContext.Provider value={setTriggerIdOverride}>
+          <Comp
+            ref={ref}
+            className={cn(config.classes.item, className) || undefined}
+            data-state={dataState}
+            data-disabled={disabled || undefined}
+            data-pending={isPending || undefined}
+            data-orientation={config.orientation}
+            data-value={value}
+            {...rest}
+          >
+            {children}
+          </Comp>
+        </AccordionTriggerIdContext.Provider>
       </AccordionItemContext.Provider>
     );
   }

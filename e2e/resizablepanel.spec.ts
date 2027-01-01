@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./_test";
 import { injectAxe, checkA11y } from "axe-playwright";
 
 async function waitForPanelVisible(page: import("@playwright/test").Page) {
@@ -9,7 +9,7 @@ async function waitForPanelVisible(page: import("@playwright/test").Page) {
 
 test.describe("ResizablePanel Component", () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto("/demo/resizable-panel");
+    await page.goto("/resizable-panel");
     await page.waitForLoadState("domcontentloaded");
     await waitForPanelVisible(page);
   });
@@ -28,7 +28,7 @@ test.describe("ResizablePanel Component", () => {
     });
 
     test("panel renders with correct initial width", async ({ page }) => {
-      const rightSection = page.locator("section").filter({ hasText: "Right Resize (Default)" }).first();
+      const rightSection = page.locator("section").filter({ hasText: "End Resize (Default)" }).first();
       const separator = rightSection.getByRole("separator");
       const valueNow = await separator.getAttribute("aria-valuenow");
       expect(Number(valueNow)).toBeGreaterThanOrEqual(200);
@@ -38,7 +38,7 @@ test.describe("ResizablePanel Component", () => {
 
   test.describe("Keyboard Navigation", () => {
     test("ArrowRight increases width for right-resize panel", async ({ page }) => {
-      const rightSection = page.locator("section").filter({ hasText: "Right Resize (Default)" }).first();
+      const rightSection = page.locator("section").filter({ hasText: "End Resize (Default)" }).first();
       const separator = rightSection.getByRole("separator");
       const initialValue = Number(await separator.getAttribute("aria-valuenow"));
 
@@ -50,7 +50,7 @@ test.describe("ResizablePanel Component", () => {
     });
 
     test("ArrowLeft decreases width for right-resize panel", async ({ page }) => {
-      const rightSection = page.locator("section").filter({ hasText: "Right Resize (Default)" }).first();
+      const rightSection = page.locator("section").filter({ hasText: "End Resize (Default)" }).first();
       const separator = rightSection.getByRole("separator");
       const initialValue = Number(await separator.getAttribute("aria-valuenow"));
 
@@ -62,7 +62,7 @@ test.describe("ResizablePanel Component", () => {
     });
 
     test("Home sets panel to minimum size", async ({ page }) => {
-      const rightSection = page.locator("section").filter({ hasText: "Right Resize (Default)" }).first();
+      const rightSection = page.locator("section").filter({ hasText: "End Resize (Default)" }).first();
       const separator = rightSection.getByRole("separator");
       const minValue = Number(await separator.getAttribute("aria-valuemin"));
 
@@ -74,7 +74,7 @@ test.describe("ResizablePanel Component", () => {
     });
 
     test("End sets panel to maximum size", async ({ page }) => {
-      const rightSection = page.locator("section").filter({ hasText: "Right Resize (Default)" }).first();
+      const rightSection = page.locator("section").filter({ hasText: "End Resize (Default)" }).first();
       const separator = rightSection.getByRole("separator");
       const maxValue = Number(await separator.getAttribute("aria-valuemax"));
 
@@ -124,33 +124,52 @@ test.describe("ResizablePanel Component", () => {
 
   test.describe("Pointer Drag Interaction", () => {
     test("dragging the handle resizes the panel", async ({ page }) => {
-      const rightSection = page.locator("section").filter({ hasText: "Right Resize (Default)" }).first();
+      const rightSection = page.locator("section").filter({ hasText: "End Resize (Default)" }).first();
       const separator = rightSection.getByRole("separator");
       const initialValue = Number(await separator.getAttribute("aria-valuenow"));
 
+      // The handle sits below the fold: its box was at y=766 in a 720px
+      // viewport, so every synthetic mouse event landed outside the window and
+      // the value never moved.
+      await separator.scrollIntoViewIfNeeded();
       const box = await separator.boundingBox();
       expect(box).not.toBeNull();
 
-      await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
+      const startX = box!.x + box!.width / 2;
+      const y = box!.y + box!.height / 2;
+
+      // A single jump from press to release is one pointermove, and the
+      // component tracks the delta per move — the browser does not interpolate.
+      // Intermediate steps are what make a synthetic drag look like a drag.
+      await page.mouse.move(startX, y);
       await page.mouse.down();
-      await page.mouse.move(box!.x + box!.width / 2 + 50, box!.y + box!.height / 2);
+      for (let step = 1; step <= 10; step++) {
+        await page.mouse.move(startX + step * 5, y);
+      }
       await page.mouse.up();
 
-      const newValue = Number(await separator.getAttribute("aria-valuenow"));
-      expect(newValue).toBeGreaterThan(initialValue);
+      await expect
+        .poll(async () => Number(await separator.getAttribute("aria-valuenow")))
+        .toBeGreaterThan(initialValue);
     });
   });
 
   test.describe("Controlled State", () => {
+    // Driven by keyboard, not `fill`: the external control is a Chumlab
+    // Slider, whose thumb is a div with role="slider" and has no value to
+    // fill. End is the whole travel in one press, so the assertion is an
+    // exact number rather than a direction.
     test("slider and panel stay in sync", async ({ page }) => {
       const controlledSection = page.locator("section").filter({ hasText: "Controlled State" });
       const slider = controlledSection.getByRole("slider", { name: "Panel width" });
       const separator = controlledSection.getByRole("separator");
 
-      await slider.fill("400");
+      await slider.focus();
+      await page.keyboard.press("End");
 
-      const panelValue = Number(await separator.getAttribute("aria-valuenow"));
-      expect(panelValue).toBe(400);
+      await expect
+        .poll(async () => Number(await separator.getAttribute("aria-valuenow")))
+        .toBe(500);
     });
 
     test("reset button restores default value", async ({ page }) => {
@@ -171,7 +190,11 @@ test.describe("ResizablePanel Component", () => {
       const separator = disabledSection.getByRole("separator");
 
       await expect(separator).toHaveAttribute("aria-disabled", "true");
-      await expect(separator).toHaveAttribute("tabindex", "-1");
+      // No tabindex at all since S4: -1 kept it out of the Tab order but still
+      // let a click focus it.
+      await expect(separator).not.toHaveAttribute("tabindex");
+      await separator.click({ force: true });
+      await expect(separator).not.toBeFocused();
     });
 
     test("disabled panel handle does not respond to keyboard", async ({ page }) => {
@@ -195,7 +218,10 @@ test.describe("ResizablePanel Component", () => {
       await separator.focus();
       await page.keyboard.press("ArrowRight");
 
-      const log = callbackSection.locator(".font-mono");
+      // `.font-mono` matches the size readout as well as the log, so the
+      // strict-mode locator resolved to two elements. The log is the scrollable
+      // one; scope to it rather than taking whichever came first.
+      const log = callbackSection.locator(".font-mono.overflow-y-auto").first();
       await expect(log).toContainText("onResizeStart");
       await expect(log).toContainText("onResizeEnd");
     });
@@ -204,7 +230,7 @@ test.describe("ResizablePanel Component", () => {
   test.describe("Accessibility", () => {
     test("separator has no accessibility violations", async ({ page }) => {
       await injectAxe(page);
-      const rightSection = page.locator("section").filter({ hasText: "Right Resize (Default)" }).first();
+      const rightSection = page.locator("section").filter({ hasText: "End Resize (Default)" }).first();
       await rightSection.scrollIntoViewIfNeeded();
       await checkA11y(page, "[role='separator']", {
         detailedReport: true,
@@ -220,10 +246,16 @@ test.describe("ResizablePanel Component", () => {
       await expect(separator).toHaveAttribute("aria-label");
     });
 
-    test("separator has aria-controls referencing panel id", async ({ page }) => {
+    test("separator takes the id and has aria-controls referencing the panel", async ({ page }) => {
       const customIdSection = page.locator("section").filter({ hasText: "Custom ID" });
       const separator = customIdSection.getByRole("separator");
-      await expect(separator).toHaveAttribute("aria-controls", "my-resizable");
+      // A consumer's id names the separator, the control; the panel keeps its
+      // own id, which the separator controls (A2e routing).
+      await expect(separator).toHaveAttribute("id", "my-resizable");
+      const panelId = await separator.getAttribute("aria-controls");
+      expect(panelId).toBeTruthy();
+      await expect(customIdSection.locator(`[id="${panelId}"]`)).toHaveCount(1);
+      expect(await separator.evaluate((el, id) => el.parentElement?.id === id, panelId)).toBe(true);
     });
 
     test("separator aria-valuetext describes pixels", async ({ page }) => {
@@ -242,12 +274,12 @@ test.describe("ResizablePanel Component", () => {
 
 test.describe("ResizablePanel - Cross Browser", () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto("/demo/resizable-panel");
+    await page.goto("/resizable-panel");
     await page.waitForLoadState("domcontentloaded");
   });
 
   test("keyboard resize works consistently", async ({ page }) => {
-    const rightSection = page.locator("section").filter({ hasText: "Right Resize (Default)" }).first();
+    const rightSection = page.locator("section").filter({ hasText: "End Resize (Default)" }).first();
     const separator = rightSection.getByRole("separator");
     const initialValue = Number(await separator.getAttribute("aria-valuenow"));
 
@@ -272,7 +304,7 @@ test.describe("ResizablePanel - Mobile Touch", () => {
   });
 
   test.beforeEach(async ({ page }) => {
-    await page.goto("/demo/resizable-panel");
+    await page.goto("/resizable-panel");
     await page.waitForLoadState("domcontentloaded");
   });
 
@@ -288,12 +320,12 @@ test.describe("ResizablePanel - Mobile Touch", () => {
 
 test.describe("ResizablePanel - Full User Flow", () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto("/demo/resizable-panel");
+    await page.goto("/resizable-panel");
     await page.waitForLoadState("domcontentloaded");
   });
 
   test("keyboard-only user can resize panel from min to max", async ({ page }) => {
-    const rightSection = page.locator("section").filter({ hasText: "Right Resize (Default)" }).first();
+    const rightSection = page.locator("section").filter({ hasText: "End Resize (Default)" }).first();
     const separator = rightSection.getByRole("separator");
 
     await separator.focus();
@@ -324,10 +356,15 @@ test.describe("ResizablePanel - Full User Flow", () => {
     const slider = controlledSection.getByRole("slider", { name: "Panel width" });
     const separator = controlledSection.getByRole("separator");
 
-    await slider.fill("200");
-    expect(Number(await separator.getAttribute("aria-valuenow"))).toBe(200);
+    await slider.focus();
+    await page.keyboard.press("Home");
+    await expect
+      .poll(async () => Number(await separator.getAttribute("aria-valuenow")))
+      .toBe(150);
 
-    await slider.fill("450");
-    expect(Number(await separator.getAttribute("aria-valuenow"))).toBe(450);
+    await page.keyboard.press("End");
+    await expect
+      .poll(async () => Number(await separator.getAttribute("aria-valuenow")))
+      .toBe(500);
   });
 });

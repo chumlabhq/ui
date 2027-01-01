@@ -8,14 +8,17 @@ import {
   forwardRef,
 } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
-import type { Tab, TabPanelProps, ResolvedClasses, TabRenderProps } from "./utils/types";
-import { TabPanelContext } from "./utils/context";
-import { DEFAULT_TABPANEL_CLASSES, UNSTYLED_TABPANEL_CLASSES } from "./utils/constants";
-import { useControllableState } from "../../utils/useControllableState";
-import { useReducedMotion } from "../../utils/useReducedMotion";
-import TabButton from "./components/TabButton";
-import { Tooltip } from "../Tooltip";
+import type { Tab, TabPanelProps, ResolvedClasses, TabRenderProps } from "./utils/types.js";
+import { TabPanelContext } from "./utils/context.js";
+import { DEFAULT_TABPANEL_CLASSES, UNSTYLED_TABPANEL_CLASSES } from "./utils/constants.js";
+import { useControllableState } from "../../utils/useControllableState.js";
+import { useReducedMotion } from "../../utils/useReducedMotion.js";
+import TabButton from "./components/TabButton.js";
+import { Tooltip } from "../Tooltip/index.js";
 
+import { motionSafeClasses } from "../../utils/classLayers.js";
+import { mergeSlot } from "../../utils/mergeSlot.js";
+import { isRtl } from "../../utils/isBrowser.js";
 /**
  * Component: TabPanel
  *
@@ -36,22 +39,22 @@ const TabPanel = forwardRef<HTMLDivElement, TabPanelProps>(
       orientation = "horizontal",
       activationMode = "automatic",
       loop = true,
-      iconPosition = "left",
+      iconPosition = "start",
       showZeroCount = false,
       alwaysShowLabels = true,
       showTooltips = true,
-      tooltipPosition = "bottom",
+      tooltipSide = "bottom",
       tooltipOffset = 4,
       disabled = false,
-      reduceMotion,
+      reduceMotion = "auto",
       unstyled = false,
       renderTab: renderTabProp,
       "aria-label": ariaLabel = "Tabs",
       "aria-labelledby": ariaLabelledBy,
+      "aria-describedby": ariaDescribedBy,
       classes: classesProp,
       className,
       style,
-      forceMount = false,
       keepMounted = false,
     },
     ref,
@@ -62,6 +65,7 @@ const TabPanel = forwardRef<HTMLDivElement, TabPanelProps>(
       value: valueProp,
       defaultValue: defaultValue ?? tabs[0]?.id ?? "",
       onChange: onValueChange,
+      component: "TabPanel",
     });
 
     const activeTabExists = tabs.some((t) => t.id === activeValue);
@@ -97,10 +101,22 @@ const TabPanel = forwardRef<HTMLDivElement, TabPanelProps>(
       });
     }
 
+    /**
+     * The tab stop for the whole tablist, per the roving tabindex.
+     *
+     * It falls back to the first enabled tab when the selected one is disabled:
+     * a disabled tab cannot take focus, so pointing the only tab stop at it
+     * left the entire tablist unreachable from the keyboard. `defaultValue`
+     * naming a disabled tab is enough to produce that, which the
+     * `second-active` fixture does.
+     */
+    const preferredTabbableId =
+      activationMode === "manual" && manualFocusId ? manualFocusId : resolvedValue;
+    const preferredTab = tabs.find((t) => t.id === preferredTabbableId);
     const tabbableTabId =
-      activationMode === "manual" && manualFocusId
-        ? manualFocusId
-        : resolvedValue;
+      preferredTab && !preferredTab.disabled
+        ? preferredTabbableId
+        : (tabs.find((t) => !t.disabled)?.id ?? preferredTabbableId);
 
     useEffect(() => {
       tabRefs.current = tabRefs.current.slice(0, tabs.length);
@@ -116,8 +132,7 @@ const TabPanel = forwardRef<HTMLDivElement, TabPanelProps>(
     const handleKeyDown = useCallback(
       (e: KeyboardEvent<HTMLButtonElement>, index: number) => {
         const isHorizontal = orientation === "horizontal";
-        const direction = window.getComputedStyle(e.currentTarget).direction;
-        const isRTL = direction === "rtl";
+        const isRTL = isRtl(e.currentTarget);
 
         let forwardKey: string;
         let backwardKey: string;
@@ -219,27 +234,19 @@ const TabPanel = forwardRef<HTMLDivElement, TabPanelProps>(
       [setActiveValue, activationMode],
     );
 
-    const baseClasses = unstyled ? UNSTYLED_TABPANEL_CLASSES : DEFAULT_TABPANEL_CLASSES;
+    const baseClassesRaw = unstyled ? UNSTYLED_TABPANEL_CLASSES : DEFAULT_TABPANEL_CLASSES;
+
+    const baseClasses = motionSafeClasses(baseClassesRaw, prefersReducedMotion);
     const resolvedClasses: ResolvedClasses = useMemo(
       () => ({
-        root: classesProp?.root ?? baseClasses.root,
-        tabList: classesProp?.tabList ?? baseClasses.tabList,
-        tab: classesProp?.tab ?? baseClasses.tab,
-        tabActive: classesProp?.tabActive ?? baseClasses.tabActive,
-        tabInactive: classesProp?.tabInactive ?? baseClasses.tabInactive,
-        tabDisabled: classesProp?.tabDisabled ?? baseClasses.tabDisabled,
-        tabFocus: classesProp?.tabFocus ?? baseClasses.tabFocus,
-        label: classesProp?.label ?? baseClasses.label,
-        labelActive: classesProp?.labelActive ?? baseClasses.labelActive,
-        labelInactive: classesProp?.labelInactive ?? baseClasses.labelInactive,
-        icon: classesProp?.icon ?? baseClasses.icon,
-        iconActive: classesProp?.iconActive ?? baseClasses.iconActive,
-        iconInactive: classesProp?.iconInactive ?? baseClasses.iconInactive,
-        count: classesProp?.count ?? baseClasses.count,
-        countActive: classesProp?.countActive ?? baseClasses.countActive,
-        countInactive: classesProp?.countInactive ?? baseClasses.countInactive,
-        indicator: classesProp?.indicator ?? baseClasses.indicator,
-        panel: classesProp?.panel ?? baseClasses.panel,
+        root: mergeSlot(baseClasses.root, classesProp?.root),
+        list: mergeSlot(baseClasses.list, classesProp?.list),
+        item: mergeSlot(baseClasses.item, classesProp?.item),
+        itemText: mergeSlot(baseClasses.itemText, classesProp?.itemText),
+        itemIcon: mergeSlot(baseClasses.itemIcon, classesProp?.itemIcon),
+        count: mergeSlot(baseClasses.count, classesProp?.count),
+        indicator: mergeSlot(baseClasses.indicator, classesProp?.indicator),
+        content: mergeSlot(baseClasses.content, classesProp?.content),
       }),
       [classesProp, baseClasses],
     );
@@ -275,6 +282,7 @@ const TabPanel = forwardRef<HTMLDivElement, TabPanelProps>(
       <TabPanelContext.Provider value={contextValue}>
         <div
           ref={ref}
+          id={id}
           className={[resolvedClasses.root, className].filter(Boolean).join(" ") || undefined}
           style={style}
           data-disabled={disabled || undefined}
@@ -285,8 +293,9 @@ const TabPanel = forwardRef<HTMLDivElement, TabPanelProps>(
             role="tablist"
             aria-label={ariaLabel}
             aria-labelledby={ariaLabelledBy}
+            aria-describedby={ariaDescribedBy}
             aria-orientation={orientation}
-            className={resolvedClasses.tabList || undefined}
+            className={resolvedClasses.list || undefined}
           >
             {tabs.map((tab, index) => {
               const isActive = resolvedValue === tab.id;
@@ -321,7 +330,7 @@ const TabPanel = forwardRef<HTMLDivElement, TabPanelProps>(
                   <Tooltip
                     key={tab.id}
                     content={tab.tooltip}
-                    side={tooltipPosition}
+                    side={tooltipSide}
                     sideOffset={tooltipOffset}
                     disabled={isActive}
                   >
@@ -339,9 +348,9 @@ const TabPanel = forwardRef<HTMLDivElement, TabPanelProps>(
             const hasBeenActivated = activatedTabs.has(tab.id);
 
             const shouldRenderContent =
-              forceMount ||
+              keepMounted === true ||
               isActive ||
-              (keepMounted && hasBeenActivated);
+              (keepMounted === "visited" && hasBeenActivated);
 
             return (
               <div
@@ -350,7 +359,7 @@ const TabPanel = forwardRef<HTMLDivElement, TabPanelProps>(
                 id={`${tabListId}-panel-${tab.id}`}
                 aria-labelledby={`${tabListId}-tab-${tab.id}`}
                 tabIndex={isActive ? 0 : -1}
-                className={resolvedClasses.panel || undefined}
+                className={resolvedClasses.content || undefined}
                 data-state={isActive ? "active" : "inactive"}
                 data-orientation={orientation}
                 hidden={!isActive || undefined}

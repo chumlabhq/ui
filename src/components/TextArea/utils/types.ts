@@ -1,22 +1,32 @@
-import type { TextareaHTMLAttributes, ReactNode } from "react";
+import type { LabelHTMLAttributes, MouseEvent, TextareaHTMLAttributes, ReactNode } from "react";
 
-export interface TextAreaLabelProps {
+export interface TextAreaLabelProps extends LabelHTMLAttributes<HTMLLabelElement> {
+  /** The label's content. */
   label: ReactNode;
+  /** Marks the field required and draws the required indicator. */
   required?: boolean;
+  /** The id of the control this labels. Set automatically when the label is rendered by the field. */
   htmlFor?: string;
+  /** Additional classes for the root element. */
   className?: string;
 }
 
 export type TextAreaSize = "sm" | "md" | "lg";
 
 export interface TextAreaClasses {
+  /** Outermost container (same element as className) */
   root?: string;
-  wrapper?: string;
+  /** The box around the textarea, which is where the border and focus ring live. */
+  control?: string;
+  /** Label element */
   label?: string;
+  /** Helper/description text */
   description?: string;
-  textarea?: string;
-  error?: string;
-  success?: string;
+  /** The `<textarea>` itself. */
+  input?: string;
+  /** The error or hint line under the field. */
+  message?: string;
+  /** Character count display */
   count?: string;
 }
 
@@ -40,22 +50,24 @@ export interface TextAreaProps
   success?: boolean;
   successMessage?: ReactNode;
   /**
-   * Visual size variant. Emits `data-size` on the root container for CSS targeting.
-   * Does NOT apply built-in styles — target with `[data-size="lg"]` in your CSS.
+   * Size variant: the control's padding and type size together, at 28, 40 and 52px
+   * for the field itself and 30, 42 and 54 with its border. Unset paints `md`, which
+   * is the field as it has always been. Also emits `data-size` on the root — a hook
+   * for CSS, which is all this prop used to be.
    */
   size?: TextAreaSize;
   /** Icon rendered before the textarea. Becomes a button when `onStartIconClick` is provided. */
   startIcon?: ReactNode;
   /** Icon rendered after the textarea. Becomes a button when `onEndIconClick` is provided. */
   endIcon?: ReactNode;
-  /** Makes `startIcon` a clickable button. Requires `startIconLabel` for accessibility. */
-  onStartIconClick?: () => void;
-  /** Makes `endIcon` a clickable button. Requires `endIconLabel` for accessibility. */
-  onEndIconClick?: () => void;
+  /** Makes `startIcon` a clickable button, called with the native click event. Requires `startIconAriaLabel` for accessibility. */
+  onStartIconClick?: (event: MouseEvent<HTMLButtonElement>) => void;
+  /** Makes `endIcon` a clickable button, called with the native click event. Requires `endIconAriaLabel` for accessibility. */
+  onEndIconClick?: (event: MouseEvent<HTMLButtonElement>) => void;
   /** Accessible label for `startIcon` when it is clickable. Required with `onStartIconClick`. */
-  startIconLabel?: string;
+  startIconAriaLabel?: string;
   /** Accessible label for `endIcon` when it is clickable. Required with `onEndIconClick`. */
-  endIconLabel?: string;
+  endIconAriaLabel?: string;
   /**
    * Fired with the current string value when the value changes (including clear).
    * Prefer this when you only need the value; use `onChange` when you need the DOM event.

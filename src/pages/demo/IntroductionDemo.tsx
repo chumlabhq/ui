@@ -1,4 +1,4 @@
-import { Section } from "./components";
+import { Section } from "./components/index.js";
 
 const IntroductionDemo = () => {
   return (
@@ -17,7 +17,7 @@ const IntroductionDemo = () => {
         </h1>
         <p className="text-[15.5px] text-fg-secondary leading-[1.6] max-w-2xl">
           Chumlab UI is an open-source React component library for builders who
-          care about craft. 30+ accessible, themeable primitives shipped with
+          care about craft. 30 accessible, themeable primitives shipped with
           TypeScript types, full keyboard support, and zero vendor lock-in. MIT
           licensed, free forever.
         </p>
@@ -31,8 +31,12 @@ const IntroductionDemo = () => {
           <li>
             <span className="text-fg font-medium">Forms</span> — Input,
             TextArea, Checkbox, RadioButton, Switch, Slider, Dropdown,
-            SearchableDropdown, MultiSelect, Cascading, OTPInput, DatePicker,
-            TimePicker, InternationalPhoneInput.
+            SearchableDropdown, MultiSelectDropdown,
+            MultiSelectSearchableDropdown, CascadingDropdown, OtpInput,
+            DatePicker, TimePicker, InternationalPhoneInput.
+          </li>
+          <li>
+            <span className="text-fg font-medium">Actions</span> — Button.
           </li>
           <li>
             <span className="text-fg font-medium">Overlays</span> — Modal,
@@ -58,7 +62,7 @@ const IntroductionDemo = () => {
           {[
             {
               title: "Accessibility built in",
-              body: "WCAG 2.1 AA across every primitive. Keyboard navigation, focus management, ARIA, and reduced motion are not bolt-ons.",
+              body: "Built to a WCAG 2.2 AA target, with every criterion's status in ACCESSIBILITY.md. Keyboard navigation, focus management, ARIA, and reduced motion are not bolt-ons.",
             },
             {
               title: "Themeable to the bone",
@@ -93,7 +97,7 @@ const IntroductionDemo = () => {
         title="Who it's for"
         description="If any of these sound like you, Chumlab UI was built with you in mind."
       >
-        <ul className="space-y-2 text-[14px] text-fg-secondary leading-[1.6] max-w-2xl list-disc pl-5 marker:text-accent">
+        <ul className="space-y-2 text-[14px] text-fg-secondary leading-[1.6] max-w-2xl list-disc ps-5 marker:text-accent">
           <li>
             Engineers who want a working component library without re-inventing
             accessibility every project.

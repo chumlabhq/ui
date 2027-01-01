@@ -1,8 +1,9 @@
 import { memo } from "react";
-import type { MultiSelectOption, MultiSelectDropdownClasses } from "../utils/types";
-import { cn } from "../../../utils/cn";
-import { CheckIcon } from "../utils/icons";
+import type { MultiSelectOption, MultiSelectDropdownClasses } from "../utils/types.js";
+import { cn } from "../../../utils/scopedCn.js";
+import { CheckIcon } from "../utils/icons.js";
 import type { ReactNode } from "react";
+import { pointerMoved } from "../../../utils/isBrowser.js";
 
 export const MultiSelectDropdownOption = memo(function MultiSelectDropdownOption({
   option,
@@ -27,17 +28,14 @@ export const MultiSelectDropdownOption = memo(function MultiSelectDropdownOption
 }) {
   const combinedOptionClassName =
     cn(
-      classes.option,
-      isSelected && classes.optionSelected,
-      isFocused && classes.optionFocused,
-      option.disabled && classes.optionDisabled,
+      classes.item,
     ) || undefined;
 
   const combinedCheckboxClassName =
     cn(
-      classes.checkbox,
-      isSelected && classes.checkboxChecked,
+      classes.itemControl,
     ) || undefined;
+  const checkboxState = isSelected ? "checked" : "unchecked";
 
   return (
     <div
@@ -47,15 +45,16 @@ export const MultiSelectDropdownOption = memo(function MultiSelectDropdownOption
       aria-disabled={option.disabled}
       className={combinedOptionClassName}
       data-selected={isSelected || undefined}
-      data-focused={isFocused || undefined}
+      data-highlighted={isFocused || undefined}
       data-disabled={option.disabled || undefined}
+      onMouseDown={(e) => e.preventDefault()}
       onClick={() => onToggle(option)}
-      onMouseEnter={() => onHover(index)}
+      onMouseMove={option.disabled ? undefined : () => { if (pointerMoved()) onHover(index); }}
     >
-      <span className={combinedCheckboxClassName} data-checked={isSelected || undefined}>
+      <span className={combinedCheckboxClassName} data-checked={isSelected || undefined} data-state={checkboxState}>
         {isSelected &&
           (checkboxIcon || (
-            <CheckIcon className={classes.checkboxIcon || "w-full h-full"} />
+            <CheckIcon className={classes.itemIndicator || undefined} />
           ))}
       </span>
       <span className="flex-1 truncate">

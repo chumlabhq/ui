@@ -1,17 +1,15 @@
 import type { HTMLAttributes } from "react";
 
-// ─── Classes types ──────────────────────────────────────────────────────────
-
 /** CSS class overrides for CircularLoader sub-elements. */
 export interface CircularLoaderClasses {
   /** Root wrapper element. */
   root?: string;
   /** SVG element. */
-  svg?: string;
+  control?: string;
   /** Background track circle. */
   track?: string;
   /** Foreground arc circle. */
-  indicator?: string;
+  range?: string;
 }
 
 /** CSS class overrides for LinearLoader sub-elements. */
@@ -19,7 +17,7 @@ export interface LinearLoaderClasses {
   /** Root wrapper element. */
   root?: string;
   /** Animated bar element. */
-  bar?: string;
+  range?: string;
 }
 
 /** CSS class overrides for DotLoader sub-elements. */
@@ -27,7 +25,7 @@ export interface DotLoaderClasses {
   /** Root wrapper element. */
   root?: string;
   /** Individual dot element. */
-  dot?: string;
+  range?: string;
 }
 
 /** CSS class overrides for PulseLoader sub-elements. */
@@ -35,12 +33,8 @@ export interface PulseLoaderClasses {
   /** Root wrapper element. */
   root?: string;
   /** Core dot element. */
-  core?: string;
-  /** Ripple ring element. */
-  ring?: string;
+  range?: string;
 }
-
-// ─── Props types ────────────────────────────────────────────────────────────
 
 /**
  * Props for the CircularLoader component.
@@ -55,8 +49,8 @@ export interface CircularLoaderProps extends HTMLAttributes<HTMLDivElement> {
   size?: number;
   /** Stroke width of track and arc. Default: 2 */
   thickness?: number;
-  /** Animation duration in seconds (lower = faster). Default: 0.75 */
-  speed?: number;
+  /** One spin, in milliseconds (lower = faster). Default: 750 */
+  animationDuration?: number;
   /** Background track color. Default: currentColor at 20% opacity */
   trackColor?: string;
   /** Controls motion preferences. `"auto"` respects the user's OS setting. */
@@ -72,9 +66,9 @@ export interface LinearLoaderProps extends HTMLAttributes<HTMLDivElement> {
   height?: number;
   /** Width of the bar (CSS value). Default: "100%" */
   width?: string | number;
-  /** Animation duration in seconds. Default: 1.5 */
-  speed?: number;
-  /** Background track color */
+  /** One animation cycle, in milliseconds. Default: 1500 */
+  animationDuration?: number;
+  /** Background track color. Default: currentColor at 20%, painted on the track only, so the bar keeps full strength */
   trackColor?: string;
   /** Border radius in pixels. Default: 9999 (pill) */
   borderRadius?: number;
@@ -88,13 +82,13 @@ export interface LinearLoaderProps extends HTMLAttributes<HTMLDivElement> {
 
 export interface DotLoaderProps extends HTMLAttributes<HTMLDivElement> {
   /** Diameter of each dot in pixels. Default: 8 */
-  dotSize?: number;
+  size?: number;
   /** Gap between dots in pixels. Default: 4 */
   gap?: number;
   /** Number of dots. Default: 3 */
   count?: number;
-  /** Full animation cycle duration in seconds. Default: 1.4 */
-  speed?: number;
+  /** One full bounce cycle, in milliseconds. Default: 1400 */
+  animationDuration?: number;
   /** Controls motion preferences. `"auto"` respects the user's OS setting. */
   reduceMotion?: boolean | "auto";
   /** CSS class overrides for sub-elements. */
@@ -106,8 +100,8 @@ export interface DotLoaderProps extends HTMLAttributes<HTMLDivElement> {
 export interface PulseLoaderProps extends HTMLAttributes<HTMLDivElement> {
   /** Diameter of the circle in pixels. Default: 40 */
   size?: number;
-  /** Animation duration in seconds. Default: 1.5 */
-  speed?: number;
+  /** One animation cycle, in milliseconds. Default: 1500 */
+  animationDuration?: number;
   /** Number of ripple rings. Default: 2 */
   rings?: number;
   /** Controls motion preferences. `"auto"` respects the user's OS setting. */

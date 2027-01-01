@@ -1,16 +1,18 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { setReducedMotion } from "../../../test/matchMedia.js";
+
+// The stub answers nothing by default, so every file that renders a
+// motion-aware component states the preference it is testing under.
+beforeEach(() => setReducedMotion(false));
+
 import {
   CountryFlag,
   CountryFlagGroup,
   CountryFlagGroupCount,
   CountryFlagShimmer,
   CountryFlagGroupShimmer,
-} from "../index";
-
-// ---------------------------------------------------------------------------
-// CountryFlag — Rendering
-// ---------------------------------------------------------------------------
+} from "../index.js";
 
 describe("CountryFlag", () => {
   describe("Rendering", () => {
@@ -118,10 +120,6 @@ describe("CountryFlag", () => {
     });
   });
 
-  // ---------------------------------------------------------------------------
-  // CountryFlag — Image lifecycle callbacks
-  // ---------------------------------------------------------------------------
-
   describe("Image lifecycle", () => {
     it("calls onLoad with the native event when the image loads", () => {
       const onLoad = vi.fn();
@@ -165,11 +163,9 @@ describe("CountryFlag", () => {
     it("resets error state when code prop changes", () => {
       const { rerender } = render(<CountryFlag code="xx" basePath="/flags" />);
 
-      // Trigger error for the first code
       const img1 = screen.getByRole("img").querySelector("img")!;
       fireEvent.error(img1);
 
-      // Change code — should show a new image, not fallback
       rerender(<CountryFlag code="us" basePath="/flags" />);
 
       const img2 = screen.getByRole("img").querySelector("img");
@@ -177,10 +173,6 @@ describe("CountryFlag", () => {
       expect(img2).toHaveAttribute("src", "/flags/us.svg");
     });
   });
-
-  // ---------------------------------------------------------------------------
-  // CountryFlag — Accessibility
-  // ---------------------------------------------------------------------------
 
   describe("Accessibility", () => {
     it("sets role=img on the wrapper", () => {
@@ -201,17 +193,17 @@ describe("CountryFlag", () => {
       expect(screen.getByRole("img")).toHaveAttribute("aria-label", "Germany");
     });
 
-    it("does not mark the inner img as aria-hidden", () => {
+    it("marks the inner img as aria-hidden", () => {
+      // Was `not.toHaveAttribute` — asserting the defect. The wrapper carries
+      // role="img" and the accessible name, so the inner image must be taken
+      // out of the tree or it is announced twice (axe: image-redundant-alt /
+      // the E2E-INVENTORY.md CountryFlag finding).
       render(<CountryFlag code="us" />);
 
       const img = screen.getByRole("img").querySelector("img")!;
-      expect(img).not.toHaveAttribute("aria-hidden");
+      expect(img).toHaveAttribute("aria-hidden", "true");
     });
   });
-
-  // ---------------------------------------------------------------------------
-  // CountryFlag — loading prop
-  // ---------------------------------------------------------------------------
 
   describe("Loading prop", () => {
     it("renders shimmer placeholder when loading=true", () => {
@@ -251,10 +243,6 @@ describe("CountryFlag", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// CountryFlagGroup
-// ---------------------------------------------------------------------------
-
 describe("CountryFlagGroup", () => {
   describe("Rendering", () => {
     it("renders all children when no max is set", () => {
@@ -272,7 +260,7 @@ describe("CountryFlagGroup", () => {
 
     it("limits visible flags and shows count badge when max is set", () => {
       render(
-        <CountryFlagGroup max={2} size="lg">
+        <CountryFlagGroup maxVisible={2} size="lg">
           <CountryFlag code="us" />
           <CountryFlag code="gb" />
           <CountryFlag code="ca" />
@@ -288,7 +276,7 @@ describe("CountryFlagGroup", () => {
 
     it("shows all children when max is 0 (treated as no limit)", () => {
       render(
-        <CountryFlagGroup max={0}>
+        <CountryFlagGroup maxVisible={0}>
           <CountryFlag code="us" />
           <CountryFlag code="gb" />
         </CountryFlagGroup>,
@@ -300,7 +288,7 @@ describe("CountryFlagGroup", () => {
 
     it("shows all children when max is negative (treated as no limit)", () => {
       render(
-        <CountryFlagGroup max={-1}>
+        <CountryFlagGroup maxVisible={-1}>
           <CountryFlag code="us" />
           <CountryFlag code="gb" />
         </CountryFlagGroup>,
@@ -312,7 +300,7 @@ describe("CountryFlagGroup", () => {
 
     it("floors non-integer max values", () => {
       render(
-        <CountryFlagGroup max={2.9} size="md">
+        <CountryFlagGroup maxVisible={2.9} size="md">
           <CountryFlag code="us" />
           <CountryFlag code="gb" />
           <CountryFlag code="ca" />
@@ -343,7 +331,7 @@ describe("CountryFlagGroup", () => {
     it("uses renderSurplus when provided instead of default count badge", () => {
       render(
         <CountryFlagGroup
-          max={1}
+          maxVisible={1}
           renderSurplus={(count) => (
             <span data-testid="custom-surplus">{count} more</span>
           )}
@@ -377,7 +365,7 @@ describe("CountryFlagGroup", () => {
 
     it("includes remaining count in aria-label when max is set", () => {
       render(
-        <CountryFlagGroup max={1} size="md">
+        <CountryFlagGroup maxVisible={1} size="md">
           <CountryFlag code="us" />
           <CountryFlag code="gb" />
           <CountryFlag code="ca" />
@@ -405,10 +393,6 @@ describe("CountryFlagGroup", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// CountryFlagGroupCount
-// ---------------------------------------------------------------------------
-
 describe("CountryFlagGroupCount", () => {
   it("renders the count with a plus prefix", () => {
     render(<CountryFlagGroupCount count={5} />);
@@ -435,12 +419,34 @@ describe("CountryFlagGroupCount", () => {
     );
   });
 
-  it("accepts size as a named preset", () => {
+  it("accepts size as a named preset, and occupies exactly one flag's tile", () => {
     render(<CountryFlagGroupCount count={2} size="xl" />);
 
     const el = screen.getByRole("img");
-    // xl = 32px width, height = 32 * 0.75 = 24px, minWidth = height = 24px
-    expect(el).toHaveStyle({ minWidth: "24px", height: "24px" });
+    // xl = 32px wide, 32 * 0.75 = 24px tall — the tile a flag occupies, fixed.
+    // It used to be `minWidth: height` with padding, so the box was narrower
+    // than a flag and grew with the count; `+2` and `+47` disagreed and the
+    // row moved under them.
+    expect(el).toHaveStyle({ width: "32px", minWidth: "32px", maxWidth: "32px", height: "24px" });
+  });
+
+  it("renders the same box whatever the count, and stays in the stack", () => {
+    const { rerender } = render(<CountryFlagGroupCount count={2} size="xl" />);
+    const small = screen.getByRole("img").getAttribute("style");
+    rerender(<CountryFlagGroupCount count={47} size="xl" />);
+    const large = screen.getByRole("img").getAttribute("style");
+    // Same geometry for both, and no margin cancelling the row's overlap —
+    // AvatarGroup's surplus settled this and the flag one had not followed.
+    expect(large).toBe(small);
+    expect(small).not.toMatch(/margin-left/);
+  });
+
+  it("caps the count it displays", () => {
+    render(<CountryFlagGroupCount count={250} size="xl" />);
+    // Three glyphs is what a flag-sized tile holds; the full number stays in
+    // the accessible name.
+    expect(screen.getByRole("img")).toHaveTextContent("+99");
+    expect(screen.getByRole("img")).toHaveAttribute("aria-label", "250 more flags not shown");
   });
 
   it("forwards ref", () => {
@@ -450,10 +456,6 @@ describe("CountryFlagGroupCount", () => {
     expect(ref).toHaveBeenCalledWith(expect.any(HTMLDivElement));
   });
 });
-
-// ---------------------------------------------------------------------------
-// CountryFlagShimmer
-// ---------------------------------------------------------------------------
 
 describe("CountryFlagShimmer", () => {
   it("renders a loading placeholder with correct dimensions", () => {
@@ -489,10 +491,6 @@ describe("CountryFlagShimmer", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// CountryFlagGroupShimmer
-// ---------------------------------------------------------------------------
-
 describe("CountryFlagGroupShimmer", () => {
   it("renders the specified number of shimmer items", () => {
     render(<CountryFlagGroupShimmer count={5} />);
@@ -522,5 +520,41 @@ describe("CountryFlagGroupShimmer", () => {
       "aria-label",
       "Loading flag group",
     );
+  });
+});
+
+describe("CountryFlagGroup unstyled", () => {
+  const pulsing = (root: HTMLElement) => root.querySelectorAll(".animate-pulse").length;
+
+  it("passes unstyled to every flag it renders, so a loading flag or shimmer stops pulsing", () => {
+    const styled = render(
+      <CountryFlagGroup>
+        <CountryFlag code="us" loading />
+        <CountryFlag code="gb" loading />
+        <CountryFlagShimmer />
+      </CountryFlagGroup>,
+    );
+    expect(pulsing(styled.container)).toBe(3);
+    styled.unmount();
+
+    const { container } = render(
+      <CountryFlagGroup unstyled>
+        <CountryFlag code="us" loading />
+        <CountryFlag code="gb" loading />
+        <CountryFlagShimmer />
+      </CountryFlagGroup>,
+    );
+    expect(pulsing(container)).toBe(0);
+    expect(container.firstElementChild).not.toHaveAttribute("unstyled");
+  });
+
+  it("keeps a flag's own unstyled inside a styled group", () => {
+    const { container } = render(
+      <CountryFlagGroup>
+        <CountryFlag code="us" loading unstyled />
+        <CountryFlag code="gb" loading />
+      </CountryFlagGroup>,
+    );
+    expect(pulsing(container)).toBe(1);
   });
 });

@@ -1,15 +1,15 @@
 import { Link } from "react-router-dom";
 import { useEffect, useState, useMemo, useRef } from "react";
-import { BLOG_POSTS } from "./blogData";
-import { Pagination } from "../../components/Pagination";
-import { useDocumentTitle } from "../../hooks/useDocumentTitle";
-import { useJsonLd, useCanonical } from "../../hooks/useJsonLd";
-import { SiteHeader } from "../../components/SiteHeader";
-import { SiteFooter } from "../../components/SiteFooter";
-import { TypographicCover } from "../../components/TypographicCover";
-import Reveal from "../../components/Reveal/Reveal";
-import { Button } from "../../components/ui";
-import { trackEvent } from "../../lib/analytics";
+import { BLOG_POSTS } from "./blogData.js";
+import { Pagination } from "../../components/Pagination/index.js";
+import { useDocumentTitle } from "../../hooks/useDocumentTitle.js";
+import { useJsonLd, useCanonical } from "../../hooks/useJsonLd.js";
+import { SiteHeader } from "../../components/SiteHeader.js";
+import { SiteFooter } from "../../components/SiteFooter.js";
+import { TypographicCover } from "../../components/TypographicCover.js";
+import Reveal from "../../components/Reveal/Reveal.js";
+import { Button } from "../../components/ui/index.js";
+import { trackEvent } from "../../lib/analytics.js";
 
 const LISTING_TITLE = "Blog. Guides and articles";
 const LISTING_DESCRIPTION =
@@ -96,9 +96,9 @@ function BlogCard({ post }: { post: (typeof BLOG_POSTS)[0] }) {
           />
           {post.category}
         </span>
-        <h3 className="mt-3 font-sans text-[19px] font-medium leading-[1.3] text-fg group-hover:text-accent transition-colors">
+        <h2 className="mt-3 font-sans text-[19px] font-medium leading-[1.3] text-fg group-hover:text-accent transition-colors">
           {post.title}
-        </h3>
+        </h2>
         <p className="mt-2 text-[14px] text-fg-secondary leading-[1.55] line-clamp-2">
           {post.excerpt}
         </p>
@@ -296,23 +296,13 @@ export default function BlogListing() {
         <section ref={gridRef} className="max-w-[1280px] mx-auto px-5 sm:px-8 pb-8">
           {paginatedPosts.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-14">
-              {paginatedPosts.map((post, i) => {
-                // Top row (i = 0, 1, 2) staggers 60ms apart from 200ms.
-                // Cards 3+ render plain — at the original 1150ms delay
-                // they would have stayed invisible past the point a fast
-                // scroller has already reached the second row.
-                if (i >= 3) return <BlogCard key={post.id} post={post} />;
-                return (
-                  <Reveal
-                    key={post.id}
-                    delay={250 + i * 30}
-                    translateY={16}
-                    duration={200}
-                  >
-                    <BlogCard post={post} />
-                  </Reveal>
-                );
-              })}
+              {/* No reveal on the cards. They are what the page is for, so
+                  they paint with it: a scroll-triggered fade left the top row
+                  invisible on landing, and it served a crawler markup the
+                  reader could not see. */}
+              {paginatedPosts.map((post) => (
+                <BlogCard key={post.id} post={post} />
+              ))}
             </div>
           ) : (
             <Reveal delay={150} translateY={12} duration={200}>
@@ -337,25 +327,24 @@ export default function BlogListing() {
                 onValueChange={setCurrentPage}
                 classes={{
                   root: "",
-                  nav: "flex items-center gap-2",
-                  pageButtons: "flex items-center gap-1",
-                  pageButton:
+                  row: "flex items-center gap-2",
+                  list: "flex items-center gap-1",
+                  item:
                     "w-9 h-9 text-sm font-medium text-fg-tertiary hover:text-accent transition-colors flex items-center justify-center cursor-pointer",
-                  activePageButton:
-                    "w-9 h-9 text-sm font-medium bg-fg text-bg-base flex items-center justify-center cursor-pointer rounded-md",
-                  navButton:
+                  navTrigger:
                     "w-9 h-9 text-fg-tertiary hover:text-accent transition-colors flex items-center justify-center cursor-pointer",
                   ellipsis:
                     "w-9 h-9 flex items-center justify-center text-fg-muted",
-                  selector: "",
-                  selectorButton: "",
-                  selectorDropdown: "",
-                  selectorDropdownWrapper: "",
-                  selectorOption: "",
+                  rowsPerPage: {
+                    root: "",
+                    trigger: "",
+                    content: "",
+                    positioner: "",
+                    item: "",
+                    icon: "",
+                  },
                   label: "",
-                  dropdownIcon: "",
-                  prevIcon: "",
-                  nextIcon: "",
+                  navIcon: "",
                   pageInfo: "",
                 }}
               />
