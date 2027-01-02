@@ -1,5 +1,17 @@
-import { useParams, Navigate } from "react-router-dom";
-import { useEffect, useMemo } from "react";
+import {
+  useParams,
+  Navigate,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 import { getBlogById } from "./blogData.js";
 import { useDocumentTitle } from "../../hooks/useDocumentTitle.js";
 import {
@@ -66,17 +78,72 @@ function buildPostBreadcrumb(post: BlogPost, url: string) {
   };
 }
 
-function renderBold(text: string) {
-  const parts = text.split(/\*\*(.*?)\*\*/g);
-  return parts.map((part, i) =>
+/** `code` spans inside a run of text. */
+function renderCode(text: string, keyPrefix: string): ReactNode[] {
+  return text.split(/`([^`]+)`/g).map((part, i) =>
     i % 2 === 1 ? (
-      <strong key={i} className="text-fg font-medium">
+      <code
+        key={`${keyPrefix}-${i}`}
+        className="font-mono text-[0.88em] text-fg px-1 py-px rounded bg-bg-elevated border-[0.5px] border-border-faint break-words"
+      >
         {part}
-      </strong>
+      </code>
     ) : (
-      <span key={i}>{part}</span>
+      part
     ),
   );
+}
+
+/**
+ * The inline markdown the posts use: **bold** and `code`, including code
+ * inside bold (**`useState`**). Only bold used to be parsed, so 210 texts
+ * across 22 posts printed their backticks literally.
+ */
+function renderInline(text: string): ReactNode[] {
+  return text.split(/\*\*(.*?)\*\*/g).map((part, i) =>
+    i % 2 === 1 ? (
+      <strong key={i} className="text-fg font-medium">
+        {renderCode(part, String(i))}
+      </strong>
+    ) : (
+      <span key={i}>{renderCode(part, String(i))}</span>
+    ),
+  );
+}
+
+/**
+ * Prose measure. The body column is 856 px on a wide screen, which at 17 px
+ * ran ~100 characters a line. Text blocks stop at 52ch while diagrams and
+ * code keep the full column. A Geist `ch` (the zero) is ~11.3 px at 17 px,
+ * wider than an average character, so 52ch is ~586 px: measured 66-72
+ * characters on a median line and 80 at most. 68ch still gave 90-103.
+ */
+const MEASURE = "max-w-[52ch]";
+
+/** A plain left click: a modified one keeps the browser's open-in-new-tab. */
+const isPlainClick = (e: MouseEvent) =>
+  e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+
+type CopyState = "idle" | "copied" | "failed";
+
+/** Fallback for a context without the async clipboard (plain http, old WebViews). */
+function copyWithSelection(text: string): boolean {
+  if (typeof document === "undefined") return false;
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.setAttribute("readonly", "");
+  area.style.position = "fixed";
+  area.style.opacity = "0";
+  document.body.appendChild(area);
+  area.select();
+  let ok = false;
+  try {
+    ok = document.execCommand("copy");
+  } catch {
+    ok = false;
+  }
+  area.remove();
+  return ok;
 }
 
 function BlogSectionRenderer({ section }: { section: BlogSection }) {
@@ -84,7 +151,7 @@ function BlogSectionRenderer({ section }: { section: BlogSection }) {
     case "heading":
       return (
         <h2
-          className="font-sans font-medium text-fg mt-10 mb-4 leading-[1.2]"
+          className={`font-sans font-medium text-fg mt-10 mb-4 leading-[1.2] ${MEASURE}`}
           style={{
             fontSize: "clamp(24px, 3vw, 32px)",
             letterSpacing: "-0.025em",
@@ -97,7 +164,7 @@ function BlogSectionRenderer({ section }: { section: BlogSection }) {
     case "subheading":
       return (
         <h3
-          className="font-sans font-medium text-fg mt-8 mb-3 leading-[1.3]"
+          className={`font-sans font-medium text-fg mt-8 mb-3 leading-[1.3] ${MEASURE}`}
           style={{
             fontSize: "clamp(20px, 2.4vw, 24px)",
             letterSpacing: "-0.02em",
@@ -109,14 +176,16 @@ function BlogSectionRenderer({ section }: { section: BlogSection }) {
 
     case "paragraph":
       return (
-        <p className="text-[16px] sm:text-[17px] text-fg-secondary leading-[1.75] mb-5">
-          {section.content ? renderBold(section.content) : null}
+        <p
+          className={`text-[16px] sm:text-[17px] text-fg-secondary leading-[1.75] mb-5 ${MEASURE}`}
+        >
+          {section.content ? renderInline(section.content) : null}
         </p>
       );
 
     case "list":
       return (
-        <ul className="space-y-3 mb-6">
+        <ul className={`space-y-3 mb-6 ${MEASURE}`}>
           {section.items?.map((item, i) => (
             <li
               key={i}
@@ -126,7 +195,7 @@ function BlogSectionRenderer({ section }: { section: BlogSection }) {
                 className="mt-[7px] shrink-0 w-1.5 h-1.5 rounded-full"
                 style={{ background: "var(--accent)" }}
               />
-              <span>{renderBold(item)}</span>
+              <span>{renderInline(item)}</span>
             </li>
           ))}
         </ul>
@@ -135,11 +204,11 @@ function BlogSectionRenderer({ section }: { section: BlogSection }) {
     case "quote":
       return (
         <blockquote
-          className="my-10 pl-6 py-2"
+          className={`my-10 pl-6 py-2 ${MEASURE}`}
           style={{ borderLeft: "2px solid var(--accent)" }}
         >
           <p className="font-serif italic text-[20px] sm:text-[24px] text-fg leading-[1.4]">
-            {section.content ? renderBold(section.content) : null}
+            {section.content ? renderInline(section.content) : null}
           </p>
         </blockquote>
       );
@@ -147,7 +216,7 @@ function BlogSectionRenderer({ section }: { section: BlogSection }) {
     case "callout":
       return (
         <div
-          className="my-7 px-5 py-4 bg-bg-elevated"
+          className={`my-7 px-5 py-4 bg-bg-elevated ${MEASURE}`}
           style={{ borderLeft: "2px solid var(--accent)" }}
         >
           <p className="text-[15.5px] text-fg leading-[1.6] flex items-start gap-3">
@@ -158,7 +227,7 @@ function BlogSectionRenderer({ section }: { section: BlogSection }) {
             >
               Note
             </span>
-            <span>{section.content ? renderBold(section.content) : null}</span>
+            <span>{section.content ? renderInline(section.content) : null}</span>
           </p>
         </div>
       );
@@ -244,6 +313,23 @@ export default function BlogDetail() {
     window.scrollTo(0, 0);
   }, [id]);
 
+  const navigate = useNavigate();
+  const location = useLocation();
+  // The listing passes its query string (page, search, category) in the
+  // link state, so "All articles" returns to the same place in the list.
+  const fromSearch = (location.state as { listingSearch?: unknown } | null)
+    ?.listingSearch;
+  const listingHref =
+    typeof fromSearch === "string" && fromSearch.startsWith("?")
+      ? `/blog${fromSearch}`
+      : "/blog";
+
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
+  const [copyState, setCopyState] = useState<CopyState>("idle");
+  const copyTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(copyTimer.current), []);
+
   if (!post) {
     return <Navigate to="/blog" replace />;
   }
@@ -267,20 +353,50 @@ export default function BlogDetail() {
   const encodedUrl = encodeURIComponent(url);
   const tweetHref = `https://twitter.com/intent/tweet?text=${encodedTitle}&url=${encodedUrl}`;
 
-  const handleCopy = () => {
-    if (typeof navigator === "undefined" || !navigator.clipboard) return;
-    void navigator.clipboard.writeText(url);
+  // The copy used to succeed silently, and to do nothing at all without the
+  // async clipboard (plain http, older WebViews), so the button looked
+  // broken either way. Now it reports the result beside the buttons and to
+  // assistive tech, and falls back to a selection copy.
+  const handleCopy = async () => {
+    window.clearTimeout(copyTimer.current);
+    let next: CopyState = "copied";
+    try {
+      if (typeof navigator === "undefined" || !navigator.clipboard) {
+        throw new Error("no async clipboard");
+      }
+      await navigator.clipboard.writeText(url);
+    } catch {
+      next = copyWithSelection(url) ? "copied" : "failed";
+    }
+    setCopyState(next);
+    copyTimer.current = window.setTimeout(
+      () => setCopyState("idle"),
+      next === "copied" ? 2000 : 4000,
+    );
   };
+
+  // In-app navigation for the router-less marketing Button anchors: a full
+  // page load flashed, re-downloaded the app and dropped the listing state.
+  const goTo = (to: string) => (e: MouseEvent<HTMLAnchorElement>) => {
+    if (!isPlainClick(e)) return;
+    e.preventDefault();
+    navigate(to);
+  };
+
+  // Focus follows the scroll: it used to stay on the bottom button, so the
+  // next Tab jumped straight back down the page.
   const scrollToTop = () => {
+    headingRef.current?.focus({ preventScroll: true });
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   return (
     <div className="relative min-h-screen bg-bg-base text-fg">
-      {/* Skip-to-content link for keyboard users. */}
+      {/* Skip-to-content link for keyboard users. z-[60]: the fixed header
+          is z-50 and later in the DOM, so at z-50 it painted over the link. */}
       <a
         href="#article-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:bg-accent focus:text-bg-base focus:px-3 focus:py-2 focus:rounded focus:font-medium focus:text-[13px]"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[60] focus:bg-accent focus:text-bg-base focus:px-3 focus:py-2 focus:rounded focus:font-medium focus:text-[13px]"
       >
         Skip to article
       </a>
@@ -293,12 +409,15 @@ export default function BlogDetail() {
           <div className="max-w-[920px] mx-auto px-4 sm:px-5 md:px-6 lg:px-8 pt-12 sm:pt-14 lg:pt-16">
             <Reveal delay={0} translateY={8} duration={200}>
               {/* tightest possible — already at the duration floor */}
+              {/* -ms-3 cancels the ghost button's px-3 so the arrow sits on
+                  the eyebrow / H1 left edge. */}
               <Button
                 variant="ghost"
                 size="sm"
                 as="a"
-                href="/blog"
-                className="group"
+                href={listingHref}
+                onClick={goTo(listingHref)}
+                className="group -ms-3"
                 data-track-event="nav_click"
                 data-track-location="blog_detail_top"
                 data-track-target="all_articles"
@@ -335,7 +454,11 @@ export default function BlogDetail() {
             </Reveal>
 
             <Reveal delay={80} translateY={12} duration={200}>
-              <h1 className="font-sans text-[clamp(34px,5vw,60px)] font-medium tracking-[-0.035em] leading-[1.05] text-fg max-w-[860px]">
+              <h1
+                ref={headingRef}
+                tabIndex={-1}
+                className="font-sans text-[clamp(34px,5vw,60px)] font-medium tracking-[-0.035em] leading-[1.05] text-fg max-w-[860px] focus:outline-none"
+              >
                 {post.title}
               </h1>
             </Reveal>
@@ -360,28 +483,64 @@ export default function BlogDetail() {
                 <span>{post.readTime}</span>
               </div>
               <div className="sm:ml-auto flex items-center gap-1.5">
+                <span
+                  role="status"
+                  // Kept mounted (a live region that mounts with its text
+                  // is often not read); sr-only while empty so it takes no
+                  // room in the row. On phones the row is start-aligned, so
+                  // the message goes after the buttons (order-last): before
+                  // them it pushed both right mid-tap, then back 2 s later.
+                  className={
+                    copyState === "idle"
+                      ? "sr-only"
+                      : `order-last sm:order-first font-mono text-[11px] ms-1.5 sm:ms-0 sm:me-1.5 ${copyState === "failed" ? "text-fg-secondary" : "text-accent"}`
+                  }
+                >
+                  {copyState === "copied"
+                    ? "Link copied"
+                    : copyState === "failed"
+                      ? "Couldn't copy. Use the address bar."
+                      : ""}
+                </span>
                 <Button
                   variant="icon"
                   size="sm"
                   onClick={handleCopy}
+                  className="pointer-coarse:w-11 pointer-coarse:h-11"
                   aria-label="Copy link"
                   data-track-event="blog_share"
                   data-track-method="copy_link"
                   data-track-post-id={post.id}
                 >
-                  <svg
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    className="w-3.5 h-3.5"
-                    aria-hidden
-                  >
-                    <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-                    <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
-                  </svg>
+                  {copyState === "copied" ? (
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="w-3.5 h-3.5 text-accent"
+                      aria-hidden
+                      data-icon="copied"
+                    >
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                  ) : (
+                    <svg
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      className="w-3.5 h-3.5"
+                      aria-hidden
+                    >
+                      <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                      <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+                    </svg>
+                  )}
                 </Button>
                 <Button
                   variant="icon"
@@ -390,7 +549,8 @@ export default function BlogDetail() {
                   href={tweetHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label="Share on Twitter"
+                  className="pointer-coarse:w-11 pointer-coarse:h-11"
+                  aria-label="Share on X"
                   data-track-event="blog_share"
                   data-track-method="twitter"
                   data-track-post-id={post.id}
@@ -420,7 +580,9 @@ export default function BlogDetail() {
             scale={0.97}
             className="max-w-[920px] mx-auto px-4 sm:px-5 md:px-6 lg:px-8 mb-14 sm:mb-16 lg:mb-20"
           >
+            {/* aria-hidden: it repeats the H1, and was read a second time. */}
             <div
+              aria-hidden
               className={`relative aspect-[16/7] sm:aspect-[16/6] lg:aspect-[16/5] rounded-xl overflow-hidden border border-border-faint flex items-center justify-center px-6 sm:px-10 lg:px-14 ${coverStyle.bg}`}
             >
               <p
@@ -466,6 +628,8 @@ export default function BlogDetail() {
                 size="md"
                 as="a"
                 href="/accordion"
+                onClick={goTo("/accordion")}
+                className="-ms-4"
                 endIcon={<span aria-hidden>→</span>}
                 data-track-event="cta_click"
                 data-track-location="blog_detail_inline"
@@ -483,8 +647,9 @@ export default function BlogDetail() {
                 variant="ghost"
                 size="sm"
                 as="a"
-                href="/blog"
-                className="group"
+                href={listingHref}
+                onClick={goTo(listingHref)}
+                className="group -ms-3"
                 data-track-event="nav_click"
                 data-track-location="blog_detail_bottom"
                 data-track-target="all_articles"
@@ -510,7 +675,7 @@ export default function BlogDetail() {
                 variant="ghost"
                 size="sm"
                 onClick={scrollToTop}
-                className="group"
+                className="group -me-3"
                 data-track-event="blog_back_to_top"
                 data-track-post-id={post.id}
                 endIcon={

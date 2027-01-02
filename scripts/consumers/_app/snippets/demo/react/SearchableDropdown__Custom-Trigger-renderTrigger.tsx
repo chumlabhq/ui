@@ -1,5 +1,18 @@
 import { useState } from "react";
-import { SearchableDropdown, SearchableDropdownOption } from "@chumlab/ui/searchable-dropdown";
+import { SearchableDropdown, type SearchableDropdownOption } from "@chumlab/ui/searchable-dropdown";
+
+const FRUIT_EMOJI: Record<string, string> = {
+  apple: "🍎",
+  banana: "🍌",
+  cherry: "🍒",
+  date: "🌴",
+  elderberry: "🫐",
+  fig: "🟣",
+  grape: "🍇",
+  honeydew: "🍈",
+  kiwi: "🥝",
+  lemon: "🍋",
+};
 
 const fruitOptions: SearchableDropdownOption[] = [
   { value: "apple", label: "Apple" },
@@ -26,15 +39,12 @@ export default function SearchableDropdownExample() {
         value={renderTriggerValue}
         onValueChange={(v) => setRenderTriggerValue(v)}
         placeholder="Pick a fruit..."
-        classes={
-          {
-            trigger: "flex items-center justify-between gap-2 w-full px-3 py-2 text-start rounded-cl-md transition-colors border border-cl-border-input bg-cl-bg-panel text-cl-text hover:border-cl-border-input-hover focus:outline-none focus:ring-2 focus:ring-cl-accent focus:border-transparent",
-            content: "rounded-cl-md shadow-lg overflow-hidden bg-cl-bg-panel border border-cl-border",
-            searchInput: "flex items-center gap-2 px-3 py-2 border-b border-cl-border bg-cl-bg-recessed",
-            searchIcon: "w-4 h-4 shrink-0 text-cl-text-tertiary",
-            label: "block text-sm font-medium mb-1 text-cl-text-secondary"
-          }
-        }
+        classes={{
+          trigger: "flex items-center justify-between gap-2 w-full px-3 py-2 text-start rounded-cl-md transition-colors border border-cl-border-input bg-cl-bg-panel text-cl-text data-[placeholder]:text-cl-text-tertiary hover:border-cl-border-input-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:border-transparent",
+          content: "rounded-cl-md shadow-lg overflow-hidden bg-cl-bg-panel border border-cl-border",
+          searchIcon: "w-4 h-4 shrink-0 text-cl-text-tertiary",
+          label: "block text-sm font-medium mb-1 text-cl-text-secondary",
+        }}
         renderTrigger={
           (
             { ref, ...triggerProps },
@@ -43,12 +53,13 @@ export default function SearchableDropdownExample() {
             <button
               ref={ref as React.RefCallback<HTMLButtonElement>}
               {...triggerProps}
-              className={`flex items-center gap-3 w-full px-4 py-3 text-start rounded-cl-lg border-2 transition-all ${isOpen ? ("border-cl-border-input-focus bg-cl-bg-input text-cl-text shadow-lg shadow-accent/20") : "border-cl-border-input bg-cl-bg-input text-cl-text hover:border-cl-border-input"} cursor-pointer`}
+              className={`flex items-center gap-3 w-full px-4 py-3 text-start rounded-cl-lg border-2 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent ${isOpen ? ("border-cl-border-input-focus bg-cl-bg-input text-cl-text shadow-lg") : "border-cl-border-input bg-cl-bg-input text-cl-text hover:border-cl-border-input-hover"} cursor-pointer`}
             >
               <span
+                aria-hidden="true"
                 className={`text-xl ${selectedOption ? "" : "opacity-50"}`}
               >
-                {selectedOption ? "🍎" : "🔍"}
+                {(selectedOption && FRUIT_EMOJI[selectedOption.value]) ?? "🔍"}
               </span>
               <span className="flex-1 truncate font-medium">
                 {selectedOption?.label ?? placeholder}

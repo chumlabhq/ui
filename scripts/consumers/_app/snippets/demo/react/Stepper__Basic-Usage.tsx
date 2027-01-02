@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Step, Stepper } from "@chumlab/ui/stepper";
+import { type Step, Stepper } from "@chumlab/ui/stepper";
 
 const basicSteps: Step[] = [
   { id: 1, label: "Step 1" },

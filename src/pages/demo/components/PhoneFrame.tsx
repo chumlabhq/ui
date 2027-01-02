@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 /**
  * A demo example at a phone's viewport: an iframe, 360 px wide, loading
  * `/preview/<Component>/<example>`.
@@ -15,21 +17,36 @@
  */
 export function PhoneFrame({ route, lookFor, height = 640 }: { route: string; lookFor: string; height?: number }) {
   const [, , component = "", example = ""] = route.split("/");
+  // The iframe is lazy, so until it scrolls near and loads, the frame is an
+  // empty box; say what belongs there until it does.
+  const [loaded, setLoaded] = useState(false);
   return (
     <figure data-phone-frame={route} className="space-y-2">
       {/* The border is on the wrapper: on the iframe, it would come out of the
           360 px the document inside gets. */}
-      <div className="w-fit max-w-full overflow-hidden rounded-cl-md border border-cl-border">
+      <div className="relative w-fit max-w-full overflow-hidden rounded-cl-md border border-cl-border">
+        {!loaded && (
+          <p
+            aria-hidden
+            data-phone-frame-placeholder=""
+            className="absolute inset-0 flex items-center justify-center text-sm text-cl-text-secondary pointer-events-none"
+          >
+            <bdi>Loading phone preview…</bdi>
+          </p>
+        )}
         <iframe
           src={route}
           title={`${component}, ${example.replace(/-/g, " ")}, at phone width`}
           loading="lazy"
+          onLoad={() => setLoaded(true)}
           style={{ width: 360, height }}
-          className="block max-w-full bg-cl-bg"
+          className={`block max-w-full ${loaded ? "bg-cl-bg" : "bg-transparent"}`}
         />
       </div>
       <figcaption className="text-sm text-cl-text-secondary max-w-[360px]">
-        <span className="font-medium text-cl-text">At phone width.</span> {lookFor}
+        <bdi>
+          <span className="font-medium text-cl-text">At phone width.</span> {lookFor}
+        </bdi>
       </figcaption>
     </figure>
   );

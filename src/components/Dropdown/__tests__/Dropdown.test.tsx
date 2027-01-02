@@ -835,6 +835,111 @@ describe('Dropdown - Loading State', () => {
     });
   });
 
+  describe('loadOnOpen loads on every open (DD-01)', () => {
+    const warehouses: DropdownOption[] = [
+      { value: 'ams', label: 'Amsterdam' },
+      { value: 'dub', label: 'Dublin' },
+    ];
+
+    it('calls loadOptions again when the list reopens, and shows the new results', async () => {
+      const user = userEvent.setup();
+      const loadOptions = vi
+        .fn<() => Promise<DropdownOption[]>>()
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce(warehouses);
+      render(<Dropdown loadOptions={loadOptions} loadOnOpen aria-label="Warehouse" emptyContent="Nothing" />);
+      const trigger = screen.getByRole('combobox');
+
+      await user.click(trigger);
+      expect(await screen.findByText('Nothing')).toBeInTheDocument();
+      await user.keyboard('{Escape}');
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+      await user.click(trigger);
+      expect(loadOptions).toHaveBeenCalledTimes(2);
+      expect(await screen.findByRole('option', { name: 'Amsterdam' })).toBeInTheDocument();
+    });
+
+    it('keeps naming the chosen option while closed, and highlights it after the reload', async () => {
+      const user = userEvent.setup();
+      const loadOptions = vi.fn(() => Promise.resolve(warehouses));
+      render(<Dropdown loadOptions={loadOptions} loadOnOpen aria-label="Warehouse" placeholder="Choose" />);
+      const trigger = screen.getByRole('combobox');
+
+      await user.click(trigger);
+      await user.click(await screen.findByRole('option', { name: 'Dublin' }));
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      expect(trigger).toHaveTextContent('Dublin');
+
+      await user.click(trigger);
+      expect(loadOptions).toHaveBeenCalledTimes(2);
+      expect(trigger).toHaveTextContent('Dublin');
+      const dublin = await screen.findByRole('option', { name: 'Dublin' });
+      await waitFor(() => expect(trigger).toHaveAttribute('aria-activedescendant', dublin.id));
+    });
+  });
+
+  describe('Home/End on a closed list that loads on open (V-12)', () => {
+    const deferredLoad = () => {
+      let resolve!: (o: DropdownOption[]) => void;
+      const promise = new Promise<DropdownOption[]>((r) => { resolve = r; });
+      return { loadOptions: vi.fn(() => promise), resolve };
+    };
+    const loaded: DropdownOption[] = [
+      { value: 'a', label: 'Alpha', disabled: true },
+      { value: 'b', label: 'Bravo' },
+      { value: 'c', label: 'Charlie' },
+      { value: 'd', label: 'Delta' },
+      { value: 'e', label: 'Echo', disabled: true },
+    ];
+
+    it.each([
+      ['{End}', 'Delta'],
+      ['{Home}', 'Bravo'],
+    ])('%s highlights the edge option once the options arrive', async (key, expected) => {
+      const user = userEvent.setup();
+      const { loadOptions, resolve } = deferredLoad();
+      render(<Dropdown loadOptions={loadOptions} loadOnOpen aria-label="Letter" />);
+      const trigger = screen.getByRole('combobox');
+      trigger.focus();
+      await user.keyboard(key);
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      expect(trigger).not.toHaveAttribute('aria-activedescendant');
+      resolve(loaded);
+      const option = await screen.findByRole('option', { name: expected, hidden: true });
+      await waitFor(() => expect(trigger).toHaveAttribute('aria-activedescendant', option.id));
+      expect(option).toHaveAttribute('data-highlighted', 'true');
+    });
+
+    it('the last of Home/End pressed during the load wins', async () => {
+      const user = userEvent.setup();
+      const { loadOptions, resolve } = deferredLoad();
+      render(<Dropdown loadOptions={loadOptions} loadOnOpen aria-label="Letter" />);
+      const trigger = screen.getByRole('combobox');
+      trigger.focus();
+      await user.keyboard('{Home}{End}');
+      resolve(loaded);
+      const option = await screen.findByRole('option', { name: 'Delta', hidden: true });
+      await waitFor(() => expect(trigger).toHaveAttribute('aria-activedescendant', option.id));
+    });
+
+    it('a list closed during the load does not apply the edge on a later open', async () => {
+      const user = userEvent.setup();
+      const first = deferredLoad();
+      render(<Dropdown loadOptions={first.loadOptions} loadOnOpen aria-label="Letter" />);
+      const trigger = screen.getByRole('combobox');
+      trigger.focus();
+      await user.keyboard('{End}');
+      await user.keyboard('{Escape}');
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+      await user.click(trigger);
+      first.resolve(loaded);
+      await screen.findByRole('option', { name: 'Delta', hidden: true });
+      await new Promise((r) => setTimeout(r, 50));
+      expect(trigger).not.toHaveAttribute('aria-activedescendant');
+    });
+  });
+
   it('should call onLoadError when loading fails', async () => {
     const user = userEvent.setup();
     const mockLoadOptions = vi.fn().mockRejectedValue(new Error('Network error'));
@@ -1964,5 +2069,298 @@ describe('Dropdown - DropdownContent dropdownRef ResizeObserver (lines 231-234)'
     } finally {
       globalThis.ResizeObserver = OrigResizeObserver;
     }
+  });
+});
+
+describe('Dropdown - docs page review fixes', () => {
+  it('keeps focus on the trigger when an option is pressed', async () => {
+    render(<Dropdown options={fruitOptions} aria-label="Fruit" defaultOpen />);
+    await waitForDropdownOpen();
+    const option = screen.getByRole('option', { name: 'Banana', hidden: true });
+    const event = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 });
+    option.dispatchEvent(event);
+    // Not prevented, the press took focus to <body> and the trigger got it back
+    // from script after the pick, which draws the keyboard focus ring.
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it('Alt+ArrowUp selects the highlighted option and closes', async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    render(<Dropdown options={fruitOptions} aria-label="Fruit" onValueChange={onValueChange} />);
+    const trigger = screen.getByRole('combobox');
+    trigger.focus();
+    await user.keyboard('{ArrowDown}');
+    await waitForDropdownOpen();
+    await user.keyboard('{ArrowDown}');
+    const highlighted = screen.getByRole('option', { hidden: true, name: 'Banana' });
+    expect(highlighted).toHaveAttribute('data-highlighted');
+    await user.keyboard('{Alt>}{ArrowUp}{/Alt}');
+    expect(onValueChange).toHaveBeenCalledWith('banana', expect.objectContaining({ value: 'banana' }));
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger).toHaveFocus();
+  });
+
+  it('Alt+ArrowUp on the option already chosen closes without clearing it', async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    render(<Dropdown options={fruitOptions} aria-label="Fruit" defaultValue="banana" clearable onValueChange={onValueChange} />);
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    await waitForDropdownOpen();
+    expect(screen.getByRole('option', { hidden: true, name: 'Banana' })).toHaveAttribute('data-highlighted');
+    await user.keyboard('{Alt>}{ArrowUp}{/Alt}');
+    expect(onValueChange).not.toHaveBeenCalled();
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(trigger).toHaveTextContent('Banana');
+  });
+
+  it('leaves room in the value slot for the clear button while it shows', async () => {
+    const user = userEvent.setup();
+    render(<Dropdown options={fruitOptions} aria-label="Fruit" defaultValue="banana" clearable />);
+    const value = screen.getByRole('combobox').querySelector('span') as HTMLElement;
+    expect(value.className.split(' ')).toEqual(expect.arrayContaining(['pe-8', 'pointer-coarse:pe-11']));
+    await user.click(screen.getByRole('button', { name: 'Clear selection' }));
+    expect(value.className.split(' ')).not.toContain('pe-8');
+  });
+
+  it("lets a consumer's own value padding win over the clear button's room", () => {
+    render(<Dropdown options={fruitOptions} aria-label="Fruit" defaultValue="banana" clearable classes={{ value: 'pe-16' }} />);
+    const value = screen.getByRole('combobox').querySelector('span') as HTMLElement;
+    expect(value.className.split(' ')).toContain('pe-16');
+    expect(value.className.split(' ')).not.toContain('pe-8');
+  });
+
+  it('isolates plain-text values with <bdi>, and leaves nodes as given', () => {
+    const { rerender } = render(<Dropdown options={fruitOptions} aria-label="Fruit" placeholder="Select a fruit..." />);
+    const trigger = screen.getByRole('combobox');
+    expect(trigger.querySelector('bdi')).toHaveTextContent('Select a fruit...');
+    rerender(<Dropdown options={fruitOptions} aria-label="Fruit" placeholder={<em>Pick</em>} />);
+    expect(trigger.querySelector('bdi')).toBeNull();
+    expect(trigger.querySelector('em')).toHaveTextContent('Pick');
+  });
+
+  it('caps the panel to the room on its side, forced or not', async () => {
+    const { unmount } = render(<Dropdown options={fruitOptions} aria-label="Fruit" defaultOpen dropdownSide="top" forceDropdownSide />);
+    await waitForDropdownOpen();
+    const forced = screen.getByRole('listbox', { hidden: true }).parentElement as HTMLElement;
+    await waitFor(() => expect(forced.style.maxHeight).not.toBe(''));
+    expect(forced.className).toContain('flex-col');
+    unmount();
+    render(<Dropdown options={fruitOptions} aria-label="Fruit" defaultOpen />);
+    await waitForDropdownOpen();
+    const free = screen.getByRole('listbox', { hidden: true }).parentElement as HTMLElement;
+    // jsdom's 768px viewport, a zero-size trigger at 0: 768 - 4 (gap) - 8
+    // (margin) below. The room, not the panel's height, so one that fits is
+    // never shortened (see "caps an unforced panel that fits on neither side").
+    await waitFor(() => expect(free.style.maxHeight).toBe('756px'));
+    expect(free).toHaveAttribute('data-side', 'bottom');
+  });
+});
+
+describe('Dropdown - round 2 fixes', () => {
+  it.each(['{ArrowDown}', '{ArrowUp}', '{Alt>}{ArrowDown}{/Alt}', '{Alt>}{ArrowUp}{/Alt}'])(
+    'opens on the selected option with %s, not on an end of the list',
+    async (keys) => {
+      const user = userEvent.setup();
+      render(<Dropdown options={fruitOptions} aria-label="Fruit" defaultValue="cherry" />);
+      const trigger = screen.getByRole('combobox');
+      trigger.focus();
+      await user.keyboard(keys);
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+      const active = trigger.getAttribute('aria-activedescendant');
+      expect(active).toBeTruthy();
+      expect(document.getElementById(active as string)).toHaveAttribute('data-value', 'cherry');
+    },
+  );
+
+  it('still opens on the first option with ArrowDown when there is no value', async () => {
+    const user = userEvent.setup();
+    render(<Dropdown options={fruitOptions} aria-label="Fruit" />);
+    const trigger = screen.getByRole('combobox');
+    trigger.focus();
+    await user.keyboard('{ArrowDown}');
+    const active = trigger.getAttribute('aria-activedescendant');
+    expect(document.getElementById(active as string)).toHaveAttribute('data-value', 'apple');
+  });
+
+  it('truncates plain text inside the <bdi>, in the text\'s own direction', () => {
+    render(<Dropdown options={fruitOptions} aria-label="Fruit" placeholder="Select a fruit..." />);
+    const bdi = screen.getByRole('combobox').querySelector('bdi') as HTMLElement;
+    expect(bdi.style.display).toBe('inline-block');
+    expect(bdi.style.maxWidth).toBe('100%');
+    expect(bdi.style.overflow).toBe('inherit');
+    expect(bdi.style.textOverflow).toBe('inherit');
+  });
+
+  describe('a forced side with less than two rows of room', () => {
+    const rect = (top: number, height: number, width = 256) =>
+      ({ top, bottom: top + height, left: 100, right: 100 + width, width, height, x: 100, y: top, toJSON: () => ({}) }) as DOMRect;
+
+    const placeTrigger = (top: number) =>
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+        if (this.getAttribute('role') === 'combobox') return rect(top, 46);
+        if (this.querySelector('[role="listbox"]')) return rect(0, 242);
+        return rect(0, 0, 0);
+      });
+
+    it('opens on the other side when that has more room', async () => {
+      // jsdom's viewport is 768px tall: 10px of room below a trigger at 700-746.
+      const spy = placeTrigger(700);
+      render(<Dropdown options={fruitOptions} aria-label="Fruit" defaultOpen dropdownSide="bottom" forceDropdownSide />);
+      await waitForDropdownOpen();
+      const panel = screen.getByRole('listbox', { hidden: true }).parentElement as HTMLElement;
+      await waitFor(() => expect(panel).toHaveAttribute('data-position', 'top'));
+      expect(panel).toHaveAttribute('data-side', 'top');
+      expect(parseFloat(panel.style.maxHeight)).toBeGreaterThan(600);
+      spy.mockRestore();
+    });
+
+    it('keeps the forced side while it holds two rows', async () => {
+      // 140 - 4 - 8 = 128px of room above.
+      const spy = placeTrigger(140);
+      render(<Dropdown options={fruitOptions} aria-label="Fruit" defaultOpen dropdownSide="top" forceDropdownSide />);
+      await waitForDropdownOpen();
+      const panel = screen.getByRole('listbox', { hidden: true }).parentElement as HTMLElement;
+      await waitFor(() => expect(panel.style.maxHeight).toBe('128px'));
+      expect(panel).toHaveAttribute('data-position', 'top');
+      expect(panel).toHaveAttribute('data-side', 'top');
+      spy.mockRestore();
+    });
+  });
+});
+
+describe('Dropdown - an unforced panel too tall for either side (MSSD-2)', () => {
+  it('caps an unforced panel that fits on neither side to the roomier one', async () => {
+    // A 600px panel, a trigger at 380-426 in jsdom's 768px viewport: 338px
+    // of room below, 376px above, so neither side holds it. Uncapped, it
+    // ran past a viewport edge with options out of reach.
+    const rect = (top: number, height: number, width = 256) =>
+      ({ top, bottom: top + height, left: 100, right: 100 + width, width, height, x: 100, y: top, toJSON: () => ({}) }) as DOMRect;
+    const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.getAttribute('role') === 'combobox') return rect(380, 46);
+      if (this.querySelector('[role="listbox"]')) return rect(0, 600);
+      return rect(0, 0, 0);
+    });
+    render(<Dropdown options={fruitOptions} aria-label="Fruit" defaultOpen />);
+    await waitForDropdownOpen();
+    const panel = screen.getByRole('listbox', { hidden: true }).parentElement as HTMLElement;
+    // 380 - 4 (gap) - 8 (margin) = 368px above.
+    await waitFor(() => expect(panel.style.maxHeight).toBe('368px'));
+    expect(panel).toHaveAttribute('data-side', 'top');
+    expect(panel).toHaveAttribute('data-position', 'top');
+    spy.mockRestore();
+  });
+});
+
+describe('Dropdown - Home/End on a closed list (V-7)', () => {
+  const opts: DropdownOption[] = [
+    { value: 'd0', label: 'Disabled First', disabled: true },
+    { value: 'a', label: 'Alpha' },
+    { value: 'b', label: 'Bravo' },
+    { value: 'c', label: 'Charlie' },
+    { value: 'd9', label: 'Disabled Last', disabled: true },
+  ];
+
+  it('Home opens the list on the first enabled option', async () => {
+    const user = userEvent.setup();
+    render(<Dropdown options={opts} defaultValue="b" />);
+    const trigger = screen.getByRole('combobox');
+    trigger.focus();
+    await user.keyboard('{Home}');
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    await waitFor(() => {
+      expect(screen.getAllByRole('option', { hidden: true })[1]).toHaveAttribute('data-highlighted', 'true');
+    });
+  });
+
+  it('End opens the list on the last enabled option', async () => {
+    const user = userEvent.setup();
+    render(<Dropdown options={opts} />);
+    const trigger = screen.getByRole('combobox');
+    trigger.focus();
+    await user.keyboard('{End}');
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    await waitFor(() => {
+      expect(screen.getAllByRole('option', { hidden: true })[3]).toHaveAttribute('data-highlighted', 'true');
+    });
+  });
+});
+
+describe('Dropdown - pointer focus is not keyboard focus (V-6)', () => {
+  it('a mouse press outside returns focus to the trigger with focusVisible: false (V-11)', async () => {
+    const user = userEvent.setup();
+    render(
+      <div>
+        <p>Outside text</p>
+        <Dropdown options={fruitOptions} />
+      </div>
+    );
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    await waitForDropdownOpen();
+    const focus = vi.spyOn(trigger, 'focus');
+    // A press on non-focusable text sends focus to <body> in a browser;
+    // fireEvent does not, so do it by hand.
+    trigger.blur();
+    const { fireEvent } = await import('@testing-library/react');
+    fireEvent.mouseDown(screen.getByText('Outside text'), { button: 0 });
+    await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'false'));
+    await waitFor(() => expect(focus).toHaveBeenCalled());
+    expect(focus).toHaveBeenCalledWith(expect.objectContaining({ focusVisible: false }));
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('a mouse press on the trigger focuses it with focusVisible: false', async () => {
+    render(<Dropdown options={fruitOptions} />);
+    const trigger = screen.getByRole('combobox');
+    const focus = vi.spyOn(trigger, 'focus');
+    const { fireEvent } = await import('@testing-library/react');
+    fireEvent.mouseDown(trigger, { button: 0 });
+    expect(focus).toHaveBeenCalledWith(expect.objectContaining({ focusVisible: false }));
+    expect(focus.mock.calls.every(([o]) => (o as { focusVisible?: boolean })?.focusVisible === false)).toBe(true);
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('a mouse pick returns focus with focusVisible: false, a keyboard pick does not', async () => {
+    const user = userEvent.setup();
+    render(<Dropdown options={fruitOptions} />);
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    await waitForDropdownOpen();
+    const focus = vi.spyOn(trigger, 'focus');
+    // Move focus away so the restore has to call focus().
+    trigger.blur();
+    await user.click(screen.getByRole('option', { name: 'Cherry', hidden: true }));
+    await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'false'));
+    const restore = focus.mock.calls.at(-1)?.[0];
+    expect(restore).toMatchObject({ focusVisible: false });
+
+    focus.mockClear();
+    trigger.focus();
+    focus.mockClear();
+    await user.keyboard('{ArrowDown}');
+    await waitForDropdownOpen();
+    await user.keyboard('{ArrowDown}{Enter}');
+    await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'false'));
+    for (const [o] of focus.mock.calls) {
+      expect(o).not.toHaveProperty('focusVisible');
+    }
+  });
+
+  it('a mouse click on Clear returns focus with focusVisible: false, Enter does not', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<Dropdown aria-label="Fruit" options={fruitOptions} clearable value="apple" />);
+    const trigger = screen.getByRole('combobox');
+    const focus = vi.spyOn(trigger, 'focus');
+    await user.click(screen.getByRole('button', { name: 'Clear selection' }));
+    expect(focus.mock.calls.at(-1)?.[0]).toMatchObject({ focusVisible: false });
+
+    focus.mockClear();
+    rerender(<Dropdown aria-label="Fruit" options={fruitOptions} clearable value="banana" />);
+    screen.getByRole('button', { name: 'Clear selection' }).focus();
+    await user.keyboard('{Enter}');
+    expect(focus).toHaveBeenCalled();
+    expect(focus.mock.calls.at(-1)?.[0]).not.toHaveProperty('focusVisible');
   });
 });

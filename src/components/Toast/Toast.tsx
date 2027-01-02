@@ -2,7 +2,7 @@ import { useEffect, useRef, useCallback, memo, forwardRef, useState, useMemo } f
 import type { ToastProps, ToastClasses } from "./utils/types.js";
 import { CloseIcon } from "./utils/icons.js";
 import { getDefaultIcon } from "./utils/getDefaultIcon.js";
-import { getRoleForVariant, defaultContainerStyles, DEFAULT_TOAST_CLASSES, UNSTYLED_TOAST_CLASSES } from "./utils/constants.js";
+import { getRoleForVariant, defaultContainerStyles, DEFAULT_TOAST_CLASSES, UNSTYLED_TOAST_CLASSES, TOAST_REGION_ATTR } from "./utils/constants.js";
 import { cn } from "../../utils/scopedCn.js";
 import { mergeSlot } from "../../utils/mergeSlot.js";
 
@@ -53,6 +53,10 @@ const Toast = memo(forwardRef<HTMLDivElement, ToastProps>(function Toast({
   const toastRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const onDismissRef = useRef(onDismiss);
+  // A tap sends a touch `pointerenter` and then a compatibility `mouseenter`
+  // that no `mouseleave` follows, so a tapped toast would stay paused until the
+  // next tap elsewhere. Hover only means something to a pointer that hovers.
+  const touchPointerRef = useRef(false);
 
   useEffect(() => {
     onDismissRef.current = onDismiss;
@@ -76,7 +80,9 @@ const Toast = memo(forwardRef<HTMLDivElement, ToastProps>(function Toast({
     icon: mergeSlot(baseClasses.icon, classesProp?.icon ?? providerClasses?.icon),
   }), [classesProp, providerClasses, baseClasses]);
 
-  const defaultIcon = getDefaultIcon(variant);
+  // `undefined` means "the variant's glyph"; `null` or `false` means none, so a
+  // `content` layout that brings its own artwork can drop the default.
+  const resolvedIcon = icon === undefined ? getDefaultIcon(variant) : icon;
   const toastRole = roleProp ?? getRoleForVariant(variant);
 
   const handleClose = useCallback(() => {
@@ -90,6 +96,11 @@ const Toast = memo(forwardRef<HTMLDivElement, ToastProps>(function Toast({
     if (!closeOnEscape) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || event.defaultPrevented) return;
+      // Focus in a toast region (reached with F8) means Escape is for that
+      // region's toasts: another provider's toast stays, and a region with
+      // Escape turned off keeps its toast.
+      const activeRegion = (document.activeElement as HTMLElement | null)?.closest?.(`[${TOAST_REGION_ATTR}]`);
+      if (activeRegion && toastRef.current && !activeRegion.contains(toastRef.current)) return;
       event.preventDefault();
       handleClose();
     };
@@ -152,7 +163,12 @@ const Toast = memo(forwardRef<HTMLDivElement, ToastProps>(function Toast({
         className,
       )}
       style={style}
-      onMouseEnter={pauseOnHover ? () => setHovered(true) : undefined}
+      onPointerEnter={(e) => {
+        touchPointerRef.current = e.pointerType === "touch";
+      }}
+      onMouseEnter={pauseOnHover ? () => {
+        if (!touchPointerRef.current) setHovered(true);
+      } : undefined}
       onMouseLeave={() => setHovered(false)}
       onFocus={() => setFocused(true)}
       onBlur={(e) => {
@@ -162,16 +178,20 @@ const Toast = memo(forwardRef<HTMLDivElement, ToastProps>(function Toast({
       data-variant={variant}
     >
       <div className={mergedClasses.body || undefined}>
-        {(icon || defaultIcon) && (
+        {resolvedIcon != null && resolvedIcon !== false && (
           <span className={cn(mergedClasses.icon)}>
-            {icon ?? defaultIcon}
+            {resolvedIcon}
           </span>
         )}
 
+        {/* `wrap-anywhere`: the toast is capped at `max-w-md`, so a token with
+            no break point (an email, a URL) breaks inside the box instead of
+            running under the close button and being cut off at its edge. It
+            inherits, so it reaches `content` too, and `unstyled` keeps it. */}
         {content ? (
-          <div className="flex-1 min-w-0">{content}</div>
+          <div className="flex-1 min-w-0 wrap-anywhere">{content}</div>
         ) : (
-          <div className="flex-1 min-w-0">
+          <div className="flex-1 min-w-0 wrap-anywhere">
             {message && (
               <p className={cn(mergedClasses.title)}>
                 {message}

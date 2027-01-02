@@ -2,6 +2,7 @@ import {
   useState } from "react";
 import { Button,
   ButtonGroup } from "../../components/Button/index.js";
+import { Input } from "../../components/Input/index.js";
 import { useTheme } from "./ThemeContext.js";
 import {
   DocsHero,
@@ -16,11 +17,14 @@ import {
   SetupNote,
 } from "./components/index.js";
 
+// Every glyph fills its box (100%, not 16): the icon box is `size`'s to set —
+// 12, 16 or 20px — and a hard-coded 16 stood 16px at all three, overflowing the
+// sm box so its '+' sat 2px under the label.
 const SearchIcon = ({ className = "" }: { className?: string }) => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
-    width="16"
-    height="16"
+    width="100%"
+    height="100%"
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
@@ -33,11 +37,46 @@ const SearchIcon = ({ className = "" }: { className?: string }) => (
     <path d="m21 21-4.3-4.3" />
   </svg>
 );
+// Directional glyphs mirror in RTL, where "forward" points left.
 const ArrowRightIcon = ({ className = "" }: { className?: string }) => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
-    width="16"
-    height="16"
+    width="100%"
+    height="100%"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={`rtl:-scale-x-100 ${className}`}
+  >
+    <path d="M5 12h14" />
+    <path d="m12 5 7 7-7 7" />
+  </svg>
+);
+const ArrowLeftIcon = ({ className = "" }: { className?: string }) => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    width="100%"
+    height="100%"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={`rtl:-scale-x-100 ${className}`}
+  >
+    <path d="M19 12H5" />
+    <path d="m12 19-7-7 7-7" />
+  </svg>
+);
+const ArrowUpIcon = ({ className = "" }: { className?: string }) => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    width="100%"
+    height="100%"
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
@@ -46,8 +85,25 @@ const ArrowRightIcon = ({ className = "" }: { className?: string }) => (
     strokeLinejoin="round"
     className={className}
   >
-    <path d="M5 12h14" />
-    <path d="m12 5 7 7-7 7" />
+    <path d="M12 19V5" />
+    <path d="m5 12 7-7 7 7" />
+  </svg>
+);
+const ArrowDownIcon = ({ className = "" }: { className?: string }) => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    width="100%"
+    height="100%"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+  >
+    <path d="M12 5v14" />
+    <path d="m19 12-7 7-7-7" />
   </svg>
 );
 // Non-directional on purpose: `animateIcon="both"` applies one slide direction
@@ -56,8 +112,8 @@ const ArrowRightIcon = ({ className = "" }: { className?: string }) => (
 const SparkleIcon = ({ className = "" }: { className?: string }) => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
-    width="16"
-    height="16"
+    width="100%"
+    height="100%"
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
@@ -72,8 +128,8 @@ const SparkleIcon = ({ className = "" }: { className?: string }) => (
 const PlusIcon = ({ className = "" }: { className?: string }) => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
-    width="16"
-    height="16"
+    width="100%"
+    height="100%"
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
@@ -89,8 +145,8 @@ const PlusIcon = ({ className = "" }: { className?: string }) => (
 const DownloadIcon = ({ className = "" }: { className?: string }) => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
-    width="16"
-    height="16"
+    width="100%"
+    height="100%"
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
@@ -107,8 +163,8 @@ const DownloadIcon = ({ className = "" }: { className?: string }) => (
 const TrashIcon = ({ className = "" }: { className?: string }) => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
-    width="16"
-    height="16"
+    width="100%"
+    height="100%"
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
@@ -125,8 +181,8 @@ const TrashIcon = ({ className = "" }: { className?: string }) => (
 const CheckIcon = ({ className = "" }: { className?: string }) => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
-    width="16"
-    height="16"
+    width="100%"
+    height="100%"
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
@@ -141,8 +197,8 @@ const CheckIcon = ({ className = "" }: { className?: string }) => (
 const SpinnerIcon = ({ className = "" }: { className?: string }) => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
-    width="16"
-    height="16"
+    width="100%"
+    height="100%"
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
@@ -155,8 +211,8 @@ const SpinnerIcon = ({ className = "" }: { className?: string }) => (
 const ExternalLinkIcon = ({ className = "" }: { className?: string }) => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
-    width="16"
-    height="16"
+    width="100%"
+    height="100%"
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
@@ -177,16 +233,27 @@ const ExternalLinkIcon = ({ className = "" }: { className?: string }) => (
 const base =
   "cursor-pointer font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none";
 
+// Non-accent recipes ring in the accent with an offset, as primary does. Their
+// old `ring-border-active` was rgba(237,239,244,.2) — 1.9:1 on the card — and
+// secondary's resting `ring-inset` drew it inside the button as a faint border.
+// The resting hairline is an `inset-ring` (its own shadow layer) so the focus
+// ring stays outside, and outline uses it instead of `border` so it is as tall
+// as its neighbours rather than 2px over.
+const focusRing = "focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg";
+
 const getClasses = () => ({
   primary: `${base} rounded-cl-lg shadow-md bg-cl-accent text-cl-on-accent hover:bg-cl-accent/90 active:bg-cl-accent/80 shadow-accent/25 hover:shadow-lg hover:shadow-accent/30 focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg`,
-  secondary: `${base} rounded-cl-lg bg-cl-bg-hover text-cl-text hover:bg-cl-text/[0.14] active:bg-cl-bg-hover ring-1 ring-inset ring-border-soft shadow-sm shadow-black/[0.04] hover:shadow focus-visible:ring-border-active focus-visible:ring-offset-cl-bg`,
-  outline: `${base} rounded-cl-lg border border-cl-border-strong text-cl-text hover:bg-cl-bg-hover active:bg-cl-text/4 shadow-sm shadow-black/[0.03] hover:border-cl-border-input focus-visible:ring-border-active focus-visible:ring-offset-cl-bg`,
-  ghost: `${base} px-4 py-2.5 rounded-cl-lg text-cl-text-secondary hover:bg-cl-bg-hover active:bg-cl-text/4 focus-visible:ring-border-active focus-visible:ring-offset-cl-bg`,
-  danger: `${base} px-4 py-2.5 rounded-cl-lg shadow-md bg-cl-error text-cl-bg hover:bg-cl-error/30 active:bg-cl-error shadow-danger/20 hover:shadow-lg hover:shadow-danger/25 focus-visible:ring-cl-error focus-visible:ring-offset-cl-bg`,
-  success: `${base} px-4 py-2.5 rounded-cl-lg shadow-md bg-cl-success text-cl-bg hover:bg-cl-success/30 active:bg-cl-success shadow-success/20 hover:shadow-lg hover:shadow-success/25 focus-visible:ring-cl-success focus-visible:ring-offset-cl-bg`,
+  secondary: `${base} rounded-cl-lg bg-cl-bg-hover text-cl-text hover:bg-cl-text/[0.14] active:bg-cl-bg-hover inset-ring inset-ring-border-soft shadow-sm shadow-black/[0.04] hover:shadow ${focusRing}`,
+  outline: `${base} rounded-cl-lg inset-ring inset-ring-cl-border-strong text-cl-text hover:bg-cl-bg-hover active:bg-cl-text/4 shadow-sm shadow-black/[0.03] hover:inset-ring-cl-border-input ${focusRing}`,
+  ghost: `${base} px-4 py-2.5 rounded-cl-lg text-cl-text-secondary hover:bg-cl-bg-hover active:bg-cl-text/4 ${focusRing}`,
+  danger: `${base} px-4 py-2.5 rounded-cl-lg shadow-md bg-cl-error text-cl-bg hover:bg-cl-error/90 active:bg-cl-error/80 shadow-danger/20 hover:shadow-lg hover:shadow-danger/25 focus-visible:ring-cl-error focus-visible:ring-offset-cl-bg`,
+  success: `${base} px-4 py-2.5 rounded-cl-lg shadow-md bg-cl-success text-cl-bg hover:bg-cl-success/90 active:bg-cl-success/80 shadow-success/20 hover:shadow-lg hover:shadow-success/25 focus-visible:ring-cl-success focus-visible:ring-offset-cl-bg`,
   link: `cursor-pointer text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 underline-offset-4 text-cl-accent hover:text-cl-accent hover:underline focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg`,
-  text: `cursor-pointer text-sm font-medium transition-colors text-cl-text-tertiary hover:text-cl-text`,
-  iconOnly: `${base} p-2.5 rounded-cl-lg text-cl-text-tertiary hover:text-cl-text hover:bg-cl-bg-hover active:bg-cl-text/4 shadow-sm shadow-black/[0.03] ring-1 ring-inset ring-border-soft hover:ring-border-soft focus-visible:ring-border-active focus-visible:ring-offset-cl-bg`,
+  text: `cursor-pointer text-sm font-medium transition-colors rounded-cl-sm text-cl-text-tertiary hover:text-cl-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${focusRing}`,
+  // Square: px-3 py-2.5 is 40x40 where p-2.5 was 36x40. It is not grown for
+  // touch: every Button's tap area already reaches 44x44 on a coarse pointer
+  // (BUTTON_TOUCH_TARGET), so it keeps its neighbours' height.
+  iconOnly: `${base} px-3 py-2.5 rounded-cl-lg text-cl-text-tertiary hover:text-cl-text hover:bg-cl-bg-hover active:bg-cl-text/4 shadow-sm shadow-black/[0.03] inset-ring inset-ring-border-soft ${focusRing}`,
  card: `rounded-cl-lg p-5 bg-cl-bg-elevated`,
  kbd: `px-2 py-1 rounded-cl-md text-[11px] font-mono min-w-[2.5rem] text-center font-medium bg-cl-bg-elevated border border-cl-border text-cl-text-secondary`,
   label: `text-xs font-medium text-cl-text-tertiary`,
@@ -197,12 +264,15 @@ const ButtonDemo = () => {
   const { isDarkMode: dark } = useTheme();
   const c = getClasses();
   const [loading, setLoading] = useState(false);
-  const [activeGroup, setActiveGroup] = useState<string | null>(null);
+  const [alignment, setAlignment] = useState("left");
   // The caption below claims span buttons support Enter/Space. Without an
   // onClick there was nothing to observe, so the claim went unverified.
   const [spanActivations, setSpanActivations] = useState(0);
   const [polymorphicClick, setPolymorphicClick] = useState("not fired yet");
   const [formSubmit, setFormSubmit] = useState("not fired yet");
+  // type="button" must not submit. A counter that moves while onSubmit does
+  // not is what makes that visible.
+  const [plainClicks, setPlainClicks] = useState(0);
 
   const simulateLoading = () => {
     setLoading(true);
@@ -284,7 +354,7 @@ const ButtonDemo = () => {
       {/* ─── Icon Only ──────────────────────────────────────────────────── */}
       <Section
         title="Icon Only Buttons"
-        description="Always provide aria-label for accessibility."
+        description="Always provide aria-label for accessibility. Each paints 40×40px; on a touch screen its tap area reaches 44×44px."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
@@ -324,23 +394,28 @@ const ButtonDemo = () => {
       >
         <div className="space-y-4">
           <div>
-            <p className={`text-xs font-medium mb-2 ${c.label}`}>
+            <p className={`mb-2 ${c.label}`}>
               as=&quot;button&quot; (default)
             </p>
-            <DemoWrapper isDarkMode={dark} layout="inline">
+            {/* The readout sits inside the wrapper, so the snippet carries it:
+                outside, the copied code declared the state and never read it
+                (noUnusedLocals) and clicking showed nothing. Readouts are one
+                template literal: text and `{expr}` on separate lines lose
+                their space in JSX, and the snippet printer breaks them so. */}
+            <DemoWrapper isDarkMode={dark} layout="block">
               <Button
                 className={c.primary}
                 onClick={(e) => setPolymorphicClick(JSON.stringify(e.currentTarget.tagName))}
               >
                 Button Element
               </Button>
+              <div className="mt-2 rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary" data-demo-action>
+                {`onClick: ${polymorphicClick}`}
+              </div>
             </DemoWrapper>
-            <div className="mt-2 rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary" data-demo-action>
-              onClick: {polymorphicClick}
-            </div>
           </div>
           <div>
-            <p className={`text-xs font-medium mb-2 ${c.label}`}>
+            <p className={`mb-2 ${c.label}`}>
               as=&quot;a&quot; (anchor link)
             </p>
             <DemoWrapper isDarkMode={dark} layout="inline">
@@ -376,7 +451,7 @@ const ButtonDemo = () => {
             </DemoWrapper>
           </div>
           <div>
-            <p className={`text-xs font-medium mb-2 ${c.label}`}>
+            <p className={`mb-2 ${c.label}`}>
               as=&quot;span&quot; (keyboard accessible)
             </p>
             <DemoWrapper isDarkMode={dark} layout="inline">
@@ -397,7 +472,7 @@ const ButtonDemo = () => {
                 Learn More
               </Button>
               <span className={c.label} data-span-activations={spanActivations}>
-                Activated {spanActivations}x
+                {`Activated ${spanActivations}x`}
               </span>
             </DemoWrapper>
           </div>
@@ -407,7 +482,7 @@ const ButtonDemo = () => {
       {/* ─── Icon Animations (Hover) ────────────────────────────────────── */}
       <Section
         title="Icon Animations (On Hover)"
-        description="Animate icons on hover using iconAnimation prop."
+        description='Animate icons on hover using iconAnimation prop. slideStart and slideEnd are logical: in RTL the arrows mirror and move the other way.'
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
@@ -416,26 +491,26 @@ const ButtonDemo = () => {
             endIcon={<ArrowRightIcon />}
             iconAnimation="slideEnd"
           >
-            Slide Right
+            Slide End
           </Button>
           <Button
             className={c.secondary}
-            startIcon={<ArrowRightIcon />}
+            startIcon={<ArrowLeftIcon />}
             iconAnimation="slideStart"
             animateIcon="leading"
           >
-            Slide Left
+            Slide Start
           </Button>
           <Button
             className={c.outline}
-            endIcon={<ArrowRightIcon />}
+            endIcon={<ArrowUpIcon />}
             iconAnimation="slideUp"
           >
             Slide Up
           </Button>
           <Button
             className={c.ghost}
-            endIcon={<ArrowRightIcon />}
+            endIcon={<ArrowDownIcon />}
             iconAnimation="slideDown"
           >
             Slide Down
@@ -555,7 +630,7 @@ const ButtonDemo = () => {
             >
               Default (auto)
             </Button>
-            <p className={`text-xs mt-2 ${c.label}`}>respects OS setting</p>
+            <p className={`mt-2 ${c.label}`}>respects OS setting</p>
           </div>
           <div className="text-center">
             <Button
@@ -566,7 +641,7 @@ const ButtonDemo = () => {
             >
               No Animation
             </Button>
-            <p className={`text-xs mt-2 ${c.label}`}>reduceMotion=true</p>
+            <p className={`mt-2 ${c.label}`}>reduceMotion=true</p>
           </div>
         </DemoWrapper>
       </Section>
@@ -579,8 +654,8 @@ const ButtonDemo = () => {
       >
         <div className="space-y-4">
           <div>
-            <p className={`text-xs font-medium mb-2 ${c.label}`}>
-              Default (loader on right)
+            <p className={`mb-2 ${c.label}`}>
+              Default (loaderPosition=&quot;end&quot;)
             </p>
             <DemoWrapper isDarkMode={dark} layout="inline">
               <Button className={c.primary} loading>
@@ -592,8 +667,8 @@ const ButtonDemo = () => {
             </DemoWrapper>
           </div>
           <div>
-            <p className={`text-xs font-medium mb-2 ${c.label}`}>
-              loaderPosition=&quot;left&quot;
+            <p className={`mb-2 ${c.label}`}>
+              loaderPosition=&quot;start&quot;
             </p>
             <DemoWrapper isDarkMode={dark} layout="inline">
               <Button className={c.primary} loading loaderPosition="start">
@@ -602,7 +677,7 @@ const ButtonDemo = () => {
             </DemoWrapper>
           </div>
           <div>
-            <p className={`text-xs font-medium mb-2 ${c.label}`}>
+            <p className={`mb-2 ${c.label}`}>
               With loadingContent
             </p>
             <DemoWrapper isDarkMode={dark} layout="inline">
@@ -612,7 +687,7 @@ const ButtonDemo = () => {
             </DemoWrapper>
           </div>
           <div>
-            <p className={`text-xs font-medium mb-2 ${c.label}`}>
+            <p className={`mb-2 ${c.label}`}>
               Loading with icon (icon remains visible)
             </p>
             <DemoWrapper isDarkMode={dark} layout="inline">
@@ -645,10 +720,19 @@ const ButtonDemo = () => {
             className={c.secondary}
             loading
             loader={
-              <span
-                className={`text-xs animate-pulse text-cl-accent`}
-              >
-                ...
+              // Three dots in the label's colour, centred on the label. An
+              // accent-coloured text "..." sat on the baseline at text-xs and
+              // read as a smudge, not a loader. `motion-safe:` on both custom
+              // loaders: the library spinner stops under reduced motion, and a
+              // loader you pass in is yours to gate the same way.
+              <span className="inline-flex items-center gap-1">
+                {[0, 200, 400].map((delay) => (
+                  <span
+                    key={delay}
+                    className="w-1.5 h-1.5 bg-current rounded-full motion-safe:animate-pulse"
+                    style={{ animationDelay: `${delay}ms` }}
+                  />
+                ))}
               </span>
             }
           >
@@ -660,15 +744,15 @@ const ButtonDemo = () => {
             loader={
               <div className="flex gap-0.5">
                 <span
-                  className="w-1.5 h-1.5 bg-current rounded-full animate-bounce"
+                  className="w-1.5 h-1.5 bg-current rounded-full motion-safe:animate-bounce"
                   style={{ animationDelay: "0ms" }}
                 />
                 <span
-                  className="w-1.5 h-1.5 bg-current rounded-full animate-bounce"
+                  className="w-1.5 h-1.5 bg-current rounded-full motion-safe:animate-bounce"
                   style={{ animationDelay: "150ms" }}
                 />
                 <span
-                  className="w-1.5 h-1.5 bg-current rounded-full animate-bounce"
+                  className="w-1.5 h-1.5 bg-current rounded-full motion-safe:animate-bounce"
                   style={{ animationDelay: "300ms" }}
                 />
               </div>
@@ -686,8 +770,10 @@ const ButtonDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
+          {/* min-w holds the width: "Processing..." plus the spinner is ~20px
+              wider than "Click to Load", and pushed the caption sideways. */}
           <Button
-            className={c.primary}
+            className={`${c.primary} min-w-38`}
             loading={loading}
             loadingContent="Processing..."
             onClick={simulateLoading}
@@ -703,7 +789,7 @@ const ButtonDemo = () => {
       {/* ─── Sizes ─────────────────────────────────────────────────────── */}
       <Section
         title="Sizes"
-        description='size="sm" | "md" | "lg" sets padding, type, gap, icon box and loader together — 28, 40 and 52px tall. It also emits data-size, so CSS can hang off it.'
+        description='size="sm" | "md" | "lg" sets padding, type, gap, icon box and loader together — 28, 40 and 52px tall. It also emits data-size, so CSS can hang off it. On a touch screen the tap area of every size reaches 44×44px without changing how it looks.'
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
@@ -788,7 +874,7 @@ const ButtonDemo = () => {
 
       <Section
         title="Classes System"
-        description="Use the classes prop to override internal element styling. Slots: root, content, startIcon, endIcon, loader."
+        description="Use the classes prop to override internal element styling. Slots: root, itemText, icon, loading."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
@@ -842,8 +928,9 @@ const ButtonDemo = () => {
           </Button>
         </DemoWrapper>
         <div className={c.note}>
-          When asChild is combined with disabled or loading, the child&apos;s
-          onClick is automatically suppressed.
+          When asChild is combined with disabled or loading, a link child loses
+          its href and leaves the Tab order, it is painted disabled, and its
+          clicks (middle-click included) are suppressed.
         </div>
       </Section>
 
@@ -923,45 +1010,71 @@ const ButtonDemo = () => {
       >
         <div className="space-y-4">
           <div>
-            <p className={`text-xs font-medium mb-2 ${c.label}`}>
+            <p className={`mb-2 ${c.label}`}>
               Segmented control
             </p>
             <DemoWrapper isDarkMode={dark} layout="block">
-              <ButtonGroup className="inline-flex gap-0">
-                {["Left", "Middle", "Right"].map((label, i) => (
-                  <Button
-                    key={label}
-                    className={`${c.outline} ${i === 0 ? "rounded-e-none border-e-0" : i === 2 ? "rounded-s-none" : "rounded-none border-e-0"} ${activeGroup === label.toLowerCase() ? ("bg-cl-accent/10") : ""}`}
-                    onClick={() => {
-                      setActiveGroup(label.toLowerCase());
-                      setTimeout(() => setActiveGroup(null), 500);
-                    }}
-                  >
-                    {label}
-                  </Button>
-                ))}
+              {/* Holds its selection (aria-pressed), and the segments overlap
+                  by their 1px hairline; the focused one rises above its
+                  neighbours so the ring is not cut off under the next.
+                  The ring is translucent, so two coinciding rings read darker
+                  than the outer border; a resting segment clips off its start
+                  pixel, leaving its neighbour's end ring as the one divider.
+                  Hovered, pressed and focused segments keep their whole ring.
+                  The pressed ring is translucent too, so its neighbours clip
+                  the ring under it away, hovered or not: the one before drops
+                  its end, the one after its start. They clip 1.5px, not 1px,
+                  because a segment can sit at a fractional x, where a 1px clip
+                  leaves half a device pixel of grey ring under the accent. The
+                  pressed edges then sit on the surface, not on a grey ring, and
+                  match its outer accent edges. Only the 1px under the pressed
+                  segment is cut at full height; the extra half pixel is a notch
+                  that keeps the top and bottom 1px rows, so the group's outer
+                  border runs on into the accent without a gap (a full-height
+                  1.5px cut showed the page through it).
+                  The segment styling lives on the group as `*:` variants, keyed
+                  to position and `aria-pressed`, so each Button keeps one
+                  plain class string. Built per button inside a `.map`, it was a
+                  template of ternaries the snippet printed as nested
+                  `${(`${("…")}`)}`; written out, each className prints as
+                  one string. */}
+              <ButtonGroup
+                className="inline-flex gap-0 *:relative *:focus-visible:z-20 *:not-first:-ms-px *:not-first:not-hover:not-aria-pressed:not-focus-visible:[clip-path:inset(0_0_0_1px)] *:not-first:not-hover:not-aria-pressed:not-focus-visible:rtl:[clip-path:inset(0_1px_0_0)] *:not-first:not-hover:not-aria-pressed:not-focus-visible:[[aria-pressed=true]+&]:[clip-path:polygon(1px_0,100%_0,100%_100%,1px_100%,1px_calc(100%-1px),1.5px_calc(100%-1px),1.5px_1px,1px_1px)] *:not-first:not-hover:not-aria-pressed:not-focus-visible:[[aria-pressed=true]+&]:rtl:[clip-path:polygon(0_0,calc(100%-1px)_0,calc(100%-1px)_1px,calc(100%-1.5px)_1px,calc(100%-1.5px)_calc(100%-1px),calc(100%-1px)_calc(100%-1px),calc(100%-1px)_100%,0_100%)] *:not-first:hover:not-aria-pressed:not-focus-visible:[[aria-pressed=true]+&]:[clip-path:polygon(1px_0,100%_0,100%_100%,1px_100%,1px_calc(100%-1px),1.5px_calc(100%-1px),1.5px_1px,1px_1px)] *:not-first:hover:not-aria-pressed:not-focus-visible:[[aria-pressed=true]+&]:rtl:[clip-path:polygon(0_0,calc(100%-1px)_0,calc(100%-1px)_1px,calc(100%-1.5px)_1px,calc(100%-1.5px)_calc(100%-1px),calc(100%-1px)_calc(100%-1px),calc(100%-1px)_100%,0_100%)] *:has-[+[aria-pressed=true]]:not-focus-visible:[clip-path:polygon(0_0,calc(100%-1px)_0,calc(100%-1px)_1px,calc(100%-1.5px)_1px,calc(100%-1.5px)_calc(100%-1px),calc(100%-1px)_calc(100%-1px),calc(100%-1px)_100%,0_100%)] *:has-[+[aria-pressed=true]]:not-focus-visible:rtl:[clip-path:polygon(1px_0,100%_0,100%_100%,1px_100%,1px_calc(100%-1px),1.5px_calc(100%-1px),1.5px_1px,1px_1px)] *:not-first:not-hover:not-aria-pressed:not-focus-visible:has-[+[aria-pressed=true]]:[clip-path:polygon(1px_0,calc(100%-1px)_0,calc(100%-1px)_1px,calc(100%-1.5px)_1px,calc(100%-1.5px)_calc(100%-1px),calc(100%-1px)_calc(100%-1px),calc(100%-1px)_100%,1px_100%)] *:not-first:not-hover:not-aria-pressed:not-focus-visible:has-[+[aria-pressed=true]]:rtl:[clip-path:polygon(1px_0,calc(100%-1px)_0,calc(100%-1px)_100%,1px_100%,1px_calc(100%-1px),1.5px_calc(100%-1px),1.5px_1px,1px_1px)] *:not-first:rounded-s-none *:not-last:rounded-e-none *:aria-pressed:z-10 *:aria-pressed:bg-cl-accent/15 *:aria-pressed:text-cl-accent *:aria-pressed:inset-ring-cl-accent/60 *:aria-pressed:hover:bg-cl-accent/20 *:aria-pressed:hover:inset-ring-cl-accent/60"
+                aria-label="Alignment"
+              >
+                <Button aria-pressed={alignment === "left"} className={c.outline} onClick={() => setAlignment("left")}>
+                  Left
+                </Button>
+                <Button aria-pressed={alignment === "middle"} className={c.outline} onClick={() => setAlignment("middle")}>
+                  Middle
+                </Button>
+                <Button aria-pressed={alignment === "right"} className={c.outline} onClick={() => setAlignment("right")}>
+                  Right
+                </Button>
               </ButtonGroup>
+              <p className={`mt-2 ${c.label}`}>{`Selected: ${alignment}`}</p>
             </DemoWrapper>
           </div>
           <div>
-            <p className={`text-xs font-medium mb-2 ${c.label}`}>
+            <p className={`mb-2 ${c.label}`}>
               Action buttons with gap
             </p>
             <DemoWrapper isDarkMode={dark} layout="block">
-              <ButtonGroup className="inline-flex gap-2">
+              <ButtonGroup className="inline-flex gap-2" aria-label="Save changes">
                 <Button className={c.primary}>Save</Button>
                 <Button className={c.secondary}>Cancel</Button>
               </ButtonGroup>
             </DemoWrapper>
           </div>
           <div>
-            <p className={`text-xs font-medium mb-2 ${c.label}`}>
+            <p className={`mb-2 ${c.label}`}>
               Vertical group
             </p>
             <DemoWrapper isDarkMode={dark} layout="block">
               <ButtonGroup
                 className="inline-flex flex-col gap-2"
                 orientation="vertical"
+                aria-label="Steps"
               >
                 <Button className={c.primary} fullWidth>
                   First
@@ -988,20 +1101,33 @@ const ButtonDemo = () => {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              setFormSubmit(JSON.stringify([...new FormData(e.currentTarget).entries()]));
+              setFormSubmit(
+                `${JSON.stringify([...new FormData(e.currentTarget).entries()])} at ${new Date().toLocaleTimeString()}`,
+              );
             }}
-            className="flex flex-wrap items-center gap-3"
+            className="flex flex-wrap items-end gap-3"
           >
-            <Button className={c.primary} type="submit">
+            {/* A field, so submit has something to send and reset something
+                to put back. The library's Input, not a hand-classed native
+                one: it takes part in the form (name, reset) like any input. */}
+            <Input name="name" label="Name" defaultValue="Ada Lovelace" className="w-44" />
+            {/* min-h-[42px]: the field is md's 40px plus its 1px border, the
+                buttons 40px flat, so under items-end their tops sat 2px
+                below the field's. */}
+            <Button className={`${c.primary} min-h-[42px]`} type="submit">
               Submit (type=submit)
             </Button>
-            <Button className={c.secondary} type="reset">
+            <Button className={`${c.secondary} min-h-[42px]`} type="reset">
               Reset (type=reset)
             </Button>
-            <Button className={c.ghost}>Button (default type=button)</Button>
+            <Button className={`${c.ghost} min-h-[42px]`} onClick={() => setPlainClicks((n) => n + 1)}>
+              Button (default type=button)
+            </Button>
           </form>
           <div className="mt-3 rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary" data-demo-action>
-            onSubmit: {formSubmit}
+            {`onSubmit: ${formSubmit}`}
+            <br />
+            {`type="button" clicks: ${plainClicks} (none of them submitted)`}
           </div>
         </DemoWrapper>
       </Section>

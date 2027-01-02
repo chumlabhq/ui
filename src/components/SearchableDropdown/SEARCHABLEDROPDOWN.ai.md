@@ -38,6 +38,7 @@ export default function Example() {
   const [value, setValue] = useState<string | null>(null);
   return (
     <SearchableDropdown
+      label="Fruit"
       options={options}
       value={value}
       onValueChange={(v) => setValue(v)}
@@ -61,9 +62,11 @@ export default function Example() {
 | `searchDebounce` | Only applies to `searchOptions`. Default: `300`. |
 | `showSearch` | Default `true`. Set `false` to hide search input. |
 | `clearable` | Only works when a value is selected. |
-| `forceDropdownSide` | Only meaningful with `dropdownSide`. Disables auto-flip. |
+| `forceDropdownSide` | Only meaningful with `dropdownSide`. Disables auto-flip, with one exception: a side too short to show the search field and two options opens on the side with more room instead, decided once at opening. |
+| `options[].keywords` | Extra search terms, never shown or announced (an ISO code, a dialling code). Search ignores case and accents (`cote` finds Côte d'Ivoire) and matches a label or any keyword. |
+| `options[].separatorBefore` | Draws a line above that option while no search is typed (not on the first option). Visual only: no separator role is announced. |
 | `lockScroll` | Prevents body scroll while open. Default: `false`. |
-| `renderTrigger` | `renderTrigger(triggerProps, state)` replaces the default `<button>`. Spread `triggerProps` onto a `<button>`: it is exactly what the default trigger renders, ref and `type="button"` included. Draw from `state` (`isOpen`, `selectedOption`, `placeholder`), which never reaches the DOM. |
+| `renderTrigger` | `renderTrigger(triggerProps, state)` replaces the default `<button>`. Spread `triggerProps` onto a `<button>`: it is exactly what the default trigger renders, ref, `type="button"` and `onPointerDown` included (a menu opened by touch then leaves the search field unfocused, so the on-screen keyboard does not cover the list). Draw from `state` (`isOpen`, `selectedOption`, `placeholder`), which never reaches the DOM. |
 | `name` | Renders a hidden `<input>` for native form submission. |
 
 ---
@@ -92,6 +95,7 @@ export default function Example() {
 - `data-highlighted` — the keyboard position
 - `data-disabled` — a disabled option
 - `data-value` — the option's value
+- `data-separator-before` — an option with `separatorBefore: true` that is not the first, while no search is typed; the default item draws a top border
 
 **Messages:** `data-invalid` on the error message
 
@@ -105,48 +109,48 @@ DOM nesting: `root > label + description + wrapper > trigger(combobox) + content
 
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
-| `options` | array | `[]` | Array of dropdown options. Mutually exclusive with `searchOptions`: the async branch never reads it. |
+| `options` | `SearchableDropdownOption[]` | `[]` | Array of dropdown options (`SearchableDropdownOption`: Dropdown's option plus `keywords` and `separatorBefore`). Search ignores case and accents and also matches `keywords`. Mutually exclusive with `searchOptions`: the async branch never reads it. |
 | `value` | string \| null | — | Controlled selected value. |
 | `defaultValue` | string | — | Default uncontrolled selected value. |
-| `onValueChange` | object | — | (value: string \| null, option: SearchableDropdownOption \| null) => void — Callback fired when the selected value changes. |
+| `onValueChange` | `(value: string \| null, option: SearchableDropdownOption \| null) => void` | — | Callback fired when the selected value changes. |
 | `open` | boolean | — | Controlled open state of the dropdown. |
 | `defaultOpen` | boolean | `false` | Default uncontrolled open state. |
-| `onOpenChange` | object | — | (open: boolean) => void — Callback fired when the open state changes. |
+| `onOpenChange` | `(open: boolean) => void` | — | Callback fired when the open state changes. |
 | `id` | string | — | HTML id attribute for the component. |
 | `name` | string | — | Form field name attribute. |
-| `placeholder` | object | `"Select an option"` | React.ReactNode — Placeholder content shown when no value is selected. |
+| `placeholder` | `ReactNode` | `"Select an option"` | Placeholder content shown when no value is selected. |
 | `disabled` | boolean | `false` | Whether the dropdown is disabled. |
 | `error` | boolean | `false` | Whether the dropdown is in an error state. |
-| `errorMessage` | object | — | React.ReactNode — Error message displayed below the dropdown. |
-| `label` | object | — | React.ReactNode — Label displayed above the dropdown. |
-| `description` | object | — | React.ReactNode — Description text displayed below the label. |
+| `errorMessage` | `ReactNode` | — | Error message displayed below the dropdown. |
+| `label` | `ReactNode` | — | Label displayed above the dropdown. |
+| `description` | `ReactNode` | — | Description text displayed below the label. |
 | `success` | boolean | `false` | Whether the dropdown is in a success state. |
-| `successMessage` | object | — | React.ReactNode — Success message displayed below the dropdown. |
+| `successMessage` | `ReactNode` | — | Success message displayed below the dropdown. |
 | `required` | boolean | `false` | Whether the field is required. |
 | `clearable` | boolean | `false` | Whether the selected value can be cleared. |
 | `showSearch` | boolean | `true` | Whether to show the search input in the dropdown. |
 | `searchPlaceholder` | string | `"Search..."` | Placeholder text for the search input. |
 | `searchInputAriaLabel` | string | `"Search options"` | Custom aria-label for the search input. Defaults to 'Search options'. |
-| `emptyContent` | object | `"No results found"` | React.ReactNode — Content shown when no search results are found. |
+| `emptyContent` | `ReactNode` | `"No results found"` | Content shown when no search results are found. Shown once a search has run (or for sync options, when the list is empty). An async field waits for a query before showing it; after a load rejects, the panel shows errorMessage (when error is set) instead. |
 | `showChevron` | boolean | `true` | Whether to show the chevron icon on the trigger. |
 | `showSelectedIcon` | boolean | `true` | Whether to show a check icon on the selected option. |
-| `selectedIcon` | object | — | React.ReactNode — Custom icon for the selected option. |
+| `selectedIcon` | `ReactNode` | — | Custom icon for the selected option. |
 | `fullWidth` | boolean | `false` | Whether the dropdown expands to fill its parent container. |
 | `loading` | boolean | — | Whether the dropdown is in a loading state. |
-| `searchOptions` | object | — | (query: string) => Promise<SearchableDropdownOption[]> — Async search callback for server-side filtering. Mutually exclusive with `options`. |
+| `searchOptions` | `(query: string) => Promise<SearchableDropdownOption[]>` | — | Async search callback for server-side filtering. Mutually exclusive with `options`. |
 | `searchDebounce` | number | `300` | Debounce delay in milliseconds for the search callback. |
-| `initialOptions` | array | `[]` | Initial options to display before any search is performed. Async branch only (`searchOptions`). |
-| `loadInitialOptions` | object | — | () => Promise<SearchableDropdownOption[]> — Async callback to load initial options. Async branch only, and requires `loadInitialOnOpen`. |
+| `initialOptions` | `SearchableDropdownOption[]` | `[]` | Initial options to display before any search is performed. Async branch only (`searchOptions`). |
+| `loadInitialOptions` | `() => Promise<SearchableDropdownOption[]>` | — | Async callback to load initial options. Async branch only, and requires `loadInitialOnOpen`. |
 | `loadInitialOnOpen` | boolean | `false` | Whether to load initial options when the dropdown opens. Requires `loadInitialOptions`; alone it has nothing to load. |
-| `onLoadError` | object | — | (error: unknown) => void — Callback when async loading fails. |
+| `onLoadError` | `(error: unknown) => void` | — | Callback when async loading fails. |
 | `shimmerCount` | number | `5` | Number of shimmer placeholder items to show while loading. |
-| `classes` | object | — | CSS class overrides for sub-elements. |
+| `classes` | `SearchableDropdownClasses` | — | CSS class overrides for sub-elements. |
 | `className` | string | — | CSS class for the root element. |
-| `style` | object | — | Inline styles applied to the root element. |
+| `style` | `CSSProperties` | — | Inline styles applied to the root element. |
 | `keepMounted` | boolean | `false` | Whether to keep the dropdown DOM mounted when closed. |
-| `portalContainer` | object | — | HTMLElement \| null — Custom container element for the dropdown portal. |
+| `portalContainer` | `HTMLElement \| null` | — | Custom container element for the dropdown portal. |
 | `dropdownSide` | `"top"` \| `"bottom"` | `"bottom"` | Position of the dropdown relative to the trigger. |
-| `forceDropdownSide` | boolean | `false` | When true, locks the dropdown to the specified dropdownSide without auto-flipping. |
+| `forceDropdownSide` | boolean | `false` | When true, holds the dropdown on dropdownSide instead of auto-flipping; it opens on the other side only when the forced side cannot fit the search row and two options. |
 | `dropdownZIndex` | number | `50` | Z-index for the dropdown. |
 | `dropdownOffset` | number | `4` | Gap between trigger and dropdown in pixels. |
 | `typeaheadTimeout` | number | `500` | Timeout in milliseconds for typeahead keyboard navigation. |
@@ -155,14 +159,14 @@ DOM nesting: `root > label + description + wrapper > trigger(combobox) + content
 | `aria-label` | string | — | Accessible label for the dropdown. |
 | `aria-labelledby` | string | — | Names the field by another element, and wins over `label` and `aria-label`. Lands on the trigger. |
 | `aria-describedby` | string | — | Lands on the trigger, joined with the component's own error message. |
-| `onBlur` | object | — | (event: FocusEvent<HTMLElement>) => void — Fires when the trigger loses focus, with the native focus event. |
-| `onFocus` | object | — | (event: FocusEvent<HTMLElement>) => void — Fires when the trigger takes focus, with the native focus event. |
-| `onKeyDown` | object | — | (event: React.KeyboardEvent) => void — Callback fired on keydown events. |
-| `renderTrigger` | object | — | (triggerProps: SearchableDropdownTriggerRenderProps, state: SearchableDropdownTriggerState) => ReactNode - Custom render function for the trigger element. Spread triggerProps onto a <button>; draw from state (isOpen, selectedOption, placeholder). |
-| `chevronIcon` | object | — | ReactNode — Replaces the trigger's chevron. Rendered inside a box carrying `classes.icon`, which turns it over while the menu is open. |
-| `clearIcon` | object | — | ReactNode — Replaces the clear button's glyph. Rendered as given. |
-| `searchIcon` | object | — | ReactNode — Replaces the search field's magnifier. Rendered as given; `classes.searchIcon` styles the default one. |
-| `loadingContent` | object | `"Loading..."` | React.ReactNode — Text shown during loading state. |
+| `onBlur` | `(event: FocusEvent<HTMLElement, Element>) => void` | — | Fires when focus leaves the field: the trigger and the open panel both. Opening the menu moves focus into its search field without firing it. |
+| `onFocus` | `(event: FocusEvent<HTMLElement, Element>) => void` | — | Fires when focus enters the field (the trigger, or the open panel) from outside it. |
+| `onKeyDown` | `(event: KeyboardEvent<Element>) => void` | — | Callback fired on keydown events. |
+| `renderTrigger` | `(triggerProps: SearchableDropdownTriggerRenderProps, state: SearchableDropdownTriggerState) => ReactNode` | — | Custom render function for the trigger element. Spread triggerProps onto a <button>; draw from state (isOpen, selectedOption, placeholder). |
+| `chevronIcon` | `ReactNode` | — | Replaces the trigger's chevron. Rendered inside a box carrying `classes.icon`, which turns it over while the menu is open. |
+| `clearIcon` | `ReactNode` | — | Replaces the clear button's glyph. Rendered as given. |
+| `searchIcon` | `ReactNode` | — | Replaces the search field's magnifier. Rendered as given; `classes.searchIcon` styles the default one. |
+| `loadingContent` | `ReactNode` | `"Loading..."` | Text announced to screen readers (in the status live region) while a load runs; the panel shows the shimmer rows on screen. |
 
 ## Styling Guide
 
@@ -310,7 +314,7 @@ Defaults use Tailwind `dark:` prefix. When overriding, always provide both light
 | `Escape` | Closes the menu and returns focus to the trigger. Always: there is no prop to turn it off, because the APG combobox pattern requires Escape to close the popup. |
 | `Tab` | Closes the menu and moves focus on. |
 | `Backspace`, `Delete` | Clears the selection when the search box is empty and `clearable` is set. |
-| Printable characters | Filters the list. On a closed trigger, opens it and starts the search with that character. |
+| Printable characters | Filters the list and highlights the first enabled match, so typing then `Enter` picks it. On a closed trigger, opens it and starts the search with that character. |
 
 ---
 

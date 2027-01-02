@@ -38,12 +38,12 @@
     },
     "onValueChange": {
       "type": "object",
-      "description": "(value: SliderValue) => void — Fires when the value changes.",
+      "description": "Fires when the value changes.",
       "x-tsType": "((value: SliderValue) => void) | undefined"
     },
     "onValueCommit": {
       "type": "object",
-      "description": "(value: SliderValue) => void — Fires with the final value when a drag ends or a key moves a thumb, and only if the value changed.",
+      "description": "Fires with the final value when a drag ends or a key moves a thumb, and only if the value changed.",
       "x-tsType": "((value: SliderValue) => void) | undefined"
     },
     "min": {
@@ -92,9 +92,9 @@
     },
     "formatTooltip": {
       "type": "object",
-      "description": "(value: number) => string — Format the tooltip display value.",
+      "description": "Formats the value the tooltip shows. Without it the tooltip shows the number as text.",
       "x-tsType": "((value: number) => string) | undefined",
-      "x-defaultSource": "String"
+      "x-defaultSource": "String(value)"
     },
     "marks": {
       "type": "array",
@@ -113,7 +113,8 @@
         "required": [
           "value"
         ]
-      }
+      },
+      "x-tsType": "SliderMark[] | undefined"
     },
     "showMarkLabels": {
       "type": "boolean",
@@ -122,12 +123,12 @@
     },
     "renderThumb": {
       "type": "object",
-      "description": "(props: SliderThumbRenderProps) => ReactNode — Custom thumb content renderer.",
+      "description": "Custom thumb content renderer.",
       "x-tsType": "((props: SliderThumbRenderProps) => ReactNode) | undefined"
     },
     "renderMark": {
       "type": "object",
-      "description": "(props: SliderMarkRenderProps) => ReactNode — Custom mark dot renderer.",
+      "description": "Custom mark dot renderer.",
       "x-tsType": "((props: SliderMarkRenderProps) => ReactNode) | undefined"
     },
     "markDotSize": {
@@ -150,12 +151,12 @@
     },
     "label": {
       "type": "object",
-      "description": "React.ReactNode — Label displayed above the slider.",
+      "description": "Label displayed above the slider.",
       "x-tsType": "ReactNode"
     },
     "description": {
       "type": "object",
-      "description": "React.ReactNode — Description text.",
+      "description": "Description text.",
       "x-tsType": "ReactNode"
     },
     "disabled": {
@@ -175,7 +176,7 @@
     },
     "errorMessage": {
       "type": "object",
-      "description": "React.ReactNode — Error message displayed below the slider.",
+      "description": "Error message displayed below the slider.",
       "x-tsType": "ReactNode"
     },
     "success": {
@@ -184,7 +185,7 @@
     },
     "successMessage": {
       "type": "object",
-      "description": "React.ReactNode — Success message displayed below the slider.",
+      "description": "Success message displayed below the slider.",
       "x-tsType": "ReactNode"
     },
     "loading": {

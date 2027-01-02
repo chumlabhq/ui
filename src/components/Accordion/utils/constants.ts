@@ -6,7 +6,7 @@ export const DEFAULT_ACCORDION_CLASSES: Required<AccordionClasses> = {
   root: "w-full",
   item: "border-b border-cl-border last:border-b-0",
   trigger:
-    "flex w-full items-center justify-between text-start font-medium transition-colors text-cl-text hover:bg-cl-bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cl-bg disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer",
+    "flex w-full items-center justify-between text-start font-medium transition-colors text-cl-text hover:bg-cl-bg-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cl-bg disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer aria-disabled:not-disabled:cursor-default aria-disabled:not-disabled:hover:bg-transparent aria-disabled:not-disabled:data-[state=closed]:cursor-not-allowed aria-disabled:not-disabled:data-[state=closed]:opacity-50",
   itemText: "flex-1 text-start",
   body: "text-cl-text-secondary",
   content: "",
@@ -15,7 +15,7 @@ export const DEFAULT_ACCORDION_CLASSES: Required<AccordionClasses> = {
     "text-cl-text-tertiary transition-transform duration-200",
   description: "block text-cl-text-tertiary font-normal mt-0.5",
   itemIcon: "me-2 shrink-0",
-  triggerActions: "ms-2 shrink-0",
+  triggerActions: "mx-2 shrink-0",
   header: "",
 };
 
@@ -34,7 +34,8 @@ export const DEFAULT_ANNOUNCE_EXPANDED = false;
 
 export const SIZE_CLASSES: Record<AccordionSize, { trigger: string; content: string; icon: string; subtitle: string }> = {
   sm: {
-    trigger: "px-3 py-2 text-xs",
+    // 31px on a phone otherwise; 44px is the touch minimum.
+    trigger: "px-3 py-2 text-xs pointer-coarse:min-h-11",
     content: "px-3 py-2 text-xs",
     icon: "h-3 w-3",
     subtitle: "text-[10px]",
@@ -62,12 +63,14 @@ export const VARIANT_CLASSES: Record<AccordionVariant, { root: string; item: str
   bordered: {
     root: "border border-cl-border rounded-cl-md overflow-hidden",
     item: "border-b border-cl-border last:border-b-0",
-    trigger: "hover:bg-cl-bg-hover",
+    // The frame clips, so an outset ring would be cut off by it: bordered
+    // showed a sliver along the top edge and separated showed nothing.
+    trigger: "hover:bg-cl-bg-hover focus-visible:ring-inset focus-visible:ring-offset-0",
   },
   separated: {
     root: "space-y-2",
     item: "border border-cl-border rounded-cl-md overflow-hidden",
-    trigger: "hover:bg-cl-bg-hover",
+    trigger: "hover:bg-cl-bg-hover focus-visible:ring-inset focus-visible:ring-offset-0",
   },
   flush: {
     root: "",

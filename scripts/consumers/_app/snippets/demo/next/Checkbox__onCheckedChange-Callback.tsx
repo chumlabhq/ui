@@ -13,17 +13,9 @@ export default function CheckboxExample() {
         checked={onCheckedChangeDemo}
         size="md"
         shape="rounded"
-        classes={
-          {
-            root: "",
-            label: "text-sm font-medium text-cl-text",
-            description: "text-xs text-cl-text-secondary"
-          }
-        }
       />
-      <p className="text-sm text-cl-text-secondary" data-demo-action>
-        Checked:
-        {String(onCheckedChangeDemo)}
+      <p className="text-xs font-mono text-cl-text-secondary">
+        {`Checked: ${String(onCheckedChangeDemo)}`}
       </p>
     </div>
   );

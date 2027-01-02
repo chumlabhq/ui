@@ -3,8 +3,8 @@ import { Button } from "@chumlab/ui/button";
 const SpinnerIcon = ({ className = "" }: { className?: string }) => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
-    width="16"
-    height="16"
+    width="100%"
+    height="100%"
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
@@ -18,8 +18,8 @@ const SpinnerIcon = ({ className = "" }: { className?: string }) => (
 const SearchIcon = ({ className = "" }: { className?: string }) => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
-    width="16"
-    height="16"
+    width="100%"
+    height="100%"
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
@@ -36,15 +36,15 @@ const SearchIcon = ({ className = "" }: { className?: string }) => (
 const ArrowRightIcon = ({ className = "" }: { className?: string }) => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
-    width="16"
-    height="16"
+    width="100%"
+    height="100%"
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
     strokeWidth="2"
     strokeLinecap="round"
     strokeLinejoin="round"
-    className={className}
+    className={`rtl:-scale-x-100 ${className}`}
   >
     <path d="M5 12h14" />
     <path d="m12 5 7 7-7 7" />
@@ -62,7 +62,7 @@ export default function ButtonExample() {
         Bounce
       </Button>
       <Button
-        className="cursor-pointer font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none rounded-cl-lg bg-cl-bg-hover text-cl-text hover:bg-cl-text/[0.14] active:bg-cl-bg-hover ring-1 ring-inset ring-border-soft shadow-sm shadow-black/[0.04] hover:shadow focus-visible:ring-border-active focus-visible:ring-offset-cl-bg"
+        className="cursor-pointer font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none rounded-cl-lg bg-cl-bg-hover text-cl-text hover:bg-cl-text/[0.14] active:bg-cl-bg-hover inset-ring inset-ring-border-soft shadow-sm shadow-black/[0.04] hover:shadow focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg"
         startIcon={<SearchIcon />}
         iconAnimation="pulse"
         animateIcon="leading"
@@ -70,7 +70,7 @@ export default function ButtonExample() {
         Pulse
       </Button>
       <Button
-        className="cursor-pointer font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none rounded-cl-lg border border-cl-border-strong text-cl-text hover:bg-cl-bg-hover active:bg-cl-text/4 shadow-sm shadow-black/[0.03] hover:border-cl-border-input focus-visible:ring-border-active focus-visible:ring-offset-cl-bg"
+        className="cursor-pointer font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:pointer-events-none rounded-cl-lg inset-ring inset-ring-cl-border-strong text-cl-text hover:bg-cl-bg-hover active:bg-cl-text/4 shadow-sm shadow-black/[0.03] hover:inset-ring-cl-border-input focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg"
         startIcon={<SpinnerIcon />}
         iconAnimation="spin"
         animateIcon="leading"

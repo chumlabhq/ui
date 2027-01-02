@@ -39,8 +39,8 @@ import {
   DEFAULT_SNAP_POINT_INDEX,
   SWIPE_DEADZONE,
   VELOCITY_THRESHOLD,
-  SWIPEABLE_PANEL_CLASS,
   DRAWER_HANDLE_ROW_CLASS,
+  DRAWER_HANDLE_HIT_CLASS,
 } from "./utils/constants.js";
 import { DrawerContext } from "./utils/context.js";
 import { useControllableState } from "../../utils/useControllableState.js";
@@ -53,6 +53,44 @@ import { isBrowser, isRtl, INLINE_SIGN } from "../../utils/isBrowser.js";
 import { useAccessibleNameWarning } from "../../utils/useAccessibleNameWarning.js";
 
 import { motionSafeClasses } from "../../utils/classLayers.js";
+
+/**
+ * The last input that could have opened a drawer, keyboard or pointer.
+ *
+ * WebKit does not focus a button on tap, so a drawer opened by a tap moves focus
+ * from `<body>`, and WebKit counts that programmatic focus as focus-visible: the
+ * close button came up wearing a keyboard ring on every tap-open. Knowing the
+ * opening input lets the drawer say `focusVisible: false` when it was a pointer.
+ * One pair of capture listeners for the page, installed by the first drawer.
+ */
+let lastInteraction: "keyboard" | "pointer" | null = null;
+let trackingInteraction = false;
+function trackInteraction() {
+  if (trackingInteraction || !isBrowser) return;
+  trackingInteraction = true;
+  document.addEventListener("keydown", (e) => {
+    if (!e.metaKey && !e.altKey && !e.ctrlKey) lastInteraction = "keyboard";
+  }, true);
+  document.addEventListener("pointerdown", () => {
+    lastInteraction = "pointer";
+  }, true);
+}
+/** Whether focus moved by the drawer should show a keyboard ring. */
+function focusShouldShowRing(): boolean {
+  if (lastInteraction) return lastInteraction === "keyboard";
+  const active = document.activeElement;
+  return !!active && active !== document.body && !!active.matches?.(":focus-visible");
+}
+/** `focusVisible` is in the HTML spec and WebKit and Gecko, not yet in lib.dom. */
+type FocusOptionsWithVisible = FocusOptions & { focusVisible?: boolean };
+
+/** Where a snapped panel's hidden part lies, as the padding that keeps content out of it. */
+const SNAP_PADDING = {
+  bottom: "paddingBottom",
+  top: "paddingTop",
+  start: "paddingInlineStart",
+  end: "paddingInlineEnd",
+} as const;
 /**
  * Component: Drawer
  *
@@ -124,6 +162,7 @@ const Drawer = forwardRef<HTMLDivElement, DrawerProps>(
     const drawerId = `drawer-${generatedId}`;
     const titleId = `drawer-title-${generatedId}`;
     const [hasTitle, setHasTitle] = useState(false);
+    const [titleTargetId, setTitleTargetId] = useState<string | undefined>(undefined);
 
     const panelRef = useRef<HTMLDivElement>(null);
     const mergedPanelRef = useMemo(() => mergeRefs(panelRef, ref), [ref]);
@@ -172,6 +211,28 @@ const Drawer = forwardRef<HTMLDivElement, DrawerProps>(
         : 1
       : 0;
 
+    /**
+     * A snap point slides the panel partly off screen; it does not shrink it.
+     * So a full-height child kept its full height and its lower part — the end
+     * of a scrolling list — sat below the viewport, unreachable at any snap
+     * but the largest. Padding the hidden side by the hidden length makes a
+     * full-height child exactly as tall as the visible part, and gives any
+     * other content scroll room to reach the visible edge. In px from the
+     * panel's measured size, because a percentage padding resolves against the
+     * width. While a drag is under way it uses the largest snap, so dragging
+     * the sheet open shows the surface and not the gap under it.
+     */
+    const [panelExtent, setPanelExtent] = useState(0);
+    const [dragExpanded, setDragExpanded] = useState(false);
+    const snapFraction = hasSnapPoints
+      ? dragExpanded
+        ? Math.max(...snapPoints!)
+        : snapPoints![clampedSnapIndex]
+      : 1;
+    const snapPadding = hasSnapPoints && panelExtent > 0
+      ? Math.max(0, Math.round(panelExtent * (1 - Math.min(1, snapFraction))))
+      : 0;
+
     const baseClassesRaw = unstyled ? UNSTYLED_DRAWER_CLASSES : DEFAULT_DRAWER_CLASSES;
 
     const baseClasses = motionSafeClasses(baseClassesRaw, prefersReducedMotion);
@@ -190,6 +251,25 @@ const Drawer = forwardRef<HTMLDivElement, DrawerProps>(
       () => getSideStyles(side, size, fraction, effectiveDuration),
       [side, size, fraction, effectiveDuration],
     );
+
+    useEffect(() => {
+      if (!hasSnapPoints || !mounted) return;
+      const panel = panelRef.current;
+      if (!panel) return;
+      // The panel is border-box (set inline below), so its padding never
+      // changes what is measured here and this cannot feed itself.
+      const measure = () =>
+        setPanelExtent(isHorizontalSide(side) ? panel.offsetWidth : panel.offsetHeight);
+      measure();
+      if (typeof ResizeObserver === "undefined") return;
+      const observer = new ResizeObserver(measure);
+      observer.observe(panel);
+      return () => observer.disconnect();
+    }, [hasSnapPoints, mounted, side]);
+
+    useEffect(() => {
+      trackInteraction();
+    }, []);
 
     /* eslint-disable react-hooks/set-state-in-effect -- synchronizes mount/visual state with isOpen prop */
     useEffect(() => {
@@ -280,13 +360,16 @@ const Drawer = forwardRef<HTMLDivElement, DrawerProps>(
             return;
           }
 
+          const options: FocusOptionsWithVisible = focusShouldShowRing()
+            ? { preventScroll: true }
+            : { preventScroll: true, focusVisible: false };
           const focusable = getFocusableElements(panel);
           if (focusable.length > 0) {
-            focusable[0].focus({ preventScroll: true });
+            focusable[0].focus(options);
             return;
           }
 
-          panel.focus({ preventScroll: true });
+          panel.focus(options);
         });
 
         return () => {
@@ -306,6 +389,10 @@ const Drawer = forwardRef<HTMLDivElement, DrawerProps>(
     const handleKeyDown = useCallback(
       (event: KeyboardEvent) => {
         if (event.key === "Escape") {
+          // Already handled: a listbox, picker or menu open inside the drawer
+          // closes on this Escape and marks it. Closing the drawer too threw
+          // away the form the user was filling in.
+          if (event.defaultPrevented) return;
           if (!isTopDrawer(drawerId)) return;
           // Marked even when it declines to close, as Modal does: nothing
           // behind an open drawer may act on the key.
@@ -324,6 +411,15 @@ const Drawer = forwardRef<HTMLDivElement, DrawerProps>(
       },
       [handleClose, closeOnEscape, trapFocus, modal, drawerId],
     );
+
+    /**
+     * The overlay is not focusable, so a press on it moved focus to `<body>` —
+     * out of a modal dialog that, with `closeOnOverlayClick={false}`, was still
+     * open. Cancelling the press keeps focus where it was, in the panel.
+     */
+    const handleOverlayMouseDown = useCallback((e: React.MouseEvent) => {
+      e.preventDefault();
+    }, []);
 
     const handleOverlayClick = useCallback(() => {
       if (closeOnOverlayClick) {
@@ -365,6 +461,29 @@ const Drawer = forwardRef<HTMLDivElement, DrawerProps>(
       pending: null,
     });
 
+    /**
+     * The transform and transition the current render asked for, so a drag can
+     * hand the panel back to them.
+     *
+     * A drag writes both straight to the element, and clearing them to "" after
+     * it removed React's values too: React only writes a style that changed
+     * since the last render, so a drag that snapped back to the snap it began
+     * at left the panel with no transform — fully open at 100% while the state
+     * said 30% — and with no transition for the next snap.
+     */
+    const restingStyleRef = useRef({ transform: "", transition: "" });
+    useEffect(() => {
+      restingStyleRef.current = {
+        transform: String(drawerStyles.transform ?? ""),
+        transition: String(drawerStyles.transition ?? ""),
+      };
+    });
+    const restPanel = useCallback((panel: HTMLElement | null) => {
+      if (!panel) return;
+      panel.style.transition = restingStyleRef.current.transition;
+      panel.style.transform = restingStyleRef.current.transform;
+    }, []);
+
     /** Put the panel back and forget the drag. The one way out of a drag. */
     const endDrag = useCallback(() => {
       if (dragRef.current.frame !== 0) {
@@ -374,12 +493,9 @@ const Drawer = forwardRef<HTMLDivElement, DrawerProps>(
       dragRef.current.pending = null;
       dragRef.current.isDragging = false;
       dragRef.current.hasMoved = false;
-      const panel = panelRef.current;
-      if (panel) {
-        panel.style.transition = "";
-        panel.style.transform = "";
-      }
-    }, []);
+      setDragExpanded(false);
+      restPanel(panelRef.current);
+    }, [restPanel]);
 
     const handlePanelPointerDown = useCallback(
       (e: React.PointerEvent) => {
@@ -447,6 +563,7 @@ const Drawer = forwardRef<HTMLDivElement, DrawerProps>(
           const totalDelta = Math.abs(deltaX) + Math.abs(deltaY);
           if (totalDelta < SWIPE_DEADZONE) return;
           dragRef.current.hasMoved = true;
+          if (hasSnapPoints) setDragExpanded(true);
         }
 
         const closingDelta = getClosingDelta(side, deltaX, deltaY, isRtl(panel));
@@ -502,6 +619,7 @@ const Drawer = forwardRef<HTMLDivElement, DrawerProps>(
         dragRef.current.pending = null;
         dragRef.current.isDragging = false;
         dragRef.current.hasMoved = false;
+        setDragExpanded(false);
 
         const panel = panelRef.current;
         if (panel) {
@@ -510,8 +628,7 @@ const Drawer = forwardRef<HTMLDivElement, DrawerProps>(
           } catch {
             /* noop */
           }
-          panel.style.transition = "";
-          panel.style.transform = "";
+          restPanel(panel);
         }
 
         if (!hasMoved) return;
@@ -578,11 +695,12 @@ const Drawer = forwardRef<HTMLDivElement, DrawerProps>(
         swipeThreshold,
         handleClose,
         setSnapIndex,
+        restPanel,
       ],
     );
 
     const contextValue = useMemo(
-      () => ({ onClose: handleClose, titleId, registerTitle: setHasTitle, swipeGrip: swipeable && !isHorizontalSide(side) }),
+      () => ({ onClose: handleClose, titleId, registerTitle: setHasTitle, registerTitleTarget: setTitleTargetId, swipeGrip: swipeable && !isHorizontalSide(side) }),
       [handleClose, titleId, setHasTitle, swipeable, side],
     );
 
@@ -657,9 +775,13 @@ const Drawer = forwardRef<HTMLDivElement, DrawerProps>(
                       }
                     : {}),
                 }}
+                onMouseDown={handleOverlayMouseDown}
                 onClick={handleOverlayClick}
                 aria-hidden="true"
-                data-drawer-overlay
+                // `modal || undefined` although this only renders when modal:
+                // the docs' data-attribute table reads presence off the JSX, so
+                // a bare attribute here printed "always". Same markup either way.
+                data-drawer-overlay={modal || undefined}
               />
             )}
 
@@ -674,7 +796,8 @@ const Drawer = forwardRef<HTMLDivElement, DrawerProps>(
               // at an element that exists only while a `DrawerHeader` renders.
               // A dangling reference is a name the platform cannot compute.
               aria-labelledby={
-                ariaLabelledBy ?? (!ariaLabel && hasTitle ? titleId : undefined)
+                ariaLabelledBy ??
+                (!ariaLabel && hasTitle ? (titleTargetId ?? titleId) : undefined)
               }
               aria-describedby={ariaDescribedBy}
               tabIndex={-1}
@@ -683,7 +806,6 @@ const Drawer = forwardRef<HTMLDivElement, DrawerProps>(
                 cn(
                   mergedClasses.content,
                   INLINE_SIGN,
-                  swipeable && SWIPEABLE_PANEL_CLASS,
                   modal && !lockScroll && "pointer-events-auto",
                   !modal &&
                     (visualOpen
@@ -693,6 +815,9 @@ const Drawer = forwardRef<HTMLDivElement, DrawerProps>(
               }
               style={{
                 ...drawerStyles,
+                ...(hasSnapPoints
+                  ? { boxSizing: "border-box" as const, [SNAP_PADDING[side]]: snapPadding }
+                  : {}),
                 ...(swipeable
                   ? { touchAction: getTouchAction(side) }
                   : {}),
@@ -717,10 +842,13 @@ const Drawer = forwardRef<HTMLDivElement, DrawerProps>(
                 <div
                   className={cn(DRAWER_HANDLE_ROW_CLASS, mergedClasses.handle)}
                   style={{ touchAction: "none" }}
-                  data-drawer-handle
+                  // `swipeable || undefined` for the docs' table, as on the overlay.
+                  data-drawer-handle={swipeable || undefined}
                   aria-hidden="true"
                 >
-                  <span className={mergedClasses.handleBar || undefined} />
+                  <span className={DRAWER_HANDLE_HIT_CLASS}>
+                    <span className={mergedClasses.handleBar || undefined} />
+                  </span>
                 </div>
               )}
               {children}

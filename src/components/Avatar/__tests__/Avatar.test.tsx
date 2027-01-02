@@ -15,6 +15,7 @@ import {
   AvatarShimmer,
   AvatarGroupShimmer,
 } from "../index.js";
+import { AvatarGroupContext } from "../utils/context.js";
 
 describe("Avatar", () => {
   describe("Rendering", () => {
@@ -538,6 +539,18 @@ describe("AvatarGroup", () => {
       expect(screen.getByRole("status")).not.toHaveTextContent("+99+");
     });
 
+    it("keeps the cap visible when a group's surplus has no plus prefix", () => {
+      render(
+        <AvatarGroupContext.Provider
+          value={{ size: "md", shape: "circle", ringColor: "var(--cl-bg)", spacing: -8 }}
+        >
+          <AvatarGroupCount count={1200} showPlus={false} />
+        </AvatarGroupContext.Provider>,
+      );
+      // A bare `99` read as exactly ninety-nine.
+      expect(screen.getByRole("status")).toHaveTextContent(/^99\+$/);
+    });
+
     it("leaves an explicit max alone inside a group", () => {
       render(
         <AvatarGroup maxVisible={1} total={51}>
@@ -789,10 +802,23 @@ describe("AvatarGroupCount", () => {
       expect(screen.getByRole("status")).toHaveTextContent("5");
     });
 
-    it("shows max+ when count exceeds max", () => {
+    it("caps at max with the plus prefix saying it once", () => {
       render(<AvatarGroupCount count={150} max={99} />);
 
-      expect(screen.getByRole("status")).toHaveTextContent("+99+");
+      // `+99`, not `+99+`: the prefix already says "more than".
+      expect(screen.getByRole("status")).toHaveTextContent(/^\+99$/);
+    });
+
+    it("caps at max as max+ when the plus prefix is off", () => {
+      render(<AvatarGroupCount count={150} max={99} showPlus={false} />);
+
+      expect(screen.getByRole("status")).toHaveTextContent(/^99\+$/);
+    });
+
+    it("does not cap a count at or under max", () => {
+      render(<AvatarGroupCount count={99} max={99} />);
+
+      expect(screen.getByRole("status")).toHaveTextContent(/^\+99$/);
     });
 
     it("uses custom format function", () => {
@@ -1048,5 +1074,174 @@ describe("AvatarGroup counts the avatars in a Fragment", () => {
     expect(group).toHaveAttribute("aria-label", "Avatar group with 4 members");
     expect(group.children).toHaveLength(4);
     expect([...group.children].map((w) => (w as HTMLElement).style.zIndex)).toEqual(["4", "3", "2", "1"]);
+  });
+});
+
+describe("Avatar QA round 1 (avatar page)", () => {
+  it("skips punctuation when taking initials, so `accent (default)` is not `A(`", () => {
+    render(<Avatar name="accent (default)" />);
+    expect(screen.getByRole("img", { name: "accent (default)" })).toHaveTextContent(/^AD$/);
+  });
+
+  it("takes the first letter of a single word wrapped in punctuation", () => {
+    render(<Avatar name='"quoted"' />);
+    expect(screen.getByRole("img")).toHaveTextContent(/^Q$/);
+  });
+
+  it("paints a neutral disc when it has no autoColor, so bare initials never float", () => {
+    render(<Avatar name="Ada Lovelace" />);
+    expect(screen.getByRole("img").className).toContain("bg-cl-border-strong");
+  });
+
+  it("keeps a custom palette's own colours in dark rather than the default dark hues", () => {
+    render(
+      <Avatar
+        name="Brand D"
+        autoColor
+        colors={{ backgrounds: ["#b91c1c"], text: ["#ffffff"] }}
+      />,
+    );
+    const el = screen.getByRole("img");
+    expect(el.style.getPropertyValue("--avatar-dark-bg")).toBe("#b91c1c");
+    expect(el.style.getPropertyValue("--avatar-dark-text")).toBe("#ffffff");
+  });
+
+  it("uses dark pools when the palette supplies them", () => {
+    render(
+      <Avatar
+        name="Pastel"
+        autoColor
+        colors={{
+          backgrounds: ["#e0f2fe"],
+          text: ["#0369a1"],
+          darkBackgrounds: ["#0c4a6e"],
+          darkText: ["#7dd3fc"],
+        }}
+      />,
+    );
+    const el = screen.getByRole("img");
+    expect(el.style.getPropertyValue("--avatar-dark-bg")).toBe("#0c4a6e");
+    expect(el.style.getPropertyValue("--avatar-dark-text")).toBe("#7dd3fc");
+  });
+
+  it("matches a generated border to a custom palette's fill instead of the 12-entry default array", () => {
+    // Eight fills, no borders: the border used to come from the default array
+    // at the same index, a different hue from the fill.
+    const colors = {
+      backgrounds: ["#e0e7ff", "#dbeafe", "#d1fae5", "#fef9c3", "#fce7f3", "#ede9fe", "#cffafe", "#fef2f2"],
+      text: ["#4f46e5", "#1d4ed8", "#047857", "#854d0e", "#be185d", "#7c3aed", "#0e7490", "#b91c1c"],
+    };
+    render(<Avatar name="Auto" autoColor colors={colors} bordered />);
+    const el = screen.getByRole("img");
+    const text = el.style.getPropertyValue("--avatar-text");
+    expect(el.style.getPropertyValue("--avatar-border")).toBe(text);
+  });
+
+  it("leaves a caller's border string alone in dark", () => {
+    render(<Avatar name="Custom" autoColor bordered="2px solid #a5b4fc" />);
+    const el = screen.getByRole("img");
+    expect(el.style.getPropertyValue("--avatar-dark-border")).toBe("");
+    expect(el.style.border).toBe("2px solid rgb(165, 180, 252)");
+  });
+
+  it("overrides the border colour in dark only through its own rule", () => {
+    render(<Avatar name="Rule" autoColor />);
+    const css = [...document.querySelectorAll("style")].map((s) => s.textContent).join("");
+    expect(css).toContain('.dark [style*="--avatar-dark-border"]{border-color:var(--avatar-dark-border)!important}');
+    expect(css).not.toMatch(/--avatar-dark-bg"\]\{[^}]*border-color/);
+  });
+
+  it("is not an unnamed image when it has nothing to be named by", () => {
+    const { container } = render(<Avatar fallback={<span>?</span>} />);
+    const root = container.querySelector("[data-shape]")!;
+    expect(root).not.toHaveAttribute("role");
+    expect(root).not.toHaveAttribute("aria-label");
+  });
+
+  it("is a named image once the fallback avatar is given an aria-label", () => {
+    render(<Avatar fallback={<span>?</span>} aria-label="Unknown user" />);
+    expect(screen.getByRole("img", { name: "Unknown user" })).toBeInTheDocument();
+  });
+
+  it("gives a tooltip trigger the library focus ring, unclipped", () => {
+    render(<Avatar name="Simple" tooltip="Simple tooltip" />);
+    const trigger = screen.getByRole("img").parentElement!;
+    expect(trigger).toHaveAttribute("tabindex", "0");
+    expect(trigger.className).toContain("focus-visible:ring-2");
+    // Unclipped: the wrapper carries no overflow clip that would cut the ring.
+    expect(trigger.className.split(/\s+/)).not.toEqual(expect.arrayContaining(["truncate"]));
+    expect(trigger.className).not.toMatch(/(^|\s)overflow-(hidden|clip)(\s|$)/);
+  });
+});
+
+describe("AvatarGroupCount with onClick is keyboard operable", () => {
+  it("is a Tab stop", () => {
+    render(<AvatarGroupCount count={8} onClick={() => {}} />);
+    expect(screen.getByRole("button")).toHaveAttribute("tabindex", "0");
+  });
+
+  it("fires onClick on Enter and Space", async () => {
+    const onClick = vi.fn();
+    render(<AvatarGroupCount count={8} tooltip="View all 8 members" onClick={onClick} />);
+    const button = screen.getByRole("button");
+    button.focus();
+    await userEvent.keyboard("{Enter}");
+    await userEvent.keyboard(" ");
+    expect(onClick).toHaveBeenCalledTimes(2);
+  });
+
+  it("stays out of the Tab order without onClick", () => {
+    render(<AvatarGroupCount count={8} />);
+    expect(screen.getByRole("status")).not.toHaveAttribute("tabindex");
+  });
+});
+
+describe("AvatarGroup clickable items", () => {
+  it("draw the library focus ring cut to the group's shape", () => {
+    render(
+      <AvatarGroup shape="rounded" onAvatarClick={() => {}}>
+        <Avatar name="Alice Brown" />
+        <Avatar name="Bob Chen" />
+      </AvatarGroup>,
+    );
+    const item = screen.getByRole("button", { name: "Alice Brown" });
+    expect(item.className).toContain("focus-visible:ring-2");
+    expect(item.style.borderRadius).toBe("6px");
+  });
+
+  it("raise a focused item above the stack so the earlier sibling cannot cover its ring", () => {
+    render(
+      <AvatarGroup onAvatarClick={() => {}}>
+        <Avatar name="Alice Brown" />
+        <Avatar name="Bob Chen" />
+        <Avatar name="Charlie Davis" />
+      </AvatarGroup>,
+    );
+    const item = screen.getByRole("button", { name: "Charlie Davis" });
+    expect(item.style.zIndex).toBe("1");
+    expect(item.className).toContain("focus-visible:z-(--cl-group-item-top)!");
+    expect(item.style.getPropertyValue("--cl-group-item-top")).toBe("4");
+  });
+});
+
+describe("AvatarBadge separation", () => {
+  it("cuts itself out of the avatar with a page-coloured ring", () => {
+    render(<AvatarBadge count={7} variant="soft" />);
+    expect(screen.getByRole("status").className).toContain("ring-cl-bg");
+  });
+
+  it("cuts a status dot out of the avatar with the same page-coloured ring", () => {
+    render(<Avatar name="Ben Ellis" status="busy" />);
+    const dot = screen.getByRole("img", { name: "Ben Ellis is busy" });
+    expect(dot).toHaveClass("ring-2", "ring-cl-bg");
+  });
+
+  it("lets classes.status replace the status ring colour", () => {
+    render(
+      <Avatar name="Ben Ellis" status="busy" classes={{ status: "ring-white" }} />,
+    );
+    const dot = screen.getByRole("img", { name: "Ben Ellis is busy" });
+    expect(dot).toHaveClass("ring-white");
+    expect(dot).not.toHaveClass("ring-cl-bg");
   });
 });

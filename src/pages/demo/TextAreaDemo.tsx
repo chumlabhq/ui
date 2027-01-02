@@ -124,32 +124,55 @@ const AlertIcon = ({ className = "" }: { className?: string }) => (
   </svg>
 );
 
+/*
+ * Page styling. Every value here is copied verbatim into the "Show code"
+ * panels, so comments about it live out here, above the object, and each
+ * value is a plain string rather than one built from another.
+ *
+ * - `textarea.input` has no type size: the library's `size` paints 12/14/16px,
+ *   and a `text-sm` in this slot beat it, so sm, md and lg all rendered at 14.
+ * - `textarea.message` has no colour: the library paints this slot
+ *   `data-[invalid]:text-cl-error data-[valid]:text-cl-success`, and a plain
+ *   colour token drops both variants.
+ * - `nativeField` is the one native textarea on the page (TextAreaLabel
+ *   Standalone). It repeats the component's field tokens: the input border,
+ *   not the hairline `border-cl-border`, which measured 1.1:1 against the
+ *   surface and made both fields look borderless.
+ * - The `input*` and `control*` variants are the base slot with one change
+ *   each, written out whole.
+ */
 const getClasses = () => ({
   textarea: {
-    control: `rounded-cl-lg border gap-2.5 transition-all duration-150 text-cl-text-chrome border-cl-text/10 bg-cl-bg-input shadow-sm shadow-black/[0.04] focus-within:ring-2 focus-within:ring-cl-accent-halo focus-within:border-cl-border-input-focus`,
-    input: `w-full bg-transparent outline-none text-sm resize-y text-cl-text placeholder:text-cl-text-tertiary`,
+    control: `rounded-cl-lg border gap-2.5 transition-all duration-150 text-cl-text-chrome border-cl-border-input bg-cl-bg-input shadow-sm shadow-black/[0.04] focus-within:ring-2 focus-within:ring-cl-accent-halo focus-within:border-cl-border-input-focus`,
+    input: `w-full bg-transparent outline-none resize-y disabled:resize-none text-cl-text placeholder:text-cl-text-tertiary`,
     label: `text-[13px] font-medium mb-1.5 block text-cl-text-secondary`,
     description: `text-xs mt-1 mb-1.5 text-cl-text-tertiary`,
-    /* No colour here on purpose. The library paints this slot
-       `data-[invalid]:text-cl-error data-[valid]:text-cl-success`; a plain
-       colour token drops both variants and then only the last one survives,
-       which is how every error message on this page rendered green. */
     message: "text-xs mt-1.5 flex items-center gap-1.5",
-    count: `text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary`,
+    count: `text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary data-[at-limit]:font-medium data-[at-limit]:text-cl-text-secondary`,
   } satisfies TextAreaClasses,
+  inputMinHeight: `w-full bg-transparent outline-none resize-y disabled:resize-none text-cl-text placeholder:text-cl-text-tertiary min-h-16`,
+  inputFixed: `w-full bg-transparent outline-none resize-none text-cl-text placeholder:text-cl-text-tertiary`,
+  inputResizeBoth: `w-44 min-w-32 max-w-full min-h-16 flex-none bg-transparent outline-none resize disabled:resize-none text-cl-text placeholder:text-cl-text-tertiary`,
+  inputCapped: `w-full bg-transparent outline-none resize-y disabled:resize-none text-cl-text placeholder:text-cl-text-tertiary max-h-60`,
+  controlFit: `w-fit max-w-full rounded-cl-lg border gap-2.5 transition-all duration-150 text-cl-text-chrome border-cl-border-input bg-cl-bg-input shadow-sm shadow-black/[0.04] focus-within:ring-2 focus-within:ring-cl-accent-halo focus-within:border-cl-border-input-focus`,
+  controlReadOnly: `cursor-default rounded-cl-lg border gap-2.5 transition-all duration-150 text-cl-text-chrome border-cl-border-input bg-cl-bg-input shadow-sm shadow-black/[0.04] focus-within:ring-2 focus-within:ring-cl-accent-halo focus-within:border-cl-border-input-focus`,
+  themeUnderline: `px-0 gap-2.5 transition-all duration-150 rounded-none border-0 border-b-2 bg-transparent border-cl-border-input focus-within:ring-0 focus-within:border-cl-border-input-focus`,
+  themeBlue: `rounded-cl-lg border gap-2.5 transition-all duration-150 border-cl-accent/80 bg-cl-accent/[0.06] shadow-sm focus-within:border-cl-accent focus-within:ring-2 focus-within:ring-cl-accent/40`,
+  readout: `rounded-cl-md border border-cl-border bg-cl-bg-elevated px-3 py-2 text-xs font-mono text-cl-text-tertiary`,
+  readoutWrapped: `rounded-cl-md border border-cl-border bg-cl-bg-elevated px-3 py-2 text-xs font-mono text-cl-text-tertiary whitespace-pre-wrap [overflow-wrap:anywhere]`,
+  readoutSpaced: `mt-3 rounded-cl-md border border-cl-border bg-cl-bg-elevated px-3 py-2 text-xs font-mono text-cl-text-tertiary [overflow-wrap:anywhere]`,
+  demoButton: `rounded-cl-md bg-cl-text/4 text-cl-text-tertiary hover:bg-cl-bg-hover ring-1 ring-inset ring-border-soft pointer-coarse:min-h-11`,
 
-  /* The one native field this page renders, for the TextAreaLabel section
-     where pairing with a non-Chumlab control is the point. Written once so it
-     cannot drift from the component's own look. */
-  nativeField: `w-full px-3.5 py-2.5 rounded-cl-lg border outline-none text-sm resize-y transition-all duration-150 bg-cl-bg-input border-cl-border text-cl-text placeholder:text-cl-text-tertiary shadow-sm focus:ring-2 focus:ring-cl-accent/15 focus:border-cl-border-input-focus`,
+  labelBeside: `text-[13px] font-medium block text-cl-text-secondary shrink-0 sm:mt-2 sm:w-32`,
+  nativeField: `w-full px-3.5 py-2.5 rounded-cl-lg border outline-none text-sm pointer-coarse:text-base/5 resize-y transition-all duration-150 bg-cl-bg-input border-cl-border-input text-cl-text placeholder:text-cl-text-tertiary shadow-sm shadow-black/[0.04] focus:ring-2 focus:ring-cl-accent-halo focus:border-cl-border-input-focus`,
   input: {
     root: "flex flex-col",
     label: `block text-[13px] font-medium mb-1.5 text-cl-text-chrome`,
   },
-  wrapperError: `rounded-cl-lg border gap-2.5 transition-all duration-150 text-cl-text-chrome border-cl-error shadow-sm shadow-danger/0.04 focus-within:ring-2 focus-within:ring-cl-error/15`,
-  wrapperSuccess: `rounded-cl-lg border gap-2.5 transition-all duration-150 text-cl-text-chrome border-cl-success shadow-sm shadow-success/0.04 focus-within:ring-2 focus-within:ring-cl-success/15`,
-  wrapperDisabled: `rounded-cl-lg border gap-2.5 opacity-50 cursor-not-allowed border-cl-border bg-cl-bg-hover`,
-  disabledTextarea: `w-full bg-transparent outline-none text-sm resize-none cursor-not-allowed text-cl-text-tertiary placeholder:text-cl-text-tertiary`,
+  wrapperError: `rounded-cl-lg border gap-2.5 transition-all duration-150 text-cl-text-chrome border-cl-error shadow-sm shadow-black/[0.04] focus-within:ring-2 focus-within:ring-cl-error/50`,
+  wrapperSuccess: `rounded-cl-lg border gap-2.5 transition-all duration-150 text-cl-text-chrome border-cl-success shadow-sm shadow-black/[0.04] focus-within:ring-2 focus-within:ring-cl-success/50`,
+  wrapperDisabled: `rounded-cl-lg border gap-2.5 cursor-not-allowed border-cl-border-input bg-cl-bg-hover`,
+  disabledTextarea: `w-full bg-transparent outline-none resize-none cursor-not-allowed text-cl-text-secondary placeholder:text-cl-text-tertiary`,
 
   container: "flex flex-col",
   icon: "text-cl-text-tertiary",
@@ -175,9 +198,11 @@ const TextAreaDemo = () => {
 
   const [message, setMessage] = useState("");
   // An alert() here blocks the page and every automated check with it.
-  const [lastAction, setLastAction] = useState("");
+  const [sendAction, setSendAction] = useState("");
+  const [attachAction, setAttachAction] = useState("");
   const [refReadValue, setRefReadValue] = useState("not fired yet");
   const [contactSubmit, setContactSubmit] = useState("not fired yet");
+  const [wrapSubmit, setWrapSubmit] = useState("not fired yet");
   const [bio, setBio] = useState("");
   const [bio2, setBio2] = useState("");
   const [feedback, setFeedback] = useState("");
@@ -187,6 +212,9 @@ const TextAreaDemo = () => {
 
   const bioOk = bio.length >= 10;
   const bioBad = bio.length > 0 && bio.length < 10;
+  // Live Validation checks its own field, not the Character Count one.
+  const bio2Ok = bio2.length >= 10;
+  const bio2Bad = bio2.length > 0 && bio2.length < 10;
 
   const wrapperFor = (err: boolean, ok: boolean) =>
     err ? c.wrapperError : ok ? c.wrapperSuccess : c.textarea.control;
@@ -226,7 +254,7 @@ const TextAreaDemo = () => {
 
         <Section
           title="Size Variants"
-          description="The size prop emits data-size on the container for CSS targeting."
+          description="Set size to sm, md or lg for a 12 / 14 / 16px type scale with matching padding (md is the default). On a touch screen all three use 16px type, because iOS zooms into a field with smaller text; the padding still steps. The container also carries data-size for CSS targeting."
           isDarkMode={dark}
         >
           <DemoWrapper isDarkMode={dark}>
@@ -304,7 +332,7 @@ const TextAreaDemo = () => {
         {/* Resize Behavior */}
         <Section
           title="Resize Behavior"
-          description="Control resize via the textarea slot in classes. No resize is hardcoded — you choose."
+          description="Control resize via the input slot in classes. Pair it with a min-h so the field cannot be dragged smaller than a line, and let the control fit the textarea (w-fit) when it should resize sideways."
           isDarkMode={dark}
         >
           <DemoWrapper isDarkMode={dark}>
@@ -315,10 +343,7 @@ const TextAreaDemo = () => {
                   aria-labelledby="textarea-resize-vertical"
                   placeholder="Drag the bottom edge..."
                   rows={3}
-                  classes={{
-                    ...c.textarea,
-                    input: `${c.textarea.input} resize-y`,
-                  }}
+                  classes={{ control: c.textarea.control, input: c.inputMinHeight }}
                 />
               </div>
               <div className="space-y-1.5">
@@ -329,22 +354,20 @@ const TextAreaDemo = () => {
                   aria-labelledby="textarea-resize-none"
                   placeholder="Cannot resize this..."
                   rows={3}
-                  classes={{
-                    ...c.textarea,
-                    input: `${c.textarea.input} resize-none`,
-                  }}
+                  classes={{ control: c.textarea.control, input: c.inputFixed }}
                 />
               </div>
               <div className="space-y-1.5">
                 <span id="textarea-resize-both" className={c.sectionLabel}>Both axes (resize)</span>
                 <TextArea
                   aria-labelledby="textarea-resize-both"
-                  placeholder="Drag any corner..."
+                  placeholder="Drag the corner..."
                   rows={3}
-                  classes={{
-                    ...c.textarea,
-                    input: `${c.textarea.input} resize`,
-                  }}
+                  /* Horizontal resize needs the control to size to the
+                     textarea (w-fit): with `w-full` / `flex-1` the inline
+                     width the grip writes is overridden and only height
+                     moves. */
+                  classes={{ control: c.controlFit, input: c.inputResizeBoth }}
                 />
               </div>
             </div>
@@ -354,7 +377,7 @@ const TextAreaDemo = () => {
         {/* Auto Resize */}
         <Section
           title="Auto Resize"
-          description="Set autoResize to automatically grow/shrink the textarea height to fit content."
+          description="Set autoResize to automatically grow/shrink the textarea height to fit content. Cap it with a max-h on the input slot (max-h-60 on Message): past it the field scrolls inside instead of pushing the page down."
           isDarkMode={dark}
         >
           <DemoWrapper isDarkMode={dark}>
@@ -364,7 +387,7 @@ const TextAreaDemo = () => {
                 placeholder="Start typing — the textarea grows as you type..."
                 autoResize
                 rows={2}
-                classes={c.textarea}
+                classes={{ ...c.textarea, input: c.inputCapped }}
               />
               <TextArea
                 label="Summary"
@@ -398,9 +421,6 @@ const TextAreaDemo = () => {
               </div>
               <div className="space-y-1.5">
                 <span id="textarea-icon-end" className={c.sectionLabel}>Clickable end icon</span>
-                <span className={c.sectionLabel} data-demo-action>
-                  {lastAction}
-                </span>
                 <TextArea
                   aria-labelledby="textarea-icon-end"
                   placeholder="Type and send..."
@@ -408,12 +428,19 @@ const TextAreaDemo = () => {
                   onChange={(e) => setMessage(e.target.value)}
                   endIcon={<SendIcon className={c.iconHover} />}
                   onEndIconClick={() => {
-                    setLastAction(`Sent: ${message}`);
+                    if (!message.trim()) {
+                      setSendAction("Nothing to send yet");
+                      return;
+                    }
+                    setSendAction(`Sent: ${message}`);
                     setMessage("");
                   }}
                   endIconAriaLabel="Send message"
                   classes={c.textarea}
                 />
+                <p className="text-xs text-cl-text-tertiary break-words" data-demo-action>
+                  {sendAction || "Type, then press the send icon."}
+                </p>
               </div>
               <div className="space-y-1.5">
                 <span id="textarea-icon-attach" className={c.sectionLabel}>Clickable start icon</span>
@@ -421,10 +448,13 @@ const TextAreaDemo = () => {
                   aria-labelledby="textarea-icon-attach"
                   placeholder="Click the icon to attach..."
                   startIcon={<FileIcon className={c.iconHover} />}
-                  onStartIconClick={() => setLastAction("Attach file clicked")}
+                  onStartIconClick={() => setAttachAction("Attach file clicked")}
                   startIconAriaLabel="Attach file"
                   classes={c.textarea}
                 />
+                <p className="text-xs text-cl-text-tertiary" data-demo-action>
+                  {attachAction || "Press the file icon."}
+                </p>
               </div>
             </div>
           </DemoWrapper>
@@ -463,7 +493,7 @@ const TextAreaDemo = () => {
         {/* Character Count */}
         <Section
           title="Character Count"
-          description="Show remaining characters with showCount + maxLength."
+          description="Show a used / max character count with showCount + maxLength. At the limit the count turns bolder; it is not an error, because maxLength has already stopped the typing."
           isDarkMode={dark}
         >
           <DemoWrapper isDarkMode={dark}>
@@ -505,7 +535,7 @@ const TextAreaDemo = () => {
         {/* Validation States */}
         <Section
           title="Validation States"
-          description="Error and success feedback with proper ARIA attributes."
+          description="Error and success feedback with proper ARIA attributes. These states are fixed by props; for feedback that follows typing, see Live Validation."
           isDarkMode={dark}
         >
           <DemoWrapper isDarkMode={dark}>
@@ -518,7 +548,7 @@ const TextAreaDemo = () => {
               />
               <TextArea
                 label="Description"
-                value="Too short"
+                defaultValue="Too short"
                 error
                 errorMessage={
                   <>
@@ -530,7 +560,7 @@ const TextAreaDemo = () => {
               />
               <TextArea
                 label="Description"
-                value="A hand-bound notebook with 120 dot-grid pages and a linen cover."
+                defaultValue="A hand-bound notebook with 120 dot-grid pages and a linen cover."
                 success
                 successMessage={
                   <>
@@ -561,19 +591,19 @@ const TextAreaDemo = () => {
                 value={bio2}
                 onChange={(e) => setBio2(e.target.value)}
                 onClear={() => setBio2("")}
-                error={bioBad}
+                error={bio2Bad}
                 errorMessage={
                   <>
                     <AlertIcon /> At least 10 characters required
                   </>
                 }
-                success={bioOk}
+                success={bio2Ok}
                 successMessage={
                   <>
                     <CheckIcon /> Looks great!
                   </>
                 }
-                classes={{ ...c.textarea, control: wrapperFor(bioBad, bioOk) }}
+                classes={{ ...c.textarea, control: wrapperFor(bio2Bad, bio2Ok) }}
                 className={c.container}
               />
             </div>
@@ -598,11 +628,8 @@ const TextAreaDemo = () => {
                 classes={c.textarea}
                 className={c.container}
               />
-              <div
-                className={`rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary`}
-                data-demo-action
-              >
-                value: {JSON.stringify(feedback)}
+              <div className={c.readout} data-demo-action>
+                <span dir="ltr">{`value: ${JSON.stringify(feedback)}`}</span>
               </div>
             </div>
           </DemoWrapper>
@@ -629,12 +656,12 @@ const TextAreaDemo = () => {
                 <span id="textarea-loading-custom" className={c.sectionLabel}>Custom loader</span>
                 <TextArea
                   aria-labelledby="textarea-loading-custom"
-                  placeholder="Saving..."
+                  placeholder="Write a note..."
                   loading
                   loader={
-                    <span
-                      className={`text-[11px] font-medium animate-pulse text-cl-accent`}
-                    >
+                    // Full-strength text and no pulse: the loader is the
+                    // field's only busy cue, and animate-pulse faded it.
+                    <span className="text-xs font-semibold text-cl-text">
                       Saving...
                     </span>
                   }
@@ -674,32 +701,21 @@ const TextAreaDemo = () => {
                     className={"text-cl-text-secondary"}
                   />
                 }
-                classes={{
-                  ...c.textarea,
-                  input: c.disabledTextarea,
-                  control: c.wrapperDisabled,
-                }}
+                classes={{ ...c.textarea, input: c.disabledTextarea, control: c.wrapperDisabled }}
                 className={c.container}
               />
               <TextArea
                 label="Notes"
                 placeholder="Add a note"
                 disabled
-                classes={{
-                  ...c.textarea,
-                  input: c.disabledTextarea,
-                  control: c.wrapperDisabled,
-                }}
+                classes={{ ...c.textarea, input: c.disabledTextarea, control: c.wrapperDisabled }}
                 className={c.container}
               />
               <TextArea
                 label="Terms"
                 value="Payment is due within 30 days of the invoice date."
                 readOnly
-                classes={{
-                  ...c.textarea,
-                  control: `${c.textarea.control} cursor-default`,
-                }}
+                classes={{ ...c.textarea, control: c.controlReadOnly }}
                 className={c.container}
               />
             </div>
@@ -709,7 +725,7 @@ const TextAreaDemo = () => {
         {/* Native HTML Attributes */}
         <Section
           title="Native HTML Attributes"
-          description="All native textarea attributes (wrap, spellCheck, autoComplete) pass through."
+          description='All native textarea attributes (spellCheck, autoCapitalize, autoCorrect, wrap) pass through. wrap="hard" puts a line break into the submitted value wherever the text wraps on screen: submit the second field to see it.'
           isDarkMode={dark}
         >
           <DemoWrapper isDarkMode={dark}>
@@ -721,24 +737,38 @@ const TextAreaDemo = () => {
                 autoCapitalize="off"
                 autoCorrect="off"
                 rows={3}
-                classes={{
-                  ...c.textarea,
-                  input: `${c.textarea.input} resize-none`,
-                }}
+                classes={{ ...c.textarea, input: c.inputFixed }}
                 className={c.container}
               />
-              <TextArea
-                label="Message"
-                placeholder="Text wraps at width..."
-                wrap="hard"
-                cols={40}
-                rows={3}
-                classes={{
-                  ...c.textarea,
-                  input: `${c.textarea.input} resize-none`,
+              <form
+                className="space-y-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setWrapSubmit(
+                    JSON.stringify(new FormData(e.currentTarget).get("wrapped") ?? ""),
+                  );
                 }}
-                className={c.container}
-              />
+              >
+                <TextArea
+                  name="wrapped"
+                  label='Message (wrap="hard")'
+                  placeholder="Type a long line, then Submit..."
+                  wrap="hard"
+                  rows={3}
+                  classes={{ ...c.textarea, input: c.inputFixed }}
+                  className={c.container}
+                />
+                <Button
+                  type="submit"
+                  size="sm"
+                  className={c.demoButton}
+                >
+                  Submit
+                </Button>
+                <div className={c.readoutWrapped} data-demo-action>
+                  <span dir="ltr">{`submitted: ${wrapSubmit}`}</span>
+                </div>
+              </form>
             </div>
           </DemoWrapper>
         </Section>
@@ -793,14 +823,14 @@ const TextAreaDemo = () => {
                       } else if (lbl === "Get Value")
                         setRefReadValue(JSON.stringify(textAreaRef.current?.value));
                     }}
-                    className="rounded-cl-md bg-cl-text/4 text-cl-text-tertiary hover:bg-cl-bg-hover ring-1 ring-inset ring-border-soft"
+                    className={c.demoButton}
                   >
                     {lbl}
                   </Button>
                 ))}
               </div>
-              <div className="rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary" data-demo-action>
-                ref.current.value: {refReadValue}
+              <div className={c.readout} data-demo-action>
+                <span dir="ltr">{`ref.current.value: ${refReadValue}`}</span>
               </div>
             </div>
           </DemoWrapper>
@@ -818,11 +848,11 @@ const TextAreaDemo = () => {
                   stacks, so a row is the arrangement that needs the label
                   standalone. Paired with a native textarea on purpose — with
                   `TextArea` you would pass `label` and never reach for this. */}
-              <div className="flex items-start gap-3">
+              <div className="flex flex-col sm:flex-row sm:items-start gap-1.5 sm:gap-3">
                 <TextAreaLabel
                   label="Notes"
                   htmlFor="custom-ta"
-                  className={`${c.textarea.label} mb-0 mt-2 shrink-0 w-32`}
+                  className={c.labelBeside}
                 />
                 <textarea
                   id="custom-ta"
@@ -831,12 +861,12 @@ const TextAreaDemo = () => {
                   className={c.nativeField}
                 />
               </div>
-              <div className="flex items-start gap-3">
+              <div className="flex flex-col sm:flex-row sm:items-start gap-1.5 sm:gap-3">
                 <TextAreaLabel
                   label="Reason"
                   htmlFor="req-ta"
                   required
-                  className={`${c.textarea.label} mb-0 mt-2 shrink-0 w-32`}
+                  className={c.labelBeside}
                 />
                 <textarea
                   id="req-ta"
@@ -864,10 +894,7 @@ const TextAreaDemo = () => {
                   aria-labelledby="textarea-theme-underline"
                   placeholder="Enter text..."
                   rows={3}
-                  classes={{
-                    ...c.textarea,
-                    control: `px-0 gap-2.5 transition-all duration-150 rounded-none border-0 border-b-2 bg-transparent border-cl-text/10 focus-within:ring-0 focus-within:border-cl-border-input-focus`,
-                  }}
+                  classes={{ control: c.themeUnderline, input: c.textarea.input }}
                 />
               </div>
               <div className="space-y-1.5">
@@ -876,10 +903,10 @@ const TextAreaDemo = () => {
                   aria-labelledby="textarea-theme-blue"
                   placeholder="Blue accent theme..."
                   rows={3}
-                  classes={{
-                    ...c.textarea,
-                    control: `rounded-cl-lg border gap-2.5 transition-all duration-150 border-cl-border-input-focus bg-cl-accent/[0.08] shadow-sm focus-within:ring-2 focus-within:ring-cl-accent-halo`,
-                  }}
+                  /* Rest is an 80% accent border, over 3:1 against the
+                     surface, so focus (the full accent border plus a ring)
+                     reads as a change, not the same look. */
+                  classes={{ control: c.themeBlue, input: c.textarea.input }}
                 />
               </div>
             </div>
@@ -892,70 +919,72 @@ const TextAreaDemo = () => {
           description="Real-world composition with multiple features."
           isDarkMode={dark}
         >
-          <DemoWrapper isDarkMode={dark} className="sm:w-fit">
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                setContactSubmit(JSON.stringify([...new FormData(e.currentTarget).entries()]));
-              }}
-              className="w-full max-w-md space-y-4"
-            >
-              <div className="text-center space-y-1 mb-6">
-                <h3
-                  className={`text-xl font-semibold tracking-tight text-cl-text`}
-                >
-                  Get in touch
-                </h3>
-                <p
-                  className={`text-sm text-cl-text-tertiary`}
-                >
-                  We'd love to hear from you
-                </p>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <Input
-                  name="name"
-                  label="Name"
-                  id="contact-name"
-                  placeholder="John Doe"
-                  required
-                  classes={c.input}
-                />
-                <Input
-                  name="email"
-                  label="Email"
-                  id="contact-email"
-                  type="email"
-                  placeholder="you@example.com"
-                  required
-                  classes={c.input}
-                />
-              </div>
-              <TextArea
-                name="message"
-                label="Message"
-                placeholder="How can we help?"
-                required
-                rows={5}
-                maxLength={500}
-                showCount
-                clearable
-                value={feedback2}
-                onChange={(e) => setFeedback2(e.target.value)}
-                onClear={() => setFeedback2("")}
-                classes={c.textarea}
-                className={c.container}
-              />
-              <Button
-                type="submit"
-                fullWidth
-                className="bg-cl-text text-cl-bg hover:opacity-90"
+          <DemoWrapper isDarkMode={dark} layout="block">
+            <div className="mx-auto w-full max-w-md">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setContactSubmit(JSON.stringify([...new FormData(e.currentTarget).entries()]));
+                }}
+                className="w-full max-w-md space-y-4"
               >
-                Send Message
-              </Button>
-            </form>
-            <div className="mt-3 rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary" data-demo-action>
-              onSubmit: {contactSubmit}
+                <div className="text-center space-y-1 mb-6">
+                  <h3
+                    className={`text-xl font-semibold tracking-tight text-cl-text`}
+                  >
+                    Get in touch
+                  </h3>
+                  <p
+                    className={`text-sm text-cl-text-tertiary`}
+                  >
+                    We'd love to hear from you
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <Input
+                    name="name"
+                    label="Name"
+                    id="contact-name"
+                    placeholder="John Doe"
+                    required
+                    classes={c.input}
+                  />
+                  <Input
+                    name="email"
+                    label="Email"
+                    id="contact-email"
+                    type="email"
+                    placeholder="you@example.com"
+                    required
+                    classes={c.input}
+                  />
+                </div>
+                <TextArea
+                  name="message"
+                  label="Message"
+                  placeholder="How can we help?"
+                  required
+                  rows={5}
+                  maxLength={500}
+                  showCount
+                  clearable
+                  value={feedback2}
+                  onChange={(e) => setFeedback2(e.target.value)}
+                  onClear={() => setFeedback2("")}
+                  classes={c.textarea}
+                  className={c.container}
+                />
+                <Button
+                  type="submit"
+                  fullWidth
+                  className="bg-cl-text text-cl-bg hover:opacity-90"
+                >
+                  Send Message
+                </Button>
+              </form>
+              <div className={c.readoutSpaced} data-demo-action>
+                <span dir="ltr">{`onSubmit: ${contactSubmit}`}</span>
+              </div>
             </div>
           </DemoWrapper>
         </Section>
@@ -986,7 +1015,7 @@ const TextAreaDemo = () => {
       <DocEdgeCases
         isDarkMode={dark}
         items={[
-          "Resize behaviors and min/max rows affect layout—test in flex containers.",
+          "Resize behaviour, rows and a max-h on the input slot all change the field's height: test it in flex and grid containers.",
           "Screen readers may announce length limits—keep `maxLength` aligned with product copy.",
           "Pasting large text can spike render cost—consider debounced validation.",
         ]}

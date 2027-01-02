@@ -49,24 +49,36 @@ const categoryOptions = [
   { value: "engineering", label: "Engineering" },
 ];
 
+type Side = "start" | "end" | "top" | "bottom";
+
+/**
+ * The border on the panel's inner edge, by side. It keeps the seam between
+ * drawer and page legible: in dark mode the scrim barely changes a near-black
+ * page. A module constant rather than a member of `getClasses()`, so a copied
+ * snippet that picks the edge by a runtime side carries this map by name
+ * instead of an inlined object literal read for one member.
+ */
+const PANEL_EDGE = {
+  start: "border-e border-cl-border-input",
+  end: "border-s border-cl-border-input",
+  top: "border-b border-cl-border-input",
+  bottom: "border-t border-cl-border-input",
+} satisfies Record<Side, string>;
+
 const getClasses = () => ({
-  // Drawer panel surface. bg-cl-bg uses the page background colour so the
-  // panel reads as an extension of the page, not a separate elevated card
-  // (drawers slide in from screen edges — they ARE the page). Border on
-  // the inner edge keeps the seam between drawer and page legible.
-  panel: `flex flex-col h-full bg-cl-bg text-cl-text`,
-  header: `flex items-center justify-between px-6 py-4 border-b border-cl-border`,
+  header: `flex items-center justify-between gap-3 px-6 py-4 border-b border-cl-border`,
   body: `flex-1 overflow-y-auto px-6 py-5`,
   footer: `flex items-center justify-end gap-3 px-6 py-4 border-t border-cl-border bg-cl-bg-elevated`,
-  title: `text-[17px] font-semibold text-cl-text leading-tight tracking-[-0.01em]`,
-  closeBtn: `inline-flex items-center justify-center w-9 h-9 rounded-cl-md transition-colors text-cl-text-tertiary hover:text-cl-text hover:bg-cl-bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cl-bg`,
-  text: "text-cl-text-secondary leading-relaxed",
+  // min-w-0 + break-words: a long unbroken title wraps instead of pushing the
+  // close button out of the panel; shrink-0 keeps the button its size.
+  title: `min-w-0 break-words text-[17px] font-semibold text-cl-text leading-tight tracking-[-0.01em]`,
+  closeBtn: `inline-flex shrink-0 items-center justify-center w-9 h-9 pointer-coarse:w-11 pointer-coarse:h-11 rounded-cl-md transition-colors text-cl-text-tertiary hover:text-cl-text hover:bg-cl-bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cl-bg`,
   // Button system follows the docs spec: primary = filled accent pill,
   // secondary = elevated surface with hairline border. Same h-10 px-5
   // sizing across the demos so every button reads at the same visual
   // weight.
-  btn: `inline-flex items-center justify-center gap-2 h-10 px-5 text-sm font-medium rounded-cl-md transition-colors bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cl-bg cursor-pointer`,
-  btnPrimary: `inline-flex items-center justify-center gap-2 h-10 px-5 text-sm font-medium rounded-cl-md transition-colors bg-cl-accent text-cl-on-accent hover:bg-cl-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cl-bg cursor-pointer`,
+  btn: `inline-flex items-center justify-center gap-2 h-10 pointer-coarse:h-11 px-5 text-sm font-medium rounded-cl-md transition-colors bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cl-bg cursor-pointer`,
+  btnPrimary: `inline-flex items-center justify-center gap-2 h-10 pointer-coarse:h-11 px-5 text-sm font-medium rounded-cl-md transition-colors bg-cl-accent text-cl-on-accent hover:bg-cl-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cl-bg cursor-pointer`,
   card: `rounded-cl-lg p-5 bg-cl-bg-elevated`,
   kbd: `px-2 py-1 rounded-cl-sm text-[11px] font-mono min-w-[2.5rem] text-center font-medium bg-cl-bg-elevated border border-cl-border text-cl-text-secondary`,
   label: `text-xs font-medium text-cl-text-tertiary`,
@@ -115,13 +127,23 @@ const DrawerDemo = () => {
   const reduceMotionDemo = useDrawerState();
   const formDrawer = useDrawerState();
   const [snapIndex, setSnapIndex] = useState(1);
+  const [itemName, setItemName] = useState("");
+  const [itemNameError, setItemNameError] = useState(false);
+  const itemNameRef = useRef<HTMLInputElement>(null);
 
+  // The panel surface ("flex flex-col h-full bg-cl-bg text-cl-text") is
+  // written out at each panel rather than read from getClasses(): the snippet
+  // printer inlines a getClasses() member as a string literal, and one inside
+  // a template literal printed as `${"flex ..."} ${PANEL_EDGE[side]}`.
+  // bg-cl-bg is the page background, so the panel reads as an extension of the
+  // page rather than an elevated card; its inner-edge border is PANEL_EDGE.
   const renderDrawerContent = (
     title: string,
     onClose: () => void,
     extra?: React.ReactNode,
+    side: Side = "start",
   ) => (
-    <div className={c.panel}>
+    <div className={`flex flex-col h-full bg-cl-bg text-cl-text ${PANEL_EDGE[side]}`}>
       <DrawerHeader className={c.header}>
         <h2 className={c.title}>{title}</h2>
         <DrawerCloseButton className={c.closeBtn}>
@@ -129,7 +151,7 @@ const DrawerDemo = () => {
         </DrawerCloseButton>
       </DrawerHeader>
       <DrawerBody className={c.body}>
-        <p className={`text-sm ${c.text}`}>
+        <p className="text-sm text-cl-text-secondary leading-relaxed">
           {extra ||
             "This is the drawer content. Click outside, press Escape, or click the X to close."}
         </p>
@@ -160,7 +182,7 @@ const DrawerDemo = () => {
       {/* ─── Basic ──────────────────────────────────────────────────────── */}
       <Section
         title="Basic Usage"
-        description="Works out-of-the-box with built-in styles, overlay, focus trapping, and dark mode. No custom classes needed."
+        description="Drawer brings the overlay, the slide, focus trapping, scroll lock and Escape. The panel's surface and layout are yours: DrawerHeader, DrawerBody and DrawerFooter render no styles of their own, so the classes in this example are the docs' own, reused by the examples below."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
@@ -197,6 +219,8 @@ const DrawerDemo = () => {
                 {renderDrawerContent(
                   `${dir.charAt(0).toUpperCase() + dir.slice(1)} Drawer`,
                   directions[dir].onClose,
+                  undefined,
+                  dir,
                 )}
               </Drawer>
             </div>
@@ -292,7 +316,7 @@ const DrawerDemo = () => {
       {/* ─── Keep Mounted ───────────────────────────────────────────────── */}
       <Section
         title="Keep Mounted"
-        description="Keep the drawer in DOM when closed (preserves form state)."
+        description="Keep the drawer in the DOM while it is closed, so what is typed in it survives closing. Type a note, close the drawer, and open it again: the text is still there. Without keepMounted the field would come back empty."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
@@ -305,11 +329,29 @@ const DrawerDemo = () => {
           onOpenChange={keepMounted.onOpenChange}
           keepMounted
         >
-          {renderDrawerContent(
-            "Keep Mounted",
-            keepMounted.onClose,
-            "This drawer stays in DOM when closed. Form state is preserved.",
-          )}
+          {/* The field is uncontrolled on purpose: nothing in React state
+              holds its text, so the only thing keeping it across a close is
+              the DOM that keepMounted leaves in place. */}
+          <div className={`flex flex-col h-full bg-cl-bg text-cl-text ${PANEL_EDGE.start}`}>
+            <DrawerHeader className={c.header}>
+              <h2 className={c.title}>Keep Mounted</h2>
+              <DrawerCloseButton className={c.closeBtn}>
+                <CloseIcon />
+              </DrawerCloseButton>
+            </DrawerHeader>
+            <DrawerBody className={c.body}>
+              <TextArea
+                label="Draft note"
+                rows={4}
+                placeholder="Type something, then close and reopen"
+              />
+            </DrawerBody>
+            <DrawerFooter className={c.footer}>
+              <Button className={c.btnPrimary} onClick={keepMounted.onClose}>
+                Close
+              </Button>
+            </DrawerFooter>
+          </div>
         </Drawer>
       </Section>
 
@@ -335,6 +377,7 @@ const DrawerDemo = () => {
             "Non-Modal",
             nonModal.onClose,
             "You can interact with the page behind this drawer.",
+            "end",
           )}
         </Drawer>
       </Section>
@@ -362,7 +405,7 @@ const DrawerDemo = () => {
       {/* ─── Swipeable ──────────────────────────────────────────────────── */}
       <Section
         title="Swipeable Drawer"
-        description="Enable swipe-to-close on touch/pointer devices."
+        description="Enable swipe-to-close. Drag the handle toward the edge the drawer came from; on touch, a bottom or top sheet also drags from its header, and its content scrolls instead."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
@@ -377,7 +420,12 @@ const DrawerDemo = () => {
           side="bottom"
           size="300px"
         >
-          {renderDrawerContent("Swipe Down to Close", swipeable.onClose)}
+          {renderDrawerContent(
+            "Swipe down to close",
+            swipeable.onClose,
+            "Drag the handle down, or by touch the header, and let go. The body text scrolls rather than drags, so a swipe that starts here does nothing. Escape and the X still close it.",
+            "bottom",
+          )}
         </Drawer>
       </Section>
 
@@ -389,13 +437,25 @@ const DrawerDemo = () => {
       >
         <DemoWrapper isDarkMode={dark} layout="block">
           <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-            <Button className={c.btnPrimary} onClick={snapPoints.onOpen}>
+            {/* Opens at the 60% default every time: a sheet flicked away from
+                30% would otherwise come back as a thin sliver. */}
+            <Button
+              className={c.btnPrimary}
+              onClick={() => {
+                setSnapIndex(1);
+                snapPoints.onOpen();
+              }}
+            >
               Open Bottom Sheet
             </Button>
+            {/* One template string below, not text around an expression:
+                the snippet printer puts each JSX child on its own line, and
+                JSX drops whitespace that holds a newline, so the copied code
+                rendered "snap:60%". The list rows are written the same way. */}
             <span
               className={`text-xs font-mono text-cl-text-secondary`}
             >
-              snap: {Math.round([0.3, 0.6, 1][snapIndex] * 100)}%
+              {`snap: ${Math.round([0.3, 0.6, 1][snapIndex] * 100)}%`}
             </span>
           </div>
         </DemoWrapper>
@@ -411,41 +471,57 @@ const DrawerDemo = () => {
           defaultSnapPointIndex={1}
         >
           <div
-            className={`flex flex-col h-full bg-cl-bg text-cl-text rounded-t-cl-lg`}
+            className={`flex flex-col h-full bg-cl-bg text-cl-text rounded-t-cl-lg ${PANEL_EDGE.bottom}`}
           >
-            <DrawerHeader
-              className={`px-5 pb-3 border-b border-cl-border`}
-            >
-              <h2 className={c.title}>Bottom Sheet</h2>
-              <p
-                className={`text-xs mt-1 text-cl-text-secondary`}
+            {/* One row for the title and the snap buttons: at 30% on a phone
+                the sheet is about 170px tall, and a header stacked over a
+                button row used all of it, leaving no room for a single item.
+                pt-6: the drag handle lies over the top 20px of the sheet. The
+                buttons sit beside the header, not in it, because on touch the
+                header starts a drag. Under 360px the outer padding and the
+                button gap shrink by 16px so the whole title still fits beside
+                the three buttons on a 320px phone; the buttons keep their
+                width, a touch target. */}
+            <div className="flex items-stretch border-b border-cl-border">
+              <DrawerHeader className="flex flex-1 min-w-0 flex-col justify-center ps-5 pe-2 pt-6 pb-2 max-[359px]:ps-4 max-[359px]:pe-1">
+                <h2 className={`${c.title} truncate`}>Bottom Sheet</h2>
+              </DrawerHeader>
+              <div
+                role="group"
+                aria-label="Snap point"
+                className="flex shrink-0 items-center gap-2 pe-5 pt-6 pb-2 max-[359px]:gap-1.5 max-[359px]:pe-4"
               >
-                Snap points: 30%, 60%, 100%
-              </p>
-            </DrawerHeader>
-            <div className="flex gap-2 px-5 py-3">
-              {[0, 1, 2].map((i) => (
-                <Button
-                  key={i}
-                  size="sm"
-                  className={
-                    snapIndex === i
-                      ? "rounded-cl-md bg-cl-accent text-cl-on-accent hover:bg-cl-accent-hover"
-                      : "rounded-cl-md bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover"
-                  }
-                  onClick={() => setSnapIndex(i)}
-                >
-                  {Math.round([0.3, 0.6, 1][i] * 100)}%
-                </Button>
-              ))}
+                {[0, 1, 2].map((i) => (
+                  <Button
+                    key={i}
+                    size="sm"
+                    aria-pressed={snapIndex === i}
+                    className={
+                      snapIndex === i
+                        ? "pointer-coarse:h-11 rounded-cl-md border border-transparent bg-cl-accent text-cl-on-accent hover:bg-cl-accent-hover"
+                        : "pointer-coarse:h-11 rounded-cl-md bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover"
+                    }
+                    onClick={() => setSnapIndex(i)}
+                  >
+                    {Math.round([0.3, 0.6, 1][i] * 100)}%
+                  </Button>
+                ))}
+              </div>
             </div>
-            <DrawerBody className={`flex-1 overflow-y-auto px-5 py-4`}>
+            {/* Focusable so the keyboard can scroll the list: the focus trap
+                only visits focusable elements, and the rows are plain text. */}
+            <DrawerBody
+              tabIndex={0}
+              role="region"
+              aria-label="Items"
+              className={`flex-1 min-h-0 overflow-y-auto px-5 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cl-accent`}
+            >
               {Array.from({ length: 20 }).map((_, i) => (
                 <p
                   key={i}
                   className={`text-sm py-2 border-b border-cl-border text-cl-text-tertiary`}
                 >
-                  Item {i + 1} — scroll to see more content
+                  {`Item ${i + 1} — scroll to see more content`}
                 </p>
               ))}
             </DrawerBody>
@@ -464,8 +540,10 @@ const DrawerDemo = () => {
             Open First
           </Button>
         </DemoWrapper>
-        <Drawer open={stacked1.open} onOpenChange={stacked1.onOpenChange}>
-          <div className={c.panel}>
+        {/* 360px under 280px: 80px of the first drawer stays in view, so the
+            stack reads as two panels rather than one with a sliver. */}
+        <Drawer open={stacked1.open} onOpenChange={stacked1.onOpenChange} size="360px">
+          <div className={`flex flex-col h-full bg-cl-bg text-cl-text ${PANEL_EDGE.start}`}>
             <DrawerHeader className={c.header}>
               <h2 className={c.title}>First Drawer</h2>
               <DrawerCloseButton className={c.closeBtn}>
@@ -473,7 +551,7 @@ const DrawerDemo = () => {
               </DrawerCloseButton>
             </DrawerHeader>
             <DrawerBody className={c.body}>
-              <p className={`text-sm mb-4 ${c.text}`}>
+              <p className="text-sm mb-4 text-cl-text-secondary leading-relaxed">
                 This is the first drawer.
               </p>
               <Button className={c.btnPrimary} onClick={stacked2.onOpen}>
@@ -507,7 +585,7 @@ const DrawerDemo = () => {
           onOpenChange={initialFocus.onOpenChange}
           initialFocus={initialFocusRef}
         >
-          <div className={c.panel}>
+          <div className={`flex flex-col h-full bg-cl-bg text-cl-text ${PANEL_EDGE.start}`}>
             <DrawerHeader className={c.header}>
               <h2 className={c.title}>Initial Focus</h2>
               <DrawerCloseButton className={c.closeBtn}>
@@ -561,7 +639,7 @@ const DrawerDemo = () => {
 
       <Section
         title="Classes System"
-        description="Override root, overlay, and panel styling with the classes prop."
+        description="Override the panel, and the root and overlay structure, with the classes prop; this example restyles only the panel, through classes.content. The overlay's tint is the overlayColor prop, not a class: it is an inline colour that a background class cannot override."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
@@ -574,8 +652,9 @@ const DrawerDemo = () => {
           onOpenChange={classesDemo.onOpenChange}
           side="end"
           size="360px"
+          overlayColor="var(--cl-accent)"
+          overlayOpacity={0.3}
           classes={{
-            overlay: `fixed inset-0 transition-opacity bg-cl-accent/30`,
             content: `fixed z-999999 shadow-2xl shadow-accent/20`,
           }}
         >
@@ -591,7 +670,7 @@ const DrawerDemo = () => {
                 Custom Classes
               </h2>
               <DrawerCloseButton
-                className={`p-2 rounded-cl-md text-cl-accent hover:bg-cl-accent/10`}
+                className="inline-flex shrink-0 items-center justify-center w-9 h-9 pointer-coarse:w-11 pointer-coarse:h-11 rounded-cl-md text-cl-accent hover:bg-cl-accent/10"
               >
                 <CloseIcon />
               </DrawerCloseButton>
@@ -600,7 +679,7 @@ const DrawerDemo = () => {
               className={`flex-1 px-5 py-4 text-cl-text-secondary`}
             >
               <p className="text-sm">
-                Indigo-themed overlay and panel shadow via the classes prop.
+                Accent-tinted overlay via overlayColor, and the panel shadow via classes.content.
               </p>
             </DrawerBody>
           </div>
@@ -634,11 +713,18 @@ const DrawerDemo = () => {
       {/* ─── Form Drawer (Real-World) ───────────────────────────────────── */}
       <Section
         title="Form Drawer (Real-World)"
-        description="Common SaaS pattern: a side panel form with input fields, validation, and actions."
+        description="Common SaaS pattern: a side panel form with input fields, validation, and actions. Create with an empty name shows the error and keeps the drawer open."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
-          <Button className={c.btnPrimary} onClick={formDrawer.onOpen}>
+          <Button
+            className={c.btnPrimary}
+            onClick={() => {
+              setItemName("");
+              setItemNameError(false);
+              formDrawer.onOpen();
+            }}
+          >
             Create New Item
           </Button>
         </DemoWrapper>
@@ -648,7 +734,7 @@ const DrawerDemo = () => {
           side="end"
           size="400px"
         >
-          <div className={c.panel}>
+          <div className={`flex flex-col h-full bg-cl-bg text-cl-text ${PANEL_EDGE.end}`}>
             <DrawerHeader className={c.header}>
               <h2 className={c.title}>Create Item</h2>
               <DrawerCloseButton className={c.closeBtn}>
@@ -657,16 +743,36 @@ const DrawerDemo = () => {
             </DrawerHeader>
             <DrawerBody className={c.body}>
               <form
+                id="drawer-create-item"
                 className="space-y-4"
+                noValidate
                 onSubmit={(e) => {
                   e.preventDefault();
+                  if (!itemName.trim()) {
+                    setItemNameError(true);
+                    itemNameRef.current?.focus();
+                    return;
+                  }
                   formDrawer.onClose();
                 }}
               >
                 {/* `data-autofocus` reaches the native input through the
                     rest props, which is what Drawer's initial-focus scan
                     looks for. */}
-                <Input data-autofocus label="Name" placeholder="Item name" />
+                <Input
+                  ref={itemNameRef}
+                  data-autofocus
+                  label="Name"
+                  placeholder="Item name"
+                  required
+                  value={itemName}
+                  onValueChange={(v) => {
+                    setItemName(v);
+                    if (v.trim()) setItemNameError(false);
+                  }}
+                  error={itemNameError}
+                  errorMessage={itemNameError ? "Give the item a name." : undefined}
+                />
                 <TextArea
                   label="Description"
                   rows={3}
@@ -683,7 +789,7 @@ const DrawerDemo = () => {
               <Button className={c.btn} onClick={formDrawer.onClose}>
                 Cancel
               </Button>
-              <Button className={c.btnPrimary} onClick={formDrawer.onClose}>
+              <Button className={c.btnPrimary} type="submit" form="drawer-create-item">
                 Create
               </Button>
             </DrawerFooter>
@@ -725,17 +831,17 @@ const DrawerDemo = () => {
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
           <Button
-            className="border border-cl-border bg-cl-bg-elevated text-cl-text"
+            className={c.btn}
             onClick={() => setAnnouncementMounts((n) => n + 1)}
           >
             Show it
           </Button>
           {announcementMounts > 0 && (
             <Drawer key={announcementMounts} defaultOpen side="end" aria-label="What's new">
-              <div className="flex h-full flex-col bg-cl-bg text-cl-text">
-                <DrawerHeader className="flex items-center justify-between border-b border-cl-border px-6 py-4">
-                  <h2 className="text-[17px] font-semibold">What's new</h2>
-                  <DrawerCloseButton className="inline-flex h-9 w-9 items-center justify-center rounded-cl-md text-cl-text-tertiary hover:bg-cl-bg-hover hover:text-cl-text">
+              <div className={`flex flex-col h-full bg-cl-bg text-cl-text ${PANEL_EDGE.end}`}>
+                <DrawerHeader className={c.header}>
+                  <h2 className={c.title}>What's new</h2>
+                  <DrawerCloseButton className={c.closeBtn}>
                     <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                     </svg>

@@ -78,7 +78,9 @@ Each is written or absent, never `"false"`.
 - `data-disabled` — when `disabled`
 
 **Mark dot** (`mark`):
-- `data-state="active"` — the mark lies inside the selected range; its ring turns accent
+- `data-state="active"` — the mark lies inside the selected range; it turns into a solid dot in the thumb's colour
+- `data-edge` — an active mark on the fill's start or end; in light it keeps the thumb's accent rim (error colour with `error`), so a white dot on a white card still shows
+- `data-invalid` — when `error`
 - `data-disabled` — when `disabled`
 
 **Message:** `data-invalid` on the error message, `data-valid` on the success message.
@@ -91,10 +93,10 @@ Each is written or absent, never `"false"`.
 
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
-| `value` | number \| array | — | Current value (number for single thumb, [number, number] for range). |
-| `defaultValue` | number \| array | — | Default uncontrolled value. |
-| `onValueChange` | object | — | (value: SliderValue) => void — Fires when the value changes. |
-| `onValueCommit` | object | — | (value: SliderValue) => void — Fires with the final value when a drag ends or a key moves a thumb, and only if the value changed. |
+| `value` | number \| `[number, number]` | — | Current value (number for single thumb, [number, number] for range). |
+| `defaultValue` | number \| `[number, number]` | — | Default uncontrolled value. |
+| `onValueChange` | `(value: SliderValue) => void` | — | Fires when the value changes. |
+| `onValueCommit` | `(value: SliderValue) => void` | — | Fires with the final value when a drag ends or a key moves a thumb, and only if the value changed. |
 | `min` | number | `0` | Minimum value. |
 | `max` | number | `100` | Maximum value. |
 | `step` | number | `1` | Step increment. |
@@ -103,25 +105,25 @@ Each is written or absent, never `"false"`.
 | `inverted` | boolean | `false` | Reverse the slider direction. |
 | `showTooltip` | boolean | `false` | Show value tooltip on hover/drag. |
 | `tooltipAlways` | boolean | `false` | Always show tooltip, not just on hover/drag. |
-| `formatTooltip` | object | — | (value: number) => string — Format the tooltip display value. |
-| `marks` | array | — | Marks/ticks on the track. |
+| `formatTooltip` | `(value: number) => string` | — | Formats the value the tooltip shows. Without it the tooltip shows the number as text. |
+| `marks` | `SliderMark[]` | — | Marks/ticks on the track. |
 | `showMarkLabels` | boolean | `true` | Show mark labels. Defaults to true when marks are provided. |
-| `renderThumb` | object | — | (props: SliderThumbRenderProps) => ReactNode — Custom thumb content renderer. |
-| `renderMark` | object | — | (props: SliderMarkRenderProps) => ReactNode — Custom mark dot renderer. |
+| `renderThumb` | `(props: SliderThumbRenderProps) => ReactNode` | — | Custom thumb content renderer. |
+| `renderMark` | `(props: SliderMarkRenderProps) => ReactNode` | — | Custom mark dot renderer. |
 | `markDotSize` | number | `6` | Size of mark dots in pixels. |
 | `animationDuration` | number | `200` | Duration in ms of the click-to-jump animation when the user clicks a mark or any point on the track. Set to 0 to disable. The animation is automatically suppressed during an active drag so the thumb tracks the cursor 1:1. |
 | `id` | string | — | HTML id attribute. |
 | `name` | string | — | Form field name attribute. |
-| `label` | object | — | React.ReactNode — Label displayed above the slider. |
-| `description` | object | — | React.ReactNode — Description text. |
+| `label` | `ReactNode` | — | Label displayed above the slider. |
+| `description` | `ReactNode` | — | Description text. |
 | `disabled` | boolean | `false` | Whether the slider is disabled. |
 | `required` | boolean | `false` | Whether the field is required. |
 | `error` | boolean | `false` | Whether the slider is in an error state. |
-| `errorMessage` | object | — | React.ReactNode — Error message displayed below the slider. |
+| `errorMessage` | `ReactNode` | — | Error message displayed below the slider. |
 | `success` | boolean | — | Whether the slider is in a success state. |
-| `successMessage` | object | — | React.ReactNode — Success message displayed below the slider. |
+| `successMessage` | `ReactNode` | — | Success message displayed below the slider. |
 | `loading` | boolean | — | Whether the slider is in a loading state. |
-| `classes` | object | — | CSS class overrides for sub-elements. |
+| `classes` | `SliderClasses` | — | CSS class overrides for sub-elements. |
 | `unstyled` | boolean | `false` | When true, removes all default styling. |
 | `aria-label` | string | — | Accessible label for the slider. |
 | `aria-labelledby` | string | — | ID of the element that labels the slider. |
@@ -162,7 +164,7 @@ pass that state's own variant (`data-[state=checked]:bg-green-500`). Defaults in
 | Key | Behaviour |
 |-----|-----------|
 | `Tab` | Moves focus to the thumb. A range slider has one thumb per value. |
-| `ArrowRight`, `ArrowUp` | Increases by `step`. `ArrowLeft`/`ArrowDown` decrease. Holding `Shift` uses the larger step. |
+| `ArrowRight`, `ArrowUp` | Increases by `step`. `ArrowLeft`/`ArrowDown` decrease. Holding `Shift` uses the larger step. In RTL, `ArrowRight` decreases and `ArrowLeft` increases. `inverted` flips the arrows of its axis as well: on a horizontal slider `ArrowRight` then decreases in LTR and increases in RTL; on a vertical one `ArrowUp` decreases. |
 | `PageUp`, `PageDown` | Moves by the larger step. |
 | `Home`, `End` | Jumps to the minimum or maximum. |
 

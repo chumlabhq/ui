@@ -151,6 +151,11 @@ const fixtures: Fixture<TableProps<Row>>[] = [
     props: { data: ROWS, columns: COLUMNS, selectionMode: "multiple", getRowId: getRowId, selectedRowIds: ["1"], size: "sm" },
   },
   {
+    name: "selectable-custom-color",
+    props: { data: ROWS, columns: COLUMNS, selectionMode: "multiple", getRowId: getRowId, selectedRowIds: ["1"], checkboxColor: "#2563eb" },
+    note: "The only fixture passing checkboxColor: the selection boxes take it through --cl-table-checkbox.",
+  },
+  {
     name: "selectable-lg",
     props: { data: ROWS, columns: COLUMNS, selectionMode: "multiple", getRowId: getRowId, selectedRowIds: ["1"], size: "lg" },
   },

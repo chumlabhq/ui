@@ -29,11 +29,12 @@ export interface TooltipBaseProps {
   /** Tooltip position relative to trigger. Not `placement` or `position`. */
   side?: "top" | "right" | "bottom" | "left";
   align?: "start" | "center" | "end";
+  /** Gap in px between the trigger and the tooltip — from the arrow's tip when `showArrow` is on. Default: 6. */
   sideOffset?: number;
   alignOffset?: number;
   maxWidth?: string | number;
   wordWrap?: TooltipWordWrap;
-  /** Delay in ms before the tooltip appears. Default: 700. */
+  /** Delay in ms before the tooltip appears. Default: 200. */
   delayDuration?: number;
   hideDelayDuration?: number;
   /** Keeps the tooltip open while the pointer moves onto it (WCAG 1.4.13). `false` closes it as soon as the pointer leaves the trigger. Default: `true`. */
@@ -45,12 +46,14 @@ export interface TooltipBaseProps {
   onOpenChange?: (open: boolean) => void;
   /** Show a small arrow pointing at the trigger. Default: true. */
   showArrow?: boolean;
+  /** Height of the arrow in px; it is twice as wide. Default: 6. */
   arrowSize?: number;
   arrowColor?: string;
   disabled?: boolean;
   truncate?: boolean;
   truncateWidth?: number | string;
   shadow?: TooltipShadow;
+  /** Stacking order of the tooltip. Default: 11000 (`LAYERS.tooltip`). */
   zIndex?: number;
   asChild?: boolean;
   triggerDisplay?: CSSProperties["display"];

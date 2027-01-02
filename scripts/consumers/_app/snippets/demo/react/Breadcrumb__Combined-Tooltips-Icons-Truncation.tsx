@@ -1,5 +1,5 @@
-import { useCallback, useState } from "react";
-import { Breadcrumb, BreadcrumbItem } from "@chumlab/ui/breadcrumb";
+import { useState } from "react";
+import { Breadcrumb } from "@chumlab/ui/breadcrumb";
 
 const DocumentIcon = ({ className = "" }: { className?: string }) => (
   <svg viewBox="0 0 20 20" fill="currentColor" className={className}>
@@ -24,74 +24,69 @@ const HomeIcon = ({ className = "" }: { className?: string }) => (
 );
 
 export default function BreadcrumbExample() {
-  const [clickedItem, setClickedItem] = useState<string | null>(null);
-  const handleItemClick = useCallback((item: BreadcrumbItem) => {
-    setClickedItem(item.label);
-    setTimeout(() => setClickedItem(null), 2000);
-  }, []);
+  const [combinedClicked, setCombinedClicked] = useState("nothing yet");
   return (
-    <Breadcrumb
-      items={
-        [
-          {
-            id: "home",
-            label: "Home",
-            tooltip: "Go to homepage",
-            icon: <HomeIcon className="w-4 h-4" />
-          },
-          {
-            id: "l1",
-            label: "Projects",
-            tooltip: "View all projects",
-            icon: <FolderIcon className="w-4 h-4" />
-          },
-          {
-            id: "l2",
-            label: "Web Development",
-            tooltip: "Web projects",
-            icon: <FolderIcon className="w-4 h-4" />
-          },
-          {
-            id: "l3",
-            label: "React Applications",
-            tooltip: "React projects",
-            icon: <FolderIcon className="w-4 h-4" />
-          },
-          {
-            id: "l4",
-            label: "Component Library",
-            tooltip: "UI library",
-            icon: <FolderIcon className="w-4 h-4" />
-          },
-          {
-            id: "current",
-            label: "Breadcrumb",
-            tooltip: "Currently viewing",
-            tooltipProps: { side: "bottom" },
-            icon: <DocumentIcon className="w-4 h-4" />,
-            iconPosition: "end"
-          }
-        ]
-      }
-      maxVisible={3}
-      showTooltips
-      ellipsisTooltip="Show 3 hidden items"
-      defaultTooltipProps={{ delayDuration: 150 }}
-      classes={
-        {
-                    ...({
+    <>
+      <Breadcrumb
+        items={
+          [
+            {
+              id: "home",
+              label: "Home",
+              tooltip: "Go to homepage",
+              icon: <HomeIcon className="w-4 h-4" />
+            },
+            {
+              id: "l1",
+              label: "Projects",
+              tooltip: "View all projects",
+              icon: <FolderIcon className="w-4 h-4" />
+            },
+            {
+              id: "l2",
+              label: "Web Development",
+              tooltip: "Web projects",
+              icon: <FolderIcon className="w-4 h-4" />
+            },
+            {
+              id: "l3",
+              label: "React Applications",
+              tooltip: "React projects",
+              icon: <FolderIcon className="w-4 h-4" />
+            },
+            {
+              id: "l4",
+              label: "Component Library",
+              tooltip: "UI library",
+              icon: <FolderIcon className="w-4 h-4" />
+            },
+            {
+              id: "current",
+              label: "Breadcrumb",
+              tooltip: "Currently viewing",
+              tooltipProps: { side: "top" },
+              icon: <DocumentIcon className="w-4 h-4" />,
+              iconPosition: "end"
+            }
+          ]
+        }
+        maxVisible={3}
+        showTooltips
+        ellipsisTooltip="Show 3 hidden items"
+        defaultTooltipProps={{ delayDuration: 150 }}
+        classes={{
           root: "p-4 rounded-cl-md bg-cl-accent-surface",
-          list: "flex flex-wrap items-center gap-1",
-          item: "flex items-center gap-1 px-3 py-1.5 text-sm rounded-full transition-colors cursor-pointer bg-transparent border border-none text-cl-accent hover:text-cl-accent hover:bg-cl-accent-surface",
-          separator: "text-cl-accent"
-        }),
-                    itemIcon: "shrink-0",
-                    ellipsisTrigger: "flex items-center justify-center w-8 h-8 rounded-full transition-colors cursor-pointer bg-cl-accent-bg hover:bg-cl-accent-bg-hover text-cl-accent-hover",
-                    content: "flex flex-col min-w-40 rounded-cl-md shadow-lg py-1 bg-cl-bg-panel border border-cl-border-input-focus",
-                    collapsedItem: "flex items-center gap-2 px-3 py-2 text-sm cursor-pointer w-full text-start bg-transparent border border-none text-cl-accent hover:bg-cl-accent-surface"
-                  }
-      }
-      onItemClick={handleItemClick}
-    />
+          list: "flex flex-wrap items-center gap-1 pointer-coarse:gap-y-4",
+          item: "flex items-center gap-1 px-3 py-1.5 text-sm rounded-full transition-colors cursor-pointer bg-transparent border border-none text-cl-accent-hover hover:text-cl-accent-hover hover:bg-cl-accent-surface focus-visible:ring-offset-0 data-[state=active]:font-medium data-[state=active]:text-cl-text data-[state=active]:cursor-default data-[state=active]:hover:text-cl-text data-[state=active]:hover:bg-transparent",
+          separator: "text-cl-accent-hover",
+          itemIcon: "shrink-0",
+          ellipsisTrigger: "flex items-center justify-center w-8 h-8 rounded-full pointer-coarse:after:-inset-1.5 transition-colors cursor-pointer bg-cl-accent-bg hover:bg-cl-accent-bg-hover text-cl-accent-hover focus-visible:ring-offset-0",
+          content: "flex flex-col min-w-40 rounded-cl-md shadow-lg py-1 bg-cl-bg-panel border border-cl-border-input-focus",
+          collapsedItem: "flex items-center gap-2 px-3 py-2 text-sm cursor-pointer w-full text-start bg-transparent border border-none text-cl-accent hover:bg-cl-accent-surface",
+        }}
+        onItemClick={(item) => setCombinedClicked(item.label)}
+      />
+      <p className="mt-3 text-xs text-cl-text-secondary">Clicked: {combinedClicked}</p>
+    </>
   );
 }

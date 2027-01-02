@@ -1,5 +1,5 @@
-import { lazy, Suspense } from "react";
-import { Routes, Route } from "react-router-dom";
+import { lazy, Suspense, useEffect, useRef } from "react";
+import { Routes, Route, useLocation, useNavigationType } from "react-router-dom";
 import { useScrollToTop } from "./hooks/useScrollToTop.js";
 import { useAnalytics } from "./hooks/useAnalytics.js";
 import { BuyMeCoffeeProvider } from "./components/BuyMeCoffee.js";
@@ -67,8 +67,55 @@ const AiLlmDemo = lazy(() => import("./pages/demo/AiLlmDemo.js"));
 /** One demo example per page with no site chrome, for the docs pages' phone-width frames. */
 const PreviewRoute = lazy(() => import("./pages/demo/previews/PreviewRoute.js"));
 
+/**
+ * Back and Forward return to where the reader was.
+ *
+ * `useScrollToTop` owns scroll restoration (it sets it to manual, so a reload
+ * starts at the top) and resets to 0 on every pathname change — including
+ * POP, so Back from a page linked at y = 3000 landed at the top. This runs
+ * after it: each history entry's offset is remembered as the reader scrolls,
+ * and a POP puts it back. The target page may still be growing (a lazy chunk,
+ * images), so it retries for a short while until the page is tall enough, and
+ * gives up as soon as the reader scrolls themselves.
+ */
+function useRestoreScrollOnPop() {
+  const location = useLocation();
+  const navigationType = useNavigationType();
+  const offsets = useRef(new Map<string, number>());
+
+  useEffect(() => {
+    const key = location.key;
+    let cleanupRestore: (() => void) | undefined;
+    if (navigationType === "POP" && offsets.current.has(key)) {
+      const target = offsets.current.get(key) ?? 0;
+      let frame = 0;
+      let tries = 0;
+      const stop = () => cancelAnimationFrame(frame);
+      const restore = () => {
+        const max = document.documentElement.scrollHeight - window.innerHeight;
+        window.scrollTo(0, Math.min(target, Math.max(0, max)));
+        if (max < target && ++tries < 90) frame = requestAnimationFrame(restore);
+      };
+      restore();
+      const cancelOn = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
+      for (const type of cancelOn) window.addEventListener(type, stop, { once: true, passive: true });
+      cleanupRestore = () => {
+        stop();
+        for (const type of cancelOn) window.removeEventListener(type, stop);
+      };
+    }
+    const save = () => offsets.current.set(key, window.scrollY);
+    window.addEventListener("scroll", save, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", save);
+      cleanupRestore?.();
+    };
+  }, [location.key, navigationType]);
+}
+
 const App = () => {
   useScrollToTop();
+  useRestoreScrollOnPop();
   useAnalytics();
 
   return (

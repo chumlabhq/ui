@@ -4,9 +4,10 @@ import React, {
   useId,
   useRef,
   useMemo,
+  useState,
 } from "react";
 import type { OtpInputProps, OtpInputClasses } from "./utils/types.js";
-import { DEFAULT_OTPINPUT_CLASSES, UNSTYLED_OTPINPUT_CLASSES } from "./utils/constants.js";
+import { DEFAULT_OTPINPUT_CLASSES, UNSTYLED_OTPINPUT_CLASSES, OTPINPUT_FULL_WIDTH } from "./utils/constants.js";
 import { OtpInputLabel } from "./components/OtpInputLabel.js";
 import { cn } from "../../utils/scopedCn.js";
 import { mergeSlot } from "../../utils/mergeSlot.js";
@@ -77,7 +78,16 @@ const OtpInput = forwardRef<HTMLInputElement, OtpInputProps>(
     const errorId = `${inputId}-error`;
     const successId = `${inputId}-success`;
     const descriptionId = `${inputId}-description`;
+    const labelId = `${inputId}-label`;
+    /**
+     * A custom `validate` replaces the default digits-only pattern rather than
+     * sitting beside it: a letters-only `validate` left `pattern="\d*"` on the
+     * cells, so the browser flagged valid letters as a pattern mismatch and
+     * phones offered a number pad. Any other `inputPattern` is kept.
+     */
+    const resolvedPattern = validate && inputPattern === "\\d*" ? undefined : inputPattern;
     // What a cell reads on focus: focus lands on the cells, never the group.
+    const valid = !error && success;
     const cellDescribedBy =
       [description ? descriptionId : null, error && errorMessage ? errorId : null, success && !error && successMessage ? successId : null]
         .filter(Boolean)
@@ -141,16 +151,16 @@ const OtpInput = forwardRef<HTMLInputElement, OtpInputProps>(
      * anchored and tested one character at a time.
      */
     const patternTest = useMemo(() => {
-      if (!inputPattern) return null;
+      if (!resolvedPattern) return null;
       try {
-        const re = new RegExp(`^(?:${inputPattern})$`);
+        const re = new RegExp(`^(?:${resolvedPattern})$`);
         return (char: string) => re.test(char);
       } catch {
         // An unparseable pattern still reaches the DOM attribute, where the
         // browser ignores it. Filtering on it would reject every keystroke.
         return null;
       }
-    }, [inputPattern]);
+    }, [resolvedPattern]);
 
     /** An explicit `validate` wins; otherwise the pattern is the rule. */
     const acceptsChar = validate ?? patternTest ?? undefined;
@@ -162,17 +172,28 @@ const OtpInput = forwardRef<HTMLInputElement, OtpInputProps>(
     const digitsOnly = useMemo(
       () =>
         inputType === "tel" ||
-        (!!patternTest &&
-          "0123456789".split("").every(patternTest) &&
-          !patternTest("a")),
-      [inputType, patternTest],
+        (!!acceptsChar &&
+          "0123456789".split("").every(acceptsChar) &&
+          !acceptsChar("a")),
+      [inputType, acceptsChar],
     );
 
+    /**
+     * Which cell holds which character. The emitted value is the characters
+     * joined without gaps (the public contract), so it cannot say that the 5
+     * typed into an empty cell 4 belongs in cell 4 — rebuilt from the value, it
+     * slid to cell 1, and clearing a middle cell shifted every later digit left.
+     * The slots remember positions for as long as they still agree with the
+     * value; a value set from outside (Clear, a reset, a parent) wins.
+     */
+    const [slots, setSlots] = useState<string[] | null>(null);
+
     const valueArray = useMemo(() => {
+      if (slots && slots.length === length && slots.join("") === value) return slots;
       const arr = value.split("").slice(0, length);
       while (arr.length < length) arr.push("");
       return arr;
-    }, [value, length]);
+    }, [slots, value, length]);
 
     const prevValueRef = useRef(value);
     if (prevValueRef.current !== value) {
@@ -197,8 +218,20 @@ const OtpInput = forwardRef<HTMLInputElement, OtpInputProps>(
       [onComplete],
     );
 
+    /** Stores the slots, emits their joined value, and reports a full code. */
+    const commit = useCallback(
+      (newValueArray: string[]) => {
+        setSlots(newValueArray);
+        const newValue = newValueArray.join("");
+        fireChange(newValue);
+        if (newValueArray.every((c) => c !== "")) handleComplete(newValue);
+      },
+      [fireChange, handleComplete],
+    );
+
+    /** Returns false when the typed character was refused. */
     const handleChange = useCallback(
-      (index: number, inputValue: string) => {
+      (index: number, inputValue: string): boolean => {
         if (inputValue.length > 1) {
           const newValueArray = [...valueArray];
           let filledCount = 0;
@@ -208,50 +241,65 @@ const OtpInput = forwardRef<HTMLInputElement, OtpInputProps>(
             newValueArray[filledCount] = char;
             filledCount++;
           }
-          const newValue = newValueArray.join("");
-          fireChange(newValue);
+          commit(newValueArray);
           if (filledCount > 0) focusInput(Math.min(filledCount - 1, length - 1));
-          if (newValueArray.every((c) => c !== "")) handleComplete(newValue);
-          return;
+          return filledCount > 0;
         }
 
         const char = inputValue.slice(0, 1);
-        if (char && acceptsChar && !acceptsChar(char)) return;
+        if (char && acceptsChar && !acceptsChar(char)) return false;
         const newValueArray = [...valueArray];
         newValueArray[index] = char;
-        const newValue = newValueArray.join("");
-        fireChange(newValue);
+        commit(newValueArray);
         if (char && index < length - 1) focusInput(index + 1);
-        if (newValueArray.every((c) => c !== "")) handleComplete(newValue);
+        return true;
       },
-      [valueArray, fireChange, handleComplete, length, focusInput, acceptsChar],
+      [valueArray, commit, length, focusInput, acceptsChar],
     );
 
     const handleKeyDown = useCallback(
       (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
         const { key } = e;
+        /*
+         * A filled cell takes the typed character itself. With `maxLength={1}`
+         * the browser only replaces the digit while it is selected, and a
+         * refused keystroke re-renders the cell and drops that selection, so
+         * the next valid key was swallowed. Keys that are not one character,
+         * shortcuts and IME composition keep the native path.
+         */
+        if (
+          key.length === 1 &&
+          valueArray[index] &&
+          !e.ctrlKey &&
+          !e.metaKey &&
+          !e.altKey &&
+          !e.nativeEvent.isComposing
+        ) {
+          e.preventDefault();
+          handleChange(index, key);
+          return;
+        }
         if (key === "Backspace") {
           e.preventDefault();
-          const currentInputValue = (e.target as HTMLInputElement).value;
           const newValueArray = [...valueArray];
-          if (currentInputValue) {
+          if (valueArray[index]) {
+            // Clear this cell and stay: the next key refills it.
             newValueArray[index] = "";
-            fireChange(newValueArray.join(""));
-            if (index > 0) focusInput(index - 1);
+            commit(newValueArray);
           } else if (index > 0) {
             newValueArray[index - 1] = "";
-            fireChange(newValueArray.join(""));
+            commit(newValueArray);
             focusInput(index - 1);
           }
           return;
         }
-        if (key === "Delete") { e.preventDefault(); const arr = [...valueArray]; arr[index] = ""; fireChange(arr.join("")); return; }
+        if (key === "Delete") { e.preventDefault(); const arr = [...valueArray]; arr[index] = ""; commit(arr); return; }
         if (key === "ArrowLeft") { e.preventDefault(); focusInput(index - 1); return; }
         if (key === "ArrowRight") { e.preventDefault(); focusInput(index + 1); return; }
         if (key === "Home") { e.preventDefault(); focusInput(0); return; }
         if (key === "End") { e.preventDefault(); focusInput(length - 1); return; }
       },
-      [valueArray, fireChange, focusInput, length],
+      [valueArray, commit, focusInput, length, handleChange],
     );
 
     const handlePaste = useCallback(
@@ -260,27 +308,36 @@ const OtpInput = forwardRef<HTMLInputElement, OtpInputProps>(
         const pastedData = e.clipboardData.getData("text").trim();
         if (!pastedData) return;
         e.preventDefault();
+        const accepted = [...pastedData].filter((char) => !acceptsChar || acceptsChar(char)).slice(0, length);
+        if (accepted.length === 0) return;
+        /*
+         * A paste that fits from the focused cell goes there, like typing; a
+         * code too long for the cells that remain starts from the first cell.
+         */
+        const focusedIndex = Number(
+          (e.target as HTMLElement).closest?.("[data-index]")?.getAttribute("data-index"),
+        );
+        const start =
+          Number.isInteger(focusedIndex) && accepted.length <= length - focusedIndex ? focusedIndex : 0;
         const newValueArray = [...valueArray];
-        let filledCount = 0;
-        for (const char of pastedData) {
-          if (filledCount >= length) break;
-          if (acceptsChar && !acceptsChar(char)) continue;
-          newValueArray[filledCount] = char;
-          filledCount++;
-        }
-        const newValue = newValueArray.join("");
-        fireChange(newValue);
-        focusInput(Math.max(0, filledCount - 1));
-        if (newValueArray.every((c) => c !== "")) handleComplete(newValue);
+        accepted.forEach((char, i) => {
+          newValueArray[start + i] = char;
+        });
+        commit(newValueArray);
+        focusInput(start + accepted.length - 1);
       },
-      [allowPaste, valueArray, fireChange, handleComplete, length, focusInput, acceptsChar],
+      [allowPaste, valueArray, commit, length, focusInput, acceptsChar],
     );
 
     const handleFocus = useCallback((e: React.FocusEvent<HTMLInputElement>) => { e.target.select(); }, []);
 
     const createInputProps = useCallback(
       (index: number) => {
-        const individualClassName = inputClassNames?.[index] || "";
+        const individualClassName = inputClassNames?.[index] || undefined;
+        // Named for the generated data-attribute table, which quotes the condition.
+        const filled = !!valueArray[index];
+        // Each cell's own id, so a cell can list itself after the label in `aria-labelledby`.
+        const cellId = index === 0 ? inputId : `${inputId}-${index}`;
         const resolvedInputMode = digitsOnly ? ("numeric" as const) : ("text" as const);
 
         return {
@@ -290,19 +347,30 @@ const OtpInput = forwardRef<HTMLInputElement, OtpInputProps>(
               : (el: HTMLInputElement | null) => {
                   inputRefs.current[index] = el;
                 },
-          id: index === 0 ? inputId : undefined,
+          id: label || index === 0 ? cellId : undefined,
           type: inputType,
           inputMode: resolvedInputMode,
-          pattern: inputPattern,
+          pattern: resolvedPattern,
           autoComplete: index === 0 ? "one-time-code" : "off",
           "aria-label": inputAriaLabel
             ? inputAriaLabel(index, length)
             : `${digitsOnly ? "Digit" : "Character"} ${index + 1} of ${length}`,
+          // The visible label first, then the cell's own position, so the
+          // name carries the words on screen (WCAG 2.5.3).
+          "aria-labelledby": label ? `${labelId} ${cellId}` : undefined,
           "aria-invalid": error || undefined,
           "aria-required": required || undefined,
           "aria-describedby": cellDescribedBy,
           value: valueArray[index],
-          onChange: (e: React.ChangeEvent<HTMLInputElement>) => handleChange(index, e.target.value),
+          onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+            if (handleChange(index, e.target.value)) return;
+            // React restores the refused cell after this handler and the
+            // selection goes with it; select again so the next key replaces.
+            const cell = e.target;
+            setTimeout(() => {
+              if (cell.ownerDocument.activeElement === cell) cell.select();
+            }, 0);
+          },
           onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => handleKeyDown(index, e),
           onFocus: handleFocus,
           onMouseUp: (e: React.MouseEvent<HTMLInputElement>) => {
@@ -311,15 +379,21 @@ const OtpInput = forwardRef<HTMLInputElement, OtpInputProps>(
           onPaste: allowPaste ? undefined : (e: React.ClipboardEvent<HTMLInputElement>) => e.preventDefault(),
           disabled: disabled || loading,
           maxLength: 1,
-          className: cn(mergedClasses.input, individualClassName),
+          /*
+           * Through `mergeSlot`, like `classes.input`: a per-field
+           * `border-cl-error` has to drop the default `hover:` and
+           * `focus-visible:` border colours, which otherwise outrank it and
+           * turned every coloured cell grey on hover and accent on focus.
+           */
+          className: mergeSlot(cn(mergedClasses.input, fullWidth && "flex-1 min-w-0"), individualClassName),
           "data-index": index,
           "data-disabled": disabled || undefined,
           "data-error": error || undefined,
-          "data-valid": (!error && success) || undefined,
-          "data-filled": valueArray[index] ? true : undefined,
+          "data-valid": valid || undefined,
+          "data-filled": filled || undefined,
         };
       },
-      [inputClassNames, inputId, inputType, inputPattern, digitsOnly, length, error, success, required, cellDescribedBy, valueArray, handleChange, handleKeyDown, handleFocus, disabled, loading, mergedClasses, inputAriaLabel, allowPaste, mergedRef],
+      [inputClassNames, inputId, labelId, label, fullWidth, inputType, resolvedPattern, digitsOnly, length, error, valid, required, cellDescribedBy, valueArray, handleChange, handleKeyDown, handleFocus, disabled, loading, mergedClasses, inputAriaLabel, allowPaste, mergedRef],
     );
 
     const renderSingleInput = (index: number) => {
@@ -327,7 +401,7 @@ const OtpInput = forwardRef<HTMLInputElement, OtpInputProps>(
       if (renderInput) {
         return (
           <React.Fragment key={index}>
-            {renderInput({ index, value: valueArray[index], disabled, error, filled: !!valueArray[index], inputProps })}
+            {renderInput({ index, value: valueArray[index], disabled: disabled || loading, error, filled: !!valueArray[index], inputProps })}
           </React.Fragment>
         );
       }
@@ -345,7 +419,7 @@ const OtpInput = forwardRef<HTMLInputElement, OtpInputProps>(
             currentIndex++;
           }
           groupElements.push(
-            <div key={`group-${groupIndex}`} className={mergedClasses.group || undefined} data-group={groupIndex}>{groupInputs}</div>,
+            <div key={`group-${groupIndex}`} className={cn(mergedClasses.group, fullWidth && OTPINPUT_FULL_WIDTH.group) || undefined} data-group={groupIndex}>{groupInputs}</div>,
           );
           if (groupIndex < groups.length - 1 && separator) {
             groupElements.push(<span key={`sep-${groupIndex}`} className={mergedClasses.separator || undefined}>{separator}</span>);
@@ -362,23 +436,23 @@ const OtpInput = forwardRef<HTMLInputElement, OtpInputProps>(
         data-disabled={disabled || undefined}
         data-error={error || undefined}
         data-loading={loading || undefined}
-        data-valid={(!error && success) || undefined}
+        data-valid={valid || undefined}
         {...rest}
       >
         {label && (
-          <OtpInputLabel label={label} required={required} htmlFor={inputId} className={mergedClasses.label || undefined} />
+          <OtpInputLabel id={labelId} label={label} required={required} htmlFor={inputId} className={mergedClasses.label || undefined} />
         )}
         {description && (
           <div id={descriptionId} className={mergedClasses.description || undefined}>{description}</div>
         )}
         <div
-          className={cn(mergedClasses.control) || undefined}
+          className={cn(mergedClasses.control, fullWidth && OTPINPUT_FULL_WIDTH.control) || undefined}
           dir="ltr"
           onPaste={handlePaste}
           role="group"
           aria-busy={loading || undefined}
-          aria-label={ariaLabel ?? "One-time password input"}
-          aria-labelledby={ariaLabelledBy}
+          aria-label={ariaLabel ?? (label || ariaLabelledBy ? undefined : "One-time password input")}
+          aria-labelledby={ariaLabelledBy ?? (label && !ariaLabel ? labelId : undefined)}
           aria-describedby={ariaDescribedBy}
         >
           {renderInputs()}

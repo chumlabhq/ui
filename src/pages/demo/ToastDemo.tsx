@@ -1,6 +1,13 @@
 import {
+  Fragment,
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
   useState,
-  useRef } from "react";
+  useSyncExternalStore } from "react";
 import { ToastProvider,
   useToast } from "../../components/Toast/index.js";
 import type { ToastPosition } from "../../components/Toast/index.js";
@@ -44,67 +51,190 @@ const getClasses = () => ({
   btnInfo: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors cursor-pointer bg-cl-accent text-cl-on-accent hover:bg-cl-accent/90`,
 });
 
-/**
- * A section that owns its own `ToastProvider`.
- *
- * `animationDuration` and `containerAriaLabel` are provider props, and the page
- * mounts one provider around everything — so the two sections below had no way
- * to demonstrate their own prop and were a sentence of prose each. React
- * context resolves to the nearest provider, so a local one inside the section
- * works, and the toast it fires is the one configured here.
- */
-const LocalProviderDemo = ({
-  buttonClassName,
-  label,
-  message,
-  duration,
-  ...providerProps
-}: Omit<React.ComponentProps<typeof ToastProvider>, "children"> & {
-  buttonClassName: string;
-  label: string;
-  message: string;
-  duration?: number;
-}) => (
-  <ToastProvider {...providerProps}>
-    <LocalProviderTrigger className={buttonClassName} label={label} message={message} duration={duration} />
-  </ToastProvider>
-);
+/* The positions `ToastProvider` takes, for the Position section's buttons. The
+   section types its state off this array, so its snippet needs no type
+   import. */
+const TOAST_POSITIONS = [
+  "top-start",
+  "top-center",
+  "top-end",
+  "bottom-start",
+  "bottom-center",
+  "bottom-end",
+] as const;
 
-const LocalProviderTrigger = ({
+/* The docs shell keeps navigation on both edges: a fixed 65px header along
+   the top, and a floating "Menu" pill at the bottom start below `lg`. A stack
+   starts clear of whichever is on its edge, so a persistent toast does not
+   cover the page's navigation. An app with a fixed header does the same. */
+const clearAppNav = (position: string) =>
+  position.startsWith("bottom") ? "max-lg:bottom-20" : "top-20";
+const CLEAR_APP_HEADER = "top-20";
+
+/**
+ * Shows an info toast through the nearest `ToastProvider`: the one it is
+ * rendered inside. The sections that teach a provider prop mount a provider of
+ * their own, and this is the button inside it.
+ */
+const ToastButton = ({
   className,
-  label,
   message,
+  description,
   duration,
+  children,
 }: {
-  className: string;
-  label: string;
+  className?: string;
   message: string;
+  description?: string;
   duration?: number;
+  children: React.ReactNode;
 }) => {
-  const { info } = useToast();
+  const toast = useToast();
   return (
-    <button className={className} onClick={() => info(message, { duration })}>
-      {label}
-    </button>
+    <Button className={className} onClick={() => toast.info(message, { description, duration })}>
+      {children}
+    </Button>
   );
 };
 
-const ToastDemoContent = ({
+/**
+ * One of the Position section's corner buttons. Picking a corner moves the
+ * whole stack there, so it clears the stack first: a toast that reads "Toast
+ * at top-start" must not ride along to bottom-center.
+ */
+const PositionButton = ({
   position,
-  setPosition,
+  selected,
+  onSelect,
 }: {
-  position: ToastPosition;
-  setPosition: (pos: ToastPosition) => void;
+  position: (typeof TOAST_POSITIONS)[number];
+  selected: boolean;
+  onSelect: (position: (typeof TOAST_POSITIONS)[number]) => void;
 }) => {
+  const toast = useToast();
+  return (
+    <Button
+      size="sm"
+      className={
+        selected
+          ? "rounded-cl-md bg-cl-text text-cl-bg hover:opacity-90"
+          : "rounded-cl-md bg-cl-bg-panel border border-cl-border-input text-cl-text hover:bg-cl-bg-hover"
+      }
+      aria-pressed={selected}
+      onClick={() => {
+        if (selected) return;
+        toast.dismissAll();
+        onSelect(position);
+      }}
+    >
+      {position}
+    </Button>
+  );
+};
+
+/* ─── Page plumbing: outside every DemoWrapper, so no snippet carries it ───
+   The Position, Escape, Animation and Container sections each mount their own
+   `ToastProvider`, and two providers at one corner draw their stacks on top of
+   each other. Each of those sections sits in a `LocalStack`. Using one clears
+   the others (by remounting them, which unmounts their providers and so their
+   toasts), and clears the page's own stack when it shares the page's corner. A
+   toast from the page's provider clears a local stack on its corner in turn. */
+const PAGE_CORNER: ToastPosition = "bottom-end";
+/** Marks the page provider's region, so the page can see its toasts arrive. */
+const PAGE_STACK_MARKER = "demo-page-stack";
+
+type LocalStacksValue = {
+  active: string | null;
+  activate: (id: string, corner: ToastPosition) => void;
+};
+const LocalStacks = createContext<LocalStacksValue | null>(null);
+
+const LocalStack = ({
+  id,
+  corner,
+  children,
+}: {
+  id: string;
+  corner: ToastPosition;
+  children: React.ReactNode;
+}) => {
+  const stacks = useContext(LocalStacks);
+  const active = stacks?.active === id;
+  // Remounted when it stops being the active stack: a fresh provider shows no
+  // toast. Adjusted during render, so the stale stack never paints.
+  const [tracked, setTracked] = useState({ active, generation: 0 });
+  if (tracked.active !== active) {
+    setTracked({
+      active,
+      generation: tracked.active && !active ? tracked.generation + 1 : tracked.generation,
+    });
+  }
+  return (
+    <div onClickCapture={() => stacks?.activate(id, corner)}>
+      <Fragment key={tracked.generation}>{children}</Fragment>
+    </div>
+  );
+};
+
+const ToastDemoContent = () => {
   const { isDarkMode: dark } = useTheme();
   const c = getClasses();
   const toast = useToast();
-  const toastIdRef = useRef<string | null>(null);
+  const pageMaxToasts = usePageMaxToasts();
+  const [trackedIds, setTrackedIds] = useState<string[]>([]);
   const updateToastId = useRef<string | null>(null);
   const [infoDismissCount, setInfoDismissCount] = useState(0);
   const [successDismissCount, setSuccessDismissCount] = useState(0);
+  const [toastPosition, setToastPosition] = useState<(typeof TOAST_POSITIONS)[number]>("bottom-end");
+  const [animationDuration, setAnimationDuration] = useState(500);
+
+  // Which local stack was used last, and where it draws. See `LocalStack`.
+  const [activeStack, setActiveStack] = useState<string | null>(null);
+  const activeCorner = useRef<ToastPosition | null>(null);
+  // `dismissAll` keeps its identity; the object `useToast()` returns does not.
+  const { dismissAll: dismissPageToasts } = toast;
+  const activate = useCallback(
+    (id: string, corner: ToastPosition) => {
+      setActiveStack(id);
+      activeCorner.current = corner;
+      if (corner === PAGE_CORNER) dismissPageToasts();
+    },
+    [dismissPageToasts],
+  );
+  const localStacks = useMemo(() => ({ active: activeStack, activate }), [activeStack, activate]);
+  // The Position stack moving onto the page's corner clears the page's stack.
+  useEffect(() => {
+    if (activeStack !== "position") return;
+    activeCorner.current = toastPosition;
+    if (toastPosition === PAGE_CORNER) dismissPageToasts();
+  }, [toastPosition, activeStack, dismissPageToasts]);
+  // A toast from the page's provider clears a local stack on the same corner.
+  useEffect(() => {
+    let observer: MutationObserver | undefined;
+    let frame = 0;
+    const attach = () => {
+      const region = document.querySelector(`.${PAGE_STACK_MARKER}`);
+      if (!region) {
+        frame = requestAnimationFrame(attach);
+        return;
+      }
+      observer = new MutationObserver((records) => {
+        if (activeCorner.current !== PAGE_CORNER) return;
+        if (!records.some((record) => record.addedNodes.length > 0)) return;
+        activeCorner.current = null;
+        setActiveStack(null);
+      });
+      observer.observe(region, { childList: true });
+    };
+    attach();
+    return () => {
+      cancelAnimationFrame(frame);
+      observer?.disconnect();
+    };
+  }, []);
 
   return (
+    <LocalStacks.Provider value={localStacks}>
     <div className="space-y-10">
       <DocsHero
         title="Toast"
@@ -399,35 +529,45 @@ const ToastDemoContent = ({
         description="Escape dismisses the newest toast, one per press. Turn it off with closeOnEscape={false} on ToastProvider."
         isDarkMode={dark}
       >
-        <DemoWrapper isDarkMode={dark} layout="inline">
-          <Button
-            className={c.btnInfo}
-            onClick={() =>
-              toast.info("Press Escape to dismiss", {
-                duration: Infinity,
-                description:
-                  "This toast can be dismissed with the Escape key",
-              })
-            }
-          >
-            With Escape Dismissal
-          </Button>
-          <LocalProviderDemo
-            closeOnEscape={false}
-            containerAriaLabel="Escape disabled example"
-            buttonClassName={c.btn}
-            label="Without Escape Dismissal"
-            message="Escape leaves this one; use its close button"
-            duration={Infinity}
-          />
-        </DemoWrapper>
+        <LocalStack id="escape" corner="top-end">
+          <DemoWrapper isDarkMode={dark} layout="inline">
+            <Button
+              className={c.btnInfo}
+              onClick={() =>
+                toast.info("Press Escape to dismiss", {
+                  duration: Infinity,
+                  description:
+                    "This toast can be dismissed with the Escape key",
+                })
+              }
+            >
+              With Escape Dismissal
+            </Button>
+            <ToastProvider
+              closeOnEscape={false}
+              position="top-end"
+              containerClassName={CLEAR_APP_HEADER}
+              containerAriaLabel="Escape disabled example"
+            >
+              <ToastButton
+                className={c.btn}
+                message="Escape leaves this one; use its close button"
+                duration={Infinity}
+              >
+                Without Escape Dismissal
+              </ToastButton>
+            </ToastProvider>
+          </DemoWrapper>
+        </LocalStack>
         <div className={c.note}>
           <strong>Tip:</strong> An open Modal, Drawer or menu takes Escape
           first, and the toast behind it stays.{" "}
           <code className="font-mono">closeOnEscape</code> is a provider prop,
-          so the second button fires through its own provider with it off.
-          Turn it off only for toasts the user has to act on, and keep their
-          close button.
+          so the second button sits inside a second{" "}
+          <code className="font-mono">ToastProvider</code> with it off. That
+          provider draws at <code className="font-mono whitespace-nowrap">top-end</code>, so its
+          stack and the first one&apos;s never overlap. Turn it off only for
+          toasts the user has to act on, and keep their close button.
         </div>
       </Section>
 
@@ -508,7 +648,7 @@ const ToastDemoContent = ({
                 message: "Styled icon",
                 description: "Icon with custom background",
                 icon: <span className="text-lg">✨</span>,
-                classes: { icon: "bg-cl-text/20 p-1.5 rounded-full" },
+                classes: { icon: "bg-white/20 p-1.5 rounded-full" },
               })
             }
           >
@@ -520,8 +660,8 @@ const ToastDemoContent = ({
               toast.toast({
                 variant: "success",
                 message: "Large icon",
-                description: "Icon with larger size",
-                classes: { icon: "text-2xl" },
+                description: "The default icon is an SVG, so classes.icon sizes it with [&_svg]:size-7",
+                classes: { icon: "[&_svg]:size-7" },
               })
             }
           >
@@ -553,7 +693,7 @@ const ToastDemoContent = ({
                         </p>
                         <div className="flex gap-2 mt-1">
                           <Button
-                            className="px-3 py-1 bg-white text-[#213f70] text-xs font-medium rounded hover:bg-cl-text/90 cursor-pointer"
+                            className="px-3 py-1 bg-white text-[#213f70] text-xs font-medium rounded hover:bg-white/90 cursor-pointer"
                             onClick={() => {
                               if (updateToastId.current) toast.dismiss(updateToastId.current);
                               toast.success("Updated to version 2.0 (demo)");
@@ -562,7 +702,7 @@ const ToastDemoContent = ({
                             Update Now
                           </Button>
                           <Button
-                            className="px-3 py-1 bg-cl-text/20 text-white text-xs rounded hover:bg-cl-text/30 cursor-pointer"
+                            className="px-3 py-1 bg-white/20 text-white text-xs rounded hover:bg-white/30 cursor-pointer"
                             onClick={() => {
                               if (updateToastId.current) toast.dismiss(updateToastId.current);
                             }}
@@ -583,9 +723,11 @@ const ToastDemoContent = ({
                 onClick={() =>
                   toast.toast({
                     variant: "success",
+                    // The trophy is this layout's icon; null drops the default one.
+                    icon: null,
                     content: (
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-cl-text/20 flex items-center justify-center">
+                        <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center">
                           <span className="text-lg">🏆</span>
                         </div>
                         <div>
@@ -607,10 +749,11 @@ const ToastDemoContent = ({
                 onClick={() =>
                   toast.toast({
                     variant: "info",
+                    icon: null,
                     content: (
                       <div>
                         <p className="font-medium">Download Progress</p>
-                        <div className="mt-2 h-2 bg-cl-text/20 rounded-full overflow-hidden">
+                        <div className="mt-2 h-2 bg-white/20 rounded-full overflow-hidden">
                           <div className="h-full bg-white w-3/4 animate-pulse" />
                         </div>
                         <p className="text-xs mt-1 opacity-70">
@@ -626,14 +769,17 @@ const ToastDemoContent = ({
                 Progress Content
               </Button>
             </div>
-            <div className={c.note}>
-              <strong>Note:</strong> When using{" "}
-              <code className="font-mono">content</code>, the{" "}
-              <code className="font-mono">message</code> and{" "}
-              <code className="font-mono">description</code> props are ignored.
-            </div>
           </div>
         </DemoWrapper>
+        <div className={c.note}>
+          <strong>Note:</strong>{" "}When using{" "}
+          <code className="font-mono">content</code>, the{" "}
+          <code className="font-mono">message</code>{" "}and{" "}
+          <code className="font-mono">description</code>{" "}props are ignored.
+          The variant&apos;s icon still shows; pass{" "}
+          <code className="font-mono">icon: null</code>{" "}when the layout
+          brings its own, as the last two do.
+        </div>
       </Section>
 
       <Section
@@ -648,15 +794,19 @@ const ToastDemoContent = ({
               toast.toast({
                 variant: "info",
                 message: "Light themed toast",
-                description: "Using classes.container to override styles",
+                description: "Using classes.root to override styles",
                 classes: {
                   // bg is hardcoded white, so the text needs to be
                   // hardcoded dark too — text-cl-text would invert to
                   // near-white in dark mode and disappear on the white
                   // surface. Using the light-mode --cl-text hex value.
-                  root: "bg-white border border-[#e5e7eb] text-[#0f1218]",
-                  description: "text-[#0f1218]/70",
-                  icon: "text-cl-accent",
+                  root: "bg-white border border-[#c9ccd1] text-[#0f1218] shadow-xl",
+                  // opacity-100 lifts the slot's default opacity-80, which
+                  // would fade this grey to 4.4:1. Alone it is 7.6:1.
+                  description: "opacity-100 text-[#4b5563]",
+                  // Fixed, like the surface: the theme's accent turns light
+                  // in dark mode (2.8:1 on white). This blue is 5.2:1.
+                  icon: "text-[#2563eb]",
                   closeTrigger: "text-[#0f1218]/60 hover:text-[#0f1218] hover:bg-black/5",
                 },
               })
@@ -686,9 +836,12 @@ const ToastDemoContent = ({
                 variant: "info",
                 message: "Custom message style",
                 description: "Description with custom styling",
+                // Fixed light tints, not theme tokens: the info fill is the
+                // same navy in both themes, and text-cl-accent is a navy blue
+                // in light mode (1.76:1 on it).
                 classes: {
-                  title: "text-lg font-bold text-cl-warning",
-                  description: "text-xs italic text-cl-accent",
+                  title: "text-lg font-bold text-[#fcd34d]",
+                  description: "text-xs italic text-[#bae6fd]",
                 },
               })
             }
@@ -701,9 +854,9 @@ const ToastDemoContent = ({
               toast.toast({
                 variant: "success",
                 message: "Custom content wrapper",
-                description: "Using classes.content for padding",
+                description: "Using classes.body for padding",
                 classes: {
-                  root: "p-6 bg-cl-text/10 rounded-cl-md",
+                  body: "p-6 gap-4",
                 },
               })
             }
@@ -740,9 +893,10 @@ const ToastDemoContent = ({
               toast.toast({
                 variant: "success",
                 message: "Custom width",
-                description: "This toast has a wider minimum width",
+                description: "This toast is 36rem wide, or the screen's width where that is less",
                 style: {
-                  minWidth: "400px",
+                  width: "36rem",
+                  maxWidth: "100%",
                 },
               })
             }
@@ -756,11 +910,14 @@ const ToastDemoContent = ({
                 variant: "warning",
                 message: "Gradient background",
                 description: "Using style for gradient",
+                // Deep ambers, so the white text keeps a 4.5:1 contrast
+                // across the whole gradient.
                 style: {
                   background:
-                    "linear-gradient(135deg, #f59e0b 0%, #d97706 100%)",
+                    "linear-gradient(135deg, #92400e 0%, #78350f 100%)",
                   border: "none",
                 },
+                progressColor: "#fde68a",
               })
             }
           >
@@ -779,7 +936,11 @@ const ToastDemoContent = ({
             className={c.btnSuccess}
             onClick={() =>
               toast.success("Themed success", {
-                description: "Uses --toast-success-bg CSS variable",
+                description: "--toast-success-bg set to teal on this toast",
+                style: {
+                  "--toast-success-bg": "#0f766e",
+                  "--toast-success-border": "#0f766e",
+                } as React.CSSProperties,
               })
             }
           >
@@ -789,13 +950,27 @@ const ToastDemoContent = ({
             className={c.btnError}
             onClick={() =>
               toast.error("Themed error", {
-                description: "Uses --toast-error-bg CSS variable",
+                description: "--toast-error-bg set to rose on this toast",
+                style: {
+                  "--toast-error-bg": "#9f1239",
+                  "--toast-error-border": "#9f1239",
+                } as React.CSSProperties,
               })
             }
           >
             Error (Themed)
           </Button>
         </DemoWrapper>
+        <div className={c.note}>
+          <strong>Tip:</strong> These set the variables on one toast through{" "}
+          <code className="font-mono">style</code>. To theme every toast, set
+          them once in your CSS, e.g.{" "}
+          <code className="font-mono">{":root { --toast-success-bg: #0f766e; }"}</code>.
+          Each variant reads{" "}
+          <code className="font-mono whitespace-nowrap">-bg</code>,{" "}
+          <code className="font-mono whitespace-nowrap">-border</code> and{" "}
+          <code className="font-mono whitespace-nowrap">-text</code>.
+        </div>
       </Section>
 
       <Section
@@ -830,8 +1005,8 @@ const ToastDemoContent = ({
             className="w-full rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary"
             data-demo-action
           >
-            <div>info onDismiss: {infoDismissCount ? `fired ${infoDismissCount}×` : "not fired yet"}</div>
-            <div>success onDismiss: {successDismissCount ? `fired ${successDismissCount}×` : "not fired yet"}</div>
+            <div>info onDismiss:{" "}{infoDismissCount ? `fired ${infoDismissCount}×` : "not fired yet"}</div>
+            <div>success onDismiss:{" "}{successDismissCount ? `fired ${successDismissCount}×` : "not fired yet"}</div>
           </div>
         </DemoWrapper>
       </Section>
@@ -847,10 +1022,12 @@ const ToastDemoContent = ({
               <Button
                 className={c.btnInfo}
                 onClick={() => {
-                  toastIdRef.current = toast.info("Persistent toast", {
+                  const id = toast.info("Persistent toast", {
                     duration: Infinity,
                     description: "Use the dismiss button to remove this",
+                    onDismiss: (gone) => setTrackedIds((ids) => ids.filter((x) => x !== gone)),
                   });
+                  setTrackedIds((ids) => [...ids, id]);
                 }}
               >
                 Create Tracked Toast
@@ -858,30 +1035,37 @@ const ToastDemoContent = ({
               <Button
                 className={c.btn}
                 onClick={() => {
-                  if (toastIdRef.current) {
-                    toast.dismiss(toastIdRef.current);
-                    toastIdRef.current = null;
-                  }
+                  const newest = trackedIds.at(-1);
+                  if (!newest) return;
+                  toast.dismiss(newest);
+                  setTrackedIds((ids) => ids.filter((x) => x !== newest));
                 }}
               >
                 Dismiss by ID
               </Button>
               <Button
                 className={c.btnError}
-                onClick={() => toast.dismissAll()}
+                onClick={() => {
+                  toast.dismissAll();
+                  setTrackedIds([]);
+                }}
               >
                 Dismiss All
               </Button>
             </div>
-            <p
-              className={`text-xs text-cl-text-secondary`}
-            >
-              The <code className="font-mono">toast()</code> methods return a
-              unique ID that can be used with{" "}
-              <code className="font-mono">dismiss(id)</code>.
+            <p className="text-xs font-mono text-cl-text-secondary" aria-live="polite">
+              {trackedIds.length
+                ? `Tracked toasts on screen: ${trackedIds.length} (Dismiss by ID removes the newest)`
+                : "No tracked toast on screen"}
             </p>
           </div>
         </DemoWrapper>
+        <div className={c.note}>
+          <strong>Tip:</strong>{" "}The{" "}
+          <code className="font-mono">toast()</code>{" "}methods return a
+          unique ID that can be used with{" "}
+          <code className="font-mono">dismiss(id)</code>.
+        </div>
       </Section>
 
       <Section
@@ -913,13 +1097,17 @@ const ToastDemoContent = ({
               }
             }}
           >
-            Trigger 10 Toasts (Max 5 visible)
+            Trigger 10 Toasts
           </Button>
         </DemoWrapper>
         <div className={c.note}>
           <strong>Tip:</strong> Configure{" "}
           <code className="font-mono">maxToasts</code> on ToastProvider to
-          control the maximum visible toasts (default: 5).
+          control the maximum visible toasts (default: 5). This page lowers
+          it on short screens so the stack never covers the header
+          {pageMaxToasts < PAGE_MAX_TOASTS
+            ? `; on this screen it keeps ${pageMaxToasts}.`
+            : "."}
         </div>
       </Section>
 
@@ -929,53 +1117,39 @@ const ToastDemoContent = ({
         description="Control toast position using the position prop on ToastProvider."
         isDarkMode={dark}
       >
-        <DemoWrapper isDarkMode={dark}>
-          <div className="flex flex-col gap-4 w-full">
-            <div className="flex flex-wrap gap-2">
-              {(
-                [
-                  "top-start",
-                  "top-center",
-                  "top-end",
-                  "bottom-start",
-                  "bottom-center",
-                  "bottom-end",
-                ] as const
-              ).map((pos) => (
-                <Button
-                  key={pos}
-                  size="sm"
-                  className={
-                    position === pos
-                      ? "rounded-cl-md bg-cl-text text-cl-bg hover:opacity-90"
-                      : "rounded-cl-md bg-cl-bg-panel border border-cl-border-input text-cl-text hover:bg-cl-bg-hover"
-                  }
-                  onClick={() => setPosition(pos)}
+        <LocalStack id="position" corner={toastPosition}>
+          <DemoWrapper isDarkMode={dark}>
+            <ToastProvider
+              position={toastPosition}
+              containerClassName={clearAppNav(toastPosition)}
+              containerAriaLabel="Position example"
+            >
+              <div className="flex flex-col gap-4 w-full">
+                <div className="flex flex-wrap gap-2">
+                  {TOAST_POSITIONS.map((pos) => (
+                    <PositionButton
+                      key={pos}
+                      position={pos}
+                      selected={toastPosition === pos}
+                      onSelect={setToastPosition}
+                    />
+                  ))}
+                </div>
+                <p className="text-xs text-cl-text-secondary">
+                  Current position:{" "}
+                  <strong className="text-cl-text">{toastPosition}</strong>
+                </p>
+                <ToastButton
+                  className={`${c.btnInfo} self-start`}
+                  message={`Toast at ${toastPosition}`}
+                  description="See the position in action!"
                 >
-                  {pos}
-                </Button>
-              ))}
-            </div>
-            <p
-              className={`text-xs text-cl-text-secondary`}
-            >
-              Current position:{" "}
-              <strong className={"text-cl-text"}>
-                {position}
-              </strong>
-            </p>
-            <Button
-              className={`${c.btnInfo} self-start`}
-              onClick={() =>
-                toast.info(`Toast at ${position}`, {
-                  description: "See the position in action!",
-                })
-              }
-            >
-              Show Toast at Current Position
-            </Button>
-          </div>
-        </DemoWrapper>
+                  Show Toast at Current Position
+                </ToastButton>
+              </div>
+            </ToastProvider>
+          </DemoWrapper>
+        </LocalStack>
       </Section>
 
       {/* ─── Generic toast() ──────────────────────────────────────────── */}
@@ -1047,28 +1221,46 @@ const ToastDemoContent = ({
         description="Control the speed of toast enter and exit animations with animationDuration on the ToastProvider, in milliseconds. The default is 500."
         isDarkMode={dark}
       >
-        <DemoWrapper isDarkMode={dark} layout="inline">
-          <LocalProviderDemo
-            animationDuration={1600}
-            containerAriaLabel="Slow animation example"
-            buttonClassName={c.btn}
-            label="Slow (1600ms)"
-            message="Slid in over 1.6 seconds"
-          />
-          <LocalProviderDemo
-            animationDuration={60}
-            containerAriaLabel="Fast animation example"
-            buttonClassName={c.btn}
-            label="Fast (60ms)"
-            message="Snapped in over 60ms"
-          />
-          <LocalProviderDemo
-            containerAriaLabel="Default animation example"
-            buttonClassName={c.btnInfo}
-            label="Default (500ms)"
-            message="The provider default"
-          />
-        </DemoWrapper>
+        <LocalStack id="animation" corner="top-end">
+          <DemoWrapper isDarkMode={dark}>
+            <ToastProvider
+              animationDuration={animationDuration}
+              position="top-end"
+              containerClassName={CLEAR_APP_HEADER}
+              containerAriaLabel="Animation example"
+            >
+              <div className="flex flex-col gap-4 w-full">
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    { ms: 1600, label: "Slow (1600ms)" },
+                    { ms: 500, label: "Default (500ms)" },
+                    { ms: 60, label: "Fast (60ms)" },
+                  ].map(({ ms, label }) => (
+                    <Button
+                      key={ms}
+                      size="sm"
+                      className={
+                        animationDuration === ms
+                          ? "rounded-cl-md bg-cl-text text-cl-bg hover:opacity-90"
+                          : "rounded-cl-md bg-cl-bg-panel border border-cl-border-input text-cl-text hover:bg-cl-bg-hover"
+                      }
+                      aria-pressed={animationDuration === ms}
+                      onClick={() => setAnimationDuration(ms)}
+                    >
+                      {label}
+                    </Button>
+                  ))}
+                </div>
+                <ToastButton
+                  className={`${c.btnInfo} self-start`}
+                  message={`Slid in over ${animationDuration}ms`}
+                >
+                  Show Toast
+                </ToastButton>
+              </div>
+            </ToastProvider>
+          </DemoWrapper>
+        </LocalStack>
       </Section>
 
       {/* ─── Container Aria Label ─────────────────────────────────────── */}
@@ -1077,20 +1269,25 @@ const ToastDemoContent = ({
         description='Customize the accessible label for the toast container region via containerAriaLabel on the ToastProvider. Defaults to "Notifications".'
         isDarkMode={dark}
       >
-        <DemoWrapper isDarkMode={dark} layout="inline">
-          <LocalProviderDemo
-            containerAriaLabel="Order updates"
-            buttonClassName={c.btn}
-            label={'containerAriaLabel="Order updates"'}
-            message="This one lands in a region named Order updates"
-          />
-          <LocalProviderDemo
-            containerAriaLabel="Notifications (default)"
-            buttonClassName={c.btnInfo}
-            label={'Default ("Notifications")'}
-            message="This one lands in the default region"
-          />
-        </DemoWrapper>
+        <LocalStack id="container" corner="top-end">
+          <DemoWrapper isDarkMode={dark} layout="inline">
+            <ToastProvider
+              containerAriaLabel="Order updates"
+              position="top-end"
+              containerClassName={CLEAR_APP_HEADER}
+            >
+              <ToastButton className={c.btn} message="This one lands in a region named Order updates">
+                {'containerAriaLabel="Order updates"'}
+              </ToastButton>
+            </ToastProvider>
+            <Button
+              className={c.btnInfo}
+              onClick={() => toast.info("This one lands in the default region")}
+            >
+              {'Default ("Notifications")'}
+            </Button>
+          </DemoWrapper>
+        </LocalStack>
       </Section>
 
       {/* ─── Long labels ─────────────────────────────────────────────────── */}
@@ -1145,7 +1342,7 @@ const ToastDemoContent = ({
       >
         <PhoneFrame
           route="/preview/Toast/phone"
-          lookFor="The toast sits at the bottom right, inside the screen."
+          lookFor="The toast sits in the bottom end corner, inside the screen."
         />
       </Section>
 
@@ -1182,17 +1379,39 @@ const ToastDemoContent = ({
       <CopyPasteBlock name="Toast" />
 
     </div>
+    </LocalStacks.Provider>
   );
 };
 
-const ToastDemo = () => {
-  const [position, setPosition] = useState<ToastPosition>("bottom-end");
-
-  return (
-    <ToastProvider key={position} position={position} maxToasts={5}>
-      <ToastDemoContent position={position} setPosition={setPosition} />
-    </ToastProvider>
-  );
+/* How many toasts the page's own stack keeps: as many as fit, up to five.
+   The stack has no height cap, so five toasts with descriptions outgrew a
+   phone's screen: the newest drew over the header, and the older ones could
+   not be reached without dismissing it. The space is the viewport less the
+   header (65px) and the stack's offset from the bottom (the "Menu" pill below
+   `lg`), at a slot per 130px, which holds a toast with a two-line description
+   and its gap. A 390x664 phone keeps three, a landscape phone one. */
+const PAGE_MAX_TOASTS = 5;
+const PAGE_TOAST_SLOT = 130;
+const subscribeToResize = (onChange: () => void) => {
+  window.addEventListener("resize", onChange);
+  return () => window.removeEventListener("resize", onChange);
 };
+const pageMaxToasts = () => {
+  const reserved = window.matchMedia("(min-width: 1024px)").matches ? 97 : 161;
+  const slots = Math.floor((window.innerHeight - reserved) / PAGE_TOAST_SLOT);
+  return Math.min(PAGE_MAX_TOASTS, Math.max(1, slots));
+};
+const usePageMaxToasts = () =>
+  useSyncExternalStore(subscribeToResize, pageMaxToasts, () => PAGE_MAX_TOASTS);
+
+const ToastDemo = () => (
+  <ToastProvider
+    position={PAGE_CORNER}
+    maxToasts={usePageMaxToasts()}
+    containerClassName={`${clearAppNav(PAGE_CORNER)} ${PAGE_STACK_MARKER}`}
+  >
+    <ToastDemoContent />
+  </ToastProvider>
+);
 
 export default ToastDemo;

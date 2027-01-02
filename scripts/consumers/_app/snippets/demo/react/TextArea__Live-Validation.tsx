@@ -2,7 +2,7 @@ import { useState } from "react";
 import { TextArea } from "@chumlab/ui/textarea";
 
 const wrapperFor = (err: boolean, ok: boolean) =>
-    err ? "rounded-cl-lg border gap-2.5 transition-all duration-150 text-cl-text-chrome border-cl-error shadow-sm shadow-danger/0.04 focus-within:ring-2 focus-within:ring-cl-error/15" : ok ? "rounded-cl-lg border gap-2.5 transition-all duration-150 text-cl-text-chrome border-cl-success shadow-sm shadow-success/0.04 focus-within:ring-2 focus-within:ring-cl-success/15" : "rounded-cl-lg border gap-2.5 transition-all duration-150 text-cl-text-chrome border-cl-text/10 bg-cl-bg-input shadow-sm shadow-black/[0.04] focus-within:ring-2 focus-within:ring-cl-accent-halo focus-within:border-cl-border-input-focus";
+  err ? "rounded-cl-lg border gap-2.5 transition-all duration-150 text-cl-text-chrome border-cl-error shadow-sm shadow-black/[0.04] focus-within:ring-2 focus-within:ring-cl-error/50" : ok ? "rounded-cl-lg border gap-2.5 transition-all duration-150 text-cl-text-chrome border-cl-success shadow-sm shadow-black/[0.04] focus-within:ring-2 focus-within:ring-cl-success/50" : "rounded-cl-lg border gap-2.5 transition-all duration-150 text-cl-text-chrome border-cl-border-input bg-cl-bg-input shadow-sm shadow-black/[0.04] focus-within:ring-2 focus-within:ring-cl-accent-halo focus-within:border-cl-border-input-focus";
 
 const CheckIcon = ({ className = "" }: { className?: string }) => (
   <svg
@@ -42,10 +42,9 @@ const AlertIcon = ({ className = "" }: { className?: string }) => (
 );
 
 export default function TextAreaExample() {
-  const [bio, setBio] = useState("");
   const [bio2, setBio2] = useState("");
-  const bioOk = bio.length >= 10;
-  const bioBad = bio.length > 0 && bio.length < 10;
+  const bio2Ok = bio2.length >= 10;
+  const bio2Bad = bio2.length > 0 && bio2.length < 10;
   return (
     <div className="w-full max-w-md">
       <TextArea
@@ -57,34 +56,26 @@ export default function TextAreaExample() {
         value={bio2}
         onChange={(e) => setBio2(e.target.value)}
         onClear={() => setBio2("")}
-        error={bioBad}
+        error={bio2Bad}
         errorMessage={
           <>
-            <AlertIcon />
-            At least 10 characters required
+            <AlertIcon /> At least 10 characters required
           </>
         }
-        success={bioOk}
+        success={bio2Ok}
         successMessage={
           <>
-            <CheckIcon />
-            Looks great!
+            <CheckIcon /> Looks great!
           </>
         }
-        classes={
-          { ...({
-            control: "rounded-cl-lg border gap-2.5 transition-all duration-150 text-cl-text-chrome border-cl-text/10 bg-cl-bg-input shadow-sm shadow-black/[0.04] focus-within:ring-2 focus-within:ring-cl-accent-halo focus-within:border-cl-border-input-focus",
-            input: "w-full bg-transparent outline-none text-sm resize-y text-cl-text placeholder:text-cl-text-tertiary",
-            label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
-            description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
-            /* No colour here on purpose. The library paints this slot
-               `data-[invalid]:text-cl-error data-[valid]:text-cl-success`; a plain
-               colour token drops both variants and then only the last one survives,
-               which is how every error message on this page rendered green. */
-            message: "text-xs mt-1.5 flex items-center gap-1.5",
-            count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary"
-          }), control: wrapperFor(bioBad, bioOk) }
-        }
+        classes={{
+          control: wrapperFor(bio2Bad, bio2Ok),
+          input: "w-full bg-transparent outline-none resize-y disabled:resize-none text-cl-text placeholder:text-cl-text-tertiary",
+          label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
+          description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
+          message: "text-xs mt-1.5 flex items-center gap-1.5",
+          count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary data-[at-limit]:font-medium data-[at-limit]:text-cl-text-secondary",
+        }}
         className="flex flex-col"
       />
     </div>

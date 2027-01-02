@@ -564,19 +564,89 @@ describe("useMultiSelectDropdown", () => {
     });
   });
 
-  describe("loadOnOpen – loads only once", () => {
-    it("does not call loadOptions a second time on re-open", async () => {
+  describe("loadOnOpen – loads on every open", () => {
+    // `loadOnOpen` is documented as "calls loadOptions each time the dropdown
+    // opens". The hook used to keep the first successful load for good, so a
+    // later open neither fetched nor showed a failure, a slow load or an
+    // empty result.
+    it("calls loadOptions again each time the list opens", async () => {
       const loadedOpts: MultiSelectOption[] = [
         { value: "mango", label: "Mango" },
       ];
       const loadOptions = vi.fn().mockResolvedValue(loadedOpts);
       const { result } = renderDefault({ loadOnOpen: true, loadOptions });
 
+      await act(async () => result.current.handleToggle()); // open: load 1
+      await act(async () => result.current.handleToggle()); // close
+      await act(async () => result.current.handleToggle()); // open: load 2
+
+      expect(loadOptions).toHaveBeenCalledTimes(2);
+    });
+
+    it("does not load again while the list stays open", async () => {
+      const loadOptions = vi.fn().mockResolvedValue([{ value: "mango", label: "Mango" }]);
+      const { result } = renderDefault({ loadOnOpen: true, loadOptions });
+
+      await act(async () => result.current.handleToggle());
+      await act(async () => result.current.setFocusedIndex(0));
+
+      expect(loadOptions).toHaveBeenCalledOnce();
+    });
+
+    it("reports a failure on a reopen after a successful load, and closes", async () => {
+      const error = new Error("down");
+      const loadOptions = vi
+        .fn()
+        .mockResolvedValueOnce([{ value: "mango", label: "Mango" }])
+        .mockRejectedValueOnce(error);
+      const onLoadError = vi.fn();
+      const { result } = renderDefault({ loadOnOpen: true, loadOptions, onLoadError });
+
       await act(async () => result.current.handleToggle());
       await act(async () => result.current.handleToggle());
       await act(async () => result.current.handleToggle());
 
-      expect(loadOptions).toHaveBeenCalledOnce();
+      expect(onLoadError).toHaveBeenCalledWith(error);
+      expect(result.current.isOpen).toBe(false);
+    });
+
+    it("shows loading again on a reopen, then an empty result rather than the old one", async () => {
+      let resolveSecond!: (v: MultiSelectOption[]) => void;
+      const loadOptions = vi
+        .fn()
+        .mockResolvedValueOnce([{ value: "mango", label: "Mango" }])
+        .mockImplementationOnce(
+          () =>
+            new Promise<MultiSelectOption[]>((res) => {
+              resolveSecond = res;
+            }),
+        );
+      const { result } = renderDefault({ loadOnOpen: true, loadOptions });
+
+      await act(async () => result.current.handleToggle());
+      expect(result.current.displayOptions).toEqual([{ value: "mango", label: "Mango" }]);
+      await act(async () => result.current.handleToggle());
+      act(() => result.current.handleToggle());
+      expect(result.current.isLoadingOptions).toBe(true);
+
+      await act(async () => resolveSecond([]));
+      expect(result.current.isLoadingOptions).toBe(false);
+      expect(result.current.displayOptions).toEqual([]);
+    });
+
+    it("keeps a selected option's chip when a later load leaves it out", async () => {
+      const mango = { value: "mango", label: "Mango" };
+      const loadOptions = vi.fn().mockResolvedValueOnce([mango]).mockResolvedValueOnce([]);
+      const onValueChange = vi.fn();
+      const { result } = renderDefault({ loadOnOpen: true, loadOptions, onValueChange });
+
+      await act(async () => result.current.handleToggle());
+      act(() => result.current.handleOptionToggle(mango));
+      await act(async () => result.current.handleToggle());
+      await act(async () => result.current.handleToggle());
+
+      expect(result.current.displayOptions).toEqual([]);
+      expect(result.current.selectedOptions).toEqual([mango]);
     });
   });
 

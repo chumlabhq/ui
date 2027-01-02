@@ -12,14 +12,14 @@ recorded there because they belong next to the code that implements them.
 | --- | --- |
 | Components audited | 59 |
 | Library-authored props across the public surface | 1254 |
-| With no demo | 263 (21%) |
-| With no fixture | 663 (53%) |
+| With no demo | 242 (19%) |
+| With no fixture | 655 (52%) |
 | Phantom claims (documented, absent from the type) | 0 |
 | Demonstrated but undocumented | 0 |
-| Tier-A demonstrated canonically (once, for the library) | 54 |
-| Tier-A left undemonstrated with a recorded reason | 20 |
+| Tier-A demonstrated canonically (once, for the library) | 53 |
+| Tier-A left undemonstrated with a recorded reason | 19 |
 | **Tier-A gaps (a whole mode, no demo, no reason)** | **0** |
-| **Real: no demo, and a demo gap** | **112** |
+| **Real: no demo, and a demo gap** | **102** |
 
 `No demo` counts a prop on the component that declares it. A mode shared by 30
 components is one idea, so the three tier-A rows split it: demonstrated once,
@@ -46,10 +46,10 @@ when it rises, and when it falls without the record being lowered in the same ch
 | Left out | Props | Rule |
 | --- | --- | --- |
 | children | 6 | the component's content, passed between the tags (counted as demoed where a demo does) |
-| passthrough | 71 | `id`, `className`, `style`, `role` and `aria-*`, which reach the DOM as given |
-| canonical | 54 | demonstrated once for the library; see below |
-| left | 20 | left undemonstrated with a reason, by name; see below |
-| **real** | **112** | everything else |
+| passthrough | 62 | `id`, `className`, `style`, `role` and `aria-*`, which reach the DOM as given |
+| canonical | 53 | demonstrated once for the library; see below |
+| left | 19 | left undemonstrated with a reason, by name; see below |
+| **real** | **102** | everything else |
 
 ## Tier-A gaps
 
@@ -67,7 +67,7 @@ listed here with no demo anywhere fails the generator.
 | --- | --- | --- |
 | `unstyled` | 33 | StylingDemo — live side-by-side against the styled render |
 | `asChild` | 9 | StylingDemo — `<Button asChild><a/></Button>`, a real anchor beside a button |
-| `portalContainer` | 8 | StylingDemo — two identical dropdowns, one portalled into the box beside it |
+| `portalContainer` | 7 | StylingDemo — two identical dropdowns, one portalled into the box beside it |
 | `keepMounted` | 4 | AnimationDemo — two dropdowns, one kept, counting `[role=listbox]` nodes |
 
 ## Left undemonstrated, with the reason
@@ -75,7 +75,7 @@ listed here with no demo anywhere fails the generator.
 | Prop | Components | Why |
 | --- | --- | --- |
 | `reduceMotion` | 14 | A demo of it is a page that does not move. The behaviour is gated instead — `reduced-motion.contract` requires motion to EXIST when the preference is unset before requiring it to stop, which a screenshot could not show. |
-| `variant` | 2 | Demonstrated on the parents. AccordionShimmer and AvatarBadge take the variant their parent is already showing; a second demo would restate the parent's. Toast has no JSX form: `useToast().toast({ variant })` is its public surface and is demonstrated. |
+| `variant` | 1 | Demonstrated on the parents. AccordionShimmer and AvatarBadge take the variant their parent is already showing; a second demo would restate the parent's. Toast has no JSX form: `useToast().toast({ variant })` is its public surface and is demonstrated. |
 | `size` | 2 | A visible scale, demonstrated on the components that own it. AvatarGroupCount and RadioButton inherit the same scale their parents demo. |
 | `shape` | 1 | As `size`: AvatarGroupCount follows the Avatar shape already on the page. |
 | `dropdownSide` | 1 | Demonstrated on Dropdown, Pagination and SearchableDropdown. CascadingDropdown's is the same prop with the same three values. |
@@ -87,7 +87,7 @@ listed here with no demo anywhere fails the generator.
 | Accordion | 31 | 271 | 8 | 4 | 18 | 0 | `asChild`, `unstyled` | `onKeyDown`, `preventCloseTimeout`, `onFocusCapture`, `onBlurCapture` |
 | AccordionContent | 10 | 279 | 3 | 2 | 7 | 0 | `asChild` | `animationDuration`, `animationEasing` |
 | AccordionItem | 6 | 277 | 2 | 0 | 2 | 0 | `asChild` | — |
-| AccordionShimmer | 11 | 278 | 7 | 1 | 3 | 0 | `reduceMotion`, `unstyled`, `variant`, `asChild` | `classes` |
+| AccordionShimmer | 11 | 278 | 6 | 1 | 3 | 0 | `reduceMotion`, `unstyled`, `asChild` | `classes` |
 | AccordionTrigger | 10 | 277 | 1 | 0 | 7 | 0 | — | — |
 | Avatar | 21 | 278 | 2 | 1 | 12 | 0 | `asChild` | `onLoad` |
 | AvatarBadge | 15 | 278 | 6 | 3 | 9 | 0 | `variant`, `asChild` | `max`, `showZero`, `pulse` |
@@ -95,52 +95,52 @@ listed here with no demo anywhere fails the generator.
 | AvatarGroupCount | 14 | 278 | 9 | 4 | 11 | 0 | `size`, `shape`, `asChild` | `max`, `bordered`, `textClassName`, `textStyle` |
 | AvatarGroupShimmer | 9 | 280 | 2 | 0 | 8 | 0 | `reduceMotion`, `asChild` | — |
 | AvatarShimmer | 6 | 280 | 2 | 1 | 1 | 0 | `unstyled` | `classes` |
-| Breadcrumb | 23 | 277 | 10 | 4 | 14 | 0 | `unstyled`, `portalContainer`, `keepMounted` | `ellipsisIcon`, `tooltipOffset`, `dropdownZIndex`, `ellipsisAriaLabel` |
+| Breadcrumb | 23 | 277 | 9 | 4 | 14 | 0 | `unstyled`, `portalContainer`, `keepMounted` | `ellipsisIcon`, `tooltipOffset`, `dropdownZIndex`, `ellipsisAriaLabel` |
 | Button | 24 | 292 | 0 | 0 | 9 | 0 | — | — |
 | ButtonGroup | 2 | 279 | 0 | 0 | 0 | 0 | — | — |
-| CascadingDropdown | 60 | 2 | 23 | 13 | 28 | 0 | `dropdownSide`, `unstyled`, `portalContainer`, `keepMounted` | `open`, `onOpenChange`, `onBlur`, `onFocus`, `onKeyDown`, `shimmerCount`, `clearable`, `dropdownZIndex`, `dropdownOffset`, `clearIcon`, `renderTrigger`, `menuSearchAriaLabel`, `submenuSearchAriaLabel` |
+| CascadingDropdown | 60 | 2 | 17 | 8 | 26 | 0 | `dropdownSide`, `unstyled`, `portalContainer`, `keepMounted` | `open`, `onFocus`, `onKeyDown`, `dropdownZIndex`, `dropdownOffset`, `clearIcon`, `renderTrigger`, `submenuSearchAriaLabel` |
 | Checkbox | 21 | 303 | 2 | 1 | 10 | 0 | `reduceMotion` | `indeterminateIcon` |
 | CircularLoader | 7 | 280 | 3 | 1 | 2 | 0 | `reduceMotion`, `unstyled` | `classes` |
 | CountryFlag | 13 | 278 | 3 | 2 | 7 | 0 | `unstyled` | `onLoad`, `onError` |
 | CountryFlagGroup | 9 | 279 | 3 | 2 | 4 | 0 | `unstyled` | `countTooltip`, `surplusTooltipContent` |
 | CountryFlagGroupShimmer | 6 | 280 | 3 | 2 | 6 | 0 | `reduceMotion` | `aspectRatio`, `animate` |
 | CountryFlagShimmer | 6 | 280 | 4 | 3 | 2 | 0 | `unstyled` | `classes`, `aspectRatio`, `animate` |
-| DatePicker | 62 | 276 | 10 | 6 | 31 | 0 | `unstyled`, `portalContainer`, `keepMounted` | `todayAction`, `showCalendarIcon`, `monthDropdownSelectedIcon`, `yearDropdownSelectedIcon`, `dropdownZIndex`, `dropdownOffset` |
+| DatePicker | 62 | 276 | 10 | 6 | 30 | 0 | `unstyled`, `portalContainer`, `keepMounted` | `todayAction`, `showCalendarIcon`, `monthDropdownSelectedIcon`, `yearDropdownSelectedIcon`, `dropdownZIndex`, `dropdownOffset` |
 | DotLoader | 7 | 280 | 4 | 2 | 3 | 0 | `reduceMotion`, `unstyled` | `animationDuration`, `classes` |
-| Drawer | 30 | 278 | 5 | 3 | 18 | 0 | `unstyled`, `portalContainer` | `zIndex`, `overlayColor`, `swipeThreshold` |
+| Drawer | 30 | 278 | 4 | 2 | 18 | 0 | `unstyled`, `portalContainer` | `zIndex`, `swipeThreshold` |
 | DrawerBody | 1 | 279 | 0 | 0 | 1 | 0 | — | — |
 | DrawerCloseButton | 1 | 279 | 0 | 0 | 1 | 0 | — | — |
 | DrawerFooter | 1 | 279 | 0 | 0 | 1 | 0 | — | — |
 | DrawerHeader | 1 | 279 | 0 | 0 | 1 | 0 | — | — |
-| Dropdown | 51 | 2 | 3 | 0 | 26 | 0 | `unstyled` | — |
-| Input | 27 | 306 | 2 | 0 | 11 | 0 | `unstyled` | — |
+| Dropdown | 51 | 2 | 2 | 0 | 26 | 0 | `unstyled` | — |
+| Input | 27 | 306 | 1 | 0 | 11 | 0 | `unstyled` | — |
 | InputLabel | 2 | 280 | 0 | 0 | 2 | 0 | — | — |
-| InternationalPhoneInput | 49 | 296 | 10 | 5 | 31 | 0 | `unstyled`, `portalContainer` | `clearable`, `onClear`, `numberAriaLabel`, `dropdownZIndex`, `dropdownOffset` |
-| LinearLoader | 8 | 280 | 3 | 1 | 4 | 0 | `reduceMotion`, `unstyled` | `classes` |
-| Modal | 41 | 2 | 11 | 5 | 28 | 0 | `unstyled` | `minWidth`, `minHeight`, `animationDuration`, `maxNestingLevel`, `contentStyle` |
+| InternationalPhoneInput | 49 | 296 | 9 | 4 | 31 | 0 | `unstyled`, `portalContainer` | `onClear`, `numberAriaLabel`, `dropdownZIndex`, `dropdownOffset` |
+| LinearLoader | 8 | 280 | 4 | 2 | 4 | 0 | `reduceMotion`, `unstyled` | `width`, `classes` |
+| Modal | 41 | 2 | 9 | 4 | 27 | 0 | `unstyled` | `minWidth`, `minHeight`, `maxNestingLevel`, `contentStyle` |
 | ModalBody | 2 | 278 | 2 | 0 | 1 | 0 | — | — |
 | ModalFooter | 2 | 278 | 2 | 0 | 1 | 0 | — | — |
 | ModalHeader | 2 | 278 | 2 | 0 | 1 | 0 | — | — |
 | MultiSelectDropdown | 52 | 2 | 7 | 4 | 24 | 0 | `unstyled` | `clearable`, `typeaheadTimeout`, `clearIcon`, `renderTrigger` |
-| MultiSelectSearchableDropdown | 57 | 2 | 12 | 9 | 28 | 0 | `unstyled` | `shimmerCount`, `clearable`, `showChevron`, `loading`, `typeaheadTimeout`, `clearIcon`, `renderTrigger`, `searchInputAriaLabel`, `initialOptions` |
+| MultiSelectSearchableDropdown | 57 | 2 | 12 | 9 | 26 | 0 | `unstyled` | `shimmerCount`, `showChevron`, `loading`, `defaultOpen`, `typeaheadTimeout`, `clearIcon`, `renderTrigger`, `searchInputAriaLabel`, `initialOptions` |
 | OtpInput | 29 | 277 | 3 | 1 | 13 | 0 | `unstyled` | `inputPattern` |
 | OverlayLayerContext | 0 | 2 | 0 | 0 | 0 | 0 | — | — |
-| Pagination | 31 | 278 | 5 | 1 | 19 | 0 | `reduceMotion`, `unstyled`, `portalContainer`, `keepMounted` | `dropdownOffset` |
+| Pagination | 31 | 278 | 4 | 1 | 19 | 0 | `reduceMotion`, `unstyled`, `keepMounted` | `dropdownOffset` |
 | PulseLoader | 6 | 280 | 4 | 2 | 3 | 0 | `reduceMotion`, `unstyled` | `animationDuration`, `classes` |
 | RadioButton | 8 | 279 | 1 | 0 | 3 | 0 | `size` | — |
 | RadioGroup | 21 | 275 | 4 | 2 | 5 | 0 | `unstyled`, `reduceMotion` | `onFocus`, `onBlur` |
 | ResizablePanel | 14 | 279 | 2 | 0 | 7 | 0 | `reduceMotion`, `unstyled` | — |
 | SearchableDropdown | 58 | 2 | 5 | 2 | 30 | 0 | `unstyled` | `searchInputAriaLabel`, `typeaheadTimeout` |
-| Slider | 36 | 273 | 5 | 0 | 16 | 0 | `unstyled` | — |
+| Slider | 36 | 273 | 4 | 0 | 16 | 0 | `unstyled` | — |
 | Slot | 1 | 279 | 1 | 0 | 1 | 0 | — | — |
 | Stepper | 32 | 2 | 7 | 1 | 17 | 0 | `reduceMotion`, `unstyled` | `indicatorSize` |
-| Switch | 28 | 277 | 5 | 2 | 11 | 0 | `reduceMotion` | `loader`, `loaderSize` |
-| TabPanel | 26 | 2 | 6 | 0 | 15 | 0 | `reduceMotion`, `unstyled` | — |
-| Table | 103 | 0 | 14 | 6 | 64 | 0 | `unstyled` | `showHeader`, `pinnableColumns`, `onCursorPositionChange`, `onHeaderHoverChange`, `minHeight`, `onGroupByChange` |
+| Switch | 28 | 277 | 3 | 2 | 11 | 0 | `reduceMotion` | `loader`, `loaderSize` |
+| TabPanel | 26 | 2 | 6 | 0 | 14 | 0 | `reduceMotion`, `unstyled` | — |
+| Table | 103 | 0 | 15 | 7 | 63 | 0 | `unstyled` | `showHeader`, `pinnableColumns`, `onCursorPositionChange`, `onHeaderHoverChange`, `minHeight`, `manualPagination`, `onGroupByChange` |
 | TextArea | 25 | 293 | 1 | 0 | 6 | 0 | `unstyled` | — |
 | TextAreaLabel | 2 | 280 | 0 | 0 | 2 | 0 | — | — |
 | TimePicker | 45 | 276 | 1 | 0 | 24 | 0 | `portalContainer` | — |
 | Toast | 24 | 2 | 10 | 3 | 12 | 0 | `unstyled` | `providerClasses`, `providerUnstyled`, `closeOnEscape` |
-| ToastProvider | 12 | 0 | 9 | 8 | 9 | 0 | `unstyled` | `containerClassName`, `defaultDuration`, `animationDuration`, `gap`, `zIndex`, `closeOnEscape`, `containerAriaLabel`, `classes` |
-| Tooltip | 37 | 2 | 12 | 4 | 22 | 0 | `unstyled`, `portalContainer` | `hideDelayDuration`, `arrowStyle`, `baseArrowStyle`, `portal` |
+| ToastProvider | 12 | 0 | 5 | 4 | 9 | 0 | `unstyled` | `defaultDuration`, `gap`, `zIndex`, `classes` |
+| Tooltip | 37 | 2 | 11 | 4 | 22 | 0 | `unstyled`, `portalContainer` | `hideDelayDuration`, `arrowStyle`, `baseArrowStyle`, `portal` |
 

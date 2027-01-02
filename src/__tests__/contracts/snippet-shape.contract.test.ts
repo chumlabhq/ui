@@ -159,8 +159,12 @@ describe("snippet shape contract", () => {
      * (RadioButton), Tabs holding forms (TabPanel), A toast after submit (Toast),
      * Avatars in rows (Avatar), A code in a dialog (OtpInput) and Over a folder's
      * contents (Breadcrumb).
+     *
+     * 2027-01-02, final page review: 835 -> 837. Two new sections with code:
+     * Clearable (CascadingDropdown, the new `clearable` prop) and Read-only
+     * (Checkbox, the new `readOnly` prop). No section lost its snippet.
      */
-    const RECORDED = 835;
+    const RECORDED = 837;
     const count = every.length;
     console.log(
       `SNIPPET_COUNT snippets=${count} recorded=${RECORDED} ` +
@@ -581,7 +585,9 @@ describe("snippet shape contract", () => {
     const EXEMPT_RAW: Array<{ key: string; element: string; reason: string }> = [
       // The API hands you the element.
       { key: "Accordion/Composition with asChild", element: '<button> "Your own button, styled your way"', reason: "`asChild` hands the trigger's behaviour to an element you supply; a raw `<button>` styled your way is that element, and a `Button` would hide the point." },
-      { key: "Dropdown/Custom Trigger (renderTrigger)", element: '<button> "<button>"', reason: "`renderTrigger` is handed a ref and trigger props to put on an element of your own. The raw `<button>` taking that ref is the lesson." },
+      // The element is named by its children since the trigger gained the
+      // selected option's initial badge; same section, same raw button.
+      { key: "Dropdown/Custom Trigger (renderTrigger)", element: '<button> "{selectedOption ? ( <span aria-hidden="true" className="flex items-center justify-center w-7 h-7 shrink-0 rounded-full text-sm font-semibold bg-cl-accent/15 text-cl-text" > {selectedOption.label.charAt(0)} </span> ) : ( <span aria-hidden="true" className="text-xl opacity-50"> 🔍 </span> )}"', reason: "`renderTrigger` is handed a ref and trigger props to put on an element of your own. The raw `<button>` taking that ref is the lesson." },
       { key: "SearchableDropdown/Custom Trigger (renderTrigger)", element: '<button> "<button>"', reason: "As Dropdown's: the `renderTrigger` element that takes the ref." },
       { key: "OtpInput/Custom Render Input", element: '<input> "<input>"', reason: "`renderInput` passes the props for a native input; spreading them on a raw `<input>` is what the section shows." },
       // The library's element would not fit the slot.
@@ -600,8 +606,6 @@ describe("snippet shape contract", () => {
       // The raw element is the mechanism or the subject.
       { key: "Input/InputLabel Standalone", element: '<input> "<input>"', reason: "The section exists to pair `InputLabel` with a NATIVE field — with `Input` you pass `label` and never reach for it. The raw input is the lesson." },
       { key: "TextArea/TextAreaLabel Standalone", element: '<textarea> "<textarea>"', reason: "As Input's, for `TextAreaLabel`." },
-      { key: "Modal/Focus Trap", element: '<input> "<input>"', reason: "Raw inputs as focus-order fodder. Borderline: `Input` is focusable too and would teach better, so this is a decision to revisit, not a principle." },
-      { key: "Modal/Initial Focus", element: '<input> "<input>"', reason: "As Focus Trap's." },
     ];
 
     const TOKEN = /\b(?:bg-cl-|text-cl-|border-cl-|rounded-cl-)/;
@@ -795,8 +799,13 @@ describe("snippet shape contract", () => {
      * 2026-10-10, T4: 100 -> 99. Tooltip's warning tooltip lost its exempt
      * `dark:text-cl-on-accent` to --cl-on-warning; the 99 left are all the
      * allowed `dark:[color-scheme:dark]`.
+     * 2027-01-02, final page review: 99 -> 91, all the allowed
+     * `dark:[color-scheme:dark]`. Input's Disabled & Read-Only and
+     * InternationalPhoneInput's Validation States, Disabled State and Custom
+     * Color Themes stopped repeating it per field (Input's Custom Themes
+     * carries one more).
      */
-    const RECORDED = 99;
+    const RECORDED = 91;
     const ALLOWED: Record<string, string> = {
       "dark:[color-scheme:dark]": "a native control paints its own parts (caret, autofill, spin buttons, pickers) in the page's scheme; no token reaches them",
     };

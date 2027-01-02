@@ -124,7 +124,8 @@ jobs:
         env:
           E2E_RECONCILE_JSON: reconcile.json
           # Shard sizes by measured duration, not equal counts: see ci.yml's e2e job. Run I: refitted on Playwright's own cut of run I's tree, firefox 2/4's durations (release-gates 52779179582) over run H's: slowest shard 32.1 min on two workers (172:730:176:248 models 41.7).
-          PWTEST_SHARD_WEIGHTS: "205:712:186:250"
+          # 2027-01-02: refitted for site-layout split per page and width and demo-contrast split per theme (1680 tests), on release-gates 53164278733's durations with chromium's standing in for the split tests at firefox's measured ratio: slowest shard 39.5 min (205:712:186:250 models 50.7, past the 45-minute timeout).
+          PWTEST_SHARD_WEIGHTS: "781:358:231:310"
       - uses: actions/upload-artifact@v7
         if: always()
         with:

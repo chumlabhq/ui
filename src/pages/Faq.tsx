@@ -6,7 +6,7 @@ import {
   useState,
   type KeyboardEvent,
 } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 import { useJsonLd, useCanonical } from "../hooks/useJsonLd.js";
 import {
@@ -27,6 +27,67 @@ const PAGE_DESCRIPTION =
 const PAGE_URL = "https://chumlab.com/faq";
 const FAQS_PER_PAGE = 10;
 
+/**
+ * The answers in faqData.ts mark code with Markdown backticks (the docs
+ * contract scans them as code, so they stay in the source). The page renders
+ * each span as <code>; structured data and search get the text without them,
+ * so a search snippet never quotes a stray backtick.
+ */
+function plainAnswer(answer: string): string {
+  return answer.replace(/`/g, "");
+}
+function renderAnswer(answer: string) {
+  return answer.split("`").map((part, i) =>
+    i % 2 === 1 ? (
+      <code
+        key={i}
+        className="font-mono text-[0.88em] text-fg bg-fg/[0.06] rounded px-1 py-px [overflow-wrap:anywhere]"
+      >
+        {part}
+      </code>
+    ) : (
+      part
+    ),
+  );
+}
+
+/**
+ * Anchors of questions whose wording changed, so a link shared before the
+ * change still opens its question. Slugs come from the question text
+ * (faqAnchor); the FAQ moved to US spelling.
+ */
+const LEGACY_ANCHORS: Record<string, string> = {
+  "how-do-i-customise-component-styles": "how-do-i-customize-component-styles",
+  "how-do-i-override-the-primary-brand-colour-globally":
+    "how-do-i-override-the-primary-brand-color-globally",
+};
+
+/**
+ * `?page=` as a whole page number. A fraction is rounded down (2.5 is page 2;
+ * as-is it showed items 16–25, straddling two pages); anything below 1 or not
+ * a number is page 1. Past the last page is clamped once the list is known.
+ */
+function pageFromParam(value: string | null): number {
+  const p = Math.floor(Number(value));
+  return Number.isFinite(p) && p > 0 ? p : 1;
+}
+
+/**
+ * The question a URL hash names (legacy spellings mapped to today's anchor),
+ * or null when the hash is not one of the FAQ's questions.
+ */
+function slugFromHash(hash: string): string | null {
+  if (!hash || hash === "#") return null;
+  let linked: string;
+  try {
+    linked = decodeURIComponent(hash.replace(/^#/, ""));
+  } catch {
+    return null;
+  }
+  const slug = LEGACY_ANCHORS[linked] ?? linked;
+  return FAQ_DATA.some((f) => faqAnchor(f.question) === slug) ? slug : null;
+}
+
 function buildFaqJsonLd() {
   return {
     "@context": "https://schema.org",
@@ -36,7 +97,7 @@ function buildFaqJsonLd() {
     mainEntity: FAQ_DATA.map((f) => ({
       "@type": "Question",
       name: f.question,
-      acceptedAnswer: { "@type": "Answer", text: f.answer },
+      acceptedAnswer: { "@type": "Answer", text: plainAnswer(f.answer) },
     })),
   };
 }
@@ -116,31 +177,10 @@ const Faq = () => {
   const [activeCategory, setActiveCategory] = useState<FaqCategory | null>(() =>
     categoryFromSlug(params.get("cat")),
   );
-  const [currentPage, setCurrentPage] = useState(() => {
-    const p = Number(params.get("page"));
-    return Number.isFinite(p) && p > 0 ? p : 1;
-  });
+  const [currentPage, setCurrentPage] = useState(() =>
+    pageFromParam(params.get("page")),
+  );
   const [openId, setOpenId] = useState<string | null>(null);
-
-  // Sync filter + page state to URL (replaceState — no history clutter).
-  useEffect(() => {
-    const next = new URLSearchParams();
-    if (searchQuery) next.set("q", searchQuery);
-    if (activeCategory) next.set("cat", categorySlug(activeCategory));
-    if (currentPage > 1) next.set("page", String(currentPage));
-    if (next.toString() !== params.toString()) {
-      // Navigate rather than setSearchParams, which rewrites the URL without a
-      // fragment: the deep-link effect sets the page the linked question is on,
-      // that counts as a filter change, and the rewrite dropped the `#slug`
-      // from the address bar. The question still opened, but the URL no longer
-      // said which one — so reloading a shared link landed on a plain page.
-      navigate(
-        { search: next.toString(), hash: window.location.hash },
-        { replace: true },
-      );
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchQuery, activeCategory, currentPage]);
 
   const filteredFaqs = useMemo(() => {
     let list = FAQ_DATA;
@@ -152,7 +192,7 @@ const Faq = () => {
       list = list.filter(
         (f) =>
           f.question.toLowerCase().includes(q) ||
-          f.answer.toLowerCase().includes(q) ||
+          plainAnswer(f.answer).toLowerCase().includes(q) ||
           f.category.toLowerCase().includes(q),
       );
     }
@@ -172,25 +212,104 @@ const Faq = () => {
     return filteredFaqs.slice(start, start + FAQS_PER_PAGE);
   }, [filteredFaqs, currentPage]);
 
-  // Hash deep-linking — open + scroll to a specific question on mount,
-  // and bump pagination so the matching question is on the visible page.
+  // The question that is open AND on screen. A search, filter or page turn
+  // that takes the open question off the visible page closes it, so the URL
+  // never names a question the reader cannot see: a `#slug` left behind by a
+  // filter made a reload run the deep link, which wiped that filter.
+  const visibleOpenId =
+    openId && paginatedFaqs.some((f) => faqAnchor(f.question) === openId)
+      ? openId
+      : null;
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    const slug = window.location.hash.replace(/^#/, "");
+    if (openId && !visibleOpenId) setOpenId(null);
+  }, [openId, visibleOpenId]);
+
+  // Hash deep-linking — open + scroll to a specific question on arrival AND
+  // whenever the hash changes in the same tab (typed in the address bar, or an
+  // in-page link), bumping pagination so the question is on the visible page.
+  // Keyed on the location, not just mount: a mount-only effect ignored a new
+  // hash entirely. `ownHash` is the hash the page itself last wrote, so the
+  // effect can tell it from one the reader typed or followed.
+  const location = useLocation();
+  const ownHash = useRef<string | null>(null);
+  const [scrollTarget, setScrollTarget] = useState<string | null>(null);
+  useEffect(() => {
+    const hash = location.hash;
+    if (!hash || hash === ownHash.current) return;
+    const slug = slugFromHash(hash);
     if (!slug) return;
-    const idx = FAQ_DATA.findIndex((f) => faqAnchor(f.question) === slug);
-    if (idx === -1) return;
-    setSearchQuery("");
-    setActiveCategory(null);
+    ownHash.current = hash;
+    // Keep a search or filter that still shows the linked question: the page
+    // writes `?q=…#slug` itself while the open question matches, so a reload
+    // or shared link of that URL must come back filtered, not reset. Only a
+    // filter that hides the question is cleared, and the page is counted in
+    // whichever list the question is then shown in.
+    const bySlug = (f: (typeof FAQ_DATA)[number]) =>
+      faqAnchor(f.question) === slug;
+    let idx = filteredFaqs.findIndex(bySlug);
+    if (idx === -1) {
+      idx = FAQ_DATA.findIndex(bySlug);
+      setSearchQuery("");
+      setActiveCategory(null);
+    }
     setOpenId(slug);
     setCurrentPage(Math.floor(idx / FAQS_PER_PAGE) + 1);
+    setScrollTarget(slug);
+    // Runs on a location change only: `filteredFaqs` is read as it stands
+    // then, and a later search must not re-run the deep link.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.key, location.hash]);
+
+  // Sync filters, page AND the open question to the URL, in one replace
+  // navigation (no history clutter). Everything goes through the router:
+  // writing the hash with history.replaceState behind its back left the
+  // router's location stale, so the next filter navigation carried the old
+  // `#slug` back in and the deep-link effect reopened it (the first page turn
+  // after opening a question bounced back to page 1).
+  useEffect(() => {
+    // A hash the deep-link effect has not handled yet: leave the URL alone
+    // this pass — it is about to open that question (and clear a filter that
+    // hides it).
+    if (
+      location.hash &&
+      location.hash !== ownHash.current &&
+      slugFromHash(location.hash)
+    ) {
+      return;
+    }
+    const next = new URLSearchParams();
+    // A whitespace-only query filters nothing, so it does not go in the URL.
+    if (searchQuery.trim()) next.set("q", searchQuery);
+    if (activeCategory) next.set("cat", categorySlug(activeCategory));
+    if (currentPage > 1) next.set("page", String(currentPage));
+    // No question open: keep a hash that is not one of ours (it is not ours
+    // to drop); otherwise the hash is the open question, or nothing.
+    const hash = visibleOpenId
+      ? `#${visibleOpenId}`
+      : slugFromHash(location.hash)
+        ? ""
+        : location.hash;
+    ownHash.current = hash;
+    if (next.toString() !== params.toString() || hash !== location.hash) {
+      navigate({ search: next.toString(), hash }, { replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchQuery, activeCategory, currentPage, visibleOpenId, location.key]);
+
+  // `block: "start"` so the anchor's scroll margin and the page's header inset
+  // (html scroll-padding-top) decide where the question lands: ~96px down,
+  // with its answer below it. `center` ignored both and left the question
+  // mid-screen with a long answer under the fold.
+  useEffect(() => {
+    if (!scrollTarget) return;
     const t = window.setTimeout(() => {
       document
-        .getElementById(`faq-row-${slug}`)
-        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+        .getElementById(`faq-row-${scrollTarget}`)
+        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      setScrollTarget(null);
     }, 250);
     return () => window.clearTimeout(t);
-  }, []);
+  }, [scrollTarget]);
 
   // Smooth-scroll to the top of the FAQ list on page change, and close whatever
   // was open — but only when the READER turned the page.
@@ -216,11 +335,31 @@ const Faq = () => {
   }, [currentPage]);
 
   const toggle = (slug: string, faqCategory: FaqCategory, question: string) => {
-    setOpenId((cur) => {
-      if (cur === slug) return null;
-      trackFaqExpand(question, faqCategory);
-      return slug;
-    });
+    const opening = openId !== slug;
+    if (opening) trackFaqExpand(question, faqCategory);
+    setOpenId(opening ? slug : null);
+  };
+
+  // The Clear button goes away with the empty state it lives in, so focus
+  // moves to the search field instead of falling to <body>.
+  //
+  // The focus waits for the commit that swaps the empty state for the list.
+  // Focusing in the same tick as the state change left WebKit's deferred
+  // focus scroll to run against the outgoing layout, and it was lost: focus
+  // moved but the field stayed above the viewport (111-433px) on desktop and
+  // iPhone. After the commit it scrolls into view like any other focus.
+  const searchRef = useRef<HTMLInputElement>(null);
+  const [focusSearch, setFocusSearch] = useState(false);
+  useEffect(() => {
+    if (!focusSearch) return;
+    setFocusSearch(false);
+    searchRef.current?.focus();
+  }, [focusSearch]);
+  const clearFilters = () => {
+    setSearchQuery("");
+    setActiveCategory(null);
+    setCurrentPage(1);
+    setFocusSearch(true);
   };
 
   const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -263,7 +402,7 @@ const Faq = () => {
           </Reveal>
           <Reveal delay={80} translateY={8} duration={200}>
             <p className="text-[17px] text-fg-secondary leading-[1.55] max-w-[640px] mb-10">
-              Everything we get asked about Chumlab installation, customization,
+              Everything we get asked about Chumlab: installation, customization,
               accessibility, licensing. If your question isn&rsquo;t here,{" "}
               <a
                 href="mailto:hello@chumlab.com?subject=Question%20about%20Chumlab&body=Hi%20Chumlab%20team%2C%0A%0A"
@@ -280,10 +419,11 @@ const Faq = () => {
 
           <Reveal delay={130} translateY={8} duration={200}>
             <div className="relative max-w-xl group">
-              <span className="absolute left-0 top-1/2 -translate-y-1/2 text-fg-tertiary pointer-events-none transition-colors group-focus-within:text-accent">
+              <span className="absolute start-0 top-1/2 -translate-y-1/2 text-fg-tertiary pointer-events-none transition-colors group-focus-within:text-accent">
                 <SearchIcon />
               </span>
               <input
+                ref={searchRef}
                 type="search"
                 value={searchQuery}
                 onChange={(e) => {
@@ -296,7 +436,7 @@ const Faq = () => {
                 }}
                 placeholder="Search questions"
                 aria-label="Search FAQs"
-                className="w-full pl-7 pr-4 py-3 bg-transparent text-[16px] text-fg placeholder:text-fg-muted outline-none border-b-[0.5px] border-border-soft focus:border-accent/50 transition-colors"
+                className="w-full ps-7 pe-4 py-3 bg-transparent text-[16px] text-fg placeholder:text-fg-muted outline-none border-b-[0.5px] border-border-soft focus:border-accent focus:shadow-[inset_0_-2px_0_0_var(--color-accent)] transition-[border-color,box-shadow]"
               />
             </div>
           </Reveal>
@@ -305,14 +445,17 @@ const Faq = () => {
         {/* Category tabs */}
         <section className="max-w-[1280px] mx-auto px-5 sm:px-8 pb-8">
           <Reveal delay={180} translateY={8} duration={200}>
-          <div className="flex flex-wrap gap-2 overflow-x-auto pb-2">
+          {/* No overflow here: the chips wrap, and a scroll container
+              (overflow-x-auto computes to auto on both axes) clipped the
+              first row's outline-offset focus ring. */}
+          <div className="flex flex-wrap gap-2 pb-2">
             <button
               type="button"
               onClick={() => {
                 setActiveCategory(null);
                 setCurrentPage(1);
               }}
-              className="eyebrow px-3 py-1.5 transition-colors cursor-pointer"
+              className="eyebrow inline-flex items-center min-h-11 sm:min-h-0 px-3 py-1.5 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
               style={{
                 background:
                   activeCategory === null
@@ -324,11 +467,12 @@ const Faq = () => {
                     : "var(--text-secondary)",
                 border: "0.5px solid var(--border-faint)",
               }}
+              aria-pressed={activeCategory === null}
               data-track-event="faq_category_filter"
               data-track-category="all"
             >
               All
-              <span className="ml-1.5 opacity-70 tabular-nums">
+              <span className="ms-1.5 opacity-70 tabular-nums">
                 {FAQ_DATA.length}
               </span>
             </button>
@@ -344,7 +488,8 @@ const Faq = () => {
                     setActiveCategory(isActive ? null : cat);
                     setCurrentPage(1);
                   }}
-                  className="eyebrow px-3 py-1.5 transition-colors cursor-pointer"
+                  className="eyebrow inline-flex items-center min-h-11 sm:min-h-0 px-3 py-1.5 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                  aria-pressed={isActive}
                   data-track-event="faq_category_filter"
                   data-track-category={cat}
                   style={{
@@ -358,7 +503,7 @@ const Faq = () => {
                   }}
                 >
                   {cat}
-                  <span className="ml-1.5 opacity-70 tabular-nums">
+                  <span className="ms-1.5 opacity-70 tabular-nums">
                     {count}
                   </span>
                 </button>
@@ -383,7 +528,7 @@ const Faq = () => {
                   No questions match.
                 </div>
                 <p className="font-sans text-[14px] text-fg-secondary max-w-[400px] mx-auto leading-[1.6]">
-                  Try a different search term, clear the filter, or just email
+                  Try a different search term, clear the filters, or just email
                   us at{" "}
                   <a
                     href="mailto:hello@chumlab.com?subject=Question%20about%20Chumlab&body=Hi%20Chumlab%20team%2C%0A%0A"
@@ -396,6 +541,14 @@ const Faq = () => {
                   </a>
                   .
                 </p>
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="eyebrow inline-flex items-center min-h-11 sm:min-h-9 mt-6 px-4 text-fg-secondary hover:text-fg transition-colors cursor-pointer border-[0.5px] border-border-faint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                  data-track-event="faq_clear_filters"
+                >
+                  Clear search and filters
+                </button>
               </div>
             </Reveal>
           ) : (
@@ -412,7 +565,7 @@ const Faq = () => {
                       index={absoluteIndex}
                       question={faq.question}
                       answer={faq.answer}
-                      isOpen={openId === slug}
+                      isOpen={visibleOpenId === slug}
                       onToggle={() => toggle(slug, faq.category, faq.question)}
                       onKeyNav={(e) => handleKey(e, i, paginatedFaqs.length)}
                       answerId={`faq-answer-${slug}`}
@@ -472,7 +625,7 @@ const Faq = () => {
                 <Reveal delay={80} translateY={8} duration={200}>
                   <p className="font-sans text-[13px] sm:text-[14px] text-fg-secondary leading-[1.6] mt-4 max-w-[320px]">
                     Both go to the same humans. Use whichever fits the
-                    question we read everything.
+                    question; we read everything.
                   </p>
                 </Reveal>
               </div>
@@ -487,7 +640,7 @@ const Faq = () => {
                   translateY={12}
                   duration={200}
                   href="mailto:hello@chumlab.com?subject=Question%20about%20Chumlab&body=Hi%20Chumlab%20team%2C%0A%0A"
-                  className="group flex items-center gap-4 sm:gap-5 py-4 sm:py-5 border-t border-b border-border-faint -mx-2 px-2 hover:bg-fg/[0.02] focus-visible:outline-none focus-visible:bg-accent/[0.04] transition-colors duration-200"
+                  className="group flex items-center gap-4 sm:gap-5 py-4 sm:py-5 border-t border-b border-border-faint -mx-2 px-2 hover:bg-fg/[0.02] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent focus-visible:bg-accent/[0.04] transition-colors duration-200"
                   data-track-event="email_click"
                   data-track-location="faq_channels"
                   data-track-target="hello"
@@ -511,7 +664,7 @@ const Faq = () => {
                   </div>
                   <span
                     aria-hidden
-                    className="text-fg-muted group-hover:text-accent group-hover:translate-x-0.5 transition-all duration-200 shrink-0"
+                    className="text-fg-muted group-hover:text-accent group-hover:translate-x-0.5 rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5 transition-all duration-200 shrink-0"
                   >
                     →
                   </span>
@@ -525,7 +678,7 @@ const Faq = () => {
                   href="https://github.com/chumlabhq/ui/issues"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="group flex items-center gap-4 sm:gap-5 py-4 sm:py-5 -mx-2 px-2 hover:bg-fg/[0.02] focus-visible:outline-none focus-visible:bg-accent/[0.04] transition-colors duration-200"
+                  className="group flex items-center gap-4 sm:gap-5 py-4 sm:py-5 -mx-2 px-2 hover:bg-fg/[0.02] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent focus-visible:bg-accent/[0.04] transition-colors duration-200"
                   data-track-event="external_link_click"
                   data-track-location="faq_channels"
                   data-track-target="github_issues"
@@ -550,7 +703,7 @@ const Faq = () => {
                   </div>
                   <span
                     aria-hidden
-                    className="text-fg-muted group-hover:text-accent group-hover:translate-x-0.5 transition-all duration-200 shrink-0"
+                    className="text-fg-muted group-hover:text-accent group-hover:translate-x-0.5 rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5 transition-all duration-200 shrink-0"
                   >
                     →
                   </span>
@@ -583,10 +736,14 @@ const FaqRow = forwardRef<HTMLButtonElement, FaqRowProps>(function FaqRow(
   { index, question, answer, isOpen, onToggle, onKeyNav, answerId, rowId },
   ref,
 ) {
-  // Anchor span lets `/faq#<slug>` deep-links scroll-mt to the question.
+  // Anchor span for `/faq#<slug>` deep links. The page already insets every
+  // scroll by its fixed header (html scroll-padding-top: header + 8px, 72px),
+  // so scroll-mt-6 adds only 24px on top: the question lands ~96px down — the
+  // deep-link effect scrolls with `block: "start"` so both margins apply.
+  // scroll-mt-24 stacked on that inset and landed it at ~168px.
   return (
     <>
-      <span id={rowId} className="block scroll-mt-24" aria-hidden />
+      <span id={rowId} className="block scroll-mt-6" aria-hidden />
       <button
         ref={ref}
         type="button"
@@ -594,7 +751,7 @@ const FaqRow = forwardRef<HTMLButtonElement, FaqRowProps>(function FaqRow(
         aria-controls={answerId}
         onClick={onToggle}
         onKeyDown={onKeyNav}
-        className="w-[calc(100%+1.5rem)] flex items-start justify-between gap-3 sm:gap-6 py-5 sm:py-6 -mx-3 px-3 text-left transition-colors duration-200 hover:bg-fg/[0.015] focus-visible:outline-none focus-visible:bg-accent/[0.04] rounded-md cursor-pointer"
+        className="w-full flex items-start justify-between gap-3 sm:gap-6 py-5 sm:py-6 text-start transition-colors duration-200 hover:bg-fg/[0.015] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent rounded-xs focus-visible:bg-accent/[0.04] cursor-pointer"
         data-track-event="faq_question_toggle"
         data-track-location="faq_page"
         data-track-question={question}
@@ -602,7 +759,7 @@ const FaqRow = forwardRef<HTMLButtonElement, FaqRowProps>(function FaqRow(
       >
         <div className="flex items-start gap-3 sm:gap-4 flex-1 min-w-0">
           <span
-            className={`font-mono text-[10px] sm:text-[11px] mt-1.5 shrink-0 transition-colors duration-200 tabular-nums ${
+            className={`font-mono text-[10px] sm:text-[11px] mt-1.5 w-5 shrink-0 transition-colors duration-200 tabular-nums ${
               isOpen
                 ? "text-accent/70"
                 : "text-fg-muted group-hover:text-accent/70"
@@ -617,7 +774,7 @@ const FaqRow = forwardRef<HTMLButtonElement, FaqRowProps>(function FaqRow(
 
         <span
           aria-hidden
-          className={`shrink-0 mt-1 w-6 h-6 sm:w-7 sm:h-7 rounded-full border flex items-center justify-center transition-all duration-300 ${
+          className={`shrink-0 mt-0 sm:-mt-0.5 w-6 h-6 sm:w-7 sm:h-7 rounded-full border flex items-center justify-center transition-all duration-300 ${
             isOpen
               ? "border-accent/50 rotate-90"
               : "border-border-soft group-hover:border-border-active group-hover:rotate-90"
@@ -643,15 +800,23 @@ const FaqRow = forwardRef<HTMLButtonElement, FaqRowProps>(function FaqRow(
       {/* No `role="region"`: the trigger's aria-expanded/aria-controls is the
           disclosure pattern, and 59 named landmarks on one page is the
           pollution the APG warns about rather than an aid. */}
+      {/* Collapsed means gone, not just zero-height: `inert` takes the answer
+          out of the accessibility tree, find-in-page and the tab order, and
+          `invisible` (visibility, which transitions discretely) hides it once
+          the collapse has finished rather than cutting the animation short.
+          The indent matches the question text: a w-5 number + the gap. */}
       <div
         id={answerId}
-        className="grid transition-[grid-template-rows] duration-300 ease-out"
+        inert={!isOpen}
+        className={`grid transition-[grid-template-rows,visibility] duration-300 ease-out ${
+          isOpen ? "visible" : "invisible"
+        }`}
         style={{ gridTemplateRows: isOpen ? "1fr" : "0fr" }}
       >
         <div className="overflow-hidden">
-          <div className="pl-9 sm:pl-11 pr-4 sm:pr-5 pb-6 sm:pb-7">
+          <div className="ps-8 sm:ps-9 pe-4 sm:pe-5 pb-6 sm:pb-7">
             <p className="font-sans text-[14px] sm:text-[15px] text-fg-secondary leading-[1.65]">
-              {answer}
+              {renderAnswer(answer)}
             </p>
           </div>
         </div>

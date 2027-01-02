@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CascadingDropdown, CascadingOption, CascadingValue } from "@chumlab/ui/cascading-dropdown";
+import { CascadingDropdown, type CascadingOption, type CascadingValue } from "@chumlab/ui/cascading-dropdown";
 
 const searchableCategoryOptions: CascadingOption[] = [
   {
@@ -101,7 +101,8 @@ export default function CascadingDropdownExample() {
           <svg
             viewBox="0 0 20 20"
             fill="currentColor"
-            className="w-5 h-5 shrink-0 text-cl-accent"
+            aria-hidden="true"
+            className="w-5 h-5 shrink-0"
           >
             <path
               fillRule="evenodd"
@@ -110,16 +111,14 @@ export default function CascadingDropdownExample() {
             />
           </svg>
         }
-        classes={
-          {
-            searchControl: "flex items-center gap-2 px-3 py-2.5 border-b-2 border border-cl-border-input-focus bg-cl-accent-surface",
-            searchInput: "flex-1 bg-transparent text-sm focus:outline-none text-cl-text placeholder:text-cl-text-tertiary",
-            searchIcon: "w-5 h-5 shrink-0 text-cl-accent",
-            subSearchControl: "flex items-center gap-1.5 mx-2 my-1.5 px-2.5 py-1 rounded-full bg-cl-accent-surface ring-1 ring-cl-accent",
-            subSearchInput: "flex-1 bg-transparent text-xs focus:outline-none text-cl-accent placeholder:text-cl-text-tertiary",
-            subSearchIcon: "w-3 h-3 shrink-0 text-cl-accent"
-          }
-        }
+        classes={{
+          searchControl: "flex items-center gap-2 px-3 py-2.5 border-b-2 border-teal-600 bg-teal-500/10",
+          searchInput: "flex-1 bg-transparent text-sm focus:outline-none text-cl-text placeholder:text-cl-text-tertiary",
+          searchIcon: "w-5 h-5 shrink-0 text-[color-mix(in_srgb,#0d9488_70%,var(--cl-text))]",
+          subSearchControl: "flex items-center gap-1.5 mx-2 my-1.5 px-2.5 py-1 rounded-full bg-teal-500/10 ring-1 ring-teal-600",
+          subSearchInput: "flex-1 bg-transparent text-xs focus:outline-none text-cl-text placeholder:text-cl-text-tertiary",
+          subSearchIcon: "w-3 h-3 shrink-0 text-[color-mix(in_srgb,#0d9488_70%,var(--cl-text))]",
+        }}
       />
     </div>
   );

@@ -117,6 +117,33 @@ describe("computeAnchoredPosition", () => {
   });
 
   describe("clamping", () => {
+    it("does not clamp a surface back over a visible trigger", () => {
+      // chumlab.com's date pickers: a 400 px calendar under a trigger at 500 in
+      // an 800 px viewport fits neither side; clamped into view it lay 10-80 px
+      // over its own field.
+      const trigger = rect({ top: 380, left: 100, height: 40 });
+      const below = computeAnchoredPosition(trigger, rect({ height: 420 }), VIEWPORT, { gap: 4, margin: 8 });
+      expect(below.side).toBe("bottom");
+      expect(below.top).toBe(380 + 40 + 4);
+      const forcedAbove = computeAnchoredPosition(rect({ top: 120, left: 100, height: 40 }), rect({ height: 400 }), VIEWPORT, {
+        side: "top",
+        forceSide: true,
+        gap: 4,
+        margin: 8,
+      });
+      expect(forcedAbove.top).toBe(120 - 400 - 4);
+    });
+
+    it("opens on the roomier side when neither side holds it", () => {
+      const r = computeAnchoredPosition(rect({ top: 500, left: 100, height: 40 }), rect({ height: 600 }), VIEWPORT, {
+        side: "bottom",
+        gap: 4,
+        margin: 8,
+      });
+      expect(r.side).toBe("top");
+      expect(r.top).toBe(500 - 600 - 4);
+    });
+
     it("pulls the element back from the right edge", () => {
       const r = computeAnchoredPosition(
         rect({ top: 100, left: 950, width: 40 }),
@@ -251,11 +278,143 @@ describe("computeAnchoredPosition", () => {
       expect(r.top + r.maxHeight!).toBe(600 - 4);
     });
 
+    it("flips a fit surface that reaches into the bottom margin rather than capping it short of its content (V-3)", () => {
+      // CascadingDropdown: 120 px below a trigger at 630-670 ends at 794, in
+      // the 8 px margin. It "fitted", so it stayed below, capped to 118 px and
+      // scrolling 2 px, with 506 px free above.
+      const r = computeAnchoredPosition(rect({ top: 630 }), rect({ height: 120 }), VIEWPORT, { gap: 4, margin: 8, fit: true });
+      expect(r.side).toBe("top");
+      expect(r.maxHeight).toBeGreaterThanOrEqual(120);
+      expect(r.top).toBe(506);
+    });
+
+    it("flips down from a preferred top that reaches into the top margin", () => {
+      const r = computeAnchoredPosition(rect({ top: 130 }), rect({ height: 120 }), VIEWPORT, { side: "top", gap: 4, margin: 8, fit: true });
+      expect(r.side).toBe("bottom");
+      expect(r.maxHeight).toBeGreaterThanOrEqual(120);
+    });
+
+    it("keeps a surface that fits inside the margin on its side", () => {
+      const r = computeAnchoredPosition(rect({ top: 626 }), rect({ height: 120 }), VIEWPORT, { gap: 4, margin: 8, fit: true });
+      expect(r.side).toBe("bottom");
+      expect(r.maxHeight).toBe(800 - 666 - 4 - 8);
+    });
+
     it("leaves a surface that fits where it was", () => {
       const fitted = computeAnchoredPosition(rect({ top: 100, left: 200 }), rect({ height: 200 }), VIEWPORT, { gap: 4, fit: true });
       const plain = computeAnchoredPosition(rect({ top: 100, left: 200 }), rect({ height: 200 }), VIEWPORT, { gap: 4 });
       expect({ ...fitted, maxHeight: undefined }).toEqual({ ...plain, maxHeight: undefined });
       expect(fitted.maxHeight).toBe(800 - 140 - 4 - 8);
+    });
+  });
+
+  describe("a surface taller than both sides, without fit", () => {
+    // The 375 x 812 two-month DatePicker: a 607 px calendar under a trigger
+    // at 600-642 fits neither the 596 px above nor the 166 px below.
+    const PHONE: AnchoredViewport = { width: 375, height: 812, offsetTop: 0, offsetLeft: 0 };
+    const trigger = rect({ top: 600, left: 16, width: 343, height: 42 });
+    const calendar = rect({ width: 343, height: 607 });
+    const opts = { gap: 4, margin: 8 };
+
+    it("opens below, start in view, when scrolling down reveals the rest", () => {
+      const r = computeAnchoredPosition(trigger, calendar, { ...PHONE, scrollUp: 2000, scrollDown: 2000 }, opts);
+      expect(r.side).toBe("bottom");
+      expect(r.top).toBe(600 + 42 + 4);
+    });
+
+    it("opens above when the page cannot scroll down far enough", () => {
+      // 449 px would have to scroll to show it all below; 100 px can.
+      const r = computeAnchoredPosition(trigger, calendar, { ...PHONE, scrollUp: 2000, scrollDown: 100 }, opts);
+      expect(r.side).toBe("top");
+    });
+
+    it("opens below at the top of the page, where its start would run off above for good", () => {
+      const low = rect({ top: 640, left: 16, width: 343, height: 42 });
+      const r = computeAnchoredPosition(low, rect({ height: 700 }), { ...PHONE, scrollUp: 0, scrollDown: 2000 }, opts);
+      expect(r.side).toBe("bottom");
+      expect(r.top).toBe(640 + 42 + 4);
+    });
+
+    it("opens above when almost nothing of it would show below", () => {
+      // 46 px below a trigger at 740: under a quarter of a 607 px calendar.
+      const r = computeAnchoredPosition(rect({ top: 740, height: 42 }), calendar, { ...PHONE, scrollUp: 2000, scrollDown: 2000 }, opts);
+      expect(r.side).toBe("top");
+    });
+
+    it("keeps the roomier side when scrolling can reveal neither", () => {
+      const r = computeAnchoredPosition(trigger, calendar, PHONE, opts);
+      expect(r.side).toBe("top");
+    });
+
+    it("does not change side as the reader scrolls", () => {
+      // Each pixel scrolled moves the trigger up a pixel and uses a pixel of
+      // the room left to scroll.
+      for (const scrolled of [0, 100, 300, 449]) {
+        const r = computeAnchoredPosition(
+          rect({ top: 600 - scrolled, left: 16, width: 343, height: 42 }),
+          calendar,
+          { ...PHONE, scrollUp: 2000 + scrolled, scrollDown: 500 - scrolled },
+          opts,
+        );
+        expect(r.side).toBe("bottom");
+      }
+    });
+
+    it("leaves a fit surface on the roomier side, capped", () => {
+      const r = computeAnchoredPosition(trigger, calendar, { ...PHONE, scrollUp: 2000, scrollDown: 2000 }, { ...opts, fit: true });
+      expect(r.side).toBe("top");
+      expect(r.maxHeight).toBe(600 - 4 - 8);
+    });
+  });
+
+  describe("scroll-padding insets: a fixed header and footer", () => {
+    const HEADED: AnchoredViewport = { ...VIEWPORT, insetTop: 64, insetBottom: 40 };
+
+    it("does not count the room under the header as room above", () => {
+      // 240 px above a trigger at 244 fits a 200 px surface against the
+      // viewport's edge, and not against a 64 px header.
+      const r = computeAnchoredPosition(rect({ top: 244 }), rect({ height: 200 }), HEADED, { side: "top", gap: 4 });
+      expect(r.side).toBe("bottom");
+    });
+
+    it("caps a fit surface at the header's and the footer's edges", () => {
+      const above = computeAnchoredPosition(rect({ top: 600 }), rect({ height: 960 }), HEADED, { side: "top", gap: 4, margin: 8, fit: true, forceSide: true });
+      expect(above.maxHeight).toBe(600 - 4 - 64 - 8);
+      expect(above.top).toBe(64 + 8);
+      const below = computeAnchoredPosition(rect({ top: 100 }), rect({ height: 960 }), HEADED, { gap: 4, margin: 8, fit: true, forceSide: true });
+      expect(below.maxHeight).toBe(800 - 40 - 140 - 4 - 8);
+    });
+
+    it("takes its surface along with a trigger gone under the header (MSD-7)", () => {
+      // MultiSelectDropdown on chumlab.com: a trigger at -12..28 is in the
+      // viewport but wholly under a 73 px header. Counted as visible, the
+      // surface was pinned at the header's edge plus the margin, 53 px off its
+      // trigger, and jumped 89 px when the trigger left the viewport.
+      const r = computeAnchoredPosition(rect({ top: -12 }), rect({ height: 200 }), { ...VIEWPORT, insetTop: 73 }, { gap: 4, margin: 8, clampOnlyWhenTriggerVisible: true });
+      expect(r.side).toBe("bottom");
+      expect(r.top).toBe(-12 + 40 + 4);
+    });
+
+    it("and with a trigger gone under the footer", () => {
+      const r = computeAnchoredPosition(rect({ top: 770 }), rect({ height: 200 }), { ...VIEWPORT, insetBottom: 40 }, { side: "top", forceSide: true, gap: 4, margin: 8, clampOnlyWhenTriggerVisible: true });
+      expect(r.top).toBe(770 - 4 - 200);
+      const under = computeAnchoredPosition(rect({ top: 770 }), rect({ height: 200 }), { ...VIEWPORT, insetBottom: 40 }, { forceSide: true, gap: 4, margin: 8, clampOnlyWhenTriggerVisible: true });
+      expect(under.top).toBe(770 + 40 + 4);
+    });
+
+    it("still clamps a trigger that shows below the header", () => {
+      // 17 px of the trigger clear the 73 px header: it is in view, and its
+      // surface stays on it.
+      const r = computeAnchoredPosition(rect({ top: 50 }), rect({ height: 200 }), { ...VIEWPORT, insetTop: 73 }, { gap: 4, margin: 8, clampOnlyWhenTriggerVisible: true });
+      expect(r.top).toBe(50 + 40 + 4);
+      const wide = computeAnchoredPosition(rect({ top: 50, left: 950 }), rect({ width: 300, height: 200 }), { ...VIEWPORT, insetTop: 73 }, { gap: 4, margin: 8, clampOnlyWhenTriggerVisible: true });
+      expect(wide.inlineStart).toBe(1000 - 300 - 8);
+    });
+
+    it("clamps below the header rather than under it", () => {
+      // A trigger out of view above: the plain clamp stops at the header.
+      const r = computeAnchoredPosition(rect({ top: 10, left: 900, width: 100, height: 20 }), rect({ width: 400, height: 100 }), HEADED, { side: "left", gap: 4 });
+      expect(r.top).toBe(64 + 8);
     });
   });
 

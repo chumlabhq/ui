@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { CascadingDropdown, CascadingOption, CascadingValue } from "@chumlab/ui/cascading-dropdown";
+import { CascadingDropdown, type CascadingOption, type CascadingValue } from "@chumlab/ui/cascading-dropdown";
 import { CountryFlag } from "@chumlab/ui/country-flag";
 
 const LATENCY_MS = 400;
@@ -84,7 +84,7 @@ export default function CascadingDropdownExample() {
   const [loadOnOpenOptions, setLoadOnOpenOptions] = useState<CascadingOption[]>(
     [],
   );
-  const [isLoadOnOpenLoading, setIsLoadOnOpenLoading] = useState(false);
+  const [isLoadOnOpenLoading] = useState(false);
   const [hasLoadOnOpenLoaded, setHasLoadOnOpenLoaded] = useState(false);
   const [loadOnOpenDropdownClicked, setLoadOnOpenDropdownClicked] =
     useState(false);
@@ -103,67 +103,67 @@ export default function CascadingDropdownExample() {
   );
   return (
     <>
-      <div className="w-full sm:max-w-96" onClick={() => setLoadOnOpenDropdownClicked(true)}>
+      <div className="w-full sm:max-w-96">
         <CascadingDropdown
           options={loadOnOpenOptions}
           value={loadOnOpenValue}
           onValueChange={(val) => setLoadOnOpenValue(val)}
+          onOpenChange={
+            (open) => {
+              if (open) setLoadOnOpenDropdownClicked(true);
+            }
+          }
           loadChildren={handleLoadChildrenAsync}
-          placeholder="Click to load regions..."
-          loading={isLoadOnOpenLoading}
+          placeholder="Open to load regions..."
+          loading={
+            isLoadOnOpenLoading ||
+            (loadOnOpenDropdownClicked && !hasLoadOnOpenLoaded)
+          }
           loadingContent="Loading regions..."
-          emptyContent={
-            hasLoadOnOpenLoaded
-            ? "No regions found"
-            : "Click to load regions"
-          }
-          classes={
-            {
-                           ...({
-               root: "",
-               control: "",
-            trigger: "flex items-center justify-between gap-2 w-full px-3 py-2 text-start rounded-cl-md transition-colors border border-cl-border-input bg-cl-bg-panel text-cl-text hover:border-cl-border-input-hover focus:outline-none focus:ring-2 focus:ring-cl-accent focus:border-transparent data-[error]:border-cl-error has-[[data-error]]:border-cl-error data-[valid]:border-cl-success has-[[data-valid]]:border-cl-success",
+          shimmerCount={0}
+          emptyContent="No regions found"
+          classes={{
+            root: "",
+            control: "",
+            trigger: "flex items-center justify-between gap-2 w-full px-3 py-2 text-start rounded-cl-md transition-colors border border-cl-border-input bg-cl-bg-panel text-cl-text hover:border-cl-border-input-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:border-transparent data-[error]:border-cl-error has-[[data-error]]:border-cl-error data-[valid]:border-cl-success has-[[data-valid]]:border-cl-success",
             content: "rounded-cl-md shadow-lg overflow-visible bg-cl-bg-panel border border-cl-border",
-               item: "flex items-center justify-between px-3 py-2 cursor-pointer hover:bg-cl-bg-hover data-[highlighted]:bg-cl-bg-hover data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed text-cl-text first:rounded-t-cl-md last:rounded-b-cl-md",
-            subContent: "min-w-[180px] rounded-cl-md shadow-lg ms-1 bg-cl-bg-panel border border-cl-border",
-               subPositioner: "",
-               subItem: "flex items-center gap-2 px-3 py-2 cursor-pointer hover:bg-cl-bg-hover data-[highlighted]:bg-cl-bg-hover data-[selected]:bg-cl-accent/10 data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed text-cl-text first:rounded-t-cl-md last:rounded-b-cl-md",
-               label: "block text-sm font-medium mb-1 text-cl-text-secondary",
-               message: "text-sm mt-1 text-cl-error data-[valid]:text-cl-success",
-               icon: "w-4 h-4 shrink-0 transition-transform duration-200 text-cl-text-secondary",
-               itemIcon: "w-4 h-4 shrink-0 text-cl-text-tertiary",
-               itemIndicator: "w-4 h-4 shrink-0 text-cl-accent",
-               itemControl: "w-4 h-4 shrink-0 border rounded flex items-center justify-center border-cl-border-input",
-               empty: "px-3 py-4 text-sm text-center text-cl-text-secondary",
-               loading: "px-3 py-4 text-sm text-center text-cl-text-secondary"
-             }),
-                           subContent: `${"min-w-[180px] rounded-cl-md shadow-lg ms-1 bg-cl-bg-panel border border-cl-border"} max-h-64 overflow-y-auto`
-                         }
-          }
+            item: "flex items-center justify-between px-3 py-2 cursor-pointer hover:bg-cl-bg-hover data-[highlighted]:bg-cl-bg-hover data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed text-cl-text first:rounded-t-cl-md last:rounded-b-cl-md",
+            subContent: "min-w-[180px] rounded-cl-md shadow-lg ms-1 bg-cl-bg-panel border border-cl-border max-h-64 overflow-y-auto",
+            subPositioner: "",
+            subItem: "flex items-center gap-2 px-3 py-2 cursor-pointer hover:bg-cl-bg-hover data-[highlighted]:bg-cl-bg-hover data-[selected]:bg-cl-accent/10 data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed text-cl-text first:rounded-t-cl-md last:rounded-b-cl-md",
+            label: "block text-sm font-medium mb-1 text-cl-text-secondary",
+            message: "text-sm mt-1 text-cl-error data-[valid]:text-cl-success",
+            icon: "w-4 h-4 shrink-0 transition-transform duration-200 text-cl-text-secondary",
+            itemIcon: "w-4 h-4 shrink-0 text-cl-text-tertiary",
+            itemIndicator: "w-4 h-4 shrink-0 text-cl-accent",
+            itemControl: "w-4 h-4 shrink-0 border rounded flex items-center justify-center border-cl-border-input",
+            empty: "px-3 py-4 text-sm text-center text-cl-text-secondary",
+            loading: "px-3 py-4 text-sm text-center text-cl-text-secondary",
+          }}
         />
       </div>
       <div className="mt-2 flex items-center gap-2">
         <span className="text-xs text-cl-text-secondary">
-          Main menu:
-          {" "}
+          Main menu:{" "}
           {
             isLoadOnOpenLoading
-            ? "Loading..."
-            : hasLoadOnOpenLoaded
-              ? `${loadOnOpenOptions.length} regions loaded`
-              : "Not loaded yet - click dropdown"
+             ? "Loading..."
+             : hasLoadOnOpenLoaded
+               ? `${loadOnOpenOptions.length} regions loaded`
+               : "Not loaded yet - open the dropdown"
           }
         </span>
         {
           hasLoadOnOpenLoaded && (
             <button
+              type="button"
               onClick={
                 (e) => {
                   e.stopPropagation();
                   resetLoadOnOpenDemo();
                 }
               }
-              className="text-xs underline text-cl-accent hover:text-cl-text cursor-pointer"
+              className="inline-flex items-center min-h-6 px-2 -mx-1 pointer-coarse:min-h-11 rounded-cl-sm text-xs underline text-cl-accent hover:text-cl-text cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent"
             >
               Reset
             </button>

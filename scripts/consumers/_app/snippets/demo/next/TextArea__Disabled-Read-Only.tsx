@@ -26,71 +26,42 @@ export default function TextAreaExample() {
         value="Approved by the review board on 4 March."
         disabled
         startIcon={<LockIcon className="text-cl-text-secondary" />}
-        classes={
-          {
-                          ...({
-            control: "rounded-cl-lg border gap-2.5 transition-all duration-150 text-cl-text-chrome border-cl-text/10 bg-cl-bg-input shadow-sm shadow-black/[0.04] focus-within:ring-2 focus-within:ring-cl-accent-halo focus-within:border-cl-border-input-focus",
-            input: "w-full bg-transparent outline-none text-sm resize-y text-cl-text placeholder:text-cl-text-tertiary",
-            label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
-            description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
-            /* No colour here on purpose. The library paints this slot
-               `data-[invalid]:text-cl-error data-[valid]:text-cl-success`; a plain
-               colour token drops both variants and then only the last one survives,
-               which is how every error message on this page rendered green. */
-            message: "text-xs mt-1.5 flex items-center gap-1.5",
-            count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary"
-          }),
-                          input: "w-full bg-transparent outline-none text-sm resize-none cursor-not-allowed text-cl-text-tertiary placeholder:text-cl-text-tertiary",
-                          control: "rounded-cl-lg border gap-2.5 opacity-50 cursor-not-allowed border-cl-border bg-cl-bg-hover"
-                        }
-        }
+        classes={{
+          control: "rounded-cl-lg border gap-2.5 cursor-not-allowed border-cl-border-input bg-cl-bg-hover",
+          input: "w-full bg-transparent outline-none resize-none cursor-not-allowed text-cl-text-secondary placeholder:text-cl-text-tertiary",
+          label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
+          description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
+          message: "text-xs mt-1.5 flex items-center gap-1.5",
+          count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary data-[at-limit]:font-medium data-[at-limit]:text-cl-text-secondary",
+        }}
         className="flex flex-col"
       />
       <TextArea
         label="Notes"
         placeholder="Add a note"
         disabled
-        classes={
-          {
-                          ...({
-            control: "rounded-cl-lg border gap-2.5 transition-all duration-150 text-cl-text-chrome border-cl-text/10 bg-cl-bg-input shadow-sm shadow-black/[0.04] focus-within:ring-2 focus-within:ring-cl-accent-halo focus-within:border-cl-border-input-focus",
-            input: "w-full bg-transparent outline-none text-sm resize-y text-cl-text placeholder:text-cl-text-tertiary",
-            label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
-            description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
-            /* No colour here on purpose. The library paints this slot
-               `data-[invalid]:text-cl-error data-[valid]:text-cl-success`; a plain
-               colour token drops both variants and then only the last one survives,
-               which is how every error message on this page rendered green. */
-            message: "text-xs mt-1.5 flex items-center gap-1.5",
-            count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary"
-          }),
-                          input: "w-full bg-transparent outline-none text-sm resize-none cursor-not-allowed text-cl-text-tertiary placeholder:text-cl-text-tertiary",
-                          control: "rounded-cl-lg border gap-2.5 opacity-50 cursor-not-allowed border-cl-border bg-cl-bg-hover"
-                        }
-        }
+        classes={{
+          control: "rounded-cl-lg border gap-2.5 cursor-not-allowed border-cl-border-input bg-cl-bg-hover",
+          input: "w-full bg-transparent outline-none resize-none cursor-not-allowed text-cl-text-secondary placeholder:text-cl-text-tertiary",
+          label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
+          description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
+          message: "text-xs mt-1.5 flex items-center gap-1.5",
+          count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary data-[at-limit]:font-medium data-[at-limit]:text-cl-text-secondary",
+        }}
         className="flex flex-col"
       />
       <TextArea
         label="Terms"
         value="Payment is due within 30 days of the invoice date."
         readOnly
-        classes={
-          {
-                          ...({
-            control: "rounded-cl-lg border gap-2.5 transition-all duration-150 text-cl-text-chrome border-cl-text/10 bg-cl-bg-input shadow-sm shadow-black/[0.04] focus-within:ring-2 focus-within:ring-cl-accent-halo focus-within:border-cl-border-input-focus",
-            input: "w-full bg-transparent outline-none text-sm resize-y text-cl-text placeholder:text-cl-text-tertiary",
-            label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
-            description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
-            /* No colour here on purpose. The library paints this slot
-               `data-[invalid]:text-cl-error data-[valid]:text-cl-success`; a plain
-               colour token drops both variants and then only the last one survives,
-               which is how every error message on this page rendered green. */
-            message: "text-xs mt-1.5 flex items-center gap-1.5",
-            count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary"
-          }),
-                          control: `${"rounded-cl-lg border gap-2.5 transition-all duration-150 text-cl-text-chrome border-cl-text/10 bg-cl-bg-input shadow-sm shadow-black/[0.04] focus-within:ring-2 focus-within:ring-cl-accent-halo focus-within:border-cl-border-input-focus"} cursor-default`
-                        }
-        }
+        classes={{
+          control: "cursor-default rounded-cl-lg border gap-2.5 transition-all duration-150 text-cl-text-chrome border-cl-border-input bg-cl-bg-input shadow-sm shadow-black/[0.04] focus-within:ring-2 focus-within:ring-cl-accent-halo focus-within:border-cl-border-input-focus",
+          input: "w-full bg-transparent outline-none resize-y disabled:resize-none text-cl-text placeholder:text-cl-text-tertiary",
+          label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
+          description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
+          message: "text-xs mt-1.5 flex items-center gap-1.5",
+          count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary data-[at-limit]:font-medium data-[at-limit]:text-cl-text-secondary",
+        }}
         className="flex flex-col"
       />
     </div>

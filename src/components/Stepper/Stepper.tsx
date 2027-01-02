@@ -7,6 +7,7 @@ import {
   useRef,
   useEffect,
   useMemo,
+  useState,
   type ReactNode,
   type KeyboardEvent,
   type FocusEvent,
@@ -59,6 +60,57 @@ const defaultIsStepClickable = (
 
 const CONNECTOR_OFFSET = "calc(var(--cl-step) / 2 - 1px)";
 
+/**
+ * The horizontal connector's `<li>`. The first string is the one the flex-shrink
+ * gate keys its exclusion on; the second raises the minimum so a line is left
+ * once the padding is taken out. `min-w-2 px-1` and `sm:min-w-4 sm:px-2` left
+ * exactly 0 px of line, so every stepper whose root sized to its content (any
+ * flex row, which is where the docs put them) drew no connectors at all.
+ * Below `sm` the minimum is 12 px with 2 px of padding, an 8 px line: 16 px
+ * with 4 px of padding, the same line, left a four-step stepper 13 px wider
+ * than its card on a 390 px phone, so the last label was cut under the fade.
+ * The start side, where a label ends, keeps 4 px (`ps-1`): at 2 px the line
+ * touched the word ("Details—"). The minimum line is 6 px there, so the
+ * stepper is no wider.
+ */
+const CONNECTOR_ITEM = cn("flex-1 min-w-2 px-1 sm:min-w-4 sm:px-2", "min-w-3 px-0.5 ps-1 sm:min-w-10");
+
+/** The box a step trigger's stretched hit area fills, so the label and description under the circle take the click too. */
+const STEP_ITEM_POSITION = "relative";
+
+/** The list never grows past its container; a long one scrolls inside it instead. */
+const ROOT_MAX_WIDTH = "max-w-full";
+
+/** How wide the fade is at an edge of a list that scrolls sideways. */
+const EDGE_FADE_PX = 24;
+const EDGE_FADE = `${EDGE_FADE_PX}px`;
+
+/**
+ * Scrolls a sideways list just far enough that `el` is clear of the faded
+ * edges. Only the list moves, never the page, and the browser clamps a scroll
+ * past either end, so a step already at the unfaded start stays put. Works in
+ * RTL too: a smaller `scrollLeft` reveals what is on the left in both.
+ */
+const revealInList = (list: HTMLElement, el: Element) => {
+  const l = list.getBoundingClientRect();
+  const r = el.getBoundingClientRect();
+  // Nothing laid out (hidden, or not rendered yet): nothing to measure against.
+  if (!l.width || !r.width) return;
+  if (r.left < l.left + EDGE_FADE_PX) list.scrollLeft -= l.left + EDGE_FADE_PX - r.left;
+  else if (r.right > l.right - EDGE_FADE_PX) list.scrollLeft += r.right - (l.right - EDGE_FADE_PX);
+};
+
+type Overflow = { start: boolean; end: boolean };
+const NO_OVERFLOW: Overflow = { start: false, end: false };
+
+/** A mask that fades whichever physical edges have steps scrolled past them. */
+const edgeMask = ({ start, end }: Overflow, rtl: boolean): string | undefined => {
+  if (!start && !end) return undefined;
+  const left = rtl ? end : start;
+  const right = rtl ? start : end;
+  return `linear-gradient(to right, ${left ? "transparent" : "#000"}, #000 ${left ? EDGE_FADE : "0px"}, #000 calc(100% - ${right ? EDGE_FADE : "0px"}), ${right ? "transparent" : "#000"})`;
+};
+
 interface StepItemInternalProps {
   step: Step;
   index: number;
@@ -85,6 +137,8 @@ interface StepItemInternalProps {
   /** Variant sizing, already split by `unstyled` at the parent. */
   sizeClasses: { indicator: string; icon: string };
   nextStepStatus?: StepStatus;
+  /** The whole stepper is disabled, so the connectors dim with the steps. */
+  rootDisabled: boolean;
 }
 
 /**
@@ -126,6 +180,7 @@ const StepItem = memo(function StepItem({
   classes,
   sizeClasses,
   nextStepStatus,
+  rootDisabled,
 }: StepItemInternalProps) {
   const isHorizontal = orientation === "horizontal";
   const isLabelBottom = labelPosition === "bottom";
@@ -140,7 +195,9 @@ const StepItem = memo(function StepItem({
     if (status === "completed") {
       const icon = step.completedIcon || completedIcon;
       if (icon) return icon;
-      if (variant === "dot") return <DotIcon className={iconClassName} />;
+      // A completed dot is solid; the active one keeps the centre. Both drew
+      // the same ring, so three done-or-current dots could not be told apart.
+      if (variant === "dot") return null;
       return <CheckIcon className={iconClassName} />;
     }
     if (status === "error") {
@@ -220,6 +277,7 @@ const StepItem = memo(function StepItem({
       )}
       data-status={status}
       {...stateAttrsFor(status)}
+      data-variant={variant}
       aria-hidden="true"
     >
       {getIndicatorContent()}
@@ -272,6 +330,7 @@ const StepItem = memo(function StepItem({
           )}
           style={{ marginInlineStart: CONNECTOR_OFFSET }}
           data-orientation={orientation}
+          data-disabled={rootDisabled || undefined}
           data-status={status}
       {...stateAttrsFor(status)}
           data-next-status={nextStepStatus}
@@ -370,6 +429,7 @@ const StepItem = memo(function StepItem({
     return (
       <li
         className={cn(
+          STEP_ITEM_POSITION,
           classes.item,
         )}
         data-status={status}
@@ -560,6 +620,9 @@ const Stepper = forwardRef<HTMLDivElement, StepperProps>(
     const beforeStepChangeRef = useRef(beforeStepChange);
     const resolvedValueRef = useRef(resolvedValue);
     const lastFocusedStepRef = useRef(-1);
+    /** The element that had focus, to tell "it was unmounted" from "focus moved away". */
+    const lastFocusedElRef = useRef<HTMLElement | null>(null);
+    const blurCheckRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
     useEffect(() => {
       getStatusRef.current = getStatus;
@@ -611,10 +674,14 @@ const Stepper = forwardRef<HTMLDivElement, StepperProps>(
         const currentGetStatus = getStatusRef.current;
         const currentCheckClickable = checkClickableRef.current;
 
+        // Only steps that rendered a button can take focus: `renderStep` can
+        // replace one with markup of its own, and landing on it swallowed the
+        // key, so arrows could never cross it.
         const interactiveEntries = steps
           .map((step, idx) => ({ step, idx }))
           .filter(({ step, idx }) => {
             if (step.disabled || disabled) return false;
+            if (stepRefs.current[idx]?.tagName !== "BUTTON") return false;
             const status = currentGetStatus(step.id, idx, activeIndex);
             return currentCheckClickable(step.id, status);
           });
@@ -703,6 +770,94 @@ const Stepper = forwardRef<HTMLDivElement, StepperProps>(
       });
     })();
 
+    /*
+     * `renderStep` can swap a step for markup of its own, so the step the roving
+     * tabindex picked may have no element to focus. It was the active step in
+     * the docs' example, every other step was tabIndex -1, and the stepper
+     * dropped out of the tab order. Once committed, a missing ref hands the
+     * stop to the nearest navigable step that did render.
+     */
+    const [fallbackTabbable, setFallbackTabbable] = useState(-1);
+    useEffect(() => {
+      let next = -1;
+      if (tabbableIndex >= 0 && !stepRefs.current[tabbableIndex]) {
+        let best = Infinity;
+        steps.forEach((step, idx) => {
+          if (step.disabled || disabled) return;
+          if (!stepRefs.current[idx] || stepRefs.current[idx]?.tagName !== "BUTTON") return;
+          const distance = Math.abs(idx - tabbableIndex);
+          if (distance < best) {
+            best = distance;
+            next = idx;
+          }
+        });
+      }
+      // Reads the committed DOM, which only an effect can; settles in one pass.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setFallbackTabbable((prev) => (prev === next ? prev : next));
+    }, [tabbableIndex, steps, disabled, renderStep]);
+    const effectiveTabbable = fallbackTabbable >= 0 ? fallbackTabbable : tabbableIndex;
+
+    /*
+     * A horizontal list that scrolls sideways said so in no way: steps past
+     * the edge were cut mid-circle, with no fade and no scrollbar on touch, and
+     * a keyboard user could reach none of them when they were not navigable.
+     * While it overflows, the list fades the edges that have steps beyond them,
+     * joins the tab order so arrow keys scroll it, and keeps the active step
+     * in view.
+     */
+    const listRef = useRef<HTMLOListElement>(null);
+    const [overflow, setOverflow] = useState<Overflow>(NO_OVERFLOW);
+    const [listRtl, setListRtl] = useState(false);
+    const isHorizontalList = orientation === "horizontal";
+    useEffect(() => {
+      const list = listRef.current;
+      if (!list || !isHorizontalList) return;
+      const measure = () => {
+        const max = list.scrollWidth - list.clientWidth;
+        const rtl = isRtl(list);
+        // RTL scrolls from 0 to negative in every current engine.
+        const fromStart = rtl ? -list.scrollLeft : list.scrollLeft;
+        const next = max > 1
+          ? { start: fromStart > 1, end: fromStart < max - 1 }
+          : NO_OVERFLOW;
+        setListRtl(rtl);
+        setOverflow((prev) =>
+          prev.start === next.start && prev.end === next.end ? prev : next,
+        );
+      };
+      measure();
+      list.addEventListener("scroll", measure, { passive: true });
+      const observer =
+        typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+      observer?.observe(list);
+      for (const child of list.children) observer?.observe(child);
+      return () => {
+        list.removeEventListener("scroll", measure);
+        observer?.disconnect();
+      };
+    }, [isHorizontalList, steps.length]);
+
+    const isOverflowing = isHorizontalList && (overflow.start || overflow.end);
+    useEffect(() => {
+      const list = listRef.current;
+      if (!list || !isHorizontalList || !isOverflowing || activeIndex < 0) return;
+      const item = list.querySelectorAll<HTMLElement>(":scope > li:not([role=presentation])")[activeIndex];
+      if (!item) return;
+      revealInList(list, item);
+    }, [activeIndex, isHorizontalList, isOverflowing]);
+
+    const isOverflowingRef = useRef(isOverflowing);
+    useEffect(() => {
+      isOverflowingRef.current = isOverflowing;
+    });
+
+    /*
+     * A step focused while part of it sat under a faded edge stayed there: the
+     * browser only scrolls a focused element that is out of view, and a step
+     * under the fade is in view, with its number and the ring's edge faded
+     * out. So focus reveals it past the fade as well.
+     */
     const handleListFocus = useCallback(
       (e: FocusEvent<HTMLOListElement>) => {
         const target = e.target as HTMLElement;
@@ -711,33 +866,109 @@ const Stepper = forwardRef<HTMLDivElement, StepperProps>(
         );
         if (index >= 0) {
           lastFocusedStepRef.current = index;
+          lastFocusedElRef.current = stepRefs.current[index];
+        }
+        if (target !== e.currentTarget && isOverflowingRef.current) {
+          revealInList(e.currentTarget, target);
         }
       },
       [],
     );
 
+    /**
+     * Home and End on the focused list jump to its ends. The browser scrolls a
+     * focused scroller with the arrow keys but gives Home and End to the page,
+     * so the last of many steps was fifteen ArrowRight presses away and End
+     * scrolled the stepper off-screen. Keys pressed on a step are the step's.
+     */
+    const handleListKeyDown = useCallback(
+      (e: KeyboardEvent<HTMLOListElement>) => {
+        if (e.target !== e.currentTarget) return;
+        if (e.key !== "Home" && e.key !== "End") return;
+        if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        e.preventDefault();
+        const list = e.currentTarget;
+        const max = list.scrollWidth - list.clientWidth;
+        // RTL scrolls from 0 to negative in every current engine.
+        const end = isRtl(list) ? -max : max;
+        list.scrollLeft = e.key === "Home" ? 0 : end;
+      },
+      [],
+    );
+
+    const forgetFocusedStep = useCallback(() => {
+      lastFocusedStepRef.current = -1;
+      lastFocusedElRef.current = null;
+    }, []);
+
+    /*
+     * Focus leaving for another element forgets the step at once. Leaving for
+     * nowhere (no relatedTarget) is also what removing the focused step looks
+     * like in Chromium, which fires focusout from inside React's commit, so
+     * that case is settled after the commit's effects have had their turn.
+     */
     const handleListBlur = useCallback(
       (e: FocusEvent<HTMLOListElement>) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node)) {
-          lastFocusedStepRef.current = -1;
+        const next = e.relatedTarget as Node | null;
+        if (next && e.currentTarget.contains(next)) return;
+        if (next) {
+          forgetFocusedStep();
+          return;
         }
+        clearTimeout(blurCheckRef.current);
+        blurCheckRef.current = setTimeout(() => {
+          const el = lastFocusedElRef.current;
+          if (el?.isConnected && !el.contains(document.activeElement)) forgetFocusedStep();
+        });
       },
-      [],
+      [forgetFocusedStep],
     );
+    useEffect(() => () => clearTimeout(blurCheckRef.current), []);
 
+    /*
+     * Activating a step can unmount the element that has focus: a step that
+     * stops being clickable swaps its button for a group, and `renderStep` can
+     * swap the active step for markup of its own, which the docs' example does
+     * on every change. Focus fell to <body> and the next arrow key did nothing.
+     * When the focused step's element is gone and focus went nowhere, it moves
+     * to the roving step if that rendered a button, else to the nearest one.
+     */
     useEffect(() => {
       const idx = lastFocusedStepRef.current;
-      if (idx < 0 || idx >= steps.length) return;
+      const el = lastFocusedElRef.current;
+      if (idx < 0 || !el || el.isConnected) return;
+      forgetFocusedStep();
 
-      const el = stepRefs.current[idx];
-      if (!el || el.tagName === "BUTTON") return;
+      const active = document.activeElement;
+      if (active && active !== document.body && active.isConnected) return;
 
-      lastFocusedStepRef.current = -1;
-
-      if (tabbableIndex >= 0) {
-        stepRefs.current[tabbableIndex]?.focus();
+      const focusable = (i: number) => {
+        const node = stepRefs.current[i];
+        return !!node && node.tagName === "BUTTON" && !steps[i]?.disabled && !disabled;
+      };
+      // `tabbableIndex`, not `effectiveTabbable`: the fallback is state, a render behind.
+      let target = focusable(tabbableIndex) ? tabbableIndex : -1;
+      if (target < 0) {
+        let best = Infinity;
+        steps.forEach((_, i) => {
+          const distance = Math.abs(i - idx);
+          if (focusable(i) && distance < best) {
+            best = distance;
+            target = i;
+          }
+        });
       }
+      if (target >= 0) stepRefs.current[target]?.focus();
     });
+
+    const edgeFade = unstyled || !isHorizontalList ? undefined : edgeMask(overflow, listRtl);
+    const listStyle: CSSProperties | undefined =
+      indicatorSizeProp === undefined && !edgeFade
+        ? undefined
+        : ({
+            ...(indicatorSizeProp === undefined ? null : { "--cl-step": `${indicatorSizeProp}px` }),
+            ...(edgeFade ? { maskImage: edgeFade, WebkitMaskImage: edgeFade } : null),
+          } as CSSProperties);
 
     return (
       <div
@@ -747,7 +978,7 @@ const Stepper = forwardRef<HTMLDivElement, StepperProps>(
         aria-label={ariaLabel}
         aria-labelledby={ariaLabelledBy}
         aria-describedby={ariaDescribedBy}
-        className={cn(fullWidth && "w-full", mergedClasses.root, className)}
+        className={cn(ROOT_MAX_WIDTH, fullWidth && "w-full", mergedClasses.root, className)}
         style={style}
         data-orientation={orientation}
         data-variant={variant}
@@ -755,6 +986,8 @@ const Stepper = forwardRef<HTMLDivElement, StepperProps>(
         data-reduce-motion={prefersReducedMotion || undefined}
       >
         <ol
+          ref={listRef}
+          tabIndex={isOverflowing ? 0 : undefined}
           className={cn(
             orientation === "horizontal"
               ? `flex w-full overflow-x-auto ${labelPosition === "bottom" ? "items-start" : "items-center"}`
@@ -762,16 +995,17 @@ const Stepper = forwardRef<HTMLDivElement, StepperProps>(
             indicatorSizeProp === undefined && INDICATOR_VAR[variant],
             mergedClasses.list,
           )}
-          style={indicatorSizeProp === undefined ? undefined : { "--cl-step": `${indicatorSizeProp}px` } as CSSProperties}
+          style={listStyle}
           data-orientation={orientation}
           onFocus={handleListFocus}
           onBlur={handleListBlur}
+          onKeyDown={isOverflowing ? handleListKeyDown : undefined}
         >
           {steps.map((step, index) => {
             const status = getStatus(step.id, index, activeIndex);
             const isDisabled = step.disabled || disabled;
             const clickable = !isDisabled && checkClickable(step.id, status);
-            const isTabbable = index === tabbableIndex;
+            const isTabbable = index === effectiveTabbable;
             const isLast = index === steps.length - 1;
             const nextStatus =
               !isLast
@@ -803,6 +1037,7 @@ const Stepper = forwardRef<HTMLDivElement, StepperProps>(
               tooltipDefaults,
               classes: mergedClasses,
               nextStepStatus: nextStatus,
+              rootDisabled: disabled,
             };
 
             const stepElement = renderStep
@@ -841,7 +1076,7 @@ const Stepper = forwardRef<HTMLDivElement, StepperProps>(
                   <li
                     role="presentation"
                     aria-hidden="true"
-                    className="flex-1 min-w-2 px-1 sm:min-w-4 sm:px-2"
+                    className={CONNECTOR_ITEM}
                   >
                     <div
                       className={cn(
@@ -849,6 +1084,7 @@ const Stepper = forwardRef<HTMLDivElement, StepperProps>(
                       )}
                       style={connectorStyle}
                       data-orientation={orientation}
+                      data-disabled={disabled || undefined}
                       data-status={status}
       {...stateAttrsFor(status)}
                       data-next-status={nextStatus}

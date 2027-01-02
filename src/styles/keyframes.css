@@ -62,3 +62,29 @@
   0%, 100% { translate: 0; }
   50% { translate: 0 4px; }
 }
+
+/* The Loader keyframes. LinearLoader, DotLoader and PulseLoader each used to
+ * render these inside a <style> element of their own, so every instance put a
+ * stylesheet into the page — inside its role="status" node. Shipped here they
+ * exist once, in dist/styles.css, and the components no longer carry a copy.
+ * The names are the ones the three set in `animation`; keep them in step.
+ * LinearLoader flips the travel with --cl-linear-loader-dir (-1 under RTL). */
+@keyframes linear-loader-slide {
+  0% { transform: translateX(calc(var(--cl-linear-loader-dir, 1) * -100%)); }
+  100% { transform: translateX(calc(var(--cl-linear-loader-dir, 1) * 250%)); }
+}
+
+@keyframes dot-loader-bounce {
+  0%, 80%, 100% { transform: scale(0.4); opacity: 0.4; }
+  40% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes pulse-loader-core {
+  0%, 100% { transform: scale(0.8); opacity: 0.6; }
+  50% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes pulse-loader-ring {
+  0% { transform: scale(0.3); opacity: 0.6; }
+  100% { transform: scale(1); opacity: 0; }
+}

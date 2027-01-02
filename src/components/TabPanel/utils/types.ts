@@ -20,7 +20,11 @@ export interface Tab {
   count?: number;
   /** Blocks selection and drops the tab from arrow-key navigation. */
   disabled?: boolean;
-  /** Text shown on hover or focus, for a label the strip had to truncate. */
+  /**
+   * A tooltip shown on hover or keyboard focus. While it is open it is also
+   * the tab's accessible description. Use it to add a hint, or to show the
+   * full name when an icon-only or long label is cut short.
+   */
   tooltip?: ReactNode;
 }
 

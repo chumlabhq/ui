@@ -76,7 +76,6 @@ const DotLoader = forwardRef<HTMLDivElement, DotLoaderProps>(
             }}
           />
         ))}
-        <style>{`@keyframes dot-loader-bounce{0%,80%,100%{transform:scale(0.4);opacity:0.4}40%{transform:scale(1);opacity:1}}`}</style>
       </div>
     );
   },

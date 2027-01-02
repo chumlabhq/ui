@@ -29,7 +29,7 @@ import { useState } from "react";
 
 export default function Example() {
   const [time, setTime] = useState<string | null>(null);
-  return <TimePicker value={time} onValueChange={(t) => setTime(t)} />;
+  return <TimePicker label="Start time" value={time} onValueChange={(t) => setTime(t)} />;
 }
 ```
 
@@ -55,7 +55,7 @@ export default function Example() {
 ## Data Attributes (for CSS selectors and testing)
 
 - `data-disabled` — on root and trigger when `disabled`
-- `data-error` — on root and trigger when `error`, or when the typed time is outside `minTime`/`maxTime`
+- `data-error` — on root and trigger when `error`, or when the typed time is outside `minTime`/`maxTime`, or when typed text that is not a time was reverted
 - `data-valid` — on root and trigger when `success` and not `error`
 - `data-open` — on root and trigger when dropdown/clock is open
 - `data-loading` — on root, and on the control holding the trigger, when `loading`; the control dims and takes no pointer input
@@ -65,6 +65,8 @@ export default function Example() {
 - `data-side` — on the dropdown's surface, the side it was placed on after any flip
 - `data-active` — on active clock display button and period button; `data-state="active"` on the same buttons
 - `data-inner` — on a clock number in the inner (13–24) ring of the 24-hour face
+- `data-sheet` — on the clock's surface while it opens as a centred sheet instead of anchored to the trigger (see Accessibility)
+- `data-loading-indicator` — on the spinner shown in place of the trigger's end icon while `loading`
 - `data-invalid` on the error message, `data-valid` on the success message
 
 DOM nesting: `root > label + description + wrapper(trigger(input + clear + chevron) + portal(dropdown|clock)) + error/success`
@@ -79,8 +81,8 @@ DOM nesting: `root > label + description + wrapper(trigger(input + clear + chevr
 |------|------|---------|-------------|
 | `value` | string \| null | — | Current time value (e.g. '14:30' or '2:30 PM'). |
 | `defaultValue` | string \| null | — | Default time value for uncontrolled usage. |
-| `onValueChange` | object | — | (time: string \| null, timeValue: TimeValue \| null) => void — Called when the selected time changes. |
-| `onBlur` | object | — | (event: FocusEvent<HTMLInputElement>) => void — Fires once focus has left the whole time picker, with the input's native blur event. |
+| `onValueChange` | `(time: string \| null, timeValue: TimeValue \| null) => void` | — | Called when the selected time changes. |
+| `onBlur` | `(event: FocusEvent<HTMLInputElement, Element>) => void` | — | Fires once focus has left the whole time picker, with the input's native blur event. |
 | `format` | `"12h"` \| `"24h"` | `"24h"` | Time display format. |
 | `minuteStep` | number | `15` | Minute interval for dropdown options and clock snapping. Clamped to 1-60. |
 | `minTime` | string | — | Minimum selectable time (e.g. '09:00'). A typed time before it is not committed, and the field shows its error state with aria-invalid. |
@@ -89,37 +91,37 @@ DOM nesting: `root > label + description + wrapper(trigger(input + clear + chevr
 | `placeholder` | string | — | Placeholder text for the input. |
 | `disabled` | boolean | `false` | Disables the component. |
 | `error` | boolean | `false` | Marks the component as having an error. |
-| `errorMessage` | object | — | React.ReactNode — Error message displayed below the input. |
-| `description` | object | — | React.ReactNode — Helper text displayed below the label. |
+| `errorMessage` | `ReactNode` | — | Error message displayed below the input. |
+| `description` | `ReactNode` | — | Helper text displayed below the label. |
 | `success` | boolean | — | Success state. |
-| `successMessage` | object | — | React.ReactNode — Success message text. |
+| `successMessage` | `ReactNode` | — | Success message text. |
 | `loading` | boolean | — | Loading state. |
-| `label` | object | — | React.ReactNode — Label displayed above the input. |
+| `label` | `ReactNode` | — | Label displayed above the input. |
 | `required` | boolean | `false` | Shows a required indicator on the label. |
 | `showEndIcon` | boolean | `true` | Show the chevron/end icon in the trigger. |
-| `endIcon` | object | — | React.ReactNode — Custom end icon element replacing the default chevron. |
+| `endIcon` | `ReactNode` | — | Custom end icon element replacing the default chevron. |
 | `showSelectedIcon` | boolean | `true` | Show a check icon on the selected option. |
-| `selectedIcon` | object | — | React.ReactNode — Custom selected icon element. |
-| `renderOptionContent` | object | — | (time: string, isSelected: boolean) => ReactNode — Custom renderer for dropdown option content. |
+| `selectedIcon` | `ReactNode` | — | Custom selected icon element. |
+| `renderOptionContent` | `(time: string, isSelected: boolean) => ReactNode` | — | Custom renderer for dropdown option content. |
 | `fullWidth` | boolean | `false` | Expand the picker to fill its parent container. |
 | `mode` | `"dropdown"` \| `"clock"` | `"dropdown"` | How a time is picked: a dropdown list or an analog clock face. |
 | `clearable` | boolean | `true` | Show a clear button when a value is selected. |
-| `onClear` | object | — | () => void — Called when the clear button is clicked. |
+| `onClear` | `() => void` | — | Called when the clear button is clicked. |
 | `open` | boolean | — | Controlled open state. |
 | `defaultOpen` | boolean | `false` | Default open state (uncontrolled). |
-| `onOpenChange` | object | — | (open: boolean) => void — Called when the open state changes. |
+| `onOpenChange` | `(open: boolean) => void` | — | Called when the open state changes. |
 | `lockScroll` | boolean | `false` | Lock body scroll when dropdown is open. |
 | `dropdownSide` | `"top"` \| `"bottom"` | `"bottom"` | Position of the dropdown relative to the trigger. |
 | `forceDropdownSide` | boolean | `false` | When true, locks the dropdown to the specified position without auto-flipping. |
 | `dropdownZIndex` | number | `50` | Z-index for the dropdown. |
 | `dropdownOffset` | number | `4` | Gap between trigger and dropdown in pixels. |
 | `keepMounted` | boolean | `false` | Keep dropdown DOM mounted when closed (dropdown mode only). |
-| `portalContainer` | object | — | HTMLElement \| null — Custom container element for the dropdown portal. |
-| `classes` | object | — | CSS class overrides for all sub-elements. |
+| `portalContainer` | `HTMLElement \| null` | — | Custom container element for the dropdown portal. |
+| `classes` | `TimePickerClasses` | — | CSS class overrides for all sub-elements. |
 | `unstyled` | boolean | `false` | Omits built-in layout helpers so layout comes entirely from classes. |
 | `reduceMotion` | boolean \| `"auto"` | `"auto"` | Controls motion preferences. 'auto' respects the user's OS prefers-reduced-motion setting. |
-| `onCancel` | object | — | () => void — Called when the clock cancel button is pressed. |
-| `onConfirm` | object | — | () => void — Called when the clock confirm button is pressed. |
+| `onCancel` | `() => void` | — | Called when the clock cancel button is pressed. |
+| `onConfirm` | `() => void` | — | Called when the clock confirm button is pressed. |
 | `cancelText` | string | `"Cancel"` | Text for the clock cancel button. |
 | `confirmText` | string | `"OK"` | Text for the clock OK button. |
 
@@ -201,7 +203,7 @@ Default trigger has `w-56` (224px). Use `fullWidth` prop or override `trigger` c
 
 ```tsx
 const [time, setTime] = useState<string | null>(null);
-<TimePicker value={time} onValueChange={(t) => setTime(t)} />
+<TimePicker label="Start time" value={time} onValueChange={(t) => setTime(t)} />
 ```
 
 ### 12-hour format with constraints
@@ -251,12 +253,12 @@ const [time, setTime] = useState<string | null>(null);
 |-----|-----------|
 | Typing | Sets the time: `hh:mm` on a 24-hour picker, `hh:mm am` or `hh:mm pm` on a 12-hour one, committed on `Enter`, `Tab` or leaving the field. Any minute can be typed, not only the `minuteStep` ones the list and the clock offer: the step is the increment offered, not a constraint. A time outside `minTime` and `maxTime` is not committed: the field keeps the text, shows its error state with `aria-invalid`, and `onValueChange` is not called. Typing opens the panel; `Space` is a character, the one between the time and AM/PM. |
 | `Backspace` | Deleting the whole value and committing it clears the time. So does the clear button, which `Tab` reaches. |
-| `Enter` | In the dropdown list, picks the highlighted time. Otherwise commits what was typed and closes the panel. |
-| `Tab` | Commits what was typed, closes the panel and moves to the next control. |
-| `Escape` | Closes the panel; focus stays in the input, which is where it was. Always: there is no prop to turn it off, because the APG combobox pattern requires Escape to close the popup. |
+| `Enter` | In the dropdown list, picks the highlighted time. Otherwise commits what was typed and closes the panel. On the clock's face, moves from hours to minutes, then confirms the time, as OK does (not while it is outside `minTime` and `maxTime`). |
+| `Tab` | Commits what was typed. In the dropdown list, and on a closed clock, closes the panel and moves to the next control. On an open clock, moves focus into it, onto the face; inside the clock, `Tab` and `Shift+Tab` move through the hours, minutes, AM/PM, the face, Cancel and OK, and wrap rather than leave it. `Shift+Tab` from the input closes the panel and moves to the previous control. |
+| `Escape` | Closes the panel; focus stays in the input. Text typed but not yet committed is dropped and the committed time comes back; an out-of-range or not-a-time message is cleared. Inside the clock, closes it without changing the time and gives focus back to the input. Always: there is no prop to turn it off, because the APG combobox pattern requires Escape to close the popup. |
 | `ArrowDown`, `ArrowUp` | Opens the dropdown list and moves through its times. On the clock variant, `ArrowDown` opens the clock and neither key does anything else: there is no list to move through, so nothing is highlighted and `Enter` commits what was typed. |
-| `Home`, `End` | Jumps to the first or last time in the dropdown list. On the clock variant they move the caret. |
-| `ArrowLeft`, `ArrowRight`, `PageUp`, `PageDown` | Move the caret in the input. The clock is a pointer affordance: focus stays in the input while it is open, its face takes no keyboard focus, and its own handling of the arrow keys, `PageUp`, `PageDown`, `Home` and `End` is not reachable from the keyboard. Every time the clock can set can be typed. |
+| `Home`, `End` | Jumps to the first or last time in the dropdown list. In the input on the clock variant they move the caret. On the clock's face, sets the first or last hour (12 and 11 on a 12-hour clock, 00 and 23 on a 24-hour one) or minute (00, and the last `minuteStep` of the hour). |
+| `ArrowLeft`, `ArrowRight`, `PageUp`, `PageDown` | Move the caret in the input. On the clock's face, which is a slider `Tab` reaches: `ArrowUp` and `ArrowRight` add an hour or one `minuteStep`, `ArrowDown` and `ArrowLeft` take one away, wrapping round the face; `PageUp` and `PageDown` move two hours or three steps. AM and PM are buttons beside the time. |
 
 ---
 
@@ -276,12 +278,14 @@ const ref = useRef<HTMLInputElement>(null);
 - `aria-activedescendant` tracks focused option in dropdown
 - `aria-autocomplete="list"` for dropdown variant
 - `aria-required` when `required` is set
-- `aria-invalid` when `message` is set
+- `aria-invalid` when `error` is set, when a typed time outside `minTime`/`maxTime` is refused, or when typed text that is not a time is reverted (the field then says so: “25:00” is not a time. The time is still 09:07.); `errorMessage` without `error` does not set it
 - `aria-describedby` connects description, error, and success messages
 - `aria-pressed` on clock AM/PM and hours/minutes toggle buttons
-- Clock variant is a non-modal `role="dialog"`: focus stays in the input, which points at it with `aria-haspopup="dialog"`, `aria-expanded` and `aria-controls`
-- Clock face uses `role="slider"`; it is a pointer surface that takes no keyboard focus, and the input is the keyboard path to every time it can set
-- Keyboard: type the time into the input; in the dropdown list, arrow keys move through the times and Enter picks one; Escape closes the panel
+- Clock variant is a `role="dialog"` (not `aria-modal`) that the input points at with `aria-haspopup="dialog"`, `aria-expanded` and `aria-controls`. Opening it leaves focus in the input, so typing still works; `Tab` moves focus into it, where `Tab` wraps, and OK, Cancel and `Escape` give focus back to the input
+- Clock face uses `role="slider"` with `aria-valuemin`, `aria-valuemax` and `aria-valuenow`, labelled "Select hours" or "Select minutes"; it takes keyboard focus, and the arrow keys, `PageUp`, `PageDown`, `Home` and `End` set it
+- Keyboard: type the time into the input; in the dropdown list, arrow keys move through the times and Enter picks one; on the clock, `Tab` to the face, set the hour with the arrow keys, `Enter`, set the minutes, `Enter` to confirm; Escape closes the panel
+- Typing: the input holds at most 11 characters (the length of `hh:mm AM/PM`). A paste keeps the time the pasted text starts with ("09:30 extra text" pastes as "09:30"), otherwise it drops the characters the field refuses, and is then cut to fit. An AM/PM marker is read in both formats ("4:45 pm" is 16:45 in 24h, "12 am" is 00:00); a marker that contradicts the hour ("14:30 AM", "0:30 PM") is refused with a message, not guessed at
+- Clock placement keeps Cancel and OK reachable: the clock stays anchored to the input only when the room on the roomier side (measured past fixed headers and footers, the root's `scroll-padding`) would cut no more than the panel's bottom padding, never its Cancel/OK row; it then scrolls those few px. Otherwise it opens as a sheet centred in the viewport and capped to it (`data-sheet` on the surface), and re-checks on resize and when its content grows
 - `prefers-reduced-motion` support via `reduceMotion` prop
 - **Reduced motion:** `reduceMotion` defaults to `"auto"`, which follows the OS
   `prefers-reduced-motion` setting. `true` always reduces motion. `false` always

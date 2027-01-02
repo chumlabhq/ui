@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Input } from "@chumlab/ui/input";
 
 const Icon = ({
@@ -33,7 +33,7 @@ const CloseIcon = ({ className = "" }: { className?: string }) => (
 );
 
 const ArrowRightIcon = ({ className = "" }: { className?: string }) => (
-  <Icon d="M5 12h14|M12 5l7 7-7 7" className={className} />
+  <Icon d="M5 12h14|M12 5l7 7-7 7" className={`rtl:-scale-x-100 ${className}`} />
 );
 
 const SearchIcon = ({ className = "" }: { className?: string }) => (
@@ -55,8 +55,9 @@ const SearchIcon = ({ className = "" }: { className?: string }) => (
 );
 
 export default function InputExample() {
+  const searchRef = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState("");
-  const [lastAction, setLastAction] = useState("");
+  const [lastAction, setLastAction] = useState("not fired yet");
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 w-full sm:max-w-2xl">
       {
@@ -93,17 +94,15 @@ export default function InputExample() {
               placeholder={ph as string}
               startIcon={leading}
               endIcon={trailing}
-              classes={
-                {
-                  root: "flex flex-col data-[size=sm]:[&_[data-slot=wrapper]]:px-3 data-[size=sm]:[&_input]:text-xs data-[size=lg]:[&_[data-slot=wrapper]]:px-4 data-[size=lg]:[&_input]:text-base",
-                  input: "w-full bg-transparent outline-none text-sm text-cl-text placeholder:text-cl-text-tertiary dark:[color-scheme:dark]",
-                  label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
-                  description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
-                  prefix: "text-sm select-none text-cl-text-tertiary",
-                  suffix: "text-sm select-none text-cl-text-tertiary",
-                  count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary"
-                }
-              }
+              classes={{
+                root: "flex flex-col",
+                input: "w-full bg-transparent outline-none text-cl-text placeholder:text-cl-text-tertiary dark:[color-scheme:dark]",
+                label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
+                description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
+                prefix: "select-none text-cl-text-tertiary",
+                suffix: "select-none text-cl-text-tertiary",
+                count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary data-[at-limit]:text-cl-error",
+              }}
             />
           </div>
         ))
@@ -115,19 +114,17 @@ export default function InputExample() {
         >
           Clickable icons
         </span>
-        <span
-          className="text-[11px] font-semibold uppercase tracking-wider text-cl-text-tertiary"
-          data-demo-action
-        >
-          {lastAction}
-        </span>
         <Input
+          ref={searchRef}
           aria-labelledby="input-icons-clickable"
           placeholder="Type to search..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           startIcon={<SearchIcon className="text-cl-text-tertiary" />}
-          onStartIconClick={() => setLastAction("Search submitted")}
+          onStartIconClick={
+            () =>
+            setLastAction(`search submitted: ${JSON.stringify(search)}`)
+          }
           startIconAriaLabel="Submit search"
           endIcon={
             search ? (
@@ -136,20 +133,32 @@ export default function InputExample() {
               undefined
             )
           }
-          onEndIconClick={search ? () => setSearch("") : undefined}
-          endIconAriaLabel="Clear"
-          classes={
-            {
-              root: "flex flex-col data-[size=sm]:[&_[data-slot=wrapper]]:px-3 data-[size=sm]:[&_input]:text-xs data-[size=lg]:[&_[data-slot=wrapper]]:px-4 data-[size=lg]:[&_input]:text-base",
-              input: "w-full bg-transparent outline-none text-sm text-cl-text placeholder:text-cl-text-tertiary dark:[color-scheme:dark]",
-              label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
-              description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
-              prefix: "text-sm select-none text-cl-text-tertiary",
-              suffix: "text-sm select-none text-cl-text-tertiary",
-              count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary"
-            }
+          onEndIconClick={
+            search
+              ? () => {
+                  setSearch("");
+                  // The Clear button unmounts with the value; hand
+                  // focus back to the field so it is not dropped.
+                  searchRef.current?.focus();
+                }
+              : undefined
           }
+          endIconAriaLabel="Clear"
+          classes={{
+            root: "flex flex-col",
+            input: "w-full bg-transparent outline-none text-cl-text placeholder:text-cl-text-tertiary dark:[color-scheme:dark]",
+            label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
+            description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
+            prefix: "select-none text-cl-text-tertiary",
+            suffix: "select-none text-cl-text-tertiary",
+            count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary data-[at-limit]:text-cl-error",
+          }}
         />
+        <div
+          className="rounded-cl-md px-3 py-2 text-xs font-mono [overflow-wrap:anywhere] [contain:inline-size] bg-cl-bg-elevated text-cl-text-tertiary [unicode-bidi:plaintext] [text-align:-webkit-match-parent] [text-align:match-parent]"
+        >
+          {`onStartIconClick: ${lastAction}`}
+        </div>
       </div>
     </div>
   );

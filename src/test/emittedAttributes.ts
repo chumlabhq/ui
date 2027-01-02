@@ -1,8 +1,8 @@
 /**
  * What each component emits, read from source: the import graph from its entry,
  * and every `data-*` attribute that graph puts on an element — JSX attributes,
- * quoted `"data-*"` keys in object literals spread onto elements, and
- * `setAttribute("data-*")`.
+ * quoted `"data-*"` keys in object literals spread onto elements,
+ * `setAttribute("data-*")` and `toggleAttribute("data-*")`.
  *
  * Shared by `attribute-variants.contract` (a variant keyed to an attribute
  * nothing emits) and `e2e/default-state.spec.ts` (which components highlight an
@@ -177,6 +177,18 @@ export function emitted(files: string[], read: Read): Map<string, Set<string> | 
       }
       if (ts.isPropertyAssignment(node) && ts.isStringLiteral(node.name) && node.name.text.startsWith("data-")) {
         add(node.name.text, values(node.initializer));
+      }
+      // `toggleAttribute("data-x", on)` emits it too (DatePicker's
+      // `data-pointer-opened`). Its second argument is the on/off switch, not
+      // a value: a toggled attribute's value is always the empty string.
+      if (
+        ts.isCallExpression(node) &&
+        /toggleAttribute$/.test(node.expression.getText()) &&
+        node.arguments[0] &&
+        ts.isStringLiteral(node.arguments[0]) &&
+        node.arguments[0].text.startsWith("data-")
+      ) {
+        add(node.arguments[0].text, new Set([""]));
       }
       if (
         ts.isCallExpression(node) &&

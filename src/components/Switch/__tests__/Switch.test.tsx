@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createRef } from "react";
+import { createRef, useState } from "react";
 import Switch from "../Switch.js";
 
 import { setReducedMotion } from "../../../test/matchMedia.js";
@@ -443,7 +443,203 @@ describe("Switch Component", () => {
     it("moves the checked thumb toward the inline end, which is the left in RTL", () => {
       render(<Switch checked={true} aria-label="Toggle" />);
       const thumb = screen.getByRole("switch").querySelector("span");
-      expect(thumb?.className).toContain("rtl:data-[state=checked]:-translate-x-[1.125rem]");
+      expect(thumb?.className).toContain(
+        "rtl:data-[state=checked]:-translate-x-[calc(var(--switch-tracker-width,2.25rem)-var(--switch-thumb-size,1rem)-0.25rem)]",
+      );
+    });
+
+    // A fixed 18px travel with no resting inset left the off thumb flush
+    // against the track's end, and overran a smaller track or fell short of a
+    // larger one. The thumb rests 2px in and travels what the sizing custom
+    // properties leave, so both ends keep 2px at any size.
+    it("insets the thumb 2px and derives its travel from the sizing custom properties", () => {
+      render(<Switch checked={true} aria-label="Toggle" />);
+      const classes = screen.getByRole("switch").querySelector("span")!.className.split(" ");
+      expect(classes).toContain("ms-0.5");
+      expect(classes).toContain(
+        "data-[state=checked]:translate-x-[calc(var(--switch-tracker-width,2.25rem)-var(--switch-thumb-size,1rem)-0.25rem)]",
+      );
+      expect(classes).not.toContain("data-[state=checked]:translate-x-[1.125rem]");
+    });
+
+    // A box-shadow ring needs a painted offset band: Tailwind's #fff default
+    // drew a white halo on a dark page, and the page colour drew a near-black
+    // band on an elevated card. An outline's offset is transparent, so the
+    // gap shows whatever surface the switch sits on.
+    it("draws the focus ring as an outline with a transparent offset", () => {
+      render(<Switch aria-label="Toggle" />);
+      const classes = screen.getByRole("switch").className.split(" ");
+      expect(classes).toEqual(
+        expect.arrayContaining([
+          "focus-visible:outline-2",
+          // `focus:outline-none` sets --tw-outline-style to none, which
+          // `outline-2` reads: without this no outline is drawn at all.
+          "focus-visible:outline-solid",
+          "focus-visible:outline-offset-2",
+          // Unconditional, so `transition-colors` has nothing to fade in
+          // from `currentColor` on focus.
+          "outline-[var(--switch-focus-ring,var(--cl-accent))]",
+        ]),
+      );
+      expect(classes.some((c) => c.startsWith("focus-visible:ring-offset"))).toBe(false);
+    });
+  });
+
+  describe("State styling", () => {
+    it("marks the track with data-error and rings it in the error colour", () => {
+      render(<Switch error errorMessage="Required" aria-label="Toggle" />);
+      const el = screen.getByRole("switch");
+      expect(el).toHaveAttribute("data-error", "true");
+      expect(el.className.split(" ")).toEqual(expect.arrayContaining(["data-[error]:ring-2", "data-[error]:ring-cl-error"]));
+    });
+
+    it("leaves data-error off a valid switch", () => {
+      render(<Switch aria-label="Toggle" />);
+      expect(screen.getByRole("switch")).not.toHaveAttribute("data-error");
+    });
+
+    it("dims the label and the description of a disabled switch, not only the track", () => {
+      render(<Switch disabled label="Location" description="Share your location" />);
+      const label = screen.getByText("Location");
+      const description = screen.getByText("Share your location");
+      expect(description).toHaveAttribute("data-disabled", "true");
+      expect(label.className.split(" ")).toContain("data-[disabled]:opacity-50");
+      expect(description.className.split(" ")).toContain("data-[disabled]:opacity-50");
+    });
+
+    // The loading track dims and ignores pointer events, but the label stayed
+    // at full contrast with a pointer cursor, promising a toggle that the
+    // loading guard refuses.
+    it("dims the label and the description of a loading switch and drops the label's pointer", () => {
+      render(<Switch loading label="Sync" description="Syncing now" />);
+      const label = screen.getByText("Sync");
+      const description = screen.getByText("Syncing now");
+      expect(label).toHaveAttribute("data-loading", "true");
+      expect(description).toHaveAttribute("data-loading", "true");
+      expect(label.className.split(" ")).toEqual(
+        expect.arrayContaining(["data-[loading]:opacity-50", "data-[loading]:cursor-default"]),
+      );
+      expect(description.className.split(" ")).toContain("data-[loading]:opacity-50");
+    });
+
+    it("leaves data-loading off the label and description when idle", () => {
+      render(<Switch label="Sync" description="Syncing now" />);
+      expect(screen.getByText("Sync")).not.toHaveAttribute("data-loading");
+      expect(screen.getByText("Syncing now")).not.toHaveAttribute("data-loading");
+    });
+
+    // SW-14: white thumb on dark's #5b9bff accent was 2.77:1. The checked track
+    // reads --cl-accent-fill, and a consumer's --switch-tracker-checked-bg still wins.
+    it("fills the checked track with --cl-accent-fill, behind the consumer's own colour", () => {
+      render(<Switch aria-label="Toggle" defaultChecked />);
+      expect(screen.getByRole("switch").className.split(" ")).toContain(
+        "data-[state=checked]:bg-[var(--switch-tracker-checked-bg,var(--cl-accent-fill,var(--cl-accent)))]",
+      );
+    });
+
+    // RB-13: on touch the hit area was 44x36 and the row 20px tall, while a
+    // RadioButton row beside it in the same form was 44px. The touch hit area
+    // is now at least 44x44 at every track size (each inset is computed from
+    // the track's own box), and the row is at least 44px so it stays inside the
+    // row and never reaches a neighbouring switch.
+    it("gives the track a hit area larger than the 20px-tall track, at least 44x44 on touch", () => {
+      render(<Switch aria-label="Toggle" />);
+      expect(screen.getByRole("switch").className.split(" ")).toEqual(
+        expect.arrayContaining([
+          "before:absolute",
+          "before:-inset-x-1",
+          "before:-inset-y-0.5",
+          "pointer-coarse:before:inset-x-[min(-0.25rem,calc((100%-2.75rem)/2))]",
+          "pointer-coarse:before:inset-y-[min(0px,calc((100%-2.75rem)/2))]",
+        ]),
+      );
+    });
+
+    it("makes a touch row at least 44px tall, as a RadioButton row is", () => {
+      render(<Switch label="Sync" />);
+      const row = screen.getByRole("switch").parentElement as HTMLElement;
+      expect(row.className.split(" ")).toContain("pointer-coarse:min-h-11");
+    });
+  });
+
+  describe("Loading", () => {
+    // Native `disabled` took a loading switch out of the tab order, so the
+    // one a keyboard user had just toggled dropped focus to <body>.
+    it("keeps a loading switch focusable and announces it as unavailable", () => {
+      render(<Switch loading aria-label="Toggle" />);
+      const el = screen.getByRole("switch");
+      expect(el).not.toBeDisabled();
+      expect(el).toHaveAttribute("aria-disabled", "true");
+      el.focus();
+      expect(el).toHaveFocus();
+    });
+
+    // A loading switch stays focusable, so its focus outline must not be dimmed:
+    // element opacity on the control took the ring to about 2.5:1 on dark,
+    // under the 3:1 a focus indicator needs. The control dims with opacity and
+    // returns to full opacity while it shows the ring.
+    it("dims a loading switch with opacity and restores it while focus-visible", () => {
+      render(<Switch loading aria-label="Toggle" />);
+      const control = screen.getByRole("switch");
+      const thumb = control.firstElementChild as HTMLElement;
+      const controlClasses = control.className.split(" ");
+      expect(controlClasses).toEqual(
+        expect.arrayContaining(["data-[loading]:opacity-50", "data-[loading]:focus-visible:opacity-100"]),
+      );
+      expect(thumb).toHaveAttribute("data-loading", "true");
+      // The thumb dims with the control; its own opacity would compound to 0.25.
+      expect(thumb.className.split(" ")).not.toContain("data-[loading]:opacity-50");
+    });
+
+    // The page's documented recolour is a consumer `data-[state=checked]:bg-X`.
+    // A library `data-[loading]:data-[state=checked]:bg-.../50` token survived
+    // the merge and, with two attribute selectors, beat it at paint: every
+    // custom-coloured track turned half-strength accent blue while loading.
+    it.each([
+      "data-[state=checked]:bg-[#15803d]",
+      "data-[state=checked]:bg-cl-error",
+      "bg-[#15803d]",
+    ])("keeps a custom track colour (%s) on a loading switch", (custom) => {
+      render(<Switch loading defaultChecked aria-label="Toggle" classes={{ control: custom }} />);
+      const controlClasses = screen.getByRole("switch").className.split(" ");
+      expect(controlClasses).toContain(custom);
+      const competing = controlClasses.filter(
+        (c) => c !== custom && /(^|:)bg-/.test(c) && c.includes("data-[loading]"),
+      );
+      expect(competing).toEqual([]);
+      expect(controlClasses).toContain("data-[loading]:opacity-50");
+    });
+
+    it("leaves data-loading off the thumb when idle", () => {
+      render(<Switch aria-label="Toggle" />);
+      expect(screen.getByRole("switch").firstElementChild).not.toHaveAttribute("data-loading");
+    });
+
+    it("keeps focus on the switch when it starts loading after a toggle", async () => {
+      const user = userEvent.setup();
+      const Harness = () => {
+        const [on, setOn] = useState(false);
+        return <Switch aria-label="Toggle" checked={on} loading={on} onCheckedChange={setOn} />;
+      };
+      render(<Harness />);
+      const el = screen.getByRole("switch");
+      el.focus();
+      await user.keyboard(" ");
+      expect(el).toHaveAttribute("aria-checked", "true");
+      expect(el).toHaveFocus();
+    });
+
+    it("does not toggle while loading, by click or by keyboard", async () => {
+      const user = userEvent.setup();
+      const onCheckedChange = vi.fn();
+      render(<Switch loading aria-label="Toggle" onCheckedChange={onCheckedChange} />);
+      const el = screen.getByRole("switch");
+      el.focus();
+      await user.keyboard(" ");
+      await user.keyboard("{Enter}");
+      el.click();
+      expect(onCheckedChange).not.toHaveBeenCalled();
+      expect(el).toHaveAttribute("aria-checked", "false");
     });
   });
 

@@ -751,10 +751,13 @@ describe("useDropdown – Typeahead (searchInputFocused=false)", () => {
     expect(result.current.focusedIndex).toBe(3);
   });
 
-  it("no-op when dropdown is closed", () => {
+  it("a letter on a closed menu opens it filtered, on the first match rather than type-ahead", () => {
     const { result } = renderHook(() => useDropdown({ options }));
-    act(() => result.current.handleKeyDown(makeKeyEvent("a")));
-    expect(result.current.focusedIndex).toBe(-1);
+    act(() => result.current.handleKeyDown(makeKeyEvent("d")));
+    expect(result.current.isOpen).toBe(true);
+    expect(result.current.searchQuery).toBe("d");
+    expect(result.current.displayOptions.map((o) => o.value)).toEqual(["date"]);
+    expect(result.current.focusedIndex).toBe(0);
   });
 
   it("resets typeahead query after typeaheadTimeout", () => {
@@ -1149,5 +1152,83 @@ describe("useDropdown – async mode (searchOptions)", () => {
     act(() => { result.current.setSearchQuery(""); });
     vi.useRealTimers();
     expect(result.current.displayOptions).toEqual(asyncInitial);
+  });
+});
+
+describe("useDropdown – search matching and the highlight", () => {
+  const countries = [
+    { value: "ci", label: "Côte d'Ivoire" },
+    { value: "de", label: "Germany", keywords: ["DE", "49"] },
+    { value: "gb", label: "United Kingdom", keywords: ["GB", "44"] },
+    { value: "gh", label: "Ghana", disabled: true },
+    { value: "gr", label: "Greece" },
+  ];
+
+  it("ignores diacritics: 'cote' finds Côte d'Ivoire", () => {
+    const { result } = renderHook(() => useDropdown({ options: countries, defaultOpen: true }));
+    act(() => result.current.setSearchQuery("cote"));
+    expect(result.current.displayOptions.map((o) => o.value)).toEqual(["ci"]);
+  });
+
+  it("matches keywords without showing them: 'gb' finds United Kingdom", () => {
+    const { result } = renderHook(() => useDropdown({ options: countries, defaultOpen: true }));
+    act(() => result.current.setSearchQuery("gb"));
+    expect(result.current.displayOptions.map((o) => o.value)).toEqual(["gb"]);
+    act(() => result.current.setSearchQuery("44"));
+    expect(result.current.displayOptions.map((o) => o.value)).toEqual(["gb"]);
+  });
+
+  it("highlights the first enabled match on each query, and nothing once it is cleared", () => {
+    const { result } = renderHook(() => useDropdown({ options: countries, defaultOpen: true }));
+    act(() => result.current.setSearchQuery("g"));
+    // Germany, United Kingdom (keyword GB), Ghana (disabled), Greece
+    expect(result.current.focusedIndex).toBe(0);
+    act(() => result.current.setSearchQuery("gh"));
+    expect(result.current.displayOptions.map((o) => o.value)).toEqual(["gh"]);
+    expect(result.current.focusedIndex).toBe(-1);
+    act(() => result.current.setSearchQuery("gr"));
+    expect(result.current.focusedIndex).toBe(0);
+    act(() => result.current.setSearchQuery(""));
+    expect(result.current.focusedIndex).toBe(-1);
+  });
+
+  it("drops an index the options no longer reach", () => {
+    const { result, rerender } = renderHook(({ opts }) => useDropdown({ options: opts, defaultOpen: true }), {
+      initialProps: { opts: countries },
+    });
+    act(() => result.current.setFocusedIndex(4));
+    rerender({ opts: countries.slice(0, 2) });
+    expect(result.current.focusedIndex).toBe(-1);
+  });
+
+  it("handleOptionSelect ignores a missing option", () => {
+    const onValueChange = vi.fn();
+    const { result } = renderHook(() => useDropdown({ options: countries, defaultOpen: true, onValueChange }));
+    expect(() =>
+      act(() => result.current.handleOptionSelect(undefined as unknown as (typeof countries)[number])),
+    ).not.toThrow();
+    expect(onValueChange).not.toHaveBeenCalled();
+  });
+
+  it("seeds the first async result once it lands", async () => {
+    vi.useFakeTimers();
+    try {
+      const searchOptions = vi.fn(async () => [
+        { value: "x", label: "X", disabled: true },
+        { value: "y", label: "Y" },
+      ]);
+      const { result } = renderHook(() =>
+        useDropdown({ searchOptions, searchDebounce: 10, defaultOpen: true }),
+      );
+      act(() => result.current.setSearchQuery("q"));
+      expect(result.current.focusedIndex).toBe(-1);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(20);
+      });
+      expect(result.current.displayOptions.map((o) => o.value)).toEqual(["x", "y"]);
+      expect(result.current.focusedIndex).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

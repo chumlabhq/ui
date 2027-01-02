@@ -1,6 +1,6 @@
 import type { BreadcrumbClasses } from "../../components/Breadcrumb/index.js";
 import {
-  useCallback,
+  useRef,
   useState } from "react";
 import { Breadcrumb } from "../../components/Breadcrumb/index.js";
 import type { BreadcrumbItem } from "../../components/Breadcrumb/index.js";
@@ -50,7 +50,10 @@ const ArrowIcon = ({
   <svg
     viewBox="0 0 20 20"
     fill="currentColor"
-    className={className}
+    // A separator you pass is drawn as given, so it is yours to mirror: the
+    // trail reverses in a right-to-left page and a fixed → would point back
+    // at Home.
+    className={`rtl:-scale-x-100 ${className}`}
     style={style}
   >
     <path
@@ -123,7 +126,7 @@ const itemsWithTooltips: BreadcrumbItem[] = [
     id: "current",
     label: "Q4 2025 Report",
     tooltip: "Currently viewing",
-    tooltipProps: { side: "bottom" },
+    tooltipProps: { delayDuration: 0 },
     icon: <DocumentIcon className="w-4 h-4" />,
   },
 ];
@@ -137,8 +140,8 @@ const itemsWithDisabled: BreadcrumbItem[] = [
 
 const getClasses = () => ({
   breadcrumb: {
-    list: "flex flex-wrap items-center gap-1",
-    item: `flex items-center gap-1 px-2 py-1 text-sm transition-colors cursor-pointer bg-transparent border border-none rounded text-cl-text-tertiary hover:text-cl-text hover:bg-cl-bg-hover`,
+    list: "flex flex-wrap items-center gap-1 pointer-coarse:gap-y-4",
+    item: `flex items-center gap-1 px-2 py-1 text-sm transition-colors cursor-pointer bg-transparent border border-none rounded text-cl-text-tertiary hover:text-cl-text hover:bg-cl-bg-hover data-[state=active]:font-medium data-[state=active]:text-cl-text data-[state=active]:cursor-default data-[state=active]:hover:bg-transparent data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed data-[disabled]:hover:bg-transparent data-[disabled]:hover:text-cl-text-tertiary`,
     separator: "text-cl-text-tertiary",
     link: `flex items-center gap-1 px-2 py-1 text-sm rounded transition-colors text-cl-accent hover:text-cl-accent hover:underline`,
   } satisfies BreadcrumbClasses,
@@ -148,36 +151,45 @@ const getClasses = () => ({
      nothing. */
   breadcrumbExtra: {
     icon: "shrink-0",
-    ellipsisButton: `flex items-center justify-center w-8 h-8 rounded-cl-md transition-colors cursor-pointer bg-cl-bg-hover hover:bg-cl-text/[0.14] text-cl-text-secondary`,
+    ellipsisButton: `flex items-center justify-center w-8 h-8 rounded-cl-md pointer-coarse:after:-inset-1.5 transition-colors cursor-pointer bg-cl-bg-hover hover:bg-cl-text/[0.14] text-cl-text-secondary`,
     dropdown: `flex flex-col min-w-40 rounded-cl-md shadow-lg py-1 bg-cl-bg-elevated border border-cl-border`,
-    dropdownItem: `flex items-center gap-2 px-3 py-2 text-sm cursor-pointer w-full text-start bg-transparent border border-none text-cl-text-secondary hover:bg-cl-bg-elevated`,
+    dropdownItem: `flex items-center gap-2 px-3 py-2 text-sm cursor-pointer w-full text-start bg-transparent border border-none text-cl-text-secondary hover:bg-cl-text/[0.08] hover:text-cl-text data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed data-[disabled]:hover:bg-transparent data-[disabled]:hover:text-cl-text-secondary`,
   },
   pill: {
-    list: "flex flex-wrap items-center gap-2",
-    item: `flex items-center gap-1 px-4 py-2 text-sm rounded-full transition-all cursor-pointer text-cl-text hover:text-cl-text bg-cl-bg-panel hover:bg-cl-bg-hover border border-cl-border-input hover:shadow-sm`,
+    list: "flex flex-wrap items-center gap-2 pointer-coarse:gap-y-4",
+    item: `flex items-center gap-1 px-4 py-2 text-sm rounded-full transition-all cursor-pointer text-cl-text hover:text-cl-text bg-cl-bg-panel hover:bg-cl-bg-hover border border-cl-border-input hover:shadow-sm data-[state=active]:font-medium data-[state=active]:cursor-default data-[state=active]:hover:bg-cl-bg-panel data-[state=active]:hover:shadow-none`,
     separator: "text-cl-text-secondary",
     ellipsisTrigger: `flex items-center justify-center w-10 h-10 rounded-full transition-all cursor-pointer bg-cl-bg-panel hover:bg-cl-bg-hover text-cl-text-secondary border border-cl-border-input hover:shadow-sm`,
     content: `flex flex-col min-w-40 rounded-cl-lg shadow-lg py-2 bg-cl-bg-elevated border border-cl-border`,
-    collapsedItem: `flex items-center gap-2 px-4 py-2 text-sm cursor-pointer w-full text-start bg-transparent text-cl-text-secondary hover:bg-cl-bg-hover`,
+    collapsedItem: `flex items-center gap-2 px-4 py-2 text-sm cursor-pointer w-full text-start bg-transparent text-cl-text-secondary hover:bg-cl-text/[0.08] hover:text-cl-text`,
   } satisfies BreadcrumbClasses,
+  // Text on the accent surface is `cl-accent-hover`, the token the surface is
+  // made for: `cl-accent` measured 4.27:1 on it in the light theme, under AA.
+  // The ring offset is 0 on this surface: `ring-offset-cl-bg` painted a
+  // page-coloured hairline between the pill and the ring.
   colored: {
     root: `p-4 rounded-cl-md bg-cl-accent-surface`,
-    list: "flex flex-wrap items-center gap-1",
-    item: `flex items-center gap-1 px-3 py-1.5 text-sm rounded-full transition-colors cursor-pointer bg-transparent border border-none text-cl-accent hover:text-cl-accent hover:bg-cl-accent-surface`,
-    separator: "text-cl-accent",
+    list: "flex flex-wrap items-center gap-1 pointer-coarse:gap-y-4",
+    item: `flex items-center gap-1 px-3 py-1.5 text-sm rounded-full transition-colors cursor-pointer bg-transparent border border-none text-cl-accent-hover hover:text-cl-accent-hover hover:bg-cl-accent-surface focus-visible:ring-offset-0 data-[state=active]:font-medium data-[state=active]:text-cl-text data-[state=active]:cursor-default data-[state=active]:hover:text-cl-text data-[state=active]:hover:bg-transparent`,
+    separator: "text-cl-accent-hover",
   } satisfies BreadcrumbClasses,
 
   /* Class strings this page reuses in its own markup. Not `classes`
      keys — Breadcrumb has no such slots, and passing them there styled
      nothing. */
   coloredExtra: {
-    ellipsisButton: `flex items-center justify-center w-8 h-8 rounded-full transition-colors cursor-pointer bg-cl-accent-bg hover:bg-cl-accent-bg-hover text-cl-accent-hover`,
+    ellipsisButton: `flex items-center justify-center w-8 h-8 rounded-full pointer-coarse:after:-inset-1.5 transition-colors cursor-pointer bg-cl-accent-bg hover:bg-cl-accent-bg-hover text-cl-accent-hover focus-visible:ring-offset-0`,
     dropdown: `flex flex-col min-w-40 rounded-cl-md shadow-lg py-1 bg-cl-bg-panel border border-cl-border-input-focus`,
     dropdownItem: `flex items-center gap-2 px-3 py-2 text-sm cursor-pointer w-full text-start bg-transparent border border-none text-cl-accent hover:bg-cl-accent-surface`,
   },
  card: `rounded-cl-lg p-5 bg-cl-bg-elevated`,
- kbd: `px-2 py-1 rounded-cl-md text-[11px] font-mono min-w-[2.5rem] text-center font-medium bg-cl-bg-elevated border border-cl-border text-cl-text-secondary`,
+ kbd: `px-1.5 py-0.5 rounded-cl-md text-[11px] font-mono min-w-[2.5rem] text-center font-medium bg-cl-bg-elevated border border-cl-border text-cl-text-secondary`,
   label: `text-xs font-medium text-cl-text-tertiary`,
+  clicked: `mt-3 text-xs text-cl-text-secondary`,
+  /* The Tooltips example opens its bubbles upward, so its trail carries
+     pt-4 to keep them off the section description; this pb-4 mirrors it
+     so that box reads as evenly padded instead of having a band on top. */
+  clickedBalanced: `mt-3 pb-4 text-xs text-cl-text-secondary`,
  note: `mt-3 p-3 rounded-cl-md text-xs bg-cl-bg-elevated border border-cl-border text-cl-accent`,
 });
 
@@ -185,17 +197,32 @@ const BreadcrumbDemo = () => {
   const { isDarkMode: dark } = useTheme();
   const [folderPath, setFolderPath] = useState<string[]>(["Home"]);
   const c = getClasses();
-  const [clickedItem, setClickedItem] = useState<string | null>(null);
+  // Each section reports its clicks under itself: they shared one message that
+  // only the Per-Item example rendered, 1600px down the page. One state per
+  // section, so acting in one never changes what another shows.
+  const [basicClicked, setBasicClicked] = useState("nothing yet");
+  const [iconsClicked, setIconsClicked] = useState("nothing yet");
+  const [iconsTruncClicked, setIconsTruncClicked] = useState("nothing yet");
+  const [contentClicked, setContentClicked] = useState("nothing yet");
+  const [tooltipsClicked, setTooltipsClicked] = useState("nothing yet");
+  const [ellipsisTooltipClicked, setEllipsisTooltipClicked] = useState("nothing yet");
+  const [pillClicked, setPillClicked] = useState("nothing yet");
+  const [coloredClicked, setColoredClicked] = useState("nothing yet");
+  const [combinedClicked, setCombinedClicked] = useState("nothing yet");
+  const [openChangeClicked, setOpenChangeClicked] = useState("nothing yet");
+  const [truncClicked, setTruncClicked] = useState<{ example: string; label: string } | null>(null);
+  const [disabledClicked, setDisabledClicked] = useState<{ example: string; label: string } | null>(null);
+  const [positionClicked, setPositionClicked] = useState<{ example: string; label: string } | null>(null);
+  const [separatorClicked, setSeparatorClicked] = useState<{ example: string; label: string } | null>(null);
+  const [sizeClicked, setSizeClicked] = useState<{ example: string; label: string } | null>(null);
+  const [perItemClick, setPerItemClick] = useState("nothing yet");
+  const [perItemGlobal, setPerItemGlobal] = useState("nothing yet");
+  const folderNavRef = useRef<HTMLElement>(null);
   // Its own state: `onDropdownOpenChange` wrote into `clickedItem`, so opening
   // the ellipsis anywhere on the page put "Dropdown closed" under the Per-Item
   // Click Handlers example, which reports what was clicked.
-  const [dropdownState, setDropdownState] = useState<string | null>(null);
+  const [dropdownState, setDropdownState] = useState("not opened yet");
   const [linkItemClicked, setLinkItemClicked] = useState("not fired yet");
-
-  const handleItemClick = useCallback((item: BreadcrumbItem) => {
-    setClickedItem(item.label);
-    setTimeout(() => setClickedItem(null), 2000);
-  }, []);
 
   return (
     <div className="space-y-10">
@@ -218,8 +245,11 @@ const BreadcrumbDemo = () => {
           {}
           <Breadcrumb
             items={basicItems}
-            onItemClick={handleItemClick}
+            onItemClick={(item) => setBasicClicked(item.label)}
           />
+          <p className={c.clicked} data-demo-action>
+            Clicked:{" "}{basicClicked}
+          </p>
         </DemoWrapper>
       </Section>
 
@@ -231,7 +261,7 @@ const BreadcrumbDemo = () => {
         <div className="space-y-4">
           <div>
             <p className={`text-xs font-medium mb-2 ${c.label}`}>
-              maxVisible=3
+              <bdi>maxVisible=3</bdi>
             </p>
             <DemoWrapper isDarkMode={dark} layout="block">
               <Breadcrumb
@@ -243,13 +273,16 @@ const BreadcrumbDemo = () => {
                   content: c.breadcrumbExtra.dropdown,
                   collapsedItem: c.breadcrumbExtra.dropdownItem,
                 }}
-                onItemClick={handleItemClick}
+                onItemClick={(item) => setTruncClicked({ example: "trunc-3", label: item.label })}
               />
+              <p className={c.clicked} data-demo-action>
+                Clicked:{" "}{truncClicked?.example === "trunc-3" ? truncClicked.label : "nothing yet"}
+              </p>
             </DemoWrapper>
           </div>
           <div>
             <p className={`text-xs font-medium mb-2 ${c.label}`}>
-              maxVisible=4
+              <bdi>maxVisible=4</bdi>
             </p>
             <DemoWrapper isDarkMode={dark} layout="block">
               <Breadcrumb
@@ -261,16 +294,25 @@ const BreadcrumbDemo = () => {
                   content: c.breadcrumbExtra.dropdown,
                   collapsedItem: c.breadcrumbExtra.dropdownItem,
                 }}
-                onItemClick={handleItemClick}
+                onItemClick={(item) => setTruncClicked({ example: "trunc-4", label: item.label })}
               />
+              <p className={c.clicked} data-demo-action>
+                Clicked:{" "}{truncClicked?.example === "trunc-4" ? truncClicked.label : "nothing yet"}
+              </p>
             </DemoWrapper>
           </div>
         </div>
-        <div className={c.note}>
-          Click the ellipsis or press <kbd className={c.kbd}>Enter</kbd> /{" "}
-          <kbd className={c.kbd}>Space</kbd> to open, then use{" "}
-          <kbd className={c.kbd}>↓</kbd> <kbd className={c.kbd}>↑</kbd> to
-          navigate.
+        {/* leading-7: at 16px the wrapped line's 24px chips covered the line
+            above. <bdi>: in a right-to-left page the full stop moved to the
+            start of this English sentence. */}
+        <div className={`${c.note} leading-7`}>
+          <bdi>
+            Tap or click the ellipsis to open the hidden items. From the
+            keyboard, focus it and press <kbd className={c.kbd}>Enter</kbd>,{" "}
+            <kbd className={c.kbd}>Space</kbd> or <kbd className={c.kbd}>↓</kbd>,
+            then <kbd className={c.kbd}>↑</kbd> <kbd className={c.kbd}>↓</kbd> to
+            move and <kbd className={c.kbd}>Enter</kbd> to choose.
+          </bdi>
         </div>
       </Section>
 
@@ -284,8 +326,11 @@ const BreadcrumbDemo = () => {
           <Breadcrumb
             items={itemsWithIcons}
             classes={{ ...c.breadcrumb, itemIcon: c.breadcrumbExtra.icon }}
-            onItemClick={handleItemClick}
+            onItemClick={(item) => setIconsClicked(item.label)}
           />
+          <p className={c.clicked} data-demo-action>
+            Clicked:{" "}{iconsClicked}
+          </p>
         </DemoWrapper>
       </Section>
 
@@ -333,8 +378,11 @@ const BreadcrumbDemo = () => {
               collapsedItem: c.breadcrumbExtra.dropdownItem,
               itemIcon: c.breadcrumbExtra.icon,
             }}
-            onItemClick={handleItemClick}
+            onItemClick={(item) => setIconsTruncClicked(item.label)}
           />
+          <p className={c.clicked} data-demo-action>
+            Clicked:{" "}{iconsTruncClicked}
+          </p>
         </DemoWrapper>
       </Section>
 
@@ -379,8 +427,11 @@ const BreadcrumbDemo = () => {
               { id: "current", label: "Overview" },
             ]}
             classes={c.breadcrumb}
-            onItemClick={handleItemClick}
+            onItemClick={(item) => setContentClicked(item.label)}
           />
+          <p className={c.clicked} data-demo-action>
+            Clicked:{" "}{contentClicked}
+          </p>
         </DemoWrapper>
       </Section>
 
@@ -396,12 +447,9 @@ const BreadcrumbDemo = () => {
             classes={{ ...c.breadcrumb, link: c.breadcrumb.link }}
             onItemClick={(item) => setLinkItemClicked(JSON.stringify(item))}
           />
-          <div
-            className="rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary"
-            data-demo-action
-          >
-            onItemClick: {linkItemClicked}
-          </div>
+          <p className={`${c.clicked} break-all`} data-demo-action>
+            onItemClick:{" "}{linkItemClicked}
+          </p>
         </DemoWrapper>
       </Section>
 
@@ -417,45 +465,53 @@ const BreadcrumbDemo = () => {
               {
                 id: "home",
                 label: "Home",
-                onClick: () => setClickedItem("Home (item.onClick)"),
+                onClick: () => setPerItemClick("Home"),
               },
               {
                 id: "products",
                 label: "Products",
-                onClick: () => setClickedItem("Products (item.onClick)"),
+                onClick: () => setPerItemClick("Products"),
               },
               { id: "electronics", label: "Electronics" },
               { id: "phones", label: "Phones" },
             ]}
             classes={c.breadcrumb}
-            onItemClick={(item) =>
-              setClickedItem(`${item.label} (onItemClick)`)
-            }
+            onItemClick={(item) => {
+              setPerItemGlobal(item.label);
+              // An item with no onClick clears the line, so it never shows the
+              // previous item's handler as if this click had run it.
+              if (!item.onClick) setPerItemClick("none (this item has no onClick)");
+            }}
           />
-        </DemoWrapper>
-        {clickedItem && (
-          <p
-            className={`text-sm mt-2 text-cl-accent`}
-          >
-            Clicked: {clickedItem}
+          {/* Two lines, one per handler: both fire on Home and Products, and
+              one message overwrote the other, so item.onClick never showed. */}
+          <p className={c.clicked} data-demo-action>
+            item.onClick:{" "}{perItemClick}
           </p>
-        )}
+          <p className="text-xs text-cl-text-secondary" data-demo-action>
+            onItemClick:{" "}{perItemGlobal}
+          </p>
+        </DemoWrapper>
       </Section>
 
       {/* ─── Tooltips ───────────────────────────────────────────────────── */}
       <Section
         title="Tooltips"
-        description="Hover to see tooltips. Configurable globally and per-item via tooltipProps."
+        description="Hover or focus a crumb to see its tooltip. tooltipSide places all of them; an item's tooltipProps overrides its own, so the current page's opens without a delay."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
           <Breadcrumb
             items={itemsWithTooltips}
             showTooltips
-            tooltipSide="bottom"
+            tooltipSide="top"
+            className="pt-4"
             classes={{ ...c.breadcrumb, itemIcon: c.breadcrumbExtra.icon }}
-            onItemClick={handleItemClick}
+            onItemClick={(item) => setTooltipsClicked(item.label)}
           />
+          <p className={c.clickedBalanced} data-demo-action>
+            Clicked:{" "}{tooltipsClicked}
+          </p>
         </DemoWrapper>
       </Section>
 
@@ -478,8 +534,11 @@ const BreadcrumbDemo = () => {
               content: c.breadcrumbExtra.dropdown,
               collapsedItem: c.breadcrumbExtra.dropdownItem,
             }}
-            onItemClick={handleItemClick}
+            onItemClick={(item) => setEllipsisTooltipClicked(item.label)}
           />
+          <p className={c.clicked} data-demo-action>
+            Clicked:{" "}{ellipsisTooltipClicked}
+          </p>
         </DemoWrapper>
       </Section>
 
@@ -500,8 +559,11 @@ const BreadcrumbDemo = () => {
                 classes={{
                   ...c.breadcrumb,
                 }}
-                onItemClick={handleItemClick}
+                onItemClick={(item) => setDisabledClicked({ example: "disabled-inline", label: item.label })}
               />
+              <p className={c.clicked} data-demo-action>
+                Clicked:{" "}{disabledClicked?.example === "disabled-inline" ? disabledClicked.label : "nothing yet"}
+              </p>
             </DemoWrapper>
           </div>
           <div>
@@ -525,8 +587,11 @@ const BreadcrumbDemo = () => {
                   content: c.breadcrumbExtra.dropdown,
                   collapsedItem: c.breadcrumbExtra.dropdownItem,
                 }}
-                onItemClick={handleItemClick}
+                onItemClick={(item) => setDisabledClicked({ example: "disabled-menu", label: item.label })}
               />
+              <p className={c.clicked} data-demo-action>
+                Clicked:{" "}{disabledClicked?.example === "disabled-menu" ? disabledClicked.label : "nothing yet"}
+              </p>
             </DemoWrapper>
           </div>
         </div>
@@ -542,7 +607,7 @@ const BreadcrumbDemo = () => {
           {(["top", "bottom", "left", "right"] as const).map((pos) => (
             <div key={pos}>
               <p className={`text-xs font-medium mb-2 ${c.label}`}>
-                dropdownSide=&quot;{pos}&quot;
+                <bdi>dropdownSide=&quot;{pos}&quot;</bdi>
               </p>
               <DemoWrapper isDarkMode={dark} layout="block">
                 <Breadcrumb
@@ -555,15 +620,22 @@ const BreadcrumbDemo = () => {
                     content: c.breadcrumbExtra.dropdown,
                     collapsedItem: c.breadcrumbExtra.dropdownItem,
                   }}
-                  onItemClick={handleItemClick}
+                  onItemClick={(item) => setPositionClicked({ example: `pos-${pos}`, label: item.label })}
                 />
+                <p className={c.clicked} data-demo-action>
+                  Clicked:{" "}{positionClicked?.example === `pos-${pos}` ? positionClicked.label : "nothing yet"}
+                </p>
               </DemoWrapper>
             </div>
           ))}
         </div>
         <div className={c.note}>
-          The dropdown renders via a React Portal into document.body, so it is
-          never clipped by overflow:hidden ancestors.
+          <bdi>
+            The dropdown renders via a React Portal into document.body, so it is
+            never clipped by overflow:hidden ancestors. A side without room for
+            the menu flips to the opposite one: on a narrow screen
+            dropdownSide=&quot;left&quot; opens to the right.
+          </bdi>
         </div>
       </Section>
 
@@ -576,19 +648,18 @@ const BreadcrumbDemo = () => {
         <div className="space-y-4">
           <div>
             <p className={`text-xs font-medium mb-2 ${c.label}`}>
-              String separator &quot;/&quot;
+              <bdi>String separator &quot;/&quot;</bdi>
             </p>
             <DemoWrapper isDarkMode={dark} layout="block">
               <Breadcrumb
                 items={basicItems}
-                separator={
-                  <span className={"text-cl-text-tertiary"}>
-                    /
-                  </span>
-                }
+                separator="/"
                 classes={c.breadcrumb}
-                onItemClick={handleItemClick}
+                onItemClick={(item) => setSeparatorClicked({ example: "sep-string", label: item.label })}
               />
+              <p className={c.clicked} data-demo-action>
+                Clicked:{" "}{separatorClicked?.example === "sep-string" ? separatorClicked.label : "nothing yet"}
+              </p>
             </DemoWrapper>
           </div>
           <div>
@@ -600,8 +671,11 @@ const BreadcrumbDemo = () => {
                 items={basicItems}
                 separator={<ArrowIcon style={{ width: 16, height: 16 }} />}
                 classes={c.breadcrumb}
-                onItemClick={handleItemClick}
+                onItemClick={(item) => setSeparatorClicked({ example: "sep-arrow", label: item.label })}
               />
+              <p className={c.clicked} data-demo-action>
+                Clicked:{" "}{separatorClicked?.example === "sep-arrow" ? separatorClicked.label : "nothing yet"}
+              </p>
             </DemoWrapper>
           </div>
         </div>
@@ -617,7 +691,7 @@ const BreadcrumbDemo = () => {
           {[12, 16, 20].map((size) => (
             <div key={size}>
               <p className={`text-xs font-medium mb-2 ${c.label}`}>
-                iconSize={size}
+                <bdi>iconSize={size}</bdi>
               </p>
               <DemoWrapper isDarkMode={dark} layout="block">
                 <Breadcrumb
@@ -630,8 +704,11 @@ const BreadcrumbDemo = () => {
                     content: c.breadcrumbExtra.dropdown,
                     collapsedItem: c.breadcrumbExtra.dropdownItem,
                   }}
-                  onItemClick={handleItemClick}
+                  onItemClick={(item) => setSizeClicked({ example: `size-${size}`, label: item.label })}
                 />
+                <p className={c.clicked} data-demo-action>
+                  Clicked:{" "}{sizeClicked?.example === `size-${size}` ? sizeClicked.label : "nothing yet"}
+                </p>
               </DemoWrapper>
             </div>
           ))}
@@ -649,8 +726,11 @@ const BreadcrumbDemo = () => {
             items={longItems}
             maxVisible={4}
             classes={{ ...c.pill, itemIcon: "shrink-0" }}
-            onItemClick={handleItemClick}
+            onItemClick={(item) => setPillClicked(item.label)}
           />
+          <p className={c.clicked} data-demo-action>
+            Clicked:{" "}{pillClicked}
+          </p>
         </DemoWrapper>
       </Section>
 
@@ -664,8 +744,11 @@ const BreadcrumbDemo = () => {
           <Breadcrumb
             items={basicItems}
             classes={c.colored}
-            onItemClick={handleItemClick}
+            onItemClick={(item) => setColoredClicked(item.label)}
           />
+          <p className={c.clicked} data-demo-action>
+            Clicked:{" "}{coloredClicked}
+          </p>
         </DemoWrapper>
       </Section>
 
@@ -712,7 +795,7 @@ const BreadcrumbDemo = () => {
                 id: "current",
                 label: "Breadcrumb",
                 tooltip: "Currently viewing",
-                tooltipProps: { side: "bottom" },
+                tooltipProps: { side: "top" },
                 icon: <DocumentIcon className="w-4 h-4" />,
                 iconPosition: "end",
               },
@@ -728,8 +811,11 @@ const BreadcrumbDemo = () => {
               content: c.coloredExtra.dropdown,
               collapsedItem: c.coloredExtra.dropdownItem,
             }}
-            onItemClick={handleItemClick}
+            onItemClick={(item) => setCombinedClicked(item.label)}
           />
+          <p className={c.clicked} data-demo-action>
+            Clicked:{" "}{combinedClicked}
+          </p>
         </DemoWrapper>
       </Section>
 
@@ -749,21 +835,20 @@ const BreadcrumbDemo = () => {
               content: c.breadcrumbExtra.dropdown,
               collapsedItem: c.breadcrumbExtra.dropdownItem,
             }}
-            onItemClick={handleItemClick}
-            onDropdownOpenChange={(open) => {
-              setDropdownState(open ? "Dropdown opened" : "Dropdown closed");
-              setTimeout(() => setDropdownState(null), 2000);
-            }}
+            onItemClick={(item) => setOpenChangeClicked(item.label)}
+            onDropdownOpenChange={(open) => setDropdownState(open ? "opened" : "closed")}
           />
-        </DemoWrapper>
-        {dropdownState && (
-          <p
-            className={`text-sm mt-2 text-cl-accent`}
-            data-demo-action
-          >
-            {dropdownState}
+          <p className={c.clicked} data-demo-action>
+            Clicked:{" "}{openChangeClicked}
           </p>
-        )}
+          {/* Inside the card, so the copied code renders what the callback
+              does. Always rendered, and no clear timer: each event started its
+              own 2s timer, so "closed" was wiped by the "opened" one, and the
+              line mounting and unmounting moved the page by 36px. */}
+          <p className="text-xs text-cl-text-secondary" data-demo-action>
+            Dropdown:{" "}{dropdownState}
+          </p>
+        </DemoWrapper>
       </Section>
 
       {/* ─── Over a folder's contents ──────────────────────────────────────── */}
@@ -774,11 +859,23 @@ const BreadcrumbDemo = () => {
       >
         <DemoWrapper isDarkMode={dark} layout="block">
           <div data-demo-recipe="breadcrumb-folders" className="w-full space-y-4">
+            {/* Each step re-renders the control that was pressed, so focus is
+                handed to the trail, which stays mounted: without it focus
+                fell to <body> and the next Tab started from the top. */}
             <Breadcrumb
+              ref={folderNavRef}
+              tabIndex={-1}
+              className="rounded-cl-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent"
               items={folderPath.map((name, index) => ({
                 id: folderPath.slice(0, index + 1).join("/"),
                 label: name,
-                onClick: index < folderPath.length - 1 ? () => setFolderPath(folderPath.slice(0, index + 1)) : undefined,
+                onClick:
+                  index < folderPath.length - 1
+                    ? () => {
+                        setFolderPath(folderPath.slice(0, index + 1));
+                        folderNavRef.current?.focus();
+                      }
+                    : undefined,
               }))}
             />
             <Table
@@ -808,7 +905,10 @@ const BreadcrumbDemo = () => {
                     row.original.kind === "Folder" ? (
                       <Button
                         className="px-0 py-0 text-cl-accent underline underline-offset-2"
-                        onClick={() => setFolderPath([...folderPath, row.original.name])}
+                        onClick={() => {
+                          setFolderPath([...folderPath, row.original.name]);
+                          folderNavRef.current?.focus();
+                        }}
                       >
                         {row.original.name}
                       </Button>
@@ -831,6 +931,7 @@ const BreadcrumbDemo = () => {
       >
         <PhoneFrame
           route="/preview/Breadcrumb/phone"
+          height={320}
           lookFor="The trail keeps its first crumb and its last two, folds the rest into the ellipsis and wraps onto a second line; the ellipsis opens the folded crumbs inside the screen."
         />
       </Section>
@@ -854,7 +955,7 @@ const BreadcrumbDemo = () => {
       <DocDoDont
         isDarkMode={dark}
         dos={[
-          "Mark the current page with `current` / `aria-current` semantics via props.",
+          "Put the page the user is on last: the last item is marked `aria-current=\"page\"` for you, with no prop to set.",
           "Keep the trail in sync with the router; avoid stale crumbs after navigation.",
           "Provide a nav label (`aria-label` on the root) when multiple landmarks exist.",
         ]}

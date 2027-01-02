@@ -6,6 +6,23 @@ import type { AccordionContentProps } from "../utils/types.js";
 import { cn } from "../../../utils/scopedCn.js";
 import { useIsomorphicLayoutEffect } from "../../../utils/useIsomorphicLayoutEffect.js";
 
+/**
+ * The inner element's height as laid out by its content, independent of any
+ * animation a consumer runs on the inner element itself: the body's box plus
+ * the inner element's own padding and border.
+ */
+function naturalHeight(inner: HTMLElement, body: HTMLElement): number {
+  const cs = getComputedStyle(inner);
+  const edge = (v: string) => parseFloat(v) || 0;
+  return (
+    body.getBoundingClientRect().height +
+    edge(cs.paddingTop) +
+    edge(cs.paddingBottom) +
+    edge(cs.borderTopWidth) +
+    edge(cs.borderBottomWidth)
+  );
+}
+
 const AccordionContent = forwardRef<HTMLDivElement, AccordionContentProps>(
   (
     {
@@ -49,6 +66,7 @@ const AccordionContent = forwardRef<HTMLDivElement, AccordionContentProps>(
 
     const contentNodeRef = useRef<HTMLDivElement>(null);
     const innerRef = useRef<HTMLDivElement>(null);
+    const bodyRef = useRef<HTMLDivElement>(null);
 
     /**
      * Measure once, into a custom property, and let CSS keyframes do the rest.
@@ -63,9 +81,11 @@ const AccordionContent = forwardRef<HTMLDivElement, AccordionContentProps>(
      *
      * So: the animating element is a bare clipper with no padding, margin or
      * border, all of that lives on the inner div, and the height it animates to
-     * is written once to `--cl-accordion-content-height`. Animation is
-     * suppressed for the read so the measurement is the content's natural
-     * height rather than whatever frame the animation is on.
+     * is written to `--cl-accordion-content-height` on each open (and by the
+     * observer below while open). Animation is suppressed for the read, and the
+     * height is taken from the body (see `naturalHeight`), so the measurement is
+     * the content's natural height rather than whatever frame an animation —
+     * ours on the clipper, or a consumer's on the inner element — is on.
      *
      * The variable is deliberately on the element rather than kept in state: a
      * consumer can write their own keyframes against it, which is the whole
@@ -76,16 +96,46 @@ const AccordionContent = forwardRef<HTMLDivElement, AccordionContentProps>(
       const inner = innerRef.current;
       if (!node || !inner) return;
 
+      const body = bodyRef.current;
       const previous = node.style.animationName;
       node.style.animationName = "none";
-      const height = inner.getBoundingClientRect().height;
+      const height = body ? naturalHeight(inner, body) : inner.getBoundingClientRect().height;
       if (height > 0) {
         node.style.setProperty("--cl-accordion-content-height", `${height}px`);
       }
       node.style.animationName = previous;
     }, [item.isExpanded, children]);
 
+    /**
+     * Re-measure while open. The measurement above runs when the panel opens,
+     * and the keyframes hold their end value, so content that reflowed later —
+     * a narrower window, a rotated phone, an image that loaded — was cut off at
+     * the height it had on opening. Only the custom property is written.
+     *
+     * The body is observed and measured, not the inner element. The docs'
+     * custom-animation recipe animates the inner element's own `height`, so its
+     * box reports every frame of that animation: observing it wrote a
+     * mid-close height (0.016px) into the variable, and the next open animated
+     * to that. The body is never height-constrained, so body height plus the
+     * inner element's padding and border is the natural height whatever is
+     * animating.
+     */
+    useEffect(() => {
+      const node = contentNodeRef.current;
+      const inner = innerRef.current;
+      const body = bodyRef.current;
+      if (!item.isExpanded || !node || !inner || !body) return;
+      if (typeof ResizeObserver === "undefined") return;
 
+      const observer = new ResizeObserver(() => {
+        const height = naturalHeight(inner, body);
+        if (height > 0) {
+          node.style.setProperty("--cl-accordion-content-height", `${height}px`);
+        }
+      });
+      observer.observe(body);
+      return () => observer.disconnect();
+    }, [item.isExpanded]);
 
     /**
      * The callbacks are read through refs, and the effect below keys on
@@ -169,6 +219,10 @@ const AccordionContent = forwardRef<HTMLDivElement, AccordionContentProps>(
 
     const shouldRender = (() => {
       if (keepMounted === true) return true;
+      // `expandOnPrint` can only reveal a panel that is in the DOM, and under
+      // the default `"visited"` a panel nobody opened never is. An explicit
+      // `keepMounted={false}` still wins.
+      if (config.expandOnPrint && keepMounted !== false) return true;
       if (item.isExpanded) return true;
       if (keepMounted === false) return false;
       if (lazyLoad && !hasBeenOpened) return false;
@@ -193,11 +247,17 @@ const AccordionContent = forwardRef<HTMLDivElement, AccordionContentProps>(
     // the animated region where it is clipped correctly.
     const panelClassName = cn(config.classes.content);
 
+    // A panel mounted closed that has never opened has nothing to close, so it
+    // gets no animation. Running `cl-accordion-up` on it played a collapse from
+    // the measured height on page load: the hidden panel held its full height
+    // for the length of the animation and pushed everything below it down.
+    const animate = effectiveDuration > 0 && (item.isExpanded || hasBeenOpened);
+
     const contentStyle: React.CSSProperties = {
       overflow: "hidden",
       // `data-state` selects the keyframe; the element carries no padding, so
       // there is nothing to re-lay out while the height runs.
-      animationName: effectiveDuration
+      animationName: animate
         ? item.isExpanded
           ? "cl-accordion-down"
           : "cl-accordion-up"
@@ -206,7 +266,7 @@ const AccordionContent = forwardRef<HTMLDivElement, AccordionContentProps>(
       animationTimingFunction: animationEasing,
       animationFillMode: "forwards",
       // With motion off there is no animation to hold the end state.
-      height: effectiveDuration
+      height: animate
         ? undefined
         : item.isExpanded
           ? "var(--cl-accordion-content-height, auto)"
@@ -235,7 +295,7 @@ const AccordionContent = forwardRef<HTMLDivElement, AccordionContentProps>(
           children
         ) : (
           <div ref={innerRef} className={panelClassName || undefined}>
-            <div className={cn(config.classes.body) || undefined}>{children}</div>
+            <div ref={bodyRef} className={cn(config.classes.body) || undefined}>{children}</div>
           </div>
         )}
       </Comp>

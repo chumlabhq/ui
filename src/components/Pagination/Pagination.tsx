@@ -12,12 +12,12 @@ import {
 import { useLayer } from "../../utils/layers.js";
 import type { PaginationProps, PaginationClasses, IconProps, SectionName } from "./utils/types.js";
 import { DEFAULT_ROW_OPTIONS, DEFAULT_PAGINATION_CLASSES, UNSTYLED_PAGINATION_CLASSES } from "./utils/constants.js";
-import { getVisiblePages } from "./utils/helpers.js";
+import { getVisiblePages, listEdgeMask, readListOverflow, revealInList, settleListScroll, NO_LIST_OVERFLOW, type ListOverflow, type ListScrollGeometry } from "./utils/helpers.js";
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "./utils/icons.js";
 import { cn, composeClasses } from "../../utils/scopedCn.js";
 import { useReducedMotion } from "../../utils/useReducedMotion.js";
 import { useControllableState } from "../../utils/useControllableState.js";
-import { isBrowser, MIRROR_IN_RTL, pointerMoved, returnFocusAfterOutsidePress } from "../../utils/isBrowser.js";
+import { isBrowser, isRtl, MIRROR_IN_RTL, pointerMoved, returnFocusAfterOutsidePress } from "../../utils/isBrowser.js";
 import { SR_ONLY_STYLE } from "../../utils/srOnlyStyle.js";
 
 import { motionSafeClasses } from "../../utils/classLayers.js";
@@ -60,8 +60,11 @@ const RowSelectorPortal = memo(function RowSelectorPortal({
   portalContainer,
   keepMounted,
   isOpen,
+  openedByPointerRef,
 }: {
   triggerRef: React.RefObject<HTMLButtonElement | null>;
+  /** True when the current open came from a mouse or a finger on the trigger. */
+  openedByPointerRef: React.RefObject<boolean>;
   /** Mounted while closed only under `keepMounted`, hidden. */
   isOpen: boolean;
   direction: "up" | "down";
@@ -92,10 +95,19 @@ const RowSelectorPortal = memo(function RowSelectorPortal({
     gap,
   });
 
-  // On each open, not on mount: a kept-mounted menu mounts closed.
+  // On each open, not on mount: a kept-mounted menu mounts closed. Opened
+  // with a pointer, the listbox takes focus without the keyboard ring: focus
+  // moved from script, which Chromium and WebKit read as keyboard focus and
+  // matched :focus-visible after a click. `focusVisible` is ignored where
+  // unsupported, which is the old behaviour.
   useEffect(() => {
-    if (isOpen) dropdownRef.current?.focus();
-  }, [isOpen]);
+    if (!isOpen) return;
+    // `preventScroll`: a menu opened partly out of view scrolled the page to
+    // itself, and that scroll closed it the moment it opened.
+    const options: FocusOptions & { focusVisible?: boolean } = { preventScroll: true };
+    if (openedByPointerRef.current) options.focusVisible = false;
+    dropdownRef.current?.focus(options);
+  }, [isOpen, openedByPointerRef]);
 
   useEffect(() => {
     if (activeOptionIndex >= 0) {
@@ -127,7 +139,10 @@ const RowSelectorPortal = memo(function RowSelectorPortal({
       onBlur={onBlur}
       onMouseDown={(event) => event.preventDefault()}
       data-state={isOpen ? "open" : "closed"}
-      data-direction={direction}
+      // The side `dropdownSide` asks for; `data-side` (from MenuSurface) is
+      // where the menu was placed after any flip. Two literals so the docs'
+      // data-attribute table can list the values.
+      data-direction={direction === "down" ? "down" : "up"}
     >
       {options.map((option, index) => (
         <div
@@ -152,6 +167,74 @@ const RowSelectorPortal = memo(function RowSelectorPortal({
 });
 
 const DEFAULT_SECTION_ORDER: SectionName[] = ["selector", "pageInfo", "nav"];
+
+// Module scope so the hook's callbacks keep their identity across renders.
+const ROW_TYPEAHEAD = { getLabel: (rows: number) => String(rows) };
+
+/**
+ * The page list once it scrolls. overflow-x: auto clips the y axis too, so a
+ * focused page's ring (2 px + 2 px offset) was cut flat top and bottom and
+ * pill shadows were cut along the bottom: the padding gives both room inside
+ * the clip, and the matching negative margin keeps the row's layout as it was.
+ */
+const LIST_SCROLL_STYLE: React.CSSProperties = {
+  overflowX: "auto",
+  paddingBlock: 6,
+  marginBlock: -6,
+  paddingInline: 4,
+  marginInline: -4,
+};
+
+/**
+ * The row at the last step. Prev and Next sit 4 px from the list, not 8: with
+ * the 6 px page padding this gives back enough for a short set (five pages,
+ * or 1 … 25 … 50) to show whole at 320 px, where it had scrolled with its
+ * first or last page cut at the edge.
+ */
+const LAST_STEP_ROW_STYLE: React.CSSProperties = { columnGap: 4 };
+
+/** Logical geometry of `item` in the scrolling `list`; RTL scrolls from 0 to negative. */
+function listGeometry(list: HTMLElement, item: Element): ListScrollGeometry {
+  const rtl = isRtl(list);
+  const l = list.getBoundingClientRect();
+  const c = item.getBoundingClientRect();
+  const at = rtl ? -list.scrollLeft : list.scrollLeft;
+  const offset = rtl ? l.right - c.right : c.left - l.left;
+  return {
+    max: list.scrollWidth - list.clientWidth,
+    width: list.clientWidth,
+    itemStart: at + offset,
+    itemEnd: at + offset + c.width,
+    at,
+  };
+}
+
+function scrollListTo(list: HTMLElement, fromStart: number) {
+  list.scrollLeft = isRtl(list) ? -fromStart : fromStart;
+}
+
+/**
+ * Whether focus on `element` is keyboard focus. Engines without
+ * `:focus-visible` throw on the selector; they count as keyboard, which is
+ * the behaviour before the check.
+ */
+function isFocusVisible(element: Element): boolean {
+  try {
+    return element.matches(":focus-visible");
+  } catch {
+    return true;
+  }
+}
+
+/** Scrolls the list's focused item, if it has one, out from under the edge fades. */
+function revealFocusedItem(list: HTMLElement) {
+  const active = list.ownerDocument.activeElement;
+  const item = active && Array.from(list.children).find((child) => child.contains(active));
+  if (!item) return;
+  const geometry = listGeometry(list, item);
+  const next = revealInList(geometry);
+  if (Math.abs(next - geometry.at) > 0.5) scrollListTo(list, next);
+}
 
 /**
  * Component: Pagination
@@ -271,13 +354,6 @@ const Pagination = forwardRef<HTMLElement, PaginationProps>(
       return () => document.removeEventListener("mousedown", handleClickOutside);
     }, [isDropdownOpen, listboxId]);
 
-    useEffect(() => {
-      if (!isDropdownOpen || !isBrowser) return;
-      const handleScroll = () => setIsDropdownOpen(false);
-      window.addEventListener("scroll", handleScroll, true);
-      return () => window.removeEventListener("scroll", handleScroll, true);
-    }, [isDropdownOpen]);
-
     const handleDropdownBlur = useCallback(
       (e: React.FocusEvent) => {
         if (
@@ -298,12 +374,46 @@ const Pagination = forwardRef<HTMLElement, PaginationProps>(
      * flag was added for elsewhere in the family.
      */
     const shouldRestoreFocusRef = useRef(false);
+    /**
+     * Set when an option was chosen with a mouse or a finger.
+     *
+     * Focus still goes back to the trigger, but without the keyboard ring: the
+     * listbox took focus from script, so the browser's heuristic read the
+     * return as keyboard focus and painted the full ring after every click.
+     * `focusVisible: false` is ignored where unsupported, which is the old
+     * behaviour.
+     */
+    const pointerSelectedRef = useRef(false);
+    /** Set when the rows menu was opened with a mouse or a finger, for its focus call. */
+    const openedByPointerRef = useRef(false);
     useEffect(() => {
       if (!isDropdownOpen && shouldRestoreFocusRef.current) {
         shouldRestoreFocusRef.current = false;
-        triggerRef.current?.focus({ preventScroll: true });
+        const options: FocusOptions & { focusVisible?: boolean } = { preventScroll: true };
+        if (pointerSelectedRef.current) options.focusVisible = false;
+        pointerSelectedRef.current = false;
+        triggerRef.current?.focus(options);
       }
     }, [isDropdownOpen]);
+
+    useEffect(() => {
+      if (!isDropdownOpen || !isBrowser) return;
+      // The listbox holds focus while open. Unmounting it dropped focus to
+      // <body>, so the next Tab started from the top of the document; focus
+      // goes back to the trigger instead, as it does after an outside press.
+      // A scroll inside the listbox is its own (the highlight scrolled into
+      // view, or a long row list scrolled by hand), not the page moving away.
+      const handleScroll = (event: Event) => {
+        const listbox = document.getElementById(listboxId);
+        if (event.target instanceof Node && listbox?.contains(event.target)) return;
+        if (listbox?.contains(document.activeElement)) {
+          shouldRestoreFocusRef.current = true;
+        }
+        setIsDropdownOpen(false);
+      };
+      window.addEventListener("scroll", handleScroll, true);
+      return () => window.removeEventListener("scroll", handleScroll, true);
+    }, [isDropdownOpen, listboxId]);
 
     const handleRowsChange = useCallback(
       (rows: number) => {
@@ -312,6 +422,13 @@ const Pagination = forwardRef<HTMLElement, PaginationProps>(
         shouldRestoreFocusRef.current = true;
       },
       [onRowsPerPageChange, rowsPerPage],
+    );
+    const handleRowsClick = useCallback(
+      (rows: number) => {
+        pointerSelectedRef.current = true;
+        handleRowsChange(rows);
+      },
+      [handleRowsChange],
     );
 
     /**
@@ -326,20 +443,43 @@ const Pagination = forwardRef<HTMLElement, PaginationProps>(
       onSelect: handleRowsChange,
       // Opens on the row count already in use, not on the first option.
       seedOnOpen: "none",
+      // Type a count to jump to it: "5" from 100 lands on 5, "1" on 10.
+      typeahead: ROW_TYPEAHEAD,
       onOpen: () => {
+        openedByPointerRef.current = false;
         setIsDropdownOpen(true);
         const selectedIndex = resolvedRowOptions.indexOf(rowsPerPage ?? -1);
         setActiveOptionIndex(selectedIndex >= 0 ? selectedIndex : 0);
       },
       onClose: (reason) => {
         setIsDropdownOpen(false);
-        // Escape returns the user to the control they opened; Tab is already
-        // taking them somewhere else and must not be pulled back.
+        // Escape returns the user to the control they opened. Tab is handled
+        // below, before this runs.
         if (reason === "escape") shouldRestoreFocusRef.current = true;
       },
     });
 
-    const handleDropdownKeyDown = onMenuKeyDown;
+    /**
+     * Tab from the open listbox continues from the trigger.
+     *
+     * The listbox is portaled to the end of `<body>` and holds focus, so the
+     * browser's own Tab moved on from the end of the document: Tab landed on
+     * the page's first link and Shift+Tab on its last element, scrolling the
+     * page away. Focus moves to the trigger inside the keydown, before the
+     * default action, so Tab continues to whatever follows the trigger; the
+     * listbox sits after its trigger in that order, so Shift+Tab stops on the
+     * trigger itself.
+     */
+    const handleDropdownKeyDown = useCallback(
+      (event: React.KeyboardEvent) => {
+        if (event.key === "Tab" && isDropdownOpen && triggerRef.current) {
+          triggerRef.current.focus({ preventScroll: true });
+          if (event.shiftKey) event.preventDefault();
+        }
+        onMenuKeyDown(event);
+      },
+      [isDropdownOpen, onMenuKeyDown],
+    );
 
     const navRef = useRef<HTMLElement>(null);
     const listRef = useRef<HTMLDivElement>(null);
@@ -352,18 +492,61 @@ const Pagination = forwardRef<HTMLElement, PaginationProps>(
     const fitRef = useRef(fit);
     const step = fit ?? 0;
     const shownSiblings = Math.max(fit ?? siblingCount, 0);
+    /**
+     * Which ends of the scrolling list hide pages, for the edge fade.
+     *
+     * At the last step the list scrolls, and a page cut at its edge with no
+     * cue read as a broken button: "50" showed as "5(", and a five-page set
+     * at 320 px showed page 5 as a sliver beside Next.
+     */
+    const [listOverflow, setListOverflow] = useState<ListOverflow>(NO_LIST_OVERFLOW);
+    const [listRtl, setListRtl] = useState(false);
+    const measureListOverflow = useCallback(() => {
+      const list = listRef.current;
+      if (!list) return;
+      const rtl = isRtl(list);
+      const next = fitRef.current === -3 ? readListOverflow(list, rtl) : NO_LIST_OVERFLOW;
+      setListRtl(rtl);
+      setListOverflow((prev) => (prev.start === next.start && prev.end === next.end ? prev : next));
+    }, []);
+    const centredRef = useRef<{ page: Element | null; width: number }>({ page: null, width: 0 });
     const stepDown = useCallback(() => {
       const list = listRef.current;
       const rendered = fitRef.current;
       if (!list) return;
       if (list.scrollWidth > list.clientWidth && rendered !== -3) setFit(Math.max((rendered ?? siblingCount) - 1, -3));
       const current = rendered === -3 && list.querySelector("[aria-current]");
-      if (current) {
-        const l = list.getBoundingClientRect();
-        const c = current.getBoundingClientRect();
-        list.scrollLeft += c.left - l.left - (l.width - c.width) / 2;
+      // Only when the current page or the list's width changed: this runs
+      // after every render, and a scroll re-renders for the edge fade, so
+      // centring each time snapped the list back under the user's finger.
+      if (rendered !== -3) centredRef.current = { page: null, width: 0 };
+      const centred = centredRef.current;
+      if (current && (centred.page !== current || centred.width !== list.clientWidth)) {
+        centredRef.current = { page: current, width: list.clientWidth };
+        // Centre the current page, settling on an end where that keeps it
+        // whole and clear of the fades (see settleListScroll).
+        const geometry = listGeometry(list, current);
+        const middle = (geometry.itemStart + geometry.itemEnd - geometry.width) / 2;
+        scrollListTo(list, settleListScroll({ ...geometry, at: middle }));
+        // A refit (a font load, a resize) recentres on the current page, so a
+        // page the keyboard is on would otherwise be scrolled out from under it.
+        revealFocusedItem(list);
       }
-    }, [siblingCount]);
+      measureListOverflow();
+    }, [siblingCount, measureListOverflow]);
+    /**
+     * Keeps a page focused in the scrolling list out from under the edge
+     * fade: Tab to a page beside the fade left its ring and half of it faded.
+     *
+     * Keyboard focus only. Chromium focuses a button on mousedown (and on a
+     * tap), so scrolling there moved the button out from under the pointer
+     * mid-press and the click landed on the list: nothing happened. A click
+     * or tap selects the page or opens the jump input anyway, and a new
+     * current page is centred after it.
+     */
+    const handleListFocus = useCallback((event: React.FocusEvent<HTMLDivElement>) => {
+      if (fitRef.current === -3 && isFocusVisible(event.target)) revealFocusedItem(event.currentTarget);
+    }, []);
     useIsomorphicLayoutEffect(() => {
       fitRef.current = fit;
       stepDown();
@@ -422,6 +605,8 @@ const Pagination = forwardRef<HTMLElement, PaginationProps>(
       next?.focus();
     }, [safeCurrentPage]);
 
+    const edgeFade = step < -2 && !unstyled ? listEdgeMask(listOverflow, listRtl) : undefined;
+
     const dropdownIconClass = cn(mergedClasses.rowsPerPage.icon, isDropdownOpen && "rotate-180") || undefined;
 
     const isFirstPage = safeCurrentPage <= 1;
@@ -441,8 +626,11 @@ const Pagination = forwardRef<HTMLElement, PaginationProps>(
               type="button"
               disabled={disabled}
               onMouseDown={focusTriggerOnMouseDown}
-              onClick={() => {
+              onClick={(event) => {
                 const opening = !isDropdownOpen;
+                // A click the keyboard made (Enter or Space on the button)
+                // has no pointer press behind it: detail is 0.
+                openedByPointerRef.current = opening && event.detail > 0;
                 setIsDropdownOpen(opening);
                 if (opening) {
                   const selectedIndex = resolvedRowOptions.indexOf(rowsPerPage ?? -1);
@@ -481,7 +669,7 @@ const Pagination = forwardRef<HTMLElement, PaginationProps>(
                 activeOptionIndex={activeOptionIndex}
                 options={resolvedRowOptions}
                 selectedValue={rowsPerPage}
-                onSelect={handleRowsChange}
+                onSelect={handleRowsClick}
                 onKeyDown={handleDropdownKeyDown}
                 onBlur={handleDropdownBlur}
                 onOptionMouseEnter={setActiveOptionIndex}
@@ -489,6 +677,7 @@ const Pagination = forwardRef<HTMLElement, PaginationProps>(
                 dropdownAriaLabel={dropdownAriaLabel}
                 portalContainer={portalContainer}
                 keepMounted={keepMounted}
+                openedByPointerRef={openedByPointerRef}
               />
             )}
           </div>
@@ -507,7 +696,7 @@ const Pagination = forwardRef<HTMLElement, PaginationProps>(
     ) : null;
 
     const navSection = (
-      <div className={cn(mergedClasses.row)}>
+      <div className={cn(mergedClasses.row)} style={step < -2 ? LAST_STEP_ROW_STYLE : undefined}>
         <button
           type="button"
           onClick={handlePrevPage}
@@ -519,43 +708,53 @@ const Pagination = forwardRef<HTMLElement, PaginationProps>(
           {renderIcon(prevIcon, ChevronLeftIcon, mergedClasses.navIcon, "w-5 h-5")}
         </button>
 
-        <div ref={listRef} className={cn(mergedClasses.list)} style={step < 0 ? { columnGap: 4, overflowX: step < -2 ? "auto" : undefined } : undefined}>
-          {visiblePages.map((item, index) =>
-            item === "ellipsis" ? (
-              renderEllipsis ? (
-                <Fragment key={`ellipsis-${index}`}>
-                  {renderEllipsis({
-                    position: index < visiblePages.length / 2 ? "start" : "end",
-                    onValueChange: resolvedOnPageChange!,
-                  })}
-                </Fragment>
-              ) : (
-                <span
-                  key={`ellipsis-${index}`}
-                  className={mergedClasses.ellipsis}
-                  style={step < 0 ? { paddingInline: 4 } : undefined}
-                  aria-hidden="true"
+        <div
+          ref={listRef}
+          className={cn(mergedClasses.list)}
+          style={step < 0 ? { columnGap: 4, ...(step < -2 ? LIST_SCROLL_STYLE : null), ...(edgeFade ? { maskImage: edgeFade, WebkitMaskImage: edgeFade } : null) } : undefined}
+          onScroll={step < -2 ? measureListOverflow : undefined}
+          onFocus={step < -2 ? handleListFocus : undefined}
+        >
+          {visiblePages.map((item, index) => {
+            if (item !== "ellipsis") {
+              return (
+                <button
+                  key={item}
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => resolvedOnPageChange?.(item)}
+                  className={mergedClasses.item}
+                  aria-label={pageAriaLabel ? pageAriaLabel(item) : `Page ${item}`}
+                  aria-current={safeCurrentPage === item ? "page" : undefined}
+                  data-state={safeCurrentPage === item ? "active" : undefined}
+                  data-active={safeCurrentPage === item || undefined}
+                  style={step < -1 ? { paddingInline: step < -2 ? 6 : 8, minWidth: 24, flexShrink: 0 } : undefined}
                 >
-                  &hellip;
-                </span>
-              )
+                  {item}
+                </button>
+              );
+            }
+            // Keyed by side, not by index: a refit (resize, font load) renders
+            // the full siblingCount before stepping down again, which moves the
+            // end ellipsis along the row and back. An index key remounted the
+            // consumer's renderEllipsis subtree each time, closing a jump input
+            // mid-edit and dropping focus to <body>.
+            const position = index < visiblePages.length / 2 ? "start" : "end";
+            return renderEllipsis ? (
+              <Fragment key={`ellipsis-${position}`}>
+                {renderEllipsis({ position, onValueChange: resolvedOnPageChange! })}
+              </Fragment>
             ) : (
-              <button
-                key={item}
-                type="button"
-                disabled={disabled}
-                onClick={() => resolvedOnPageChange?.(item)}
-                className={mergedClasses.item}
-                aria-label={pageAriaLabel ? pageAriaLabel(item) : `Page ${item}`}
-                aria-current={safeCurrentPage === item ? "page" : undefined}
-                data-state={safeCurrentPage === item ? "active" : undefined}
-                data-active={safeCurrentPage === item || undefined}
-                style={step < -1 ? { paddingInline: 8, minWidth: 24, flexShrink: 0 } : undefined}
+              <span
+                key={`ellipsis-${position}`}
+                className={mergedClasses.ellipsis}
+                style={step < 0 ? { paddingInline: 4 } : undefined}
+                aria-hidden="true"
               >
-                {item}
-              </button>
-            ),
-          )}
+                &hellip;
+              </span>
+            );
+          })}
         </div>
 
         <button

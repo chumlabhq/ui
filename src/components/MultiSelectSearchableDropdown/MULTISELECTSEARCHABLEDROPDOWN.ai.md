@@ -103,48 +103,48 @@ DOM nesting: `root > label + description + wrapper > trigger(combobox) + content
 
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
-| `options` | array | `[]` | List of selectable options. Mutually exclusive with `searchOptions`: the async branch never reads it. |
-| `value` | array | — | Controlled selected values. |
-| `defaultValue` | array | — | Initial selected values for uncontrolled usage. |
-| `onValueChange` | object | — | (values: string[], options: MultiSelectOption[]) => void - Fires when the selected values change. |
+| `options` | `MultiSelectOption[]` | `[]` | List of selectable options. Mutually exclusive with `searchOptions`: the async branch never reads it. |
+| `value` | `string[]` | — | Controlled selected values. |
+| `defaultValue` | `string[]` | — | Initial selected values for uncontrolled usage. |
+| `onValueChange` | `(values: string[], options: MultiSelectOption[]) => void` | — | Fires when the selected values change. |
 | `id` | string | — | HTML id attribute for the trigger element. |
 | `name` | string | — | Form field name. |
-| `placeholder` | object | `"Select options..."` | React.ReactNode - Placeholder when nothing is selected. |
+| `placeholder` | `ReactNode` | `"Select options..."` | Placeholder when nothing is selected. |
 | `disabled` | boolean | `false` | Disables the dropdown. |
 | `error` | boolean | `false` | Displays the dropdown in an error state. |
-| `errorMessage` | object | — | React.ReactNode - Error message displayed below the dropdown. |
-| `label` | object | — | React.ReactNode - Label rendered above the dropdown. |
-| `description` | object | — | React.ReactNode - Description text rendered below the label. |
+| `errorMessage` | `ReactNode` | — | Error message displayed below the dropdown. |
+| `label` | `ReactNode` | — | Label rendered above the dropdown. |
+| `description` | `ReactNode` | — | Description text rendered below the label. |
 | `success` | boolean | `false` | Displays the dropdown in a success state. |
-| `successMessage` | object | — | React.ReactNode - Success message displayed below the dropdown. |
+| `successMessage` | `ReactNode` | — | Success message displayed below the dropdown. |
 | `required` | boolean | `false` | Marks the field as required. |
 | `showSearch` | boolean | `true` | Whether to show the search input in the dropdown. |
 | `searchPlaceholder` | string | `"Search..."` | Placeholder text for the search input. |
-| `emptyContent` | object | `"No options found"` | React.ReactNode - Content shown when no options match the search. |
-| `loadingContent` | object | `"Loading..."` | React.ReactNode - Text shown during async loading. |
+| `emptyContent` | `ReactNode` | `"No options found"` | Content shown when no options match the search. |
+| `loadingContent` | `ReactNode` | `"Loading..."` | Text shown during async loading. |
 | `shimmerCount` | number | `5` | Number of shimmer placeholder items shown during loading. |
 | `clearable` | boolean | `false` | Shows a clear button to deselect all values. |
 | `showChevron` | boolean | `true` | Whether to show the chevron icon in the trigger. |
 | `fullWidth` | boolean | `false` | Makes the dropdown span the full width of its container. |
 | `loading` | boolean | — | Shows a loading state. |
-| `searchOptions` | object | — | (query: string) => Promise<MultiSelectOption[]> - Async search callback for server-side filtering. Mutually exclusive with `options`. |
+| `searchOptions` | `(query: string) => Promise<MultiSelectOption[]>` | — | Async search callback for server-side filtering. Mutually exclusive with `options`. |
 | `searchDebounce` | number | `300` | Debounce delay in milliseconds for the search callback. |
-| `initialOptions` | array | `[]` | Options to display before any search is performed. Async branch only (`searchOptions`). |
-| `loadInitialOptions` | object | — | () => Promise<MultiSelectOption[]> - Async function to load initial options. Async branch only, and requires `loadInitialOnOpen`. |
-| `loadInitialOnOpen` | boolean | `false` | When true, calls loadInitialOptions each time the dropdown opens. Requires `loadInitialOptions`; alone it has nothing to load. |
-| `onLoadError` | object | — | (error: unknown) => void - Called when async loading or search fails. |
-| `maxVisible` | number | `3` | Maximum number of selected chips displayed before showing a count. The chip strip WRAPS and does not clip: with this cap the strip cannot overflow, so clipping it bought nothing and cost hit area — a 24px remove target inside a 20px clipped row is only 24x20 to a pointer. Decided 2026-09-11; the two components diverged silently before that. |
+| `initialOptions` | `MultiSelectOption[]` | `[]` | Options to display before any search is performed. Async branch only (`searchOptions`). |
+| `loadInitialOptions` | `() => Promise<MultiSelectOption[]>` | — | Async function to load initial options. Async branch only, and requires `loadInitialOnOpen`. |
+| `loadInitialOnOpen` | boolean | `false` | When true, calls loadInitialOptions the first time the dropdown opens; later opens reuse the results. Requires `loadInitialOptions`; alone it has nothing to load. |
+| `onLoadError` | `(error: unknown) => void` | — | Called when async loading or search fails. |
+| `maxVisible` | number | `3` | Maximum number of selected chips shown before the rest collapse into a +N count. The chip row wraps rather than clipping. |
 | `showSelectedChips` | boolean | `true` | Whether to show selected values as chips in the trigger. |
-| `checkboxIcon` | object | — | React.ReactNode - Custom checkbox icon for options. |
+| `checkboxIcon` | `ReactNode` | — | Custom checkbox icon for options. |
 | `unstyled` | boolean | `false` | Removes all default styling. |
 | `lockScroll` | boolean | `false` | Locks body scroll while the dropdown is open. |
-| `classes` | object | — | CSS class overrides for dropdown sub-elements. |
+| `classes` | `MultiSelectSearchableDropdownClasses` | — | CSS class overrides for dropdown sub-elements. |
 | `className` | string | — | Additional CSS class for the root element. |
-| `style` | object | — | Inline styles for the root element. |
+| `style` | `CSSProperties` | — | Inline styles for the root element. |
 | `open` | boolean | — | Controlled open state. |
 | `defaultOpen` | boolean | `false` | Whether the dropdown is initially open (uncontrolled). |
-| `onOpenChange` | object | — | (open: boolean) => void - Fires when the open state changes. |
-| `portalContainer` | object | — | HTMLElement \| null - Portal target for the dropdown popup. |
+| `onOpenChange` | `(open: boolean) => void` | — | Fires when the open state changes. |
+| `portalContainer` | `HTMLElement \| null` | — | Portal target for the dropdown popup. |
 | `dropdownSide` | `"top"` \| `"bottom"` | `"bottom"` | Vertical placement of the dropdown relative to the trigger. |
 | `forceDropdownSide` | boolean | `false` | Locks the dropdown to the specified position without auto-flipping. |
 | `dropdownZIndex` | number | `50` | Z-index of the dropdown popup. |
@@ -154,11 +154,11 @@ DOM nesting: `root > label + description + wrapper > trigger(combobox) + content
 | `aria-label` | string | — | Accessible label for the dropdown. |
 | `aria-labelledby` | string | — | Names the field by another element, and wins over `label` and `aria-label`. Lands on the trigger. |
 | `aria-describedby` | string | — | Lands on the trigger, joined with the component's own error message. |
-| `onBlur` | object | — | (event: FocusEvent<HTMLElement>) => void - Fires when the trigger loses focus, with the native focus event. |
-| `onFocus` | object | — | (event: FocusEvent<HTMLElement>) => void - Fires when the trigger takes focus, with the native focus event. |
-| `onKeyDown` | object | — | (event: React.KeyboardEvent) => void - Fires on keydown events. |
-| `clearIcon` | object | — | ReactNode — Replaces the clear button's glyph. Rendered as given. |
-| `renderTrigger` | object | — | (triggerProps: MultiSelectSearchableDropdownTriggerRenderProps, state: MultiSelectSearchableDropdownTriggerState) => ReactNode - Custom render function for the trigger element. Spread triggerProps onto a <button>; draw from state (isOpen, selectedOptions, placeholder). |
+| `onBlur` | `(event: FocusEvent<HTMLElement, Element>) => void` | — | Fires once when focus leaves the whole field: the trigger, the search field, the chips' remove buttons and the clear button count as one. Moving between them does not fire it, nor does a press on an unfocusable spot outside, which closes the menu and leaves focus on the trigger. |
+| `onFocus` | `(event: FocusEvent<HTMLElement, Element>) => void` | — | Fires once when focus enters the field from outside it: the trigger, the search field, the chips' remove buttons and the clear button count as one. |
+| `onKeyDown` | `(event: KeyboardEvent<Element>) => void` | — | Sees keys pressed on the trigger or in the search field, before the component handles them. |
+| `clearIcon` | `ReactNode` | — | Replaces the clear button's glyph. Rendered as given. |
+| `renderTrigger` | `(triggerProps: MultiSelectSearchableDropdownTriggerRenderProps, state: MultiSelectSearchableDropdownTriggerState) => ReactNode` | — | Custom render function for the trigger element. Spread triggerProps onto a <button>; draw from state (isOpen, selectedOptions, placeholder). |
 | `searchInputAriaLabel` | string | `"Search options"` | Accessible label for the search input. |
 
 ## Styling Guide
@@ -278,7 +278,8 @@ Defaults use Tailwind `dark:` prefix. When overriding, provide both light and da
 
 | Key | Behaviour |
 |-----|-----------|
-| `Enter`, `Space` | Opens the menu, and toggles the focused option without closing it. |
+| `Enter` | Opens the menu, and toggles the highlighted option without closing it. |
+| `Space` | Opens the menu from the trigger. With the search field open it types a space; with `showSearch={false}` it toggles the highlighted option. |
 | `ArrowDown`, `ArrowUp` | Moves between the filtered options. `aria-activedescendant` sits on the search input, which holds focus. |
 | `Home`, `End` | Jumps to the first or last filtered option. |
 | `Escape` | Closes the menu and returns focus to the trigger. Always: there is no prop to turn it off, because the APG combobox pattern requires Escape to close the popup. |
@@ -309,7 +310,7 @@ const ref = useRef<HTMLButtonElement>(null);
   visible text alone gave the trigger no accessible name. A development warning still
   asks for a real label.
 - Search input accessible with configurable `searchInputAriaLabel`
-- Arrow keys navigate, Enter/Space toggle, Escape closes
+- Arrow keys navigate, Enter toggles (Space too with `showSearch={false}`; in the search field Space types a space), Escape closes
 - Chip remove buttons have `aria-label="Remove {label}"`
 - SR-only live region for selection announcements
 

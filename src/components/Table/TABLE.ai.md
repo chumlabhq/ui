@@ -85,6 +85,7 @@ Each is written or absent, never `"false"`.
 **Row-selection checkbox** (`selectionMode="multiple"` with no `renderCheckboxIcon`): it is the library's `Checkbox` (see CHECKBOX.ai.md) and carries its attributes:
 - `data-checked`, `data-indeterminate` (the header box while some rows are selected), `data-disabled` — on the root and the box
 - `data-readonly`, `data-error`, `data-valid`, `data-loading`, `data-shape`, `data-reduce-motion` — Checkbox's own; Table sets none of them, so in a table they stay absent or at Checkbox's defaults
+- `data-checkbox-spinner` — Checkbox's spinner, only while a box is `loading`; a table never sets it
 - `data-invalid` / `data-valid` — on its message regions, only while one holds a message (a table row's box never has one)
 
 **Rows** (`role="row"`):
@@ -94,11 +95,13 @@ Each is written or absent, never `"false"`.
 - `data-state="open" | "closed"` — an expandable row's expansion
 - `data-group-row` — a group header row, when `groupBy` is set
 - `data-dragging` — the row being dragged during a reorder; it dims
+- `data-drop-target="before" | "after"` — the row the dragged row would land on, and on which side of it
 - `data-expanded-content` — the row a `renderExpandedRow` renders into
 
 **Cells** (`role="gridcell"`):
 - `data-highlighted` — the keyboard position in the grid; focus is on it
 - `data-editing` — the cell being edited; it holds the edit input, which carries `data-edit-input`
+- `data-editable` — a cell that can be edited: the table is `editable`, the column is one of `editableColumns` when that is set, and it is not a selection, expand or drag column
 - `data-grouped` — the cell a row is grouped by
 
 **Controls:**
@@ -119,27 +122,27 @@ DOM nesting: `container > flex(pinned + unpinned(overflow-x-auto) + pinnedRight)
 
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
-| `columns` | array | — | TanStack ColumnDef array defining table columns. |
-| `data` | array | — | Array of row data objects. |
+| `columns` | `ColumnDef<TData>[]` | — | TanStack ColumnDef array defining table columns. |
+| `data` | `TData[]` | — | Array of row data objects. |
 | `loading` | boolean | `false` | Whether the table is in a loading state showing shimmer rows. |
 | `showHeader` | boolean | `true` | Whether to show the table header row. |
-| `pinnedColumns` | array | — | Column IDs to pin to the inline start: the left in a left-to-right page, the right in a right-to-left one. |
-| `onPinnedColumnsChange` | object | — | (pinnedColumns: string[]) => void — Fires when a pin button is pressed, with the full new `pinnedColumns` array: the column appended when pinned, removed when unpinned. |
-| `pinnableColumns` | array | — | Column IDs that are allowed to be pinned. |
+| `pinnedColumns` | `string[]` | — | Column IDs to pin to the inline start: the left in a left-to-right page, the right in a right-to-left one. |
+| `onPinnedColumnsChange` | `(pinnedColumns: string[]) => void` | — | Fires when a pin button is pressed, with the full new `pinnedColumns` array: the column appended when pinned, removed when unpinned. |
+| `pinnableColumns` | `string[]` | — | Column IDs that are allowed to be pinned. |
 | `maxPinnedColumns` | number | `3` | Maximum number of columns that can be pinned simultaneously. |
-| `onCursorPositionChange` | object | — | (position: { x: number; y: number } \| null) => void — Fires as the pointer moves over the table, with its position relative to the root; `null` when it leaves. |
-| `onHeaderHoverChange` | object | — | (isOverHeader: boolean) => void — Fires with whether the pointer is over the header row. |
-| `emptyContent` | object | — | React.ReactNode — Content shown when the table has no data. |
+| `onCursorPositionChange` | `(position: { x: number; y: number; } \| null) => void` | — | Fires as the pointer moves over the table, with its position relative to the root; `null` when it leaves. |
+| `onHeaderHoverChange` | `(isOverHeader: boolean) => void` | — | Fires with whether the pointer is over the header row. |
+| `emptyContent` | `ReactNode` | — | Content shown when the table has no data. |
 | `aria-label` | string | `"Data table"` | The grid's accessible name; pinned parts append " - Pinned columns" and so on. |
 | `id` | string | — | The region's id. |
 | `aria-labelledby` | string | — | Ids of the elements that name the region; wins over `aria-label`. |
 | `aria-describedby` | string | — | Ids of the elements that describe the region. |
 | `caption` | string | — | Accessible caption rendered as a visually hidden <caption> element. |
-| `getRowId` | object | — | (row: TData) => string — Function to derive a unique row ID. |
+| `getRowId` | `(row: TData) => string` | — | Function to derive a unique row ID. |
 | `selectedRowId` | string \| null | — | ID of the currently selected row (single selection). |
-| `onRowClick` | object | — | (rowData: TData) => void — Callback fired when a row is clicked. |
-| `onRowHover` | object | — | (rowIndex: number \| null, rowRef?: React.RefObject) => void — Callback fired when a row is hovered. |
-| `floatingActions` | object | — | React.ReactNode — Floating action elements displayed on row hover. |
+| `onRowClick` | `(rowData: TData) => void` | — | Callback fired when a row is clicked. |
+| `onRowHover` | `(rowIndex: number \| null, rowRef?: RefObject<HTMLTableRowElement> \| undefined) => void` | — | Callback fired when a row is hovered. |
+| `floatingActions` | `ReactNode` | — | Floating action elements displayed on row hover. |
 | `floatingActionsHovered` | boolean | `false` | Whether the floating actions area is being hovered. |
 | `popupOpen` | boolean | `false` | Set while a popup opened from `floatingActions` is open, so the hovered row and cursor tracking hold still. |
 | `maxWidth` | string \| number | — | Maximum width of the table container. |
@@ -148,80 +151,80 @@ DOM nesting: `container > flex(pinned + unpinned(overflow-x-auto) + pinnedRight)
 | `hideVerticalScrollbar` | boolean | `false` | Whether to hide the vertical scrollbar. |
 | `hideHorizontalScrollbar` | boolean | `false` | Whether to hide the horizontal scrollbar. |
 | `stickyHeader` | boolean | `false` | Whether the header row sticks to the top when scrolling. |
-| `classes` | object | — | CSS class overrides for table sub-elements. |
+| `classes` | `TableClasses` | — | CSS class overrides for table sub-elements. |
 | `unstyled` | boolean | `false` | Removes all default styling. |
-| `style` | object | — | Inline styles applied to the root container. |
-| `pinIcon` | object | — | ReactNode — Replaces the pin button's glyph. Rendered as given; also used for pinned columns unless `pinnedIcon` is set. |
-| `pinnedIcon` | object | — | ReactNode — Replaces the pin button's glyph on a pinned column. Rendered as given. |
+| `style` | `CSSProperties` | — | Inline styles applied to the root container. |
+| `pinIcon` | `ReactNode` | — | Replaces the pin button's glyph. Rendered as given; also used for pinned columns unless `pinnedIcon` is set. |
+| `pinnedIcon` | `ReactNode` | — | Replaces the pin button's glyph on a pinned column. Rendered as given. |
 | `shimmerCount` | number | `10` | Number of shimmer rows to display while loading. |
 | `className` | string | — | CSS class for the root element. |
-| `children` | object | — | React.ReactNode — Child elements. |
+| `children` | `ReactNode` | — | Child elements. |
 | `sortable` | boolean | `false` | Enable column sorting. |
-| `onSortingChange` | object | — | (sorting: SortingState) => void — Callback when sorting state changes. |
-| `sorting` | array | — | Controlled sorting state. |
+| `onSortingChange` | `(sorting: SortingState) => void` | — | Callback when sorting state changes. |
+| `sorting` | `SortingState` | — | Controlled sorting state. |
 | `manualSorting` | boolean | `false` | When true, sorting is handled server-side. |
 | `selectionMode` | `"single"` \| `"multiple"` \| `"none"` | `"none"` | Row selection mode. `"multiple"` adds checkboxes; `"single"` selects the row pressed, or the row of the cell Enter is pressed on. |
-| `selectedRowIds` | array | — | Array of selected row IDs (controlled). |
-| `onSelectedRowIdsChange` | object | — | (selectedRowIds: string[]) => void — Fires with the new `selectedRowIds` when selection changes. |
+| `selectedRowIds` | `string[]` | — | Array of selected row IDs (controlled). |
+| `onSelectedRowIdsChange` | `(selectedRowIds: string[]) => void` | — | Fires with the new `selectedRowIds` when selection changes. |
 | `selectAllMode` | `"page"` \| `"all"` | `"page"` | What the header checkbox toggles. Table never paginates, so both modes select every row the filters leave; they differ only under `groupBy`, where "page" also marks the group rows selected and "all" selects the data rows alone. `onSelectedRowIdsChange` reports data rows in both. Defaults to "page". |
 | `globalFilter` | string | — | Global filter value for searching across all columns. |
-| `onGlobalFilterChange` | object | — | (value: string) => void — Callback when global filter changes. |
-| `columnFilters` | array | — | Controlled column filters state. |
-| `onColumnFiltersChange` | object | — | (filters: ColumnFiltersState) => void — Callback when column filters change. |
+| `onGlobalFilterChange` | `(value: string) => void` | — | Callback when global filter changes. |
+| `columnFilters` | `ColumnFiltersState` | — | Controlled column filters state. |
+| `onColumnFiltersChange` | `(filters: ColumnFiltersState) => void` | — | Callback when column filters change. |
 | `filterable` | boolean | `false` | Has no effect: filtering is always on (a `globalFilter` or `columnFilters` applies whatever this is), and the per-column filter menus come from `filterableColumns`. |
-| `filterableColumns` | object | — | Map of column ID to filter options configuration. |
-| `renderFilterIcon` | object | — | (state: { active: boolean; className: string }) => ReactNode — Draws the column filter button's icon. `active` is true while the column has a filter applied. |
-| `renderColumnFilter` | object | — | (columnId: string, currentValues: string[], setValues: (values: string[]) => void) => ReactNode — Custom filter dropdown renderer. |
+| `filterableColumns` | `Record<string, { options: { label: string; value: string; }[]; multi?: boolean \| undefined; }>` | — | Map of column ID to filter options configuration. |
+| `renderFilterIcon` | `(state: { active: boolean; className: string; }) => ReactNode` | — | Draws the column filter button's icon. `active` is true while the column has a filter applied. |
+| `renderColumnFilter` | `(columnId: string, currentValues: string[], setValues: (values: string[]) => void) => ReactNode` | — | Custom filter dropdown renderer. |
 | `expandable` | boolean | `false` | Enable row expansion. |
-| `expandedRowIds` | array | — | Array of expanded row IDs (controlled). |
-| `onExpandedRowIdsChange` | object | — | (expandedRowIds: string[]) => void — Fires with the new `expandedRowIds` when a row expands or collapses. |
-| `renderExpandedRow` | object | — | (row: TData) => ReactNode — Render function for expanded row content. |
-| `renderExpandIcon` | object | — | (state: { expanded: boolean; className: string }) => ReactNode — Draws the row expand button's icon, which can change with `expanded`. |
+| `expandedRowIds` | `string[]` | — | Array of expanded row IDs (controlled). |
+| `onExpandedRowIdsChange` | `(expandedRowIds: string[]) => void` | — | Fires with the new `expandedRowIds` when a row expands or collapses. |
+| `renderExpandedRow` | `(row: TData) => ReactNode` | — | Render function for expanded row content. |
+| `renderExpandIcon` | `(state: { expanded: boolean; className: string; }) => ReactNode` | — | Draws the row expand button's icon, which can change with `expanded`. |
 | `expandColumnPosition` | `"start"` \| `"end"` | `"start"` | Which end of the row the expand column sits at. `start` is the first column. |
 | `expandOnRowClick` | boolean | `false` | Make the entire row clickable to toggle expansion. |
-| `columnVisibility` | object | — | Controlled column visibility map (column ID to boolean). |
-| `onColumnVisibilityChange` | object | — | (visibility: Record<string, boolean>) => void — The table renders no control for this. Fires when a column's `header` or `cell` render calls `column.toggleVisibility()`. |
+| `columnVisibility` | `Record<string, boolean>` | — | Controlled column visibility map (column ID to boolean). |
+| `onColumnVisibilityChange` | `(visibility: Record<string, boolean>) => void` | — | The table renders no control for this. Fires when a column's `header` or `cell` render calls `column.toggleVisibility()`. |
 | `striped` | boolean | `false` | Alternate row background colors. |
 | `stripedClassName` | string | — | Custom CSS class for striped rows. |
 | `size` | `"sm"` \| `"md"` \| `"lg"` | `"md"` | Cell padding and text size. |
-| `pinnedEndColumns` | array | — | Column IDs to pin to the inline end: the right in a left-to-right page, the left in a right-to-left one. |
+| `pinnedEndColumns` | `string[]` | — | Column IDs to pin to the inline end: the right in a left-to-right page, the left in a right-to-left one. |
 | `editable` | boolean | `false` | Enable inline cell editing: double-click a cell, or press Enter or F2 on it. |
-| `editableColumns` | array | — | Column IDs that are editable. |
-| `onCellEdit` | object | — | (rowId: string, columnId: string, value: unknown) => void — Fires when an edit commits a changed value. An edit ending on the value it started with is not reported. |
+| `editableColumns` | `string[]` | — | Column IDs that are editable. |
+| `onCellEdit` | `(rowId: string, columnId: string, value: unknown) => void` | — | Fires when an edit commits a changed value. An edit ending on the value it started with is not reported. |
 | `resizable` | boolean | `false` | Enable column resizing via drag handles. |
-| `columnSizing` | object | — | Controlled column sizing state. |
-| `onColumnSizingChange` | object | — | (sizing: ColumnSizingState) => void — Callback when column sizing changes. |
+| `columnSizing` | `ColumnSizingState` | — | Controlled column sizing state. |
+| `onColumnSizingChange` | `(sizing: ColumnSizingState) => void` | — | Callback when column sizing changes. |
 | `manualPagination` | boolean | `false` | Has no effect: Table never paginates, and renders every row of `data`. Pass one page of rows and drive it with Pagination. |
 | `manualFiltering` | boolean | `false` | When true, filtering is handled server-side. |
-| `columnOrder` | array | — | Controlled column order (array of column IDs). |
-| `onColumnOrderChange` | object | — | (order: string[]) => void — The table renders no control for this. Fires when a column's `header` or `cell` render calls `table.setColumnOrder()`. |
+| `columnOrder` | `string[]` | — | Controlled column order (array of column IDs). |
+| `onColumnOrderChange` | `(order: string[]) => void` | — | The table renders no control for this. Fires when a column's `header` or `cell` render calls `table.setColumnOrder()`. |
 | `reorderable` | boolean | `false` | Enable row drag-and-drop reordering. |
-| `onRowReorder` | object | — | (fromIndex: number, toIndex: number) => void — Callback when a row is reordered. |
+| `onRowReorder` | `(fromIndex: number, toIndex: number) => void` | — | Callback when a row is reordered. |
 | `dragColumnPosition` | `"start"` \| `"end"` | `"start"` | Which end of the row the drag handle column sits at. |
 | `showFooter` | boolean | `false` | Show the table footer. |
-| `footerContent` | object | — | React.ReactNode — Custom footer content for <tfoot>. Rows (a <tr>, a fragment of <tr>s, or an array of them) render directly in <tfoot>; anything else (text, or any other element) is placed in one full-width row. |
-| `onContextMenu` | object | — | (event: React.MouseEvent, row: TData) => void — Callback on right-click of a row. |
+| `footerContent` | `ReactNode` | — | Custom footer content for <tfoot>. Rows (a <tr>, a fragment of <tr>s, or an array of them) render directly in <tfoot>; anything else (text, or any other element) is placed in one full-width row. |
+| `onContextMenu` | `(event: MouseEvent<Element, MouseEvent>, row: TData) => void` | — | Callback on right-click of a row. |
 | `copyOnClick` | boolean | `false` | Enable single-click cell copy to clipboard. |
-| `onCellCopy` | object | — | (value: string, rowId: string, columnId: string) => void — Callback after a cell value is copied. |
+| `onCellCopy` | `(value: string, rowId: string, columnId: string) => void` | — | Callback after a cell value is copied. |
 | `infiniteScroll` | boolean | `false` | Enable infinite scroll loading. |
-| `onLoadMore` | object | — | () => void — Callback when user scrolls near the bottom. |
+| `onLoadMore` | `() => void` | — | Callback when user scrolls near the bottom. |
 | `hasMore` | boolean | `false` | Whether there is more data to load. |
 | `loadingMore` | boolean | `false` | Whether more data is currently being loaded. |
-| `infiniteEndContent` | object | — | React.ReactNode — Content shown when all data is loaded. |
+| `infiniteEndContent` | `ReactNode` | — | Content shown when all data is loaded. |
 | `responsiveBreakpoint` | number | — | Viewport width below which the table renders as card layout. |
-| `renderMobileCard` | object | — | (row: TData) => ReactNode — Render function for mobile card layout. |
-| `groupBy` | array | — | Column IDs to group rows by. |
-| `onGroupByChange` | object | — | (groupBy: string[]) => void — The table renders no control for this. Fires when a column's `header` or `cell` render calls `column.toggleGrouping()`. |
+| `renderMobileCard` | `(row: TData) => ReactNode` | — | Render function for mobile card layout. |
+| `groupBy` | `string[]` | — | Column IDs to group rows by. |
+| `onGroupByChange` | `(groupBy: string[]) => void` | — | The table renders no control for this. Fires when a column's `header` or `cell` render calls `column.toggleGrouping()`. |
 | `showSearch` | boolean | `false` | Show a built-in search bar above the table. |
 | `searchPlaceholder` | string | `"Search..."` | Placeholder text for the search bar. |
 | `searchIconPosition` | `"start"` \| `"end"` \| `"none"` | `"start"` | Which end of the search field the icon sits at, or `none`. |
-| `renderCheckboxIcon` | object | — | (state: { checked: boolean; indeterminate: boolean; className?: string }) => ReactNode — Draws the multi-row selection checkboxes in place of the native box. |
+| `renderCheckboxIcon` | `(state: { checked: boolean; indeterminate: boolean; className?: string \| undefined; }) => ReactNode` | — | Draws the multi-row selection checkboxes in place of the native box. |
 | `checkboxColor` | string | — | Simple color customization for the default checkbox. |
-| `dragHandleIcon` | object | — | ReactNode — Replaces the drag handle's glyph. Rendered as given. |
-| `searchIcon` | object | — | ReactNode — Replaces the search field's magnifier. Rendered inside a box carrying `classes.searchIcon`, which positions it in the field. |
-| `onSearchClear` | object | — | () => void — Callback when the search clear button is clicked. |
-| `loadingMoreContent` | object | — | React.ReactNode — Custom content for the loading more indicator. |
-| `ref` | — | — | React.Ref<HTMLDivElement> — the table's outer container `<div>`, the element `className` and `style` land on. |
+| `dragHandleIcon` | `ReactNode` | — | Replaces the drag handle's glyph. Rendered as given. |
+| `searchIcon` | `ReactNode` | — | Replaces the search field's magnifier. Rendered inside a box carrying `classes.searchIcon`, which positions it in the field. |
+| `onSearchClear` | `() => void` | — | Callback when the search clear button is clicked. |
+| `loadingMoreContent` | `ReactNode` | — | Custom content for the loading more indicator. |
+| `ref` | `Ref<HTMLDivElement>` | — | The table's outer container `<div>`, the element `className` and `style` land on. |
 
 ## Styling Guide
 
@@ -305,7 +308,7 @@ Cell navigation is on the grid itself; the controls inside a cell keep their own
 | Key | Behaviour |
 |-----|-----------|
 | `Tab` | Moves between the interactive elements — search, filter triggers, resize handles, the controls in a cell. |
-| `ArrowLeft`, `ArrowRight` | Moves the focused cell along a row. `ArrowUp`/`ArrowDown` move down a column. |
+| `ArrowLeft`, `ArrowRight` | Moves the focused cell along a row. `ArrowUp`/`ArrowDown` move up and down a column. |
 | `Home`, `End` | Moves to the first or last cell in the row. |
 | `Ctrl+Home`, `Ctrl+End` | Moves to the first cell in the first row, or the last cell in the last row. The header row is not part of this navigation: its sort, filter and pin buttons are reached with `Tab`. |
 | `Enter` | Opens the focused control: a filter dialog, or an editable cell when `editable` is set. In the editor, commits the edit and returns focus to the cell. On any other cell, it does what pressing the row does: `onRowClick`, `expandOnRowClick`, and selecting the row under `selectionMode="single"`. |
@@ -322,6 +325,7 @@ Cell navigation is on the grid itself; the controls inside a cell keep their own
 - `role="gridcell"` on body cells
 - `role="checkbox"` with `aria-checked` (including "mixed") on selection checkboxes
 - `aria-label` on sort, filter, select, expand, and drag buttons
+- Pin buttons are named per column: `Pin <column> column`, `Unpin <column> column`, and, once `maxPinnedColumns` is reached, a disabled `Pin <column> column (limit of N reached)`
 - `role="separator"` on column resize handles
 - Keyboard: Tab between interactive elements
 

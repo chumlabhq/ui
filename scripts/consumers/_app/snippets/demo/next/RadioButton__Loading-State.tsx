@@ -4,39 +4,33 @@ export default function RadioButtonExample() {
   return (
     <RadioGroup
       name="loading"
-      aria-label="Option"
-      defaultValue="option-a"
+      label="Shipping speed"
+      defaultValue="standard"
       loading
       size="md"
-      classes={
-        {
-          root: "",
-          label: "text-sm font-medium text-cl-text",
-          description: "text-xs text-cl-text-secondary"
-        }
-      }
+      classes={{
+        root: "",
+        label: "text-sm font-medium text-cl-text",
+        description: "text-xs text-cl-text-secondary",
+      }}
     >
       <RadioButton
-        value="option-a"
-        label="Option A"
-        classes={
-          {
-            root: "flex items-center gap-2",
-            label: "text-sm font-medium text-cl-text",
-            description: "text-xs text-cl-text-secondary"
-          }
-        }
+        value="standard"
+        label="Standard"
+        classes={{
+          root: "flex items-center gap-2",
+          label: "text-sm font-medium text-cl-text",
+          description: "text-xs text-cl-text-secondary",
+        }}
       />
       <RadioButton
-        value="option-b"
-        label="Option B"
-        classes={
-          {
-            root: "flex items-center gap-2",
-            label: "text-sm font-medium text-cl-text",
-            description: "text-xs text-cl-text-secondary"
-          }
-        }
+        value="express"
+        label="Express"
+        classes={{
+          root: "flex items-center gap-2",
+          label: "text-sm font-medium text-cl-text",
+          description: "text-xs text-cl-text-secondary",
+        }}
       />
     </RadioGroup>
   );

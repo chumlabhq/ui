@@ -43,8 +43,11 @@ export function focusTriggerOnMouseDown(event: MouseEvent<HTMLElement>): void {
   const trigger = event.currentTarget;
   event.preventDefault();
   // `preventScroll`, because focusing a trigger the user just pointed at must
-  // not scroll the page out from under them.
+  // not scroll the page out from under them. `focusVisible: false`, because a
+  // focus called from script is a keyboard one to Chromium and WebKit: every
+  // click or tap that opened a menu drew the keyboard ring on its trigger.
+  // Browsers without the option ignore it.
   if (trigger !== trigger.ownerDocument.activeElement) {
-    trigger.focus({ preventScroll: true });
+    trigger.focus({ preventScroll: true, focusVisible: false } as FocusOptions & { focusVisible?: boolean });
   }
 }

@@ -4,12 +4,13 @@ const OtpInputLabel = ({
   label,
   required = false,
   htmlFor,
+  id,
   className,
 }: OtpInputLabelProps) => {
   return (
-    <label htmlFor={htmlFor} className={className}>
+    <label id={id} htmlFor={htmlFor} className={className}>
       {label}
-      {required && <span aria-hidden="true">*</span>}
+      {required && <span aria-hidden="true"> *</span>}
     </label>
   );
 };

@@ -2,8 +2,8 @@
 
 import React, { useMemo } from "react";
 import { Button } from "@chumlab/ui/button";
-import { SortingState, Table } from "@chumlab/ui/table";
-import { ColumnDef } from "@tanstack/react-table";
+import { type SortingState, Table } from "@chumlab/ui/table";
+import type { ColumnDef } from "@tanstack/react-table";
 
 interface User {
   id: string;
@@ -17,37 +17,25 @@ interface User {
 
 function getTableClasses() {
   return {
-    container: "w-full border rounded-cl-md overflow-hidden border-cl-border",
-    table: "w-full border-collapse",
     headerRow: "",
     headerCell: "px-4 py-3 h-[52px] text-start text-sm font-medium whitespace-nowrap border-b text-cl-text-chrome-quiet bg-cl-bg-elevated border-cl-border",
     body: "",
-    row: "border-b transition-colors data-[clickable]:cursor-pointer border-cl-border hover:bg-cl-bg-hover",
-    selectedRow: "border-b transition-colors data-[clickable]:cursor-pointer border-cl-border bg-cl-accent-bg hover:bg-cl-accent-bg-hover",
     cell: "px-4 py-3 h-[52px] text-sm whitespace-nowrap text-cl-text",
     empty: "flex items-center justify-center py-12 text-cl-text-secondary",
-    pinnedContainer: "shrink-0 sticky start-0 z-30 bg-cl-bg-elevated [box-shadow:2px_0_0_0_var(--cl-border-input-focus)] transition-shadow duration-200",
-    pinnedTable: "border-collapse",
-    unpinnedContainer: "min-w-0 flex-1 overflow-x-auto",
-    unpinnedTable: "w-full border-collapse",
-    // Layer the hover tint via inset box-shadow so the opaque
-    // `bg-cl-bg-elevated` underneath stays in place. A bare
-    // `bg-cl-bg-hover` would REPLACE the base bg on hover, dropping it
-    // to 4% opacity and letting rows behind the sticky header show
-    // through. Inset box-shadow paints on top of the bg without
-    // touching it.
-    headerCellHover:
-      "[box-shadow:inset_0_0_0_9999px_var(--cl-bg-hover)]",
     pinTrigger: "ms-2 p-1 rounded transition-colors hover:bg-cl-bg-hover",
-    pinnedPinButton: "ms-2 p-1 rounded transition-colors hover:bg-cl-accent/10",
-    pinIcon: "text-cl-text-tertiary",
-    pinnedPinIcon: "text-cl-accent",
-    shimmer: "w-full border rounded-cl-md overflow-hidden border-cl-border",
-    shimmerRow: "border-b border-cl-border",
-    shimmerCell: "px-4 py-2 h-14",
-    shimmerBar: "h-full w-full bg-linear-to-r rounded animate-pulse from-cl-bg-hover via-cl-bg-skeleton to-cl-bg-hover",
+    // A plain colour here replaces the default's pinned colour too, so the
+    // pinned state has to be restated or pinned and unpinned look the same.
+    pinIcon: "text-cl-text-tertiary data-[pinned]:text-cl-accent",
   };
 }
+
+const formatDate = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
 
 const StatusBadge = ({
   status,
@@ -166,7 +154,11 @@ export default function TableExample() {
         ),
       },
       { accessorKey: "department", header: "Department" },
-      { accessorKey: "joinDate", header: "Join Date" },
+      {
+        accessorKey: "joinDate",
+        header: "Join Date",
+        cell: ({ row }) => formatDate(row.getValue("joinDate")),
+      },
     ],
     [],
   );
@@ -174,89 +166,116 @@ export default function TableExample() {
     <>
       {
         (() => {
-          const SaveViewDemo = () => {
-            const [savedViews, setSavedViews] = React.useState<
-              { name: string; view: Record<string, unknown> }[]
-            >([]);
-            const [sortState, setSortState] = React.useState<SortingState>([]);
-            const [visState, setVisState] = React.useState<
-              Record<string, boolean>
-            >({
-              name: true,
-              email: true,
-              role: true,
-              status: true,
-              department: true,
-              joinDate: true
-            });
-            return (
-              <div className="space-y-3">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <Button
-                    onClick={() =>
-                      setSavedViews((prev) => [
-                        ...prev,
-                        {
-                          name: `View ${prev.length + 1}`,
-                          view: {
-                            sorting: sortState,
-                            columnVisibility: visState
-                          }
-                        }
-                      ])
-                    }
-                    className={"px-3 py-1.5 text-xs rounded-cl-md cursor-pointer transition-colors bg-cl-accent-bg text-cl-accent-hover hover:bg-cl-accent-bg-hover"}
-                  >
-                    Save current view
-                  </Button>
-                  {savedViews.map((sv, i) => (
-                    <Button
-                      key={i}
-                      onClick={() => {
-                        setSortState((sv.view.sorting as SortingState) || []);
-                        setVisState(
-                          (sv.view.columnVisibility as Record<
-                            string,
-                            boolean
-                          >) || {
-                            name: true,
-                            email: true,
-                            role: true,
-                            status: true,
-                            department: true,
-                            joinDate: true
-                          },
-                        );
-                      }}
-                      className={"px-2.5 py-1 text-xs rounded-cl-md cursor-pointer bg-cl-bg-hover text-cl-text-secondary hover:bg-cl-bg-hover"}
-                    >
-                      {sv.name}
-                    </Button>
-                  ))}
-                </div>
-                <Table
-                  columns={sortableColumns}
-                  data={sampleData.slice(0, 5)}
-                  getRowId={(row) => row.id}
-                  sortable
-                  sorting={sortState}
-                  onSortingChange={setSortState}
-                  columnVisibility={visState}
-                  onColumnVisibilityChange={setVisState}
-                  classes={s}
-                />
-                <p
-                  className={"text-xs text-cl-text-tertiary"}
-                >
-                  {savedViews.length === 0
-                    ? 'Sort or hide columns, then click "Save current view".'
-                    : `${savedViews.length} view(s) saved. Click to restore.`}
-                </p>
-              </div>
-            );
-          };
-          return <SaveViewDemo />;
-        })()
+                   const SaveViewDemo = () => {
+                     const [savedViews, setSavedViews] = React.useState<
+                       { name: string; view: Record<string, unknown> }[]
+                     >([]);
+                     const [sortState, setSortState] = React.useState<SortingState>([]);
+                     const [visState, setVisState] = React.useState<
+                       Record<string, boolean>
+                     >({
+                       name: true,
+                       email: true,
+                       role: true,
+                       status: true,
+                       department: true,
+                       joinDate: true
+                     });
+                     return (
+                       <div className="space-y-3">
+                         <div className="flex items-center gap-2 flex-wrap">
+                           <Button
+                             onClick={() =>
+                               setSavedViews((prev) => [
+                                 ...prev,
+                                 {
+                                   name: `View ${prev.length + 1}`,
+                                   view: {
+                                     sorting: sortState,
+                                     columnVisibility: visState
+                                   }
+                                 }
+                               ])
+                             }
+                             className={"px-3 py-1.5 text-xs rounded-cl-md cursor-pointer transition-colors bg-cl-accent-bg text-cl-accent-hover hover:bg-cl-accent-bg-hover"}
+                           >
+                             Save current view
+                           </Button>
+                           {savedViews.map((sv, i) => (
+                             <Button
+                               key={i}
+                               onClick={() => {
+                                 setSortState((sv.view.sorting as SortingState) || []);
+                                 setVisState(
+                                   (sv.view.columnVisibility as Record<
+                                     string,
+                                     boolean
+                                   >) || {
+                                     name: true,
+                                     email: true,
+                                     role: true,
+                                     status: true,
+                                     department: true,
+                                     joinDate: true
+                                   },
+                                 );
+                               }}
+                               className={"px-2.5 py-1 text-xs rounded-cl-md cursor-pointer bg-cl-bg-hover text-cl-text-secondary hover:bg-cl-bg-hover"}
+                             >
+                               {sv.name}
+                             </Button>
+                           ))}
+                         </div>
+                         <div className="flex items-center gap-2 flex-wrap">
+                           <span dir="auto" className={"text-xs text-cl-text-tertiary"}>
+                             Show columns:
+                           </span>
+                           {[
+                             { id: "email", label: "Email" },
+                             { id: "role", label: "Role" },
+                             { id: "status", label: "Status" },
+                             { id: "department", label: "Department" },
+                             { id: "joinDate", label: "Join Date" }
+                           ].map(({ id, label }) => (
+                             <Button
+                               key={id}
+                               aria-pressed={visState[id] !== false}
+                               onClick={() =>
+                                 setVisState((prev) => ({
+                                   ...prev,
+                                   [id]: prev[id] === false
+                                 }))
+                               }
+                               className={`px-2.5 py-1 rounded-cl-md text-xs cursor-pointer transition-colors ${visState[id] !== false ? "bg-cl-accent/10 text-cl-text" : "bg-cl-bg-hover text-cl-text-secondary hover:bg-cl-bg-hover"}`}
+                             >
+                               {label}
+                             </Button>
+                           ))}
+                         </div>
+                         <Table
+                           columns={sortableColumns}
+                           data={sampleData.slice(0, 5)}
+                           getRowId={(row) => row.id}
+                           sortable
+                           sorting={sortState}
+                           onSortingChange={setSortState}
+                           columnVisibility={visState}
+                           onColumnVisibilityChange={setVisState}
+                           classes={s}
+                         />
+                         <p
+                           dir="auto"
+                           className={"text-xs text-cl-text-tertiary rtl:text-right"}
+                         >
+                           {savedViews.length === 0
+                             ? 'Sort or hide columns, then click "Save current view".'
+                             : `${savedViews.length} ${savedViews.length === 1 ? "view" : "views"} saved. Click one to restore it.`}
+                         </p>
+                       </div>
+                     );
+                   };
+                   return <SaveViewDemo />;
+                 })()
       }
     </>
   );

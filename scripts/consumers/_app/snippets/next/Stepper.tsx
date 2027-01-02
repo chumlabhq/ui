@@ -4,9 +4,9 @@ import { useState } from "react";
 import { Stepper } from "@chumlab/ui/stepper";
 
 const steps = [
-  { id: 1, itemText: "Account" },
-  { id: 2, itemText: "Profile" },
-  { id: 3, itemText: "Review" },
+  { id: 1, label: "Account" },
+  { id: 2, label: "Profile" },
+  { id: 3, label: "Review" },
 ];
 
 export default function Example() {

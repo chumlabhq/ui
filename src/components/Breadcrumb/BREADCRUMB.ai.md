@@ -65,8 +65,8 @@ This renders correctly with no additional props, classes, or setup. The last ite
 - `data-truncated="true"` — on root `<nav>` when items are truncated
 - `data-dropdown-open="true"` — on root `<nav>` when ellipsis dropdown is open
 - `data-state="active|inactive"` — on each item (last item is "active")
-- `data-position` — on the collapsed-items menu, the side it resolved to
-- `data-breadcrumb-dropdown-id` — on that menu, tying it to the trigger that owns it
+- `data-position` — `"top"`, `"bottom"`, `"left"` or `"right"` on the collapsed-items menu (`role="menu"`): the `dropdownSide` that was asked for (`data-side` carries the side it landed on after a flip)
+- `data-breadcrumb-dropdown-id` — on that menu, the same id as the ellipsis trigger's `aria-controls`
 - `data-side="top" | "bottom"` — on that menu's surface, the side it was placed on after any flip
 - `data-disabled="true"` — on disabled items
 - `data-clickable="true"` — on interactive (non-active, non-disabled) items
@@ -82,29 +82,29 @@ This renders correctly with no additional props, classes, or setup. The last ite
 
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
-| `items` **(required)** | array | — | List of breadcrumb items to render. |
+| `items` **(required)** | `BreadcrumbItem[]` | — | List of breadcrumb items to render. |
 | `maxVisible` | number | `4` | Maximum visible items before collapsing into an ellipsis dropdown. |
-| `separator` | object | — | ReactNode — Replaces the default chevron between items: text or an icon, rendered as given. `iconSize` sizes the default one. |
-| `onItemClick` | object | — | (item: BreadcrumbItem) => void — Called when a breadcrumb item is clicked. |
+| `separator` | `ReactNode` | — | Replaces the default chevron between items: text or an icon, rendered as given. `iconSize` sizes the default one. |
+| `onItemClick` | `(item: BreadcrumbItem) => void` | — | Called when a breadcrumb item is clicked. |
 | `aria-label` | string | — | Accessible label for the breadcrumb nav element. |
-| `classes` | object | — | CSS class overrides for breadcrumb sub-elements. |
+| `classes` | `BreadcrumbClasses` | — | CSS class overrides for breadcrumb sub-elements. |
 | `unstyled` | boolean | `false` | Removes all default styling. |
 | `className` | string | — | CSS class for the root element. |
-| `style` | object | — | CSSProperties — Inline styles for the root element. |
-| `ellipsisIcon` | object | — | ReactNode — Replaces the collapsed-items button's glyph. Rendered as given; `iconSize` sizes the default one. |
+| `style` | `CSSProperties` | — | Inline styles for the root element. |
+| `ellipsisIcon` | `ReactNode` | — | Replaces the collapsed-items button's glyph. Rendered as given; `iconSize` sizes the default one. |
 | `iconSize` | number \| string | `16` | Size of breadcrumb icons. |
 | `showTooltips` | boolean | `true` | Enables tooltips on breadcrumb items. |
 | `tooltipSide` | `"top"` \| `"right"` \| `"bottom"` \| `"left"` | `"bottom"` | Default tooltip position for all items. |
 | `tooltipOffset` | number | `4` | Default tooltip offset in pixels. |
-| `defaultTooltipProps` | object | — | Default tooltip configuration for all items. |
-| `ellipsisTooltip` | object | — | React.ReactNode — Tooltip content for the ellipsis button. |
-| `ellipsisTooltipProps` | object | — | Tooltip configuration for the ellipsis button. |
+| `defaultTooltipProps` | `BreadcrumbTooltipProps` | — | Default tooltip configuration for all items. |
+| `ellipsisTooltip` | `ReactNode` | — | Tooltip content for the ellipsis button. |
+| `ellipsisTooltipProps` | `BreadcrumbTooltipProps` | — | Tooltip configuration for the ellipsis button. |
 | `dropdownSide` | `"top"` \| `"bottom"` \| `"left"` \| `"right"` | `"top"` | Position of the overflow dropdown. |
 | `dropdownZIndex` | number | `50` | Z-index of the overflow dropdown. |
-| `portalContainer` | object | — | HTMLElement \| null — Portal container for the dropdown. |
+| `portalContainer` | `HTMLElement \| null` | — | Portal container for the dropdown. |
 | `keepMounted` | boolean | `false` | Keeps the collapsed-items menu mounted while closed. |
 | `ellipsisAriaLabel` | string | `"Show collapsed breadcrumb items"` | Accessible label for the ellipsis button. |
-| `onDropdownOpenChange` | object | — | (open: boolean) => void — Called when the dropdown open state changes. |
+| `onDropdownOpenChange` | `(open: boolean) => void` | — | Called when the dropdown open state changes. |
 
 ## Ref API
 
@@ -247,7 +247,7 @@ nav[data-dropdown-open="true"] .ellipsis-btn { background: blue; }
   onItemClick={handleClick}
   unstyled
   classes={{
-    list: "flex items-center gap-1",
+    list: "flex flex-wrap items-center gap-1 pointer-coarse:gap-y-4",
     item: "px-3 py-1.5 text-xs font-medium rounded-full cursor-pointer transition-all bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700 data-[state=active]:bg-blue-600 data-[state=active]:text-white",
     separator: "text-gray-300 dark:text-gray-600 mx-0.5",
     ellipsisTrigger: "px-2 py-1 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700 cursor-pointer",
@@ -327,10 +327,13 @@ const items: BreadcrumbItem[] = [
 | Key | Behaviour |
 |-----|-----------|
 | `Tab` | Moves through the crumbs, and to the ellipsis trigger when the trail is collapsed. |
-| `Enter` | Follows a link crumb, as a native link does, and activates a button crumb. |
-| `Enter`, `Space` | Activates a button crumb, opens the collapsed-items menu from the ellipsis, and follows the focused item inside that menu. Focus then returns to the ellipsis. |
+| `Enter` | Follows a link crumb, as a native link does. |
+| `Enter`, `Space` | Activates a button crumb; on the ellipsis, opens the collapsed-items menu; inside the menu, activates the focused item and returns focus to the ellipsis. |
+| `ArrowDown` | On the ellipsis, opens the menu. |
 | `ArrowDown`, `ArrowUp` | Moves between items inside the open menu. |
 | `Home`, `End` | Jumps to the first or last item in the menu. |
+| Printable characters | Inside the menu, moves to the next item whose label starts with the typed text (typeahead). |
+| `Tab`, `Shift+Tab` | Inside the menu, closes it: `Tab` moves to the tab stop after the ellipsis, `Shift+Tab` returns to the ellipsis. |
 | `Escape` | Closes the menu and returns focus to the ellipsis. Always: there is no prop to turn it off, because the APG menu button pattern requires Escape to close the menu. |
 
 ---

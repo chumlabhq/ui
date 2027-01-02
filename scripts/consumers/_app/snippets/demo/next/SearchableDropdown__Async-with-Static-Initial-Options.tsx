@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { CountryFlag } from "@chumlab/ui/country-flag";
-import { SearchableDropdown, SearchableDropdownOption } from "@chumlab/ui/searchable-dropdown";
+import { SearchableDropdown, type SearchableDropdownOption } from "@chumlab/ui/searchable-dropdown";
 
 const LATENCY_MS = 400;
 
@@ -188,15 +188,12 @@ export default function SearchableDropdownExample() {
         initialOptions={countryOptions}
         searchDebounce={300}
         emptyContent="No countries found"
-        classes={
-          {
-            trigger: "flex items-center justify-between gap-2 w-full px-3 py-2 text-start rounded-cl-md transition-colors border border-cl-border-input bg-cl-bg-panel text-cl-text hover:border-cl-border-input-hover focus:outline-none focus:ring-2 focus:ring-cl-accent focus:border-transparent",
-            content: "rounded-cl-md shadow-lg overflow-hidden bg-cl-bg-panel border border-cl-border",
-            searchInput: "flex items-center gap-2 px-3 py-2 border-b border-cl-border bg-cl-bg-recessed",
-            searchIcon: "w-4 h-4 shrink-0 text-cl-text-tertiary",
-            label: "block text-sm font-medium mb-1 text-cl-text-secondary"
-          }
-        }
+        classes={{
+          trigger: "flex items-center justify-between gap-2 w-full px-3 py-2 text-start rounded-cl-md transition-colors border border-cl-border-input bg-cl-bg-panel text-cl-text data-[placeholder]:text-cl-text-tertiary hover:border-cl-border-input-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:border-transparent",
+          content: "rounded-cl-md shadow-lg overflow-hidden bg-cl-bg-panel border border-cl-border",
+          searchIcon: "w-4 h-4 shrink-0 text-cl-text-tertiary",
+          label: "block text-sm font-medium mb-1 text-cl-text-secondary",
+        }}
       />
     </div>
   );

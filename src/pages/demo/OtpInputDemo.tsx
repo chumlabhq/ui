@@ -24,16 +24,16 @@ import { Modal } from "../../components/Modal/index.js";
 const getClasses = () => ({
   otp: {
     group: "flex items-center gap-2",
-    input: `w-12 h-12 text-center text-lg font-semibold border-2 rounded-cl-lg transition-all focus:outline-none bg-cl-bg-panel border-cl-border-input text-cl-text focus:border-cl-border-input-focus focus:ring-2 focus:ring-cl-accent/20 disabled:opacity-50 disabled:cursor-not-allowed data-[error]:border-cl-error data-[valid]:border-cl-success`,
+    input: `w-10 h-10 sm:w-12 sm:h-12 text-center text-lg font-semibold border-2 rounded-cl-lg transition-all focus:outline-none bg-cl-bg-panel border-cl-border-input hover:border-cl-border-input-hover text-cl-text focus:border-cl-border-input-focus focus:ring-2 focus:ring-cl-accent/20 disabled:opacity-50 disabled:cursor-not-allowed disabled:border-cl-border-input data-[error]:border-cl-error data-[valid]:border-cl-success data-[error]:focus:border-cl-border-input-focus data-[valid]:focus:border-cl-border-input-focus`,
     label: `block text-sm font-medium mb-2 text-cl-text-secondary`,
     separator: `text-lg select-none text-cl-text-tertiary`,
   } satisfies OtpInputClasses,
  card: `rounded-cl-lg p-5 bg-cl-bg-elevated`,
  kbd: `px-2 py-1 rounded-cl-md text-[11px] font-mono min-w-[2.5rem] text-center font-medium bg-cl-bg-elevated border border-cl-border text-cl-text-secondary`,
   label: `text-xs font-medium text-cl-text-tertiary`,
-  btn: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-bg-elevated text-cl-text border border-cl-border hover:bg-cl-bg-hover hover:border-cl-border-input-hover cursor-pointer`,
+  btn: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-bg-elevated text-cl-text border border-cl-border hover:bg-cl-bg-hover hover:border-cl-border-input-hover cursor-pointer pointer-coarse:min-h-11`,
   btnPrimary:
-    "px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-accent text-cl-on-accent hover:bg-cl-accent/90 cursor-pointer",
+    "px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-accent text-cl-on-accent hover:bg-cl-accent/90 cursor-pointer pointer-coarse:min-h-11",
  note: `mt-3 p-3 rounded-cl-md text-xs bg-cl-bg-elevated border border-cl-border text-cl-accent`,
 });
 
@@ -43,6 +43,7 @@ const OtpInputDemo = () => {
   const [verifiedCode, setVerifiedCode] = useState<string | null>(null);
   const c = getClasses();
   const otpRef = useRef<HTMLInputElement>(null);
+  const dialogOtpRef = useRef<HTMLInputElement>(null);
 
   const [showAutoFocus, setShowAutoFocus] = useState(false);
 
@@ -52,6 +53,8 @@ const OtpInputDemo = () => {
   const [formSubmit, setFormSubmit] = useState("not fired yet");
   const [grouped, setGrouped] = useState("");
   const [errorVal, setErrorVal] = useState("");
+  const [errorShown, setErrorShown] = useState(false);
+  const [successVal, setSuccessVal] = useState("123456");
   const [custom, setCustom] = useState("");
 
   return (
@@ -75,7 +78,7 @@ const OtpInputDemo = () => {
           <div className="flex flex-col gap-4">
             {}
             <OtpInput
-              label="Verification Code"
+              label="Verification code"
               description="Enter the 6-digit code sent to your phone"
               value={basic}
               onValueChange={setBasic}
@@ -90,7 +93,7 @@ const OtpInputDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
-          <OtpInput label="Verification Code" classes={c.otp} />
+          <OtpInput label="Verification code" classes={c.otp} />
         </DemoWrapper>
       </Section>
 
@@ -101,7 +104,7 @@ const OtpInputDemo = () => {
       >
         <DemoWrapper isDarkMode={dark} layout="block">
           <OtpInput
-            label="Verification Code"
+            label="Verification code"
             description="Enter the 6-digit code sent to your email"
             length={6}
             classes={c.otp}
@@ -125,16 +128,32 @@ const OtpInputDemo = () => {
         isDarkMode={dark}
       >
         <div className="space-y-4">
-          {[4, 6, 8].map((len) => (
-            <div key={len}>
-              <p className={`text-xs font-medium mb-2 ${c.label}`}>
-                length={len}
-              </p>
-              <DemoWrapper isDarkMode={dark} layout="block">
-                <OtpInput length={len} classes={c.otp} />
-              </DemoWrapper>
-            </div>
-          ))}
+          <div>
+            <p className={`text-xs font-medium mb-2 ${c.label}`}>length=4</p>
+            <DemoWrapper isDarkMode={dark} layout="block">
+              <OtpInput length={4} />
+            </DemoWrapper>
+          </div>
+          <div>
+            <p className={`text-xs font-medium mb-2 ${c.label}`}>length=6 (the default)</p>
+            <DemoWrapper isDarkMode={dark} layout="block">
+              <OtpInput length={6} />
+            </DemoWrapper>
+          </div>
+          <div>
+            <p className={`text-xs font-medium mb-2 ${c.label}`}>length=8</p>
+            <DemoWrapper isDarkMode={dark} layout="block">
+              {/* Eight cells need smaller cells and gaps below `sm` to stay on a
+                  phone; `pointer-coarse:h-11` keeps a touch cell 44px tall. */}
+              <OtpInput
+                length={8}
+                classes={{
+                  control: "gap-1 sm:gap-2",
+                  input: "w-9 h-9 sm:w-12 sm:h-12 pointer-coarse:h-11",
+                }}
+              />
+            </DemoWrapper>
+          </div>
         </div>
       </Section>
 
@@ -166,7 +185,7 @@ const OtpInputDemo = () => {
             <DemoWrapper isDarkMode={dark} layout="block">
               <OtpInput
                 groups={[2, 2, 2]}
-                separator={<span className={c.otp.separator}>·</span>}
+                separator={<span aria-hidden="true" className="block size-1.5 rounded-full bg-cl-text-tertiary" />}
                 classes={c.otp}
               />
             </DemoWrapper>
@@ -181,7 +200,11 @@ const OtpInputDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
-          <OtpInput inputType="password" label="PIN" classes={c.otp} />
+          <OtpInput
+            inputType="password"
+            label="PIN"
+            classes={{ input: "text-4xl" }}
+          />
         </DemoWrapper>
       </Section>
 
@@ -192,13 +215,20 @@ const OtpInputDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
-          <OtpInput onComplete={(val) => setCompleted(val)} classes={c.otp} />
+          <OtpInput
+            onComplete={(val) => setCompleted(val)}
+            onValueChange={(val) => {
+              if (val.length < 6) setCompleted(null);
+            }}
+            classes={c.otp}
+          />
           {completed && (
             <div
               className={`mt-3 px-3 py-2 rounded-cl-md text-sm font-mono bg-cl-success-bg text-cl-text border border-cl-success`}
+              dir="ltr"
               data-demo-action
             >
-              Completed: {completed}
+              {`Completed: ${completed}`}
             </div>
           )}
         </DemoWrapper>
@@ -216,11 +246,13 @@ const OtpInputDemo = () => {
           >
             <span
               className={`text-xs font-medium text-cl-text-secondary`}
+              dir="auto"
             >
               Value:
             </span>
             <span
               className={`text-sm font-mono text-cl-text-secondary`}
+              dir="ltr"
             >
               &quot;{controlled}&quot;
             </span>
@@ -254,11 +286,18 @@ const OtpInputDemo = () => {
         <DemoWrapper isDarkMode={dark} layout="block">
           <OtpInput
             value={errorVal}
-            onValueChange={setErrorVal}
-            label="Verification Code"
-            error={errorVal.length > 0 && errorVal.length < 6}
+            onValueChange={(val) => {
+              setErrorVal(val);
+              if (val.length === 6) setErrorShown(false);
+            }}
+            onBlur={(e) => {
+              // Judge the code once the reader leaves the field, not mid-typing.
+              if (!e.currentTarget.contains(e.relatedTarget)) setErrorShown(true);
+            }}
+            label="Verification code"
+            error={errorShown && errorVal.length > 0 && errorVal.length < 6}
             errorMessage={
-              errorVal.length > 0 && errorVal.length < 6
+              errorShown && errorVal.length > 0 && errorVal.length < 6
                 ? "Please enter all 6 digits"
                 : undefined
             }
@@ -275,9 +314,10 @@ const OtpInputDemo = () => {
       >
         <DemoWrapper isDarkMode={dark} layout="block">
           <OtpInput
-            label="Verification Code"
-            value="123456"
-            success
+            label="Verification code"
+            value={successVal}
+            onValueChange={setSuccessVal}
+            success={successVal === "123456"}
             successMessage="Code verified successfully"
             length={6}
             classes={c.otp}
@@ -358,17 +398,21 @@ const OtpInputDemo = () => {
               scrolled the reader to it, the same shape as DatePicker's
               `defaultOpen`. Behind a button the prop still demonstrates itself,
               at the moment a reader asks for it. */}
-          {showAutoFocus ? (
-            <OtpInput autoFocusFirst label="Verification code" classes={c.otp} />
-          ) : (
+          {/* One button that stays mounted and changes its label: unmounting
+              the field keeps keyboard focus on it, where swapping two buttons
+              dropped focus to <body>. */}
+          <div className="flex flex-col items-start gap-3">
+            {showAutoFocus && (
+              <OtpInput autoFocusFirst label="Verification code" classes={c.otp} />
+            )}
             <Button
               type="button"
               className={c.btn}
-              onClick={() => setShowAutoFocus(true)}
+              onClick={() => setShowAutoFocus((shown) => !shown)}
             >
-              Mount an auto-focused OtpInput
+              {showAutoFocus ? "Unmount to try again" : "Mount an auto-focused OtpInput"}
             </Button>
-          )}
+          </div>
         </DemoWrapper>
       </Section>
 
@@ -389,15 +433,15 @@ const OtpInputDemo = () => {
         description="Access the first input via ref."
         isDarkMode={dark}
       >
-        <div className="mb-3">
-          <Button
-            className={c.btnPrimary}
-            onClick={() => otpRef.current?.focus()}
-          >
-            Focus First Input
-          </Button>
-        </div>
         <DemoWrapper isDarkMode={dark} layout="block">
+          <div className="w-full mb-3 p-3 rounded-cl-md flex flex-wrap items-center gap-3 bg-cl-bg-elevated">
+            <Button
+              className={c.btnPrimary}
+              onClick={() => otpRef.current?.focus()}
+            >
+              Focus First Input
+            </Button>
+          </div>
           <OtpInput ref={otpRef} label="Verification code" classes={c.otp} />
         </DemoWrapper>
       </Section>
@@ -416,14 +460,14 @@ const OtpInputDemo = () => {
             renderInput={({ inputProps, filled }) => (
               <input
                 {...inputProps}
-                className={`w-14 h-14 text-center text-xl font-bold rounded-cl-lg border-2 transition-all focus:outline-none ${
+                className={`size-12 sm:size-14 text-center text-xl font-bold rounded-cl-lg border-2 transition-all focus:outline-none ${
                   filled
                     ? "border-cl-border-input-focus bg-cl-accent/10 text-cl-text"
                     : "border-cl-border-input bg-cl-bg-input text-cl-text"
                 } focus:border-cl-border-input-focus focus:ring-2 focus:ring-cl-accent/20`}
               />
             )}
-            classes={{ control: "flex items-center gap-3" }}
+            classes={{ control: "flex items-center gap-2 sm:gap-3" }}
           />
         </DemoWrapper>
       </Section>
@@ -442,7 +486,6 @@ const OtpInputDemo = () => {
               <OtpInput
                 length={4}
                 classes={{
-                  ...c.otp,
                   input: `w-14 h-14 text-center text-xl font-bold rounded-full border-2 transition-all focus:outline-none bg-cl-bg-panel border-cl-border-input text-cl-text focus:border-cl-border-input-focus focus:ring-2 focus:ring-cl-accent/20`,
                 }}
               />
@@ -454,9 +497,8 @@ const OtpInputDemo = () => {
               <OtpInput
                 length={6}
                 classes={{
-                  ...c.otp,
                   control: "flex items-center gap-1.5",
- input: `w-9 h-9 text-center text-sm font-semibold rounded-cl-md transition-all focus:outline-none bg-cl-bg-panel border border-cl-border text-cl-text focus:border-cl-border-input-focus focus:ring-2 focus:ring-cl-accent/20`,
+                  input: `w-9 h-9 text-center text-sm font-semibold rounded-cl-md transition-all focus:outline-none bg-cl-bg-panel border border-cl-border-input hover:border-cl-border-input-hover text-cl-text focus:border-cl-border-input-focus focus:ring-2 focus:ring-cl-accent/20`,
                 }}
               />
             </DemoWrapper>
@@ -469,7 +511,6 @@ const OtpInputDemo = () => {
               <OtpInput
                 length={6}
                 classes={{
-                  ...c.otp,
                   control: "flex items-center gap-3",
                   input: `w-10 h-12 text-center text-lg font-semibold border-0 border-b-2 rounded-none bg-transparent transition-all focus:outline-none focus-visible:ring-0 border-cl-border-input text-cl-text focus:border-cl-border-input-focus`,
                 }}
@@ -493,22 +534,36 @@ const OtpInputDemo = () => {
             }}
           >
             <OtpInput name="otp" label="Enter OTP" classes={c.otp} />
-            <Button type="submit" className={`mt-3 ${c.btnPrimary}`}>
+            <Button type="submit" className="mt-3 bg-cl-text text-cl-bg hover:opacity-90 pointer-coarse:min-h-11">
               Submit
             </Button>
           </form>
-          <div className="mt-3 rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary" data-demo-action>
-            onSubmit: {formSubmit}
+          <div className="mt-3 rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary" dir="ltr" data-demo-action>
+            {`onSubmit: ${formSubmit}`}
           </div>
         </DemoWrapper>
         <div className={c.note}>
-          A hidden{" "}
-          <code
-            className={`px-1 py-0.5 rounded text-[11px] font-mono bg-cl-bg-elevated text-cl-text-secondary`}
-          >
-            &lt;input type=&quot;hidden&quot;&gt;
-          </code>{" "}
-          carries the full value.
+          <span dir="auto">
+            A visually hidden{" "}
+            <code
+              className={`px-1 py-0.5 rounded text-[11px] font-mono bg-cl-bg-elevated text-cl-text-secondary`}
+            >
+              &lt;input name=&quot;otp&quot;&gt;
+            </code>{" "}
+            carries the full value. It is not{" "}
+            <code
+              className={`px-1 py-0.5 rounded text-[11px] font-mono bg-cl-bg-elevated text-cl-text-secondary`}
+            >
+              type=&quot;hidden&quot;
+            </code>
+            , because a hidden input cannot be{" "}
+            <code
+              className={`px-1 py-0.5 rounded text-[11px] font-mono bg-cl-bg-elevated text-cl-text-secondary`}
+            >
+              required
+            </code>
+            ; it is out of the tab order and hidden from screen readers.
+          </span>
         </div>
       </Section>
 
@@ -532,10 +587,10 @@ const OtpInputDemo = () => {
           <OtpInput
             length={4}
             inputClassNames={[
-              `w-12 h-12 text-center text-lg font-semibold border-2 rounded-cl-lg transition-all focus:outline-none bg-cl-bg-panel border-cl-error text-cl-error focus:border-cl-error focus:ring-2 focus:ring-cl-error/20`,
-              `w-12 h-12 text-center text-lg font-semibold border-2 rounded-cl-lg transition-all focus:outline-none bg-cl-bg-panel border-cl-warning text-cl-warning focus:border-cl-warning focus:ring-2 focus:ring-cl-warning/20`,
-              `w-12 h-12 text-center text-lg font-semibold border-2 rounded-cl-lg transition-all focus:outline-none bg-cl-bg-panel border-cl-success text-cl-success focus:border-cl-success focus:ring-2 focus:ring-cl-success/20`,
-              `w-12 h-12 text-center text-lg font-semibold border-2 rounded-cl-lg transition-all focus:outline-none bg-cl-bg-panel border-cl-border-input-focus text-cl-accent focus:border-cl-border-input-focus focus:ring-2 focus:ring-cl-accent/20`,
+              `w-12 h-12 text-center text-lg font-semibold border-2 rounded-cl-lg transition-all focus:outline-none bg-cl-bg-panel border-cl-error text-cl-error focus-visible:border-cl-error focus-visible:ring-4 focus-visible:ring-cl-error/40`,
+              `w-12 h-12 text-center text-lg font-semibold border-2 rounded-cl-lg transition-all focus:outline-none bg-cl-warning border-cl-warning text-cl-on-warning focus-visible:border-cl-warning focus-visible:ring-4 focus-visible:ring-cl-warning/40`,
+              `w-12 h-12 text-center text-lg font-semibold border-2 rounded-cl-lg transition-all focus:outline-none bg-cl-bg-panel border-cl-success text-cl-success focus-visible:border-cl-success focus-visible:ring-4 focus-visible:ring-cl-success/40`,
+              `w-12 h-12 text-center text-lg font-semibold border-2 rounded-cl-lg transition-all focus:outline-none bg-cl-bg-panel border-cl-border-input-focus text-cl-accent focus-visible:border-cl-border-input-focus focus-visible:ring-4 focus-visible:ring-cl-accent/40`,
             ]}
             classes={{ control: "flex items-center gap-2" }}
           />
@@ -571,8 +626,11 @@ const OtpInputDemo = () => {
           />
         </DemoWrapper>
         <div className={c.note}>
-          Open screen reader to hear &quot;Code field 1 out of 4&quot; instead
-          of the default &quot;Digit 1 of 4&quot;.
+          <span dir="auto">
+            A screen reader announces the first box as &quot;Verification code
+            Code field 1 out of 4&quot; (the visible label, then your label)
+            instead of the default &quot;Verification code Digit 1 of 4&quot;.
+          </span>
         </div>
       </Section>
 
@@ -613,7 +671,7 @@ const OtpInputDemo = () => {
         <DemoWrapper isDarkMode={dark} layout="block">
           <div data-demo-recipe="code-in-dialog" className="w-full space-y-4">
             <Button
-              className="border border-cl-border bg-cl-bg-elevated text-cl-text"
+              className="border border-cl-border bg-cl-bg-elevated text-cl-text pointer-coarse:min-h-11"
               onClick={() => {
                 setVerifiedCode(null);
                 setCodeDialogOpen(true);
@@ -622,12 +680,14 @@ const OtpInputDemo = () => {
               Verify your phone
             </Button>
             <Modal
+              initialFocus={dialogOtpRef}
               open={codeDialogOpen}
               onOpenChange={setCodeDialogOpen}
               title="Enter the code"
               description="We sent a six-digit code by text message."
             >
               <OtpInput
+                ref={dialogOtpRef}
                 label="Verification code"
                 length={6}
                 onComplete={(code) => {
@@ -637,7 +697,9 @@ const OtpInputDemo = () => {
               />
             </Modal>
             <p aria-live="polite" data-demo-otp-result="" className="text-sm text-cl-text">
-              {verifiedCode ? `Verified with code ${verifiedCode}.` : "Not verified yet."}
+              <span dir="auto">
+                {verifiedCode ? `Verified with code ${verifiedCode}.` : "Not verified yet."}
+              </span>
             </p>
           </div>
         </DemoWrapper>
@@ -659,12 +721,13 @@ const OtpInputDemo = () => {
 
       <DocControlledPattern
         isDarkMode={dark}
-        summary="Use `value` with `onValueChange` (and `onComplete`) for controlled OTP entry, or `defaultValue` for uncontrolled. Length is fixed by the `length` prop."
+        summary="Use `value` with `onValueChange` (and `onComplete`) for controlled OTP entry, or `defaultValue` for uncontrolled. Length is fixed by the `length` prop. The value is the entered characters joined without gaps: boxes showing 12_456 emit 12456, and a value set from outside always fills from the first box."
       />
       <DocEdgeCases
         isDarkMode={dark}
         items={[
-          "Paste from SMS may include spaces—validate or normalize in the parent.",
+          "Paste from SMS may include spaces or dashes: the default digits filter skips them, but a custom `validate` or `inputPattern` must refuse them too.",
+          "Clearing a middle box leaves a gap on screen, but `value` and the submitted form entry close it up (12_456 → \"12456\"). Treat a value shorter than `length` as incomplete, or wait for `onComplete`, which fires only when every box is filled.",
           "Resend cooldown should disable submit, not only the OTP field.",
           "Rate limiting and fraud checks belong outside the component.",
         ]}

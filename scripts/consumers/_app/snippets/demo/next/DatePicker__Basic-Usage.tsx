@@ -10,8 +10,7 @@ export default function DatePickerExample() {
       <DatePicker
         value={singleDate}
         onValueChange={(date) => setSingleDate(date)}
-        label="Select a date"
-        placeholder="Pick a date..."
+        label="Date"
       />
     </div>
   );

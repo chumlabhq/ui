@@ -1,8 +1,10 @@
 import { lazy, Suspense, type ComponentType, type LazyExoticComponent } from "react";
 import { useParams } from "react-router-dom";
-import NotFound from "../../NotFound.js";
+import { useDocumentTitle } from "../../../hooks/useDocumentTitle.js";
+import { usePageMeta } from "../../../hooks/useJsonLd.js";
 import type { Previews } from "./types.js";
 import { useDemoDirection } from "../components/useDemoDirection.js";
+import { useNoCanonical } from "../lib/noCanonical.js";
 
 /**
  * `/preview/:component/:example`: one demo example on a page of its own, with
@@ -41,6 +43,23 @@ if (typeof window !== "undefined" && window.self !== window.top) {
 type PreviewProps = { example: string };
 
 /**
+ * What an unknown component or example shows. It rendered the whole
+ * not-found page — header, footer and a second `<main>` and h1 — inside this
+ * route's padded `<main>`. Here it is one line in the frame, still marked as a
+ * not-found answer.
+ */
+function PreviewNotFound() {
+  return (
+    <p data-route-404 className="font-sans text-[14px] text-cl-text-secondary">
+      There is no preview at this address.
+    </p>
+  );
+}
+
+/** The robots signal for every preview, replacing index.html's "index, follow" rather than adding a second tag beside it. */
+const META = [{ name: "robots", content: "noindex" }];
+
+/**
  * One lazy component per preview file, made once when this module loads, so a
  * route renders the same component on every render and only the example it is
  * asked for changes.
@@ -53,7 +72,7 @@ const previews: Record<string, LazyExoticComponent<ComponentType<PreviewProps>>>
       return {
         default: function Preview({ example }: PreviewProps) {
           const name = example.replace(/(^|-)(\w)/g, (_, _dash, letter: string) => letter.toUpperCase());
-          const Example = Object.hasOwn(examples, name) ? examples[name] : NotFound;
+          const Example = Object.hasOwn(examples, name) ? examples[name] : PreviewNotFound;
           return <Example />;
         },
       };
@@ -62,17 +81,20 @@ const previews: Record<string, LazyExoticComponent<ComponentType<PreviewProps>>>
 );
 
 function NoPreview(_: PreviewProps) {
-  return <NotFound />;
+  return <PreviewNotFound />;
 }
 
 export default function PreviewRoute() {
   const { component = "", example = "" } = useParams();
   // The phone frames on a docs page show the direction the page is in.
   useDemoDirection();
+  useDocumentTitle(`${component} preview`);
+  usePageMeta(META);
+  // noindex beside index.html's homepage canonical was a contradictory pair.
+  useNoCanonical();
   const Preview = Object.hasOwn(previews, component) ? previews[component] : NoPreview;
   return (
     <main data-preview={`${component}/${example}`} className="min-h-screen bg-cl-bg p-4 text-cl-text">
-      <meta name="robots" content="noindex" />
       <header className="sr-only">
         <h1>{component} preview</h1>
       </header>

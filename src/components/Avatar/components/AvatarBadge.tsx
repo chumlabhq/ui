@@ -53,6 +53,8 @@ const toneStyles: Record<BadgeTone, Record<BadgeVariant, { dot: string; count: s
   },
 };
 
+const BADGE_SEPARATOR = "ring-2 ring-cl-bg";
+
 export const AvatarBadge = forwardRef<HTMLSpanElement, AvatarBadgeProps>(
   (
     {
@@ -124,6 +126,10 @@ export const AvatarBadge = forwardRef<HTMLSpanElement, AvatarBadgeProps>(
         role="status"
         className={cn(
           "absolute flex items-center justify-center",
+          // A page-coloured ring cuts the badge out of the avatar under it.
+          // Without one the soft chip (a pale tint on a pale avatar) had no
+          // edge at all, and a green dot on a green avatar barely showed.
+          BADGE_SEPARATOR,
           INLINE_SIGN,
           defaultVariantClass,
           pulse && "animate-pulse",

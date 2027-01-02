@@ -26,7 +26,7 @@
         },
         "trackColor": {
           "type": "string",
-          "description": "Background track color, painted at 20% opacity by the `track` slot.",
+          "description": "Background track color, painted as given. Omitted (or \"currentColor\"), the track is the arc's colour faded to 20% by the `track` slot; a passed colour is not faded, so pass one strong enough to read as a track.",
           "default": "currentColor"
         },
         "reduceMotion": {
@@ -83,7 +83,7 @@
             "string",
             "number"
           ],
-          "description": "Width of the bar (CSS value).",
+          "description": "Width of the bar as a CSS value; the bar fills its container by default.",
           "default": "100%"
         },
         "animationDuration": {
@@ -93,7 +93,7 @@
         },
         "trackColor": {
           "type": "string",
-          "description": "Background track color. Defaults to the bar's colour at 20%, painted on the track only, so the bar keeps full strength.",
+          "description": "Background track color, painted on the track only, so the bar keeps full strength. Defaults to the bar's colour at 20%.",
           "default": "color-mix(in srgb, currentColor 20%, transparent)"
         },
         "borderRadius": {
@@ -267,7 +267,7 @@
         },
         "trackColor": {
           "type": "string | undefined",
-          "description": "Background track color. Default: currentColor at 20% opacity",
+          "description": "Background track color, painted as given. Default: currentColor, which the `track` slot fades to 20%; a passed colour is not faded, so pass one strong enough to read as a track.",
           "default": "currentColor"
         },
         "reduceMotion": {
@@ -296,7 +296,7 @@
         },
         "width": {
           "type": "string | number | undefined",
-          "description": "Width of the bar (CSS value). Default: \"100%\"",
+          "description": "Width of the bar as a CSS value; the bar fills its container by default. Default: \"100%\"",
           "default": "100%"
         },
         "animationDuration": {
@@ -306,7 +306,7 @@
         },
         "trackColor": {
           "type": "string | undefined",
-          "description": "Background track color. Default: currentColor at 20%, painted on the track only, so the bar keeps full strength",
+          "description": "Background track color, painted on the track only, so the bar keeps full strength. Default: currentColor at 20%.",
           "default": "color-mix(in srgb, currentColor 20%, transparent)"
         },
         "borderRadius": {

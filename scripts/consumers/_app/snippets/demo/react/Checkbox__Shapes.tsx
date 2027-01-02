@@ -6,34 +6,31 @@ export default function CheckboxExample() {
   const [shapeRounded, setShapeRounded] = useState(true);
   const [shapeCircle, setShapeCircle] = useState(true);
   return (
-    <>
+    <div className="flex flex-wrap items-center gap-4">
       {
         [
           { sh: "square" as const, val: shapeSquare, set: setShapeSquare },
           { sh: "rounded" as const, val: shapeRounded, set: setShapeRounded },
           { sh: "circle" as const, val: shapeCircle, set: setShapeCircle }
         ].map(({ sh, val, set }) => (
-          <div key={sh} className="text-center">
+          <div key={sh} className="flex flex-col items-center">
             <Checkbox
+              id={`checkbox-shape-${sh}`}
               aria-label={sh}
               checked={val}
               onCheckedChange={set}
               size="lg"
               shape={sh}
-              classes={
-                {
-                  root: "",
-                  label: "text-sm font-medium text-cl-text",
-                  description: "text-xs text-cl-text-secondary"
-                }
-              }
             />
-            <p className="text-xs mt-2 text-xs font-medium text-cl-text-tertiary">
+            <label
+              htmlFor={`checkbox-shape-${sh}`}
+              className="mt-2 cursor-pointer text-xs font-medium text-cl-text-tertiary"
+            >
               {sh}
-            </p>
+            </label>
           </div>
         ))
       }
-    </>
+    </div>
   );
 }

@@ -1,25 +1,25 @@
 "use client";
 
 import { useState } from "react";
-import { CascadingDropdown, CascadingDropdownClasses, CascadingOption, CascadingValue } from "@chumlab/ui/cascading-dropdown";
+import { CascadingDropdown, type CascadingDropdownClasses, type CascadingOption, type CascadingValue } from "@chumlab/ui/cascading-dropdown";
 
 const themedSurfaceClasses: CascadingDropdownClasses = {
-    trigger:
-      "flex items-center justify-between gap-2 w-full px-3 py-2 text-start border border-cl-border rounded-cl-md bg-cl-bg-elevated text-cl-text hover:border-cl-border-input-hover focus:outline-none focus:ring-2 focus:ring-cl-accent",
-    content: "bg-cl-bg-elevated border border-cl-border rounded-cl-md shadow-cl-md overflow-visible",
-    item:
-      "flex items-center justify-between px-3 py-2 cursor-pointer text-cl-text hover:bg-cl-bg-hover data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed first:rounded-t-cl-md last:rounded-b-cl-md",
-    subContent:
-      "min-w-[180px] bg-cl-bg-elevated border border-cl-border rounded-cl-md shadow-cl-md ms-1",
-    subItem:
-      "flex items-center gap-2 px-3 py-2 cursor-pointer text-cl-text hover:bg-cl-bg-hover data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed first:rounded-t-cl-md last:rounded-b-cl-md",
-    icon: "w-4 h-4 shrink-0 transition-transform duration-200 text-cl-text-tertiary",
-    itemIcon: "w-4 h-4 shrink-0 text-cl-text-tertiary",
-    itemIndicator: "w-4 h-4 shrink-0 text-cl-on-accent",
-    itemControl:
-      "w-4 h-4 shrink-0 border border-cl-border-input rounded-cl-sm flex items-center justify-center",
-    empty: "px-3 py-4 text-sm text-cl-text-tertiary text-center",
-  };
+  trigger:
+    "flex items-center justify-between gap-2 w-full px-3 py-2 text-start border border-cl-border-input rounded-cl-md bg-cl-bg-elevated text-cl-text hover:border-cl-border-input-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent",
+  content: "bg-cl-bg-elevated border border-cl-border rounded-cl-md shadow-cl-md overflow-visible",
+  item:
+    "flex items-center justify-between px-3 py-2 cursor-pointer text-cl-text hover:bg-cl-bg-hover data-[highlighted]:bg-cl-bg-hover data-[selected]:bg-cl-accent/10 data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed first:rounded-t-cl-md last:rounded-b-cl-md",
+  subContent:
+    "min-w-[180px] bg-cl-bg-elevated border border-cl-border rounded-cl-md shadow-cl-md ms-1",
+  subItem:
+    "flex items-center gap-2 px-3 py-2 cursor-pointer text-cl-text hover:bg-cl-bg-hover data-[highlighted]:bg-cl-bg-hover data-[selected]:bg-cl-accent/10 data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed first:rounded-t-cl-md last:rounded-b-cl-md",
+  icon: "w-4 h-4 shrink-0 transition-transform duration-200 text-cl-text-tertiary",
+  itemIcon: "w-4 h-4 shrink-0 text-cl-text-tertiary",
+  itemIndicator: "w-4 h-4 shrink-0 text-cl-accent",
+  itemControl:
+    "w-4 h-4 shrink-0 border border-cl-border-input rounded-cl-sm flex items-center justify-center data-[checked]:bg-cl-accent data-[checked]:border-cl-accent data-[checked]:text-cl-on-accent",
+  empty: "px-3 py-4 text-sm text-cl-text-tertiary text-center",
+};
 
 const darkOnlyClasses = themedSurfaceClasses;
 

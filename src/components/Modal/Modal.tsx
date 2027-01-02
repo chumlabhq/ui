@@ -37,6 +37,9 @@ import { motionSafeClasses } from "../../utils/classLayers.js";
 import { mergeSlot } from "../../utils/mergeSlot.js";
 // ADR: one scale, so a modal and a dropdown inside it cannot disagree.
 const BASE_Z_INDEX = LAYERS.overlay;
+/** Inline tint used once either overlay prop is set (or when unstyled). */
+const DEFAULT_OVERLAY_COLOR = "black";
+const DEFAULT_OVERLAY_OPACITY = 0.32;
 const Z_INDEX_INCREMENT = LAYER_STEP;
 
 /**
@@ -81,8 +84,8 @@ const Modal = forwardRef<HTMLDivElement, ModalProps>(
       minHeight,
       fullScreen = false,
       centered = true,
-      overlayColor = "black",
-      overlayOpacity = 0.32,
+      overlayColor,
+      overlayOpacity,
       animationDuration = 200,
       reduceMotion = "auto",
       nestingLevel: externalNestingLevel,
@@ -198,6 +201,11 @@ const Modal = forwardRef<HTMLDivElement, ModalProps>(
         }
 
         if (event.key === "Tab" && trapFocus) {
+          // Same stack rule as Escape: a nested modal is portaled to <body>, so
+          // to the modal beneath it focus always looks "outside", and without
+          // this both traps pull focus on one Tab — each to its own first
+          // element — and the top dialog can never be walked through.
+          if (!isTopModal(modalId)) return;
           const content = contentRef.current;
           if (!content) return;
           cycleTabWithin(content, event);
@@ -225,30 +233,80 @@ const Modal = forwardRef<HTMLDivElement, ModalProps>(
         const active = document.activeElement;
         previousActiveElement.current =
           active instanceof HTMLElement ? active : null;
-        const timer = setTimeout(() => {
-          if (initialFocus?.current) {
-            initialFocus.current.focus();
-          } else {
-            contentRef.current?.focus();
+        // A keepMounted dialog is still `visibility: hidden` for a few frames
+        // after it opens — the root flips at once, but the content's
+        // `transition-all` carries the inherited visibility through the
+        // transition's first frames — and focus() on a hidden element is a
+        // silent no-op. So when the first attempt does not take, retry each
+        // frame until it does, for at most the animation plus a margin, and
+        // stop as soon as focus is anywhere inside the dialog.
+        const deadline = Date.now() + effectiveDuration + 100;
+        let frame = 0;
+        const attemptFocus = () => {
+          const target = initialFocus?.current ?? contentRef.current;
+          if (!target) return;
+          target.focus();
+          const content = contentRef.current;
+          const active = document.activeElement;
+          const landed = active === target || (!!content && !!active && content.contains(active));
+          if (!landed && Date.now() < deadline) {
+            frame = requestAnimationFrame(attemptFocus);
           }
-        }, 10);
+        };
+        const timer = setTimeout(attemptFocus, 10);
         return () => {
           clearTimeout(timer);
+          cancelAnimationFrame(frame);
           if (restoreFocus && previousActiveElement.current?.focus) {
             previousActiveElement.current.focus({ preventScroll: true });
           }
         };
       }
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- effectiveDuration only bounds the retry; re-running on it would restore focus mid-dialog
     }, [isOpen, initialFocus, restoreFocus]);
+
+    // Whether the press behind the current click began and ended on the
+    // backdrop. A drag between the dialog and the backdrop (selecting text and
+    // overshooting the edge, either way) fires its click on the common
+    // ancestor - the positioner - which passes the target check below and
+    // would close the modal. `null` means no pointerdown was seen (a synthetic
+    // click), which keeps the old behaviour.
+    const pressStartedOnBackdrop = useRef<boolean | null>(null);
+    // Presses seen since this opening. A click's `detail` counts the presses
+    // of its multi-click sequence, so a click whose count exceeds the presses
+    // this dialog has seen belongs to a sequence that began before it opened:
+    // the second press of a double-click on the trigger lands on the backdrop
+    // that has just appeared under the pointer, and would close the dialog
+    // the first press opened.
+    const pressesSinceOpen = useRef(0);
+    useEffect(() => {
+      if (isOpen) pressesSinceOpen.current = 0;
+    }, [isOpen]);
+    const handleBackdropPointerDown = useCallback(
+      (event: React.PointerEvent<HTMLDivElement>) => {
+        pressesSinceOpen.current += 1;
+        pressStartedOnBackdrop.current = event.target === event.currentTarget;
+      },
+      [],
+    );
+    const handleBackdropPointerUp = useCallback(
+      (event: React.PointerEvent<HTMLDivElement>) => {
+        if (event.target !== event.currentTarget) pressStartedOnBackdrop.current = false;
+      },
+      [],
+    );
 
     const handleOverlayClick = useCallback(
       (event: React.MouseEvent<HTMLDivElement>) => {
+        const startedOnBackdrop = pressStartedOnBackdrop.current;
+        pressStartedOnBackdrop.current = null;
         if (!closeOnOverlayClick) {
           event.preventDefault();
           event.stopPropagation();
           return;
         }
-        if (event.target === event.currentTarget) {
+        const beganBeforeOpen = event.detail > pressesSinceOpen.current;
+        if (event.target === event.currentTarget && startedOnBackdrop !== false && !beganBeforeOpen) {
           handleClose();
         }
       },
@@ -342,10 +400,19 @@ const Modal = forwardRef<HTMLDivElement, ModalProps>(
                 // Tint on the background's alpha, not element opacity — see
                 // Drawer's overlay. Edge energy behind the default overlay:
                 // 1.414 before, 0.082 after (2.999 closed).
-                backgroundColor: `color-mix(in srgb, ${overlayColor} ${overlayOpacity * 100}%, transparent)`,
+                // With neither prop set, the styled overlay's classes carry the
+                // tint so dark mode can dim harder (a 32% black barely separates
+                // a dialog from a near-black page); unstyled strips those
+                // classes, so it keeps the inline default.
+                backgroundColor:
+                  overlayColor === undefined && overlayOpacity === undefined && !unstyled
+                    ? undefined
+                    : `color-mix(in srgb, ${overlayColor ?? DEFAULT_OVERLAY_COLOR} ${(overlayOpacity ?? DEFAULT_OVERLAY_OPACITY) * 100}%, transparent)`,
                 opacity: isOpen ? 1 : 0,
                 transitionDuration: `${effectiveDuration}ms`,
               }}
+              onPointerDown={handleBackdropPointerDown}
+              onPointerUp={handleBackdropPointerUp}
               onClick={handleOverlayClick}
               aria-hidden="true"
               data-modal-overlay
@@ -354,6 +421,8 @@ const Modal = forwardRef<HTMLDivElement, ModalProps>(
 
           <div
             className={mergedClasses.positioner || undefined}
+            onPointerDown={handleBackdropPointerDown}
+            onPointerUp={handleBackdropPointerUp}
             onClick={handleOverlayClick}
             data-modal-container
             data-centered={centered || undefined}

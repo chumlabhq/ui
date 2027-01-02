@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CascadingDropdown, CascadingOption, CascadingValue } from "@chumlab/ui/cascading-dropdown";
+import { CascadingDropdown, type CascadingOption, type CascadingValue } from "@chumlab/ui/cascading-dropdown";
 
 const searchableCategoryOptions: CascadingOption[] = [
   {
@@ -101,25 +101,24 @@ export default function CascadingDropdownExample() {
           <svg
             viewBox="0 0 20 20"
             fill="currentColor"
-            className="w-4 h-4 shrink-0 text-cl-accent"
+            aria-hidden="true"
+            className="w-4 h-4 shrink-0"
           >
             <path
               fillRule="evenodd"
-              d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z"
+              d="M2.628 1.601C5.028 1.206 7.49 1 10 1s4.973.206 7.372.601a.75.75 0 01.628.74v2.288a2.25 2.25 0 01-.659 1.59l-4.682 4.683a2.25 2.25 0 00-.659 1.59v3.037c0 .684-.31 1.33-.844 1.757l-1.937 1.55A.75.75 0 018 18.25v-5.757a2.25 2.25 0 00-.659-1.591L2.659 6.22A2.25 2.25 0 012 4.629V2.34a.75.75 0 01.628-.74z"
               clipRule="evenodd"
             />
           </svg>
         }
-        classes={
-          {
-            searchControl: "flex items-center gap-2 px-3 py-2.5 bg-cl-accent-surface border-b border-cl-border-input-focus",
-            searchInput: "flex-1 bg-transparent text-sm focus:outline-none text-cl-accent placeholder:text-cl-text-tertiary",
-            searchIcon: "w-4 h-4 shrink-0 text-cl-accent",
-            subSearchControl: "flex items-center gap-1.5 mx-2 mt-1.5 mb-1 px-1 py-1 border-b border-cl-border-input-focus",
-            subSearchInput: "flex-1 bg-transparent text-xs focus:outline-none text-cl-accent placeholder:text-cl-text-tertiary",
-            subSearchIcon: "w-3 h-3 shrink-0 text-cl-accent"
-          }
-        }
+        classes={{
+          searchControl: "flex items-center gap-2 px-3 py-2.5 bg-violet-500/10 border-b border-violet-500",
+          searchInput: "flex-1 bg-transparent text-sm focus:outline-none text-[color-mix(in_srgb,#7c3aed_45%,var(--cl-text))] placeholder:text-cl-text-tertiary",
+          searchIcon: "w-4 h-4 shrink-0 text-[color-mix(in_srgb,#7c3aed_65%,var(--cl-text))]",
+          subSearchControl: "flex items-center gap-1.5 mx-2 mt-1.5 mb-1 px-1 py-1 border-b border-violet-500",
+          subSearchInput: "flex-1 bg-transparent text-xs focus:outline-none text-[color-mix(in_srgb,#7c3aed_45%,var(--cl-text))] placeholder:text-cl-text-tertiary",
+          subSearchIcon: "w-3 h-3 shrink-0 text-[color-mix(in_srgb,#7c3aed_65%,var(--cl-text))]",
+        }}
       />
     </div>
   );

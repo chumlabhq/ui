@@ -10,14 +10,12 @@ export default function AccordionExample() {
     <>
       <Accordion
         selectionMode="multiple"
-        classes={
-          {
-            root: "w-full",
-            item: "border-b border-cl-border last:border-b-0",
-            trigger: "flex w-full items-center justify-between px-4 py-4 text-start text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 text-cl-text hover:bg-cl-bg-hover focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg",
-            icon: "h-4 w-4 shrink-0 transition-transform duration-200 text-cl-text-secondary"
-          }
-        }
+        classes={{
+          root: "w-full",
+          item: "border-b border-cl-border last:border-b-0",
+          trigger: "flex w-full items-center justify-between px-4 py-4 text-start text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 text-cl-text hover:bg-cl-bg-hover focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg",
+          icon: "h-4 w-4 shrink-0 transition-transform duration-200 text-cl-text-secondary",
+        }}
       >
         <AccordionItem
           value="tog-1"
@@ -45,16 +43,13 @@ export default function AccordionExample() {
         </AccordionItem>
       </Accordion>
       <div
-        className="rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary"
-        data-demo-action
+        className="mt-3 rounded-cl-md px-4 py-2 text-xs font-mono space-y-1 bg-cl-bg-hover text-cl-text-tertiary"
       >
         <div>
-          Item 1 onExpandedChange:
-          {itemOneExpanded}
+          {`Item 1 onExpandedChange: ${itemOneExpanded}`}
         </div>
         <div>
-          Item 2 onExpandedChange:
-          {itemTwoExpanded}
+          {`Item 2 onExpandedChange: ${itemTwoExpanded}`}
         </div>
       </div>
     </>

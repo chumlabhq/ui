@@ -65,7 +65,13 @@ export function FormValue({ entries, required, disabled, form, missing, onReset,
             const input = event.currentTarget;
             setTimeout(() => {
               const target = focusTarget && "current" in focusTarget ? focusTarget.current : focusTarget;
-              if (target && target !== input && document.activeElement === input) target.focus();
+              // focusVisible: a blocked submit is the browser sending the user to
+              // the field, so the ring shows even when Submit was clicked with a
+              // mouse. A plain focus() after a click left :focus-visible false in
+              // Chromium and the submit looked as if it did nothing.
+              if (target && target !== input && document.activeElement === input) {
+                target.focus({ focusVisible: true } as FocusOptions);
+              }
             });
           }}
           required={!index && blocks ? true : undefined}

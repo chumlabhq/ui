@@ -57,7 +57,9 @@ These props have dependencies -- using them wrong causes silent bugs:
 | `markers` | The dot shows when `showMarkerIndicator` is `true` (default). Tooltips require `showMarkerTooltip`. The line of marked days under the grid shows whenever the visible month has one, whatever either of those is set to. |
 | `clearable` | Shows the clear button in the trigger when a value is set. Defaults to `true`. |
 | `open` + `onOpenChange` | Controlled open state -- both are needed together. |
-| `outsideDaysSelectable` | Only works when `showOutsideDays` is `true` (default). |
+| `outsideDaysSelectable` | Only works when outside days are shown: `showOutsideDays` defaults to `true` with one month and `false` with `numberOfMonths` above 1. |
+| `numberOfMonths` | Months sit side by side from 768px up and stack below it. Beside another month, outside days are hidden unless `showOutsideDays` is passed, and every grid is padded to the tallest month's rows. |
+| `minDate` / `maxDate` | Also bound the month and year lists and the arrows, together with `disabledDates.before`, `after`, `disablePast` and `disableFuture`: months with no selectable day are not offered. |
 | `dropdownSide` | Set to `"top"` or `"bottom"`. Use `forceDropdownSide` to prevent auto-flipping. |
 
 ---
@@ -74,14 +76,16 @@ These props have dependencies -- using them wrong causes silent bugs:
 ### Trigger
 - `data-disabled`, `data-error`, `data-valid`, `data-open` -- as on the root
 - `data-loading` -- while `loading`: the trigger is disabled, dims, and shows a spinner in place of the calendar icon
+- `data-placeholder` -- while no date is selected and the trigger shows its placeholder (muted text)
 - `data-reduce-motion` -- on that spinner, while reduced motion is in force
+- `data-default-track` -- on that spinner's track circle, while it keeps its default colour
 
 ### Day cells
 - `data-selected` -- selected day (accent fill; a range's start and end too)
 - `data-today` -- today's date (underlined by default)
-- `data-disabled` -- disabled day
+- `data-disabled` -- disabled day (dimmed and struck through, so it reads apart from an outside day)
 - `data-outside` -- day outside current month (tertiary text)
-- `data-range` -- `"start"`, `"middle"` or `"end"` of a selected range; the middle paints accent text
+- `data-range` -- `"start"`, `"middle"` or `"end"` of a selected range; the middle paints a tinted band with accent text, and while the end is still being chosen the day under the pointer is `"end"` and takes an accent ring
 - `data-range-start` -- first day of range (companion of `data-range="start"`)
 - `data-range-end` -- last day of range (companion of `data-range="end"`)
 - `data-in-range` -- day within selected range (companion of `data-range`)
@@ -89,6 +93,7 @@ These props have dependencies -- using them wrong causes silent bugs:
 - `data-marked` -- day with a marker
 - `data-marker-type` -- marker type string (e.g. `"meeting"`, `"deadline"`)
 - `data-marker-list` -- the line under a month's grid listing its marked days; absent when the month has none
+- `data-marker-entry` -- one run of marked days inside that line (a day, or a first–last range, with its label)
 
 ### Preset buttons
 - `data-active` -- the preset matching the current value; it takes the accent fill
@@ -96,6 +101,7 @@ These props have dependencies -- using them wrong causes silent bugs:
 
 ### Elsewhere
 - `data-side` -- on the calendar's surface, the side it was placed on after any flip
+- `data-pointer-opened` -- on the calendar's surface, while an opening made with the pointer has had no key pressed inside it; the focused day shows no ring until a key is pressed
 - `data-invalid` -- on the error message
 
 **DOM nesting:** root `<div>` -> trigger `<button>` -> calendar popover `<div>` -> month grid -> day grid `<div role="grid">`
@@ -109,31 +115,31 @@ These props have dependencies -- using them wrong causes silent bugs:
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
 | `selectionMode` | `"single"` \| `"range"` \| `"multiple"` | `"single"` | Selection mode: single date, date range, or multiple dates. |
-| `value` | — | — | Controlled selected value. Type depends on `selectionMode`: Date \| null (single), DateRange \| null (range), Date[] \| null (multiple). |
-| `onValueChange` | object | — | Callback when the selected value changes. Signature depends on `selectionMode`. |
-| `onClear` | object | — | () => void — Called when the clear button is clicked. |
-| `onMonthChange` | object | — | (month: Date) => void — Called when the displayed month changes. |
+| `value` | `Date \| null \| DateRange \| Date[]` | — | Controlled selected value. Type depends on `selectionMode`: Date \| null (single), DateRange \| null (range), Date[] \| null (multiple). |
+| `onValueChange` | `((date: Date \| null, dateValue: DateValue \| null) => void) \| ((range: DateRange \| null, rangeValue: DateRangeValue \| null) => void) \| ((dates: Date[] \| null, dateValues: DateValue[] \| null) => void)` | — | Callback when the selected value changes. Signature depends on `selectionMode`. |
+| `onClear` | `() => void` | — | Called when the clear button is clicked. |
+| `onMonthChange` | `(month: Date) => void` | — | Called when the displayed month changes. |
 | `open` | boolean | — | Controlled open state of the calendar popup. |
 | `defaultOpen` | boolean | `false` | Initial open state for uncontrolled usage. |
-| `defaultValue` | — | — | Initial selection for uncontrolled usage. Type depends on `selectionMode`: Date \| null (single), DateRange \| null (range), Date[] \| null (multiple). Use `value` instead for controlled usage. |
-| `onOpenChange` | object | — | (open: boolean) => void |
-| `minDate` | object | — | Date — Earliest selectable date. |
-| `maxDate` | object | — | Date — Latest selectable date. |
-| `disabledDates` | object | — | Configuration for disabling specific dates. |
+| `defaultValue` | `Date \| null \| DateRange \| Date[]` | — | Initial selection for uncontrolled usage. Type depends on `selectionMode`: Date \| null (single), DateRange \| null (range), Date[] \| null (multiple). Use `value` instead for controlled usage. |
+| `onOpenChange` | `(open: boolean) => void` | — | Called when the calendar opens or closes. |
+| `minDate` | `Date` | — | Earliest selectable date. |
+| `maxDate` | `Date` | — | Latest selectable date. |
+| `disabledDates` | `DisabledDateOptions` | — | Configuration for disabling specific dates. |
 | `weekStartsOn` | `0` \| `1` \| `2` \| `3` \| `4` \| `5` \| `6` | `0` | First day of the week (0=Sunday, 1=Monday, etc.). |
-| `locale` | object | — | date-fns Locale object for internationalization. |
+| `locale` | `Locale` | — | date-fns Locale object for internationalization. |
 | `numberOfMonths` | number | `1` | Number of months to display simultaneously. |
-| `dateFormat` | string | `"MMM d, yyyy"` | Date format string (date-fns format). |
+| `dateFormat` | string | `"PP"` | Date format string (date-fns format). The default is the locale's medium date: `Jan 12, 2027` in English, `12 janv. 2027` with `fr`. A range joins its dates with an en dash and collapses to one date when both ends are the same day; a half-picked range shows `Jan 9, 2027 – …`; multiple dates show the first and a count, `Jan 12, 2027 +2 more`. |
 | `showTodayIndicator` | boolean | `true` | Underlines today's date (2px, in the cell's text colour) and sets `data-today` on its cell, so the mark stays visible when today is also selected, in a range, focused or disabled. Restyle it with a `data-[today]:` variant in `classes.item`. Today's cell carries `aria-current="date"` either way. |
 | `showTodayButton` | boolean | `false` | Shows a 'Today' button in the calendar footer. |
 | `todayAction` | boolean | `false` | Whether clicking 'Today' selects today's date. |
-| `showWeekNumbers` | boolean | `false` | Shows week numbers in the calendar. |
-| `showOutsideDays` | boolean | `true` | Shows days from adjacent months. |
+| `showWeekNumbers` | boolean | `false` | Shows ISO 8601 week numbers in the calendar. With a `weekStartsOn` other than Monday, a row shows the ISO week holding most of its days (the week of its Thursday). |
+| `showOutsideDays` | boolean | — | Shows days from adjacent months. Follows `numberOfMonths` when omitted: on with one month, off beside another, so no day appears twice. |
 | `outsideDaysSelectable` | boolean | `true` | Whether outside days can be selected. |
 | `fixedWeeks` | boolean | `false` | Always shows 6 weeks per month for consistent height. |
 | `showPresets` | boolean | `false` | Shows preset date selection buttons. |
-| `presets` | array | — | Array of date presets. |
-| `markers` | array | — | Array of date markers to display on the calendar. A month with marked days lists them under its grid as plain text, each day with its label ("24 Release · 30 Freeze"), so a label can be read without hover or long-press. |
+| `presets` | `DatePreset[]` | — | Array of date presets. |
+| `markers` | `DateMarker[]` | — | Array of date markers to display on the calendar. A month with marked days lists them under its grid as plain text, each day with its label ("24 Release · 30 Freeze"), so a label can be read without hover or long-press. |
 | `showMarkerIndicator` | boolean | `true` | Shows dots on marked dates. |
 | `showMarkerTooltip` | boolean | `true` | Shows tooltips on marked dates. |
 | `id` | string | — | HTML id attribute. |
@@ -141,28 +147,28 @@ These props have dependencies -- using them wrong causes silent bugs:
 | `placeholder` | string | — | Placeholder text for the trigger input. |
 | `disabled` | boolean | `false` | Disables the date picker. |
 | `error` | boolean | `false` | Displays error state. |
-| `errorMessage` | object | — | React.ReactNode — Error message. |
-| `label` | object | — | React.ReactNode — Label above the trigger. |
-| `description` | object | — | React.ReactNode — Description text. |
+| `errorMessage` | `ReactNode` | — | Error message. |
+| `label` | `ReactNode` | — | Label above the trigger. |
+| `description` | `ReactNode` | — | Description text. |
 | `success` | boolean | `false` | Displays success state. |
-| `successMessage` | object | — | React.ReactNode — Success message. |
+| `successMessage` | `ReactNode` | — | Success message. |
 | `loading` | boolean | `false` | Shows loading state. |
 | `clearable` | boolean | `true` | Shows a clear button. |
 | `required` | boolean | `false` | Marks the field as required. |
 | `fullWidth` | boolean | `false` | Stretches the date picker to fill its container width. |
 | `showCalendarIcon` | boolean | `true` | Shows the calendar icon in the trigger. |
-| `calendarIcon` | object | — | React.ReactNode — Custom calendar icon. |
-| `clearIcon` | object | — | React.ReactNode — Custom clear icon. |
-| `prevMonthIcon` | object | — | React.ReactNode — Custom previous month icon. |
-| `nextMonthIcon` | object | — | React.ReactNode — Custom next month icon. |
-| `prevYearIcon` | object | — | React.ReactNode — Custom previous year icon. |
-| `nextYearIcon` | object | — | React.ReactNode — Custom next year icon. |
-| `todayIcon` | object | — | React.ReactNode — Custom today button icon. |
-| `monthDropdownSelectedIcon` | object | — | React.ReactNode — Icon for selected month in dropdown. |
-| `yearDropdownSelectedIcon` | object | — | React.ReactNode — Icon for selected year in dropdown. |
-| `classes` | object | — | CSS class overrides for date picker sub-elements. |
+| `calendarIcon` | `ReactNode` | — | Custom calendar icon. |
+| `clearIcon` | `ReactNode` | — | Custom clear icon. |
+| `prevMonthIcon` | `ReactNode` | — | Custom previous month icon. |
+| `nextMonthIcon` | `ReactNode` | — | Custom next month icon. |
+| `prevYearIcon` | `ReactNode` | — | Custom previous year icon. |
+| `nextYearIcon` | `ReactNode` | — | Custom next year icon. |
+| `todayIcon` | `ReactNode` | — | Custom today button icon. |
+| `monthDropdownSelectedIcon` | `ReactNode` | — | Icon for selected month in dropdown. |
+| `yearDropdownSelectedIcon` | `ReactNode` | — | Icon for selected year in dropdown. |
+| `classes` | `DatePickerClasses` | — | CSS class overrides for date picker sub-elements. |
 | `unstyled` | boolean | `false` | Removes all default styling. |
-| `portalContainer` | object | — | HTMLElement \| null — Portal container for the calendar popup. |
+| `portalContainer` | `HTMLElement \| null` | — | Portal container for the calendar popup. |
 | `lockScroll` | boolean | `false` | Locks body scroll when the calendar is open. |
 | `dropdownZIndex` | number | `50` | Z-index of the calendar popup. |
 | `dropdownSide` | `"top"` \| `"bottom"` | `"bottom"` | Vertical placement of the calendar popup. |
@@ -279,7 +285,7 @@ const [range, setRange] = useState<DateRange | null>(null);
   selectionMode="range"
   value={range}
   onValueChange={(r) => setRange(r)}
-  placeholder="Start date - End date"
+  placeholder="Start date – End date"
   clearable
 />
 ```
@@ -418,8 +424,8 @@ const ref = useRef<HTMLButtonElement>(null);
   selected date or placeholder — `combobox` is not a name-from-content role. The clear
   control is a real `<button>` beside the trigger, not a `role="button"` span inside it.
 - **ARIA:** Trigger has `aria-expanded` + `aria-haspopup`, calendar grid uses `role="grid"`, day cells use `role="gridcell"` with `aria-selected`/`aria-disabled`/`aria-current="date"`
-- **Focus management:** Focus moves to the selected day (or today) when the reader opens the calendar, follows the roving tabindex as you navigate, and returns to the trigger on close without scrolling the page. The panel is `role="dialog"`, `aria-modal="true"` once it holds the focus, and traps Tab in both directions. A calendar open at mount (`defaultOpen`, or `open` already true) takes no focus and does not scroll the page, like a native `<select>`; focus moves in the next time the reader opens it.
-- **Marked days:** each month with marked days lists them under its grid as plain text, day then label (`24 Release · 30 Freeze`), so a label is readable without hover or long-press and no focus stop is added. Each entry is `dir="auto"`, so a label in another script keeps its digits in order in either page direction.
+- **Focus management:** Focus moves to the selected day (or today) when the reader opens the calendar — or, when that day is disabled or not in view, to the nearest enabled day in view — follows the roving tabindex as you navigate, and returns to the trigger on close without scrolling the page. Clearing with the clear button returns focus to the trigger. The panel is `role="dialog"`, `aria-modal="true"` once it holds the focus, and traps Tab in both directions. A calendar open at mount (`defaultOpen`, or `open` already true) takes no focus and does not scroll the page, like a native `<select>`; focus moves in the next time the reader opens it, or at once on ArrowDown from the trigger.
+- **Marked days:** each month with marked days lists them under its grid as plain text, day then label (`24 Release · 30 Freeze`), so a label is readable without hover or long-press and no focus stop is added. Each entry is `dir="auto"`, so a label in another script keeps its digits in order in either page direction. Consecutive days with the same label and colour are one entry (`17–19 Vacation`), and each entry carries `data-marker-entry` and is an inline block, so the line wraps between entries rather than inside one.
 - **Reduced motion:** `reduceMotion` defaults to `"auto"`, which follows the OS
   `prefers-reduced-motion` setting. `true` always reduces motion. `false` always
   animates — **including for a user who has asked their OS for less motion**, so

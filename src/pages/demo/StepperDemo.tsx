@@ -53,11 +53,12 @@ const TruckIcon = ({ className = "" }: { className?: string }) => (
   </svg>
 );
 
-const CheckCircleIcon = ({ className = "" }: { className?: string }) => (
+const ClipboardIcon = ({ className = "" }: { className?: string }) => (
   <svg viewBox="0 0 20 20" fill="currentColor" className={className}>
+    <path d="M8 2a1 1 0 000 2h4a1 1 0 100-2H8z" />
     <path
       fillRule="evenodd"
-      d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+      d="M3 5a2 2 0 012-2 3 3 0 003 3h4a3 3 0 003-3 2 2 0 012 2v11a2 2 0 01-2 2H5a2 2 0 01-2-2V5zm3 5a1 1 0 011-1h6a1 1 0 110 2H7a1 1 0 01-1-1zm1 3a1 1 0 100 2h4a1 1 0 100-2H7z"
       clipRule="evenodd"
     />
   </svg>
@@ -84,6 +85,23 @@ const ThumbsUpIcon = ({ className = "" }: { className?: string }) => (
     <path d="M2 10.5a1.5 1.5 0 113 0v6a1.5 1.5 0 01-3 0v-6zM6 10.333v5.43a2 2 0 001.106 1.79l.05.025A4 4 0 008.943 18h5.416a2 2 0 001.962-1.608l1.2-6A2 2 0 0015.56 8H12V4a2 2 0 00-2-2 1 1 0 00-1 1v.667a4 4 0 01-.8 2.4L6.8 7.933a4 4 0 00-.8 2.4z" />
   </svg>
 );
+
+const WIZARD_IDS = ["details", "plan", "review"] as const;
+
+/** The phone preview is one stepper with descriptions, not a screen. */
+const PHONE_FRAME_HEIGHT = 80;
+
+/** Step 3 of "Disabled Steps" is skipped, not done: it stays pending once passed. */
+const skipDisabledGetStatus = (
+  stepId: string | number,
+  index: number,
+  activeIndex: number,
+): StepStatus => {
+  if (stepId === 3 && index < activeIndex) return "pending";
+  if (index < activeIndex) return "completed";
+  if (index === activeIndex) return "active";
+  return "pending";
+};
 
 const basicSteps: Step[] = [
   { id: 1, label: "Step 1" },
@@ -115,7 +133,9 @@ const checkoutSteps: Step[] = [
     id: "confirm",
     label: "Confirm",
     description: "Review your order",
-    icon: <CheckCircleIcon className="w-4 h-4 sm:w-5 sm:h-5" />,
+    // Not a check: beside the real completed check, a pending step drawn as
+    // one read as done.
+    icon: <ClipboardIcon className="w-4 h-4 sm:w-5 sm:h-5" />,
   },
 ];
 
@@ -169,26 +189,6 @@ const perStepIconSteps: Step[] = [
 ];
 
 const getClasses = () => ({
-  // Same overrides for light + dark — the underlying tokens (cl-accent,
-  // cl-success, cl-error, cl-bg-hover, cl-bg-elevated) are theme-aware,
-  // so a single object is correct for both modes. Previously light mode
-  // got `{}` here and fell through to raw green-500 / red-500 from the
-  // library defaults, which read as disconnected from the brand palette.
-  // ADR 002 R4: the per-status keys are gone. The same brand palette is now
-  // expressed as data-variants on the surviving parts — which is the migration
-  // a consumer has to make, so the demo shows it rather than hiding it.
-  stepper: {
-    trigger:
-      "cursor-pointer rounded-cl-md px-2 py-1.5 hover:bg-cl-code-text/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cl-bg",
-    itemIndicator:
-      "data-[state=active]:bg-cl-accent data-[state=active]:text-cl-on-accent data-[state=completed]:bg-cl-accent data-[state=completed]:text-cl-on-accent data-[state=inactive]:bg-cl-bg-hover data-[state=inactive]:text-cl-text-secondary data-[invalid]:bg-cl-error data-[invalid]:text-cl-on-accent",
-    itemText:
-      "data-[state=active]:text-cl-accent data-[state=completed]:text-cl-text data-[state=inactive]:text-cl-text-tertiary data-[invalid]:text-cl-error",
-    description:
-      "data-[state=active]:text-cl-accent data-[state=completed]:text-cl-text-secondary data-[state=inactive]:text-cl-text-tertiary data-[invalid]:text-cl-error",
-    separator:
-      "data-[orientation=horizontal]:w-full data-[orientation=horizontal]:h-0.5 data-[orientation=vertical]:w-0.5 data-[orientation=vertical]:h-6 bg-cl-bg-track data-[state=active]:bg-cl-accent/30 data-[state=completed]:bg-cl-accent",
-  } as const,
  card: `rounded-cl-lg p-5 bg-cl-bg-elevated`,
  kbd: `px-2 py-1 rounded-cl-md text-[11px] font-mono min-w-[2.5rem] text-center font-medium bg-cl-bg-elevated border border-cl-border text-cl-text-secondary`,
   label: `text-xs font-medium text-cl-text-tertiary`,
@@ -231,7 +231,10 @@ const StepperDemo = () => {
   const [refStep, setRefStep] = useState<number>(2);
   const [ariaLabelStep, setAriaLabelStep] = useState<number>(2);
   const [renderStepStep, setRenderStepStep] = useState<number>(2);
+  const [longLabelStep, setLongLabelStep] = useState<string>("details");
+  const [preventMessage, setPreventMessage] = useState("");
   const stepperRef = useRef<HTMLDivElement>(null);
+  const wizardFieldsRef = useRef<HTMLDivElement>(null);
 
   /**
    * Step 2 errors until you move past it, then completes like any other.
@@ -256,7 +259,7 @@ const StepperDemo = () => {
     <div className="space-y-10">
       <DocsHero
         title="Stepper"
-        description='A navigation component that displays progress through a sequence of steps. Uses semantic <ol>/<li> markup with proper ARIA attributes, conditional role="button" only on interactive steps, and focus-visible ring for keyboard accessibility.'
+        description='A navigation component that displays progress through a sequence of steps. Uses semantic <ol>/<li> markup with aria-current on the active step, real <button> elements only for the steps that can be navigated to (the rest are role="group"), and a focus-visible ring for keyboard accessibility.'
         code={`import { Stepper } from "@chumlab/ui/stepper";`}
       />
 
@@ -266,7 +269,7 @@ const StepperDemo = () => {
 
       <Section
         title="Basic Usage"
-        description="Works out-of-the-box with built-in styles and dark mode. Click a step or use the buttons to navigate. No custom classes needed."
+        description="Works out-of-the-box with built-in styles and dark mode. Click a step to go to it. From the keyboard, the arrow keys move focus between steps and Enter or Space goes to the focused one. No custom classes needed."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
@@ -293,13 +296,12 @@ const StepperDemo = () => {
             defaultValue={2}
             onValueChange={(id) => setUncontrolledStepChange(JSON.stringify(id))}
             isStepClickable={() => true}
-            classes={c.stepper}
           />
           <div
             className="rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary"
             data-demo-action
           >
-            onValueChange: {uncontrolledStepChange}
+            {`onValueChange: ${uncontrolledStepChange}`}
           </div>
         </DemoWrapper>
       </Section>
@@ -321,8 +323,10 @@ const StepperDemo = () => {
             fullWidth
             isStepClickable={() => true}
             classes={{
-              ...c.stepper,
               itemText: "text-sm font-medium leading-tight mt-1 transition-colors",
+              // Below `sm` each step is 64 px and its description wraps, so
+              // the four steps fit a phone's card instead of scrolling.
+              item: "max-sm:w-16",
             }}
           />
         </DemoWrapper>
@@ -340,7 +344,6 @@ const StepperDemo = () => {
             onValueChange={(id) => setVerticalStep(id as number)}
             orientation="vertical"
             isStepClickable={() => true}
-            classes={c.stepper}
           />
         </DemoWrapper>
       </Section>
@@ -357,11 +360,9 @@ const StepperDemo = () => {
             onValueChange={(id) => setDotStep(id as number)}
             variant="dot"
             showLabels={false}
+            fullWidth
             isStepClickable={() => true}
-            classes={{
-              ...c.stepper,
-              list: "flex items-center justify-center list-none m-0 p-0",
-            }}
+            classes={{ list: "justify-center", trigger: "rounded-full" }}
           />
         </DemoWrapper>
       </Section>
@@ -378,17 +379,14 @@ const StepperDemo = () => {
             onValueChange={(id) => setConnectorStep(id as number)}
             isStepClickable={() => true}
             showConnectors={false}
-            classes={{
-              ...c.stepper,
-              list: "flex items-center gap-4",
-            }}
+            classes={{ list: "flex items-center gap-3 sm:gap-4" }}
           />
         </DemoWrapper>
       </Section>
 
       <Section
         title="Error State"
-        description="Use getStepStatus to override the default linear status calculation — here step 2 is always 'error'."
+        description="Use getStepStatus to override the default linear status calculation — here step 2 reports 'error' until you move past it, then completes."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
@@ -402,14 +400,13 @@ const StepperDemo = () => {
             onValueChange={(id) => setErrorStep(id as number)}
             getStepStatus={errorGetStatus}
             isStepClickable={() => true}
-            classes={c.stepper}
           />
         </DemoWrapper>
       </Section>
 
       <Section
         title="Disabled Steps"
-        description="Individual steps can be disabled via the step object's disabled property. Disabled steps are not interactive even when isStepClickable returns true."
+        description="Individual steps can be disabled via the step object's disabled property. Disabled steps are not interactive even when isStepClickable returns true, and getStepStatus keeps a skipped one pending rather than completed."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
@@ -422,8 +419,12 @@ const StepperDemo = () => {
             ]}
             value={disabledStepsStep}
             onValueChange={(id) => setDisabledStepsStep(id as number)}
+            getStepStatus={skipDisabledGetStatus}
             isStepClickable={() => true}
-            classes={c.stepper}
+            // A connector takes its colour from the step before it, so the
+            // one after the skipped step drew as pending, into the current
+            // step. Whatever leads into the current step has been passed.
+            classes={{ separator: "data-[next-status=active]:bg-cl-accent" }}
           />
         </DemoWrapper>
       </Section>
@@ -439,10 +440,9 @@ const StepperDemo = () => {
               steps={basicSteps}
               value={2}
               disabled
-              classes={c.stepper}
             />
             <p
-              className={`text-sm text-cl-text-secondary`}
+              className="text-sm text-cl-text-secondary"
             >
               All steps are non-interactive when the stepper is globally
               disabled
@@ -463,10 +463,9 @@ const StepperDemo = () => {
               value={nonLinearStep}
               onValueChange={(id) => setNonLinearStep(id as number)}
               isStepClickable={() => true}
-              classes={c.stepper}
             />
             <p
-              className={`text-sm text-cl-text-secondary`}
+              className="text-sm text-cl-text-secondary"
             >
               All steps are clickable regardless of status
             </p>
@@ -484,22 +483,38 @@ const StepperDemo = () => {
             <Stepper
               steps={basicSteps}
               value={preventStep}
-              onValueChange={(id) => setPreventStep(id as number)}
+              onValueChange={(id) => {
+                setPreventStep(id as number);
+                setPreventMessage("");
+              }}
               beforeStepChange={(nextId) => {
                 const nextIndex = basicSteps.findIndex((s) => s.id === nextId);
                 const currentIndex = basicSteps.findIndex(
                   (s) => s.id === preventStep,
                 );
-                return nextIndex <= currentIndex + 1;
+                const allowed = nextIndex <= currentIndex + 1;
+                setPreventMessage(
+                  allowed
+                    ? ""
+                    : `Step ${nextIndex + 1} is blocked: you can move ahead one step at a time, to Step ${currentIndex + 2}.`,
+                );
+                return allowed;
               }}
               isStepClickable={() => true}
-              classes={c.stepper}
             />
             <p
-              className={`text-sm text-cl-text-secondary`}
+              className="text-sm text-cl-text-secondary"
             >
               Click any step &mdash; cannot skip ahead more than one step at a
               time
+            </p>
+            <p
+              role="status"
+              aria-live="polite"
+              className="text-sm text-cl-error min-h-5"
+              data-demo-action
+            >
+              {preventMessage}
             </p>
           </div>
         </DemoWrapper>
@@ -518,16 +533,22 @@ const StepperDemo = () => {
               onValueChange={(id) => setLoopStep(id as number)}
               loop
               isStepClickable={() => true}
-              classes={c.stepper}
             />
             <p
-              className={`text-sm text-cl-text-secondary`}
+              className="text-sm text-cl-text-secondary"
             >
-              Use <kbd className={c.kbd}>{"\u2190"}</kbd>{" "}
-              <kbd className={c.kbd}>{"\u2192"}</kbd> to move focus,{" "}
-              <kbd className={c.kbd}>Enter</kbd> /{" "}
-              <kbd className={c.kbd}>Space</kbd> to activate. Focus loops from
-              last to first and first to last.
+              {/* Each space is a string of its own: the snippet printer puts
+                  text and elements on separate lines, and JSX drops
+                  whitespace that holds a line break. */}
+              {"Use "}
+              <kbd className={c.kbd}>{"\u2190"}</kbd>
+              {" "}
+              <kbd className={c.kbd}>{"\u2192"}</kbd>
+              {" to move focus, "}
+              <kbd className={c.kbd}>Enter</kbd>
+              {" / "}
+              <kbd className={c.kbd}>Space</kbd>
+              {" to activate. Focus loops from last to first and first to last."}
             </p>
           </div>
         </DemoWrapper>
@@ -547,10 +568,9 @@ const StepperDemo = () => {
               activationMode="automatic"
               loop
               isStepClickable={() => true}
-              classes={c.stepper}
             />
             <p
-              className={`text-sm text-cl-text-secondary`}
+              className="text-sm text-cl-text-secondary"
             >
               Arrow keys move focus and activate the step in one action
             </p>
@@ -576,7 +596,6 @@ const StepperDemo = () => {
             errorIcon={<WarningIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />}
             getStepStatus={errorGetStatus}
             isStepClickable={() => true}
-            classes={c.stepper}
           />
         </DemoWrapper>
       </Section>
@@ -593,14 +612,13 @@ const StepperDemo = () => {
             onValueChange={(id) => setPerStepIconStep(id as number)}
             getStepStatus={errorGetStatus}
             isStepClickable={() => true}
-            classes={c.stepper}
           />
         </DemoWrapper>
       </Section>
 
       <Section
         title="Custom Styling"
-        description="Full visual customization via the classes prop. Each slot replaces the default — no class merging conflicts."
+        description="Full visual customization via the classes prop. Each slot merges with the library default, and a plain utility in a slot overrides the default state variants for that property, so restate the data-[state] variants you want to keep."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
@@ -614,11 +632,12 @@ const StepperDemo = () => {
             onValueChange={(id) => setCustomStep(id as number)}
             isStepClickable={() => true}
             classes={{
-              ...c.stepper,
-              trigger: `flex items-center gap-2 px-3 py-2 rounded-cl-lg border-2 border-transparent transition-all hover:border-cl-border-input-focus`,
-              itemIndicator: `shrink-0 rounded-cl-lg flex items-center justify-center shadow-lg bg-cl-accent text-cl-on-accent shadow-accent`,
+              trigger: "flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-2 rounded-cl-lg border-2 border-transparent transition-all hover:border-cl-border-input-focus focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cl-accent",
+              // Each data-[state] token replaces the default one for that state;
+              // a plain bg- or text- utility here would override every state at once.
+              itemIndicator: "shrink-0 rounded-cl-lg flex items-center justify-center data-[state=active]:bg-cl-accent data-[state=active]:text-cl-on-accent data-[state=active]:ring-2 data-[state=active]:ring-cl-accent/30 data-[state=completed]:bg-cl-accent data-[state=completed]:text-cl-on-accent data-[state=inactive]:bg-cl-bg-hover data-[state=inactive]:text-cl-text-secondary",
               itemIcon: "w-5 h-5",
-              itemText: `text-sm font-semibold text-cl-accent`,
+              itemText: "text-xs sm:text-sm font-semibold data-[state=active]:text-cl-accent data-[state=completed]:text-cl-text data-[state=inactive]:text-cl-text-tertiary",
             }}
           />
         </DemoWrapper>
@@ -636,7 +655,6 @@ const StepperDemo = () => {
             onValueChange={(id) => setFullWidthStep(id as number)}
             isStepClickable={() => true}
             fullWidth
-            classes={c.stepper}
           />
         </DemoWrapper>
       </Section>
@@ -654,14 +672,13 @@ const StepperDemo = () => {
               value={customIdStep}
               onValueChange={(id) => setCustomIdStep(id as number)}
               isStepClickable={() => true}
-              classes={c.stepper}
             />
             <p
-              className={`text-sm text-cl-text-secondary`}
+              className="text-sm text-cl-text-secondary"
             >
               Root element has{" "}
               <code
-                className={`px-1 rounded text-xs font-mono bg-cl-bg-elevated text-cl-text-secondary`}
+                className="px-1 rounded text-xs font-mono bg-cl-bg-elevated text-cl-text-secondary"
               >
                 id=&quot;checkout-stepper&quot;
               </code>
@@ -683,12 +700,11 @@ const StepperDemo = () => {
               value={refStep}
               onValueChange={(id) => setRefStep(id as number)}
               isStepClickable={() => true}
-              classes={c.stepper}
             />
             <Button
               size="sm"
               onClick={() =>
-                stepperRef.current?.scrollIntoView({ behavior: "smooth" })
+                stepperRef.current?.scrollIntoView({ behavior: "smooth", block: "center" })
               }
               className="rounded-cl-md bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover"
             >
@@ -711,14 +727,13 @@ const StepperDemo = () => {
               onValueChange={(id) => setAriaLabelStep(id as number)}
               isStepClickable={() => true}
               aria-label="Checkout Progress"
-              classes={c.stepper}
             />
             <p
-              className={`text-sm text-cl-text-secondary`}
+              className="text-sm text-cl-text-secondary"
             >
               The navigation landmark has{" "}
               <code
-                className={`px-1 rounded text-xs font-mono bg-cl-bg-elevated text-cl-text-secondary`}
+                className="px-1 rounded text-xs font-mono bg-cl-bg-elevated text-cl-text-secondary"
               >
                 aria-label=&quot;Checkout Progress&quot;
               </code>
@@ -729,7 +744,7 @@ const StepperDemo = () => {
 
       <Section
         title="With Tooltips (Simple)"
-        description="Enable showTooltips and add a tooltip string to each step for hover-activated tooltips."
+        description="Enable showTooltips and add a tooltip string to each step for tooltips that open on hover, keyboard focus or tap."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
@@ -741,12 +756,11 @@ const StepperDemo = () => {
               showTooltips
               tooltipDefaults={{ side: "top", delayDuration: 100 }}
               isStepClickable={() => true}
-              classes={c.stepper}
             />
             <p
-              className={`text-sm text-cl-text-secondary`}
+              className="text-sm text-cl-text-secondary"
             >
-              Hover over each step to see the tooltip
+              Hover over or focus a step (tap it on touch) to see the tooltip
             </p>
           </div>
         </DemoWrapper>
@@ -766,17 +780,16 @@ const StepperDemo = () => {
               showTooltips
               isStepClickable={() => true}
               classes={{
-                ...c.stepper,
-                itemIndicator: `shrink-0 w-10 h-10 rounded-full flex items-center justify-center text-sm font-semibold border-2 border-transparent transition-colors data-[status=active]:bg-cl-accent data-[status=active]:text-cl-on-accent data-[status=active]:border-cl-border-input-focus data-[status=completed]:bg-cl-accent data-[status=completed]:text-cl-on-accent data-[status=completed]:border-cl-accent data-[status=pending]:bg-cl-bg-hover data-[status=pending]:text-cl-text-secondary data-[status=pending]:border-cl-border-strong`,
+                itemIndicator: "shrink-0 w-8 h-8 sm:w-10 sm:h-10 rounded-full flex items-center justify-center text-sm font-semibold border-2 border-transparent transition-colors data-[status=active]:bg-cl-accent data-[status=active]:text-cl-on-accent data-[status=active]:border-cl-border-input-focus data-[status=completed]:bg-cl-accent data-[status=completed]:text-cl-on-accent data-[status=completed]:border-cl-accent data-[status=pending]:bg-cl-bg-hover data-[status=pending]:text-cl-text-secondary data-[status=pending]:border-cl-border-strong",
                 itemIcon: "w-5 h-5",
               }}
             />
             <p
-              className={`text-sm text-cl-text-secondary`}
+              className="text-sm text-cl-text-secondary"
             >
               Uses{" "}
               <code
-                className={`px-1 rounded text-xs font-mono bg-cl-bg-elevated text-cl-text-secondary`}
+                className="px-1 rounded text-xs font-mono bg-cl-bg-elevated text-cl-text-secondary"
               >
                 data-[status]
               </code>{" "}
@@ -797,25 +810,35 @@ const StepperDemo = () => {
             value={renderStepStep}
             onValueChange={(id) => setRenderStepStep(id as number)}
             isStepClickable={() => true}
-            classes={c.stepper}
             renderStep={(props, defaultElement) => {
               if (props.status === "active") {
                 return (
                   <li
                     key={props.step.id}
-                    className="shrink-0"
+                    // From sm up the negative margin is the default step's
+                    // overhang, so this step takes no more room than the one
+                    // it replaces. Below sm that overhang would run the narrow
+                    // phone connectors (px-0.5 ps-1) into the bordered box, so
+                    // it shrinks to the 2 px the end-side connector's ps-1 can
+                    // spare, and the box's padding and gap are trimmed to pay
+                    // back the rest. Both lines then stop 2 px short of the box.
+                    // The box keeps an even 4 px inset on all four sides below
+                    // sm (p-1): with the circle at 28 px the four-step row still
+                    // fits a 390 px phone, with each line at its 6 px minimum.
+                    className="shrink-0 -me-0.5 sm:-mx-1.5"
                     data-status={props.status}
+                    aria-current="step"
                   >
                     <div
-                      className={`flex items-center gap-2 px-3 py-2 rounded-cl-lg bg-cl-accent-surface border border-cl-border-input-focus`}
+                      className="flex items-center gap-0.5 sm:gap-2 p-1 sm:px-3 sm:py-2 rounded-cl-lg bg-cl-accent-surface border border-cl-border-input-focus"
                     >
                       <div
-                        className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold bg-cl-accent text-cl-on-accent`}
+                        className="w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-xs sm:text-sm font-bold bg-cl-accent text-cl-on-accent"
                       >
                         {props.index + 1}
                       </div>
                       <span
-                        className={`text-sm font-semibold text-cl-accent`}
+                        className="text-sm font-semibold max-sm:text-xs text-cl-accent"
                       >
                         {typeof props.step.label === "string"
                           ? props.step.label
@@ -834,7 +857,7 @@ const StepperDemo = () => {
       {/* ─── Long labels ─────────────────────────────────────────────────── */}
       <Section
         title="Long labels"
-        description="Each label stays on one line, and the steps scroll sideways inside their row (the list's overflow-x-auto); the page itself does not."
+        description="Each label stays on one line, and the steps scroll sideways inside their row (the list's overflow-x-auto); the page itself does not. A faded edge shows there is more, and while the row overflows it takes keyboard focus, so the arrow keys scroll it."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
@@ -846,7 +869,8 @@ const StepperDemo = () => {
                 { id: "payment", label: "Payment and billing address", description: "Card, invoice or bank transfer" },
                 { id: "review", label: "Review everything and place the order", description: "Nothing is charged until this step" },
               ]}
-              value={1}
+              value={longLabelStep}
+              onValueChange={(id) => setLongLabelStep(id as string)}
               showDescriptions
             />
           </div>
@@ -863,13 +887,26 @@ const StepperDemo = () => {
           <div data-demo-recipe="wizard" className="w-full space-y-6">
             <Stepper
               steps={[
-                { id: "details", label: "Your details" },
+                { id: "details", label: "Details" },
                 { id: "plan", label: "Plan" },
                 { id: "review", label: "Review" },
               ]}
-              value={["details", "plan", "review"][wizardStep]}
+              value={WIZARD_IDS[wizardStep]}
+              // Once finished, every step shows as done, Review included.
+              getStepStatus={wizardDone ? () => "completed" : undefined}
+              // Completed steps are buttons by default; clicking one goes back
+              // to it, as Back does.
+              onValueChange={(id) => {
+                setWizardDone(false);
+                setWizardStep(WIZARD_IDS.indexOf(id as (typeof WIZARD_IDS)[number]));
+              }}
             />
             <div className="w-full sm:max-w-sm space-y-4">
+              {/* Back and Next move focus here, to the new step's field: the
+                  button pressed is often disabled by the move (Next on an
+                  unpicked plan, Back on the first step), and a disabled
+                  button drops focus to the page. */}
+              <div ref={wizardFieldsRef}>
               {wizardStep === 0 && (
                 <Input label="Full name" value={wizardName} onValueChange={setWizardName} description="At least two characters." />
               )}
@@ -886,10 +923,11 @@ const StepperDemo = () => {
                 />
               )}
               {wizardStep === 2 && (
-                <p data-demo-wizard-review="" className="text-sm text-cl-text">
+                <p data-demo-wizard-review="" tabIndex={-1} aria-live="polite" className="text-sm text-cl-text focus:outline-none">
                   {wizardDone ? `Done: ${wizardName} on the ${wizardPlan} plan.` : `${wizardName}, ${wizardPlan} plan. Finish to confirm.`}
                 </p>
               )}
+              </div>
               <div className="flex gap-2">
                 <Button
                   className="border border-cl-border bg-cl-bg-elevated text-cl-text"
@@ -897,6 +935,9 @@ const StepperDemo = () => {
                   onClick={() => {
                     setWizardDone(false);
                     setWizardStep((step) => step - 1);
+                    requestAnimationFrame(() =>
+                      wizardFieldsRef.current?.querySelector<HTMLElement>("input, button, [tabindex]")?.focus(),
+                    );
                   }}
                 >
                   Back
@@ -905,9 +946,29 @@ const StepperDemo = () => {
                   <Button
                     className="bg-cl-text text-cl-bg hover:opacity-90"
                     disabled={wizardStep === 0 ? wizardName.trim().length < 2 : wizardPlan === null}
-                    onClick={() => setWizardStep((step) => step + 1)}
+                    onClick={() => {
+                      setWizardStep((step) => step + 1);
+                      requestAnimationFrame(() =>
+                        wizardFieldsRef.current?.querySelector<HTMLElement>("input, button, [tabindex]")?.focus(),
+                      );
+                    }}
                   >
                     Next
+                  </Button>
+                ) : wizardDone ? (
+                  <Button
+                    className="bg-cl-text text-cl-bg hover:opacity-90"
+                    onClick={() => {
+                      setWizardDone(false);
+                      setWizardName("");
+                      setWizardPlan(null);
+                      setWizardStep(0);
+                      requestAnimationFrame(() =>
+                        wizardFieldsRef.current?.querySelector<HTMLElement>("input, button, [tabindex]")?.focus(),
+                      );
+                    }}
+                  >
+                    Start over
                   </Button>
                 ) : (
                   <Button className="bg-cl-text text-cl-bg hover:opacity-90" onClick={() => setWizardDone(true)}>
@@ -928,6 +989,8 @@ const StepperDemo = () => {
       >
         <PhoneFrame
           route="/preview/Stepper/phone"
+          // One stepper, not a screen: 640 px left most of the frame empty.
+          height={PHONE_FRAME_HEIGHT}
           lookFor="The four steps scroll sideways inside their row; the page itself does not."
         />
       </Section>

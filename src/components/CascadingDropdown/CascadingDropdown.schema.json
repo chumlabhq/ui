@@ -18,11 +18,11 @@
           },
           "content": {
             "type": "object",
-            "description": "React.ReactNode — Custom display content."
+            "description": "Custom display content."
           },
           "selectedContent": {
             "type": "object",
-            "description": "React.ReactNode — Content shown when selected."
+            "description": "Content shown when selected."
           },
           "disabled": {
             "type": "boolean"
@@ -51,11 +51,12 @@
           "label"
         ]
       },
-      "default": []
+      "default": [],
+      "x-tsType": "CascadingOption[]"
     },
     "value": {
       "type": "object",
-      "description": "Controlled selection value as { [parentValue]: string | string[] }.",
+      "description": "Controlled selection value, as `{ [parentValue]: string | string[] }`.",
       "x-tsType": "CascadingValue | undefined"
     },
     "defaultValue": {
@@ -65,17 +66,17 @@
     },
     "onValueChange": {
       "type": "object",
-      "description": "(value: CascadingValue, path: CascadingOption[]) => void",
+      "description": "Called with the new value and the path of options from the root to the chosen one.",
       "x-tsType": "((value: CascadingValue, path: CascadingOption[]) => void) | undefined"
     },
     "loadChildren": {
       "type": "object",
-      "description": "(parent: CascadingOption) => Promise<CascadingOption[]> — Async child loader.",
+      "description": "Async child loader.",
       "x-tsType": "((parent: CascadingOption) => Promise<CascadingOption[]>) | undefined"
     },
     "onLoadError": {
       "type": "object",
-      "description": "(error: unknown) => void — Called when async child loading fails.",
+      "description": "Called when async child loading fails.",
       "x-tsType": "((error: unknown) => void) | undefined"
     },
     "open": {
@@ -89,28 +90,28 @@
     },
     "onOpenChange": {
       "type": "object",
-      "description": "(open: boolean) => void",
+      "description": "Called when the menu opens or closes.",
       "x-tsType": "((open: boolean) => void) | undefined"
     },
     "onBlur": {
       "type": "object",
-      "description": "(event: FocusEvent<HTMLElement>) => void — Fires when the trigger loses focus, with the native focus event.",
+      "description": "Fires when the trigger loses focus, with the native focus event.",
       "x-tsType": "((event: FocusEvent<HTMLElement, Element>) => void) | undefined"
     },
     "onFocus": {
       "type": "object",
-      "description": "(event: FocusEvent<HTMLElement>) => void — Fires when the trigger takes focus, with the native focus event.",
+      "description": "Fires when the trigger takes focus, with the native focus event.",
       "x-tsType": "((event: FocusEvent<HTMLElement, Element>) => void) | undefined"
     },
     "onKeyDown": {
       "type": "object",
-      "description": "(event: React.KeyboardEvent) => void",
+      "description": "Called for key presses on the trigger and menu, before the built-in handling.",
       "x-tsType": "((event: KeyboardEvent<Element>) => void) | undefined"
     },
     "id": {
       "type": "string",
       "description": "HTML id attribute.",
-      "x-defaultSource": "`${dropdownId}-trigger`"
+      "x-defaultSource": "generated"
     },
     "name": {
       "type": "string",
@@ -118,7 +119,7 @@
     },
     "placeholder": {
       "type": "object",
-      "description": "React.ReactNode — Placeholder content when no value is selected.",
+      "description": "Placeholder content when no value is selected.",
       "default": "Select an option",
       "x-tsType": "ReactNode"
     },
@@ -134,17 +135,17 @@
     },
     "errorMessage": {
       "type": "object",
-      "description": "React.ReactNode — Error message.",
+      "description": "Error message.",
       "x-tsType": "ReactNode"
     },
     "label": {
       "type": "object",
-      "description": "React.ReactNode — Label above the trigger.",
+      "description": "Label above the trigger.",
       "x-tsType": "ReactNode"
     },
     "description": {
       "type": "object",
-      "description": "React.ReactNode — Description text.",
+      "description": "Description text.",
       "x-tsType": "ReactNode"
     },
     "success": {
@@ -154,7 +155,7 @@
     },
     "successMessage": {
       "type": "object",
-      "description": "React.ReactNode — Success message.",
+      "description": "Success message.",
       "x-tsType": "ReactNode"
     },
     "required": {
@@ -164,13 +165,13 @@
     },
     "emptyContent": {
       "type": "object",
-      "description": "React.ReactNode — Content shown when no results match.",
+      "description": "Content shown when no results match.",
       "default": "No options found",
       "x-tsType": "ReactNode"
     },
     "loadingContent": {
       "type": "object",
-      "description": "React.ReactNode — Text shown during async loading.",
+      "description": "Text shown during async loading.",
       "default": "Loading...",
       "x-tsType": "ReactNode"
     },
@@ -199,12 +200,12 @@
     },
     "selectedIcon": {
       "type": "object",
-      "description": "React.ReactNode — Custom icon for selected items.",
+      "description": "Custom icon for selected items.",
       "x-tsType": "ReactNode"
     },
     "checkboxIcon": {
       "type": "object",
-      "description": "React.ReactNode — Custom checkbox icon for multi-select.",
+      "description": "Custom checkbox icon for multi-select.",
       "x-tsType": "ReactNode"
     },
     "fullWidth": {
@@ -329,7 +330,7 @@
     },
     "portalContainer": {
       "type": "object",
-      "description": "HTMLElement | null — Portal container for the dropdown.",
+      "description": "Element the menu and submenus portal into; defaults to document.body.",
       "x-tsType": "HTMLElement | null | undefined"
     },
     "dropdownZIndex": {
@@ -353,17 +354,17 @@
     },
     "style": {
       "type": "object",
-      "description": "CSSProperties — Inline styles.",
+      "description": "Inline styles on the root.",
       "x-tsType": "CSSProperties | undefined"
     },
     "clearIcon": {
       "type": "object",
-      "description": "ReactNode — Replaces the clear button's glyph. Rendered as given.",
+      "description": "Replaces the clear button's glyph. Rendered as given.",
       "x-tsType": "ReactNode"
     },
     "renderTrigger": {
       "type": "object",
-      "description": "(triggerProps: CascadingDropdownTriggerRenderProps, state: CascadingDropdownTriggerState) => ReactNode - Custom render function for the trigger element. Spread triggerProps onto a <button>; draw from state (isOpen, displayValue, placeholder).",
+      "description": "Custom render function for the trigger element. Spread triggerProps onto a <button>; draw from state (isOpen, displayValue, placeholder).",
       "x-tsType": "((triggerProps: CascadingDropdownTriggerRenderProps, state: CascadingDropdownTriggerState) => ReactNode) | undefined"
     },
     "showMenuSearch": {
@@ -388,13 +389,13 @@
     },
     "searchMenu": {
       "type": "object",
-      "description": "(query: string) => Promise<CascadingOption[]> — Async search for main menu.",
-      "x-tsType": "(query: string) => Promise<CascadingOption[]>"
+      "description": "Async search for main menu.",
+      "x-tsType": "((query: string) => Promise<CascadingOption[]>) | undefined"
     },
     "searchSubmenu": {
       "type": "object",
-      "description": "(query: string, parent: CascadingOption) => Promise<CascadingOption[]> — Async search for submenu.",
-      "x-tsType": "(query: string, parent: CascadingOption) => Promise<CascadingOption[]>"
+      "description": "Async search for submenu.",
+      "x-tsType": "((query: string, parent: CascadingOption) => Promise<CascadingOption[]>) | undefined"
     },
     "searchDebounce": {
       "type": "number",
@@ -403,7 +404,7 @@
     },
     "searchIcon": {
       "type": "object",
-      "description": "ReactNode — Replaces the search field's magnifier. Rendered as given; `classes.searchIcon` styles the default one.",
+      "description": "Replaces the search field's magnifier. Rendered as given unless `classes.searchIcon` (menu) or `classes.subSearchIcon` (submenu) is set, whose classes are then merged onto it in that panel; either way those slots style the default one.",
       "x-tsType": "ReactNode"
     },
     "menuSearchAriaLabel": {

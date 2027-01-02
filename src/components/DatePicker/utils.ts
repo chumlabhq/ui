@@ -17,6 +17,7 @@ import {
   isBefore,
   isAfter,
   getWeek,
+  getISOWeek,
   setMonth,
   setYear,
   getYear,
@@ -64,7 +65,8 @@ export function formatDateRange(
   if (!range.start && range.end) {
     return formatDate(range.end, formatStr, locale);
   }
-  return `${formatDate(range.start!, formatStr, locale)} - ${formatDate(range.end!, formatStr, locale)}`;
+  if (isSameDay(range.start!, range.end!)) return formatDate(range.start!, formatStr, locale);
+  return `${formatDate(range.start!, formatStr, locale)} – ${formatDate(range.end!, formatStr, locale)}`;
 }
 
 export function formatMultipleDates(
@@ -129,6 +131,8 @@ export function generateCalendarMonth(
     maxDate?: Date;
     showWeekNumbers?: boolean;
     markers?: DateMarker[];
+    /** Rows to pad the month to, so months shown side by side share a height. */
+    minWeeks?: number;
   }
 ): CalendarMonth {
   const {
@@ -144,6 +148,7 @@ export function generateCalendarMonth(
     maxDate,
     showWeekNumbers,
     markers,
+    minWeeks = 0,
   } = options;
 
   const monthStart = startOfMonth(month);
@@ -151,12 +156,10 @@ export function generateCalendarMonth(
   const calendarStart = startOfWeek(monthStart, { weekStartsOn });
   let calendarEnd = endOfWeek(monthEnd, { weekStartsOn });
 
-  if (fixedWeeks) {
-    const days = eachDayOfInterval({ start: calendarStart, end: calendarEnd });
-    const weeksCount = Math.ceil(days.length / 7);
-    if (weeksCount < 6) {
-      calendarEnd = addDays(calendarEnd, (6 - weeksCount) * 7);
-    }
+  const targetWeeks = Math.max(fixedWeeks ? 6 : 0, minWeeks);
+  const weeksCount = weeksInMonth(month, weekStartsOn);
+  if (weeksCount < targetWeeks) {
+    calendarEnd = addDays(calendarEnd, (targetWeeks - weeksCount) * 7);
   }
 
   const allDays = eachDayOfInterval({ start: calendarStart, end: calendarEnd });
@@ -195,8 +198,14 @@ export function generateCalendarMonth(
       marker,
     };
 
+    // ISO 8601 numbers Monday-to-Sunday weeks, so a row that starts on another
+    // day straddles two of them. The row's Thursday is always in the ISO week
+    // that holds most of the row, which is the number a reader expects beside
+    // it — and for a Monday start it is simply the row's own ISO week.
+    // `getWeek(day, { weekStartsOn })` numbered the row holding 1 January as
+    // week 1 even when ISO puts it in week 53 of the old year.
     if (showWeekNumbers && currentWeek.length === 0) {
-      calendarDay.weekNumber = getWeek(day, { weekStartsOn });
+      calendarDay.weekNumber = getISOWeek(addDays(day, (4 - day.getDay() + 7) % 7));
     }
 
     if (!isOutside || showOutsideDays) {
@@ -219,6 +228,13 @@ export function generateCalendarMonth(
   }
 
   return { month, weeks };
+}
+
+/** The number of rows `month` fills, starting weeks on `weekStartsOn`. */
+export function weeksInMonth(month: Date, weekStartsOn: 0 | 1 | 2 | 3 | 4 | 5 | 6): number {
+  const start = startOfWeek(startOfMonth(month), { weekStartsOn });
+  const end = endOfWeek(endOfMonth(month), { weekStartsOn });
+  return Math.round((end.getTime() - start.getTime()) / (7 * 24 * 60 * 60 * 1000));
 }
 
 export function getMonthOptions(locale?: Locale): { value: number; label: string }[] {

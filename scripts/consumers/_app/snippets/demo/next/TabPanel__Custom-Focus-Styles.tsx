@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Tab, TabPanel } from "@chumlab/ui/tab-panel";
+import { type Tab, TabPanel } from "@chumlab/ui/tab-panel";
 
 const SettingsIcon = (props: React.SVGProps<SVGSVGElement>) => (
   <svg
@@ -71,33 +71,29 @@ export default function TabPanelExample() {
   return (
     <div className="w-full space-y-6">
       <div>
-        <p className="text-xs mb-2 text-xs font-medium text-cl-text-secondary">
+        <p
+          className="mb-2 rtl:text-right text-xs font-medium text-cl-text-secondary"
+          dir="auto"
+        >
           Green dashed focus ring:
         </p>
         <TabPanel
           tabs={tabsWithIcons}
           value={customFocusTab}
           onValueChange={setCustomFocusTab}
-          classes={
-            {
-                          ...{
-              root: "w-full",
-              list: "flex items-center gap-1 border-b border-cl-border",
-              item: "relative flex items-center gap-2 px-4 py-3 text-sm font-medium transition-colors duration-200 cursor-pointer bg-transparent border-none outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg data-[state=active]:text-cl-accent data-[state=inactive]:text-cl-text-secondary data-[state=inactive]:hover:text-cl-text data-[disabled]:opacity-40 data-[disabled]:cursor-not-allowed",
-              itemIcon: "data-[state=active]:text-cl-accent data-[state=inactive]:text-cl-text-secondary",
-              /* The inactive fill is a wash, not a surface token: in the dark theme
-                 `--cl-bg-elevated` and `--cl-bg-hover` are both #0a0d12, the same
-                 colour as the card these tabs sit on, so either one rendered the
-                 badge as a bare number. Same idiom as the pill track above. */
-              count: "px-2 py-0.5 text-xs font-semibold rounded-full data-[state=active]:bg-cl-accent-surface data-[state=active]:text-cl-text data-[state=inactive]:bg-cl-bg-hover data-[state=inactive]:text-cl-text-secondary",
-              indicator: "absolute bottom-0 start-0 end-0 h-0.5 bg-cl-accent",
-              content: "p-4"
-            },
-                          indicator: "absolute bottom-0 start-0 end-0 h-0.5 bg-cl-success"
-                        }
-          }
+          classes={{
+            root: "w-full",
+            list: "flex items-center gap-1 border-b border-cl-border",
+            item: "relative flex items-center gap-2 px-3 sm:px-4 py-3 text-sm font-medium transition-colors duration-200 cursor-pointer bg-transparent border-none outline-none focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-cl-success focus-visible:-outline-offset-4 data-[state=active]:text-cl-accent data-[state=inactive]:text-cl-text-secondary data-[state=inactive]:hover:text-cl-text data-[disabled]:opacity-40 data-[disabled]:cursor-not-allowed",
+            itemIcon: "data-[state=active]:text-cl-accent data-[state=inactive]:text-cl-text-secondary",
+            indicator: "absolute bottom-0 start-0 end-0 h-0.5 bg-cl-success",
+            content: "p-4",
+          }}
         >
-          <div className="text-sm leading-relaxed text-cl-text-secondary">
+          <div
+            className="text-sm leading-relaxed text-cl-text-secondary rtl:text-right"
+            dir="auto"
+          >
             Custom green dashed focus ring
           </div>
         </TabPanel>

@@ -42,6 +42,7 @@ import {
 import type { TableProps } from "./utils/types.js";
 import {
   getColumnId,
+  getColumnLabel,
   getSortDirection,
   isInteractiveElement,
   copyToClipboard,
@@ -56,10 +57,15 @@ import {
   UNSTYLED_TABLE_CLASSES,
   TABLE_DRAG_HANDLE,
   TABLE_ROW_CONTROL,
+  TABLE_CHECKBOX_TOUCH,
+  TABLE_RESIZE_HANDLE,
+  TABLE_SORTABLE_HEADER,
   TABLE_PART_LINE,
   TABLE_CHECKBOX_SIZE,
   TABLE_SELECT_BOX,
   TABLE_SELECTION_CELL_STYLE,
+  TABLE_CHECKBOX_COLOR_STYLE,
+  TABLE_DROP_TARGET_ROW,
   TABLE_SYNTHETIC_COLUMN_IDS,
   TABLE_EXPAND_ICON_SIZE,
   TABLE_FILTER_ICON_SIZE,
@@ -403,6 +409,8 @@ function TableInner<TData>(
   const editReturnRef = useRef<HTMLElement | null>(null);
 
   const [dragRowIndex, setDragRowIndex] = useState<number | null>(null);
+  /** The row a dragged row is over: it draws the line where the row will land. */
+  const [dropRowIndex, setDropRowIndex] = useState<number | null>(null);
 
   const [filterDropdownState, setFilterDropdownState] = useState<{
     columnId: string;
@@ -578,7 +586,7 @@ function TableInner<TData>(
       ) => {
         const renderIcon = hasCustomCheckboxIcon ? checkboxIconRef.current : undefined;
         if (!renderIcon) {
-          return (
+          const box = (
             // A row shows no message, so its box mounts no empty live regions.
             <MessageRegionsContext.Provider value={false}>
               <Checkbox
@@ -590,16 +598,21 @@ function TableInner<TData>(
                 onCheckedChange={(next) => onChange({ target: { checked: next } })}
                 aria-label={label}
                 unstyled={unstyled}
-                classes={checkboxClassName ? { control: checkboxClassName } : undefined}
+                classes={{ control: cn(TABLE_CHECKBOX_TOUCH, checkboxClassName) }}
                 // `checkboxColor` was the native box's accent-color; it is the
                 // theme's accent here, the token every filled box paints from.
-                style={
-                  checkboxColor
-                    ? ({ "--cl-accent": checkboxColor, "--cl-border-input-focus": checkboxColor } as CSSProperties)
-                    : undefined
-                }
+                // Read through `--cl-table-checkbox`, set one element up: a
+                // colour naming the accent itself (`var(--cl-accent)`) set
+                // straight onto `--cl-accent` is a cycle, which CSS resolves to
+                // nothing, and the checked box painted no fill at all.
+                style={checkboxColor ? TABLE_CHECKBOX_COLOR_STYLE : undefined}
               />
             </MessageRegionsContext.Provider>
+          );
+          return checkboxColor ? (
+            <div style={{ display: "contents", "--cl-table-checkbox": checkboxColor } as CSSProperties}>{box}</div>
+          ) : (
+            box
           );
         }
         const input = (
@@ -644,7 +657,9 @@ function TableInner<TData>(
             !row.getCanSelect(),
             row.getToggleSelectedHandler(),
             `Select row ${row.id}`,
-            checkboxClassName,
+            // The header's size too: a custom icon sized from `className` drew
+            // the select-all box at 24 px and every row's at its own default.
+            `${TABLE_CHECKBOX_SIZE} ${checkboxClassName ?? ""}`,
           ),
         size: 40,
         maxSize: 40,
@@ -758,6 +773,13 @@ function TableInner<TData>(
         return filterValue.some((v: string) => cellValue === v.toLowerCase());
       },
     },
+    // TanStack's default, with the query trimmed: "  john  " (a paste, or a
+    // space typed after the word) matched no row at all.
+    globalFilterFn: (row, columnId, filterValue) => {
+      const query = String(filterValue ?? "").trim().toLowerCase();
+      if (!query) return true;
+      return String(row.getValue(columnId) ?? "").toLowerCase().includes(query);
+    },
     ...(filterableColumns ? { filterable: true } : {}),
 
     ...(sortable
@@ -862,6 +884,9 @@ function TableInner<TData>(
 
     ...(resizable
       ? {
+          // A drag stops where the keyboard does. TanStack's own floor is 20 px,
+          // and a column dragged there showed two letters and lost its header.
+          defaultColumn: { minSize: COLUMN_MIN_WIDTH, maxSize: COLUMN_MAX_WIDTH },
           resizable: true,
           columnResizeMode: "onChange" as const,
           columnResizeDirection: resizeDirection,
@@ -1060,9 +1085,39 @@ function TableInner<TData>(
     [onRowHover, floatingActionsHovered, popupOpen],
   );
 
+  // Keyboard reach for `floatingActions`: focus landing in a row reports it as
+  // the hovered row, so a toolbar shown on hover is shown for the focused row
+  // too, and Tab from the cell goes on into it (it follows the tables in the
+  // DOM). Focus leaving the table altogether clears it; `floatingActionsHovered`
+  // does not hold it, since the toolbar that set it is what focus just left.
+  const handleRowFocus = useCallback(
+    (rowIndex: number, row: HTMLTableRowElement) => {
+      if (popupOpen || hoveredRowRef.current === rowIndex) return;
+      hoveredRowRef.current = rowIndex;
+      onRowHover?.(rowIndex, { current: row });
+    },
+    [onRowHover, popupOpen],
+  );
+  const handleContainerBlur = useCallback(
+    (event: React.FocusEvent<HTMLElement>) => {
+      if (popupOpen || hoveredRowRef.current === null) return;
+      if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+      hoveredRowRef.current = null;
+      onRowHover?.(null);
+    },
+    [onRowHover, popupOpen],
+  );
+
   const handleRowClick = useCallback(
     (row: Row<TData>, event: React.MouseEvent | React.KeyboardEvent) => {
       if (isInteractiveElement(event.target)) return;
+      // A group row opens from anywhere on it, not only from its chevron: it is
+      // one control, and its hover tint already said the whole row was.
+      if (grouping.length > 0 && row.getIsGrouped()) {
+        event.stopPropagation();
+        row.toggleExpanded();
+        return;
+      }
       if (selectionMode === "single" && row.getCanSelect()) row.toggleSelected();
       if (expandOnRowClick && expandable) {
         event.stopPropagation();
@@ -1073,7 +1128,7 @@ function TableInner<TData>(
       event.stopPropagation();
       onRowClick(row.original);
     },
-    [onRowClick, expandOnRowClick, expandable, selectionMode],
+    [onRowClick, expandOnRowClick, expandable, selectionMode, grouping],
   );
 
   const handleKeyDown = useCallback(
@@ -1228,10 +1283,26 @@ function TableInner<TData>(
     [],
   );
 
-  const handleDragOver = useCallback((e: React.DragEvent) => {
+  const handleDragOver = useCallback((e: React.DragEvent, rowIndex: number) => {
     e.preventDefault();
     e.dataTransfer.dropEffect = "move";
+    setDropRowIndex(rowIndex);
   }, []);
+
+  // Leaving the rows altogether (off the table, or out of the window) takes
+  // the drop line with it: a drop there does nothing, and the line stayed on
+  // the last row until dragend. Moving onto another row keeps it — that
+  // row's dragover moves it — and when a browser gives no relatedTarget,
+  // only the row that holds the line clears it.
+  const handleDragLeave = useCallback(
+    (e: React.DragEvent<HTMLTableRowElement>, rowIndex: number) => {
+      const to = e.relatedTarget;
+      const rows = e.currentTarget.parentElement;
+      if (to instanceof Node && rows?.contains(to)) return;
+      setDropRowIndex((current) => (current === rowIndex ? null : current));
+    },
+    [],
+  );
 
   const handleDrop = useCallback(
     (e: React.DragEvent, targetIndex: number) => {
@@ -1240,12 +1311,14 @@ function TableInner<TData>(
         onRowReorder?.(dragRowIndex, targetIndex);
       }
       setDragRowIndex(null);
+      setDropRowIndex(null);
     },
     [dragRowIndex, onRowReorder],
   );
 
   const handleDragEnd = useCallback(() => {
     setDragRowIndex(null);
+    setDropRowIndex(null);
   }, []);
 
   const handleSearchChange = useCallback(
@@ -1325,6 +1398,63 @@ function TableInner<TData>(
     [shareTotal, pinnedColumnIds, pinnedRightColumnIds],
   );
 
+  // A function header's rendered text, read from the DOM after each commit:
+  // its controls are named after it ("Sort by Status"), not after the id
+  // ("Sort by availability status"), so the name contains the visible label
+  // (SC 2.5.3). Only headers that are not strings register here.
+  const headerLabelEls = useRef(new Map<string, HTMLElement>());
+  const [headerTexts, setHeaderTexts] = useState<Record<string, string>>({});
+  useIsomorphicLayoutEffect(() => {
+    const next: Record<string, string> = {};
+    headerLabelEls.current.forEach((el, id) => {
+      let text = "";
+      el.childNodes.forEach((node) => {
+        if (node instanceof Element && node.tagName === "BUTTON") return;
+        text += node.textContent ?? "";
+      });
+      text = text.replace(/\s+/g, " ").trim();
+      if (text) next[id] = text;
+    });
+    setHeaderTexts((prev) => {
+      const keys = Object.keys(next);
+      return keys.length === Object.keys(prev).length &&
+        keys.every((k) => prev[k] === next[k])
+        ? prev
+        : next;
+    });
+  });
+
+  // A resize handle announces the width the column is painted at, not its
+  // stored size: a table wider than its columns stretches them, and "150
+  // pixels" over a 173 px column was a width the screen did not show. Written
+  // to the DOM after each commit and on every container resize, so no extra
+  // render; a zero width (not laid out yet, or jsdom) leaves the stored size.
+  const syncResizeValues = useCallback(() => {
+    containerRef.current
+      ?.querySelectorAll<HTMLElement>("[data-resize-handle]")
+      .forEach((handle) => {
+        const width = Math.round(
+          handle.parentElement?.getBoundingClientRect().width ?? 0,
+        );
+        if (width <= 0) return;
+        handle.setAttribute(
+          "aria-valuenow",
+          String(Math.max(COLUMN_MIN_WIDTH, Math.min(COLUMN_MAX_WIDTH, width))),
+        );
+        handle.setAttribute("aria-valuetext", `${width} pixels`);
+      });
+  }, []);
+  useIsomorphicLayoutEffect(() => {
+    if (resizable) syncResizeValues();
+  });
+  useEffect(() => {
+    const node = containerRef.current;
+    if (!resizable || !node || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(syncResizeValues);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [resizable, syncResizeValues]);
+
   const startResize = useCallback(
     (header: Header<TData, unknown>) => (event: React.MouseEvent | React.TouchEvent) => {
       setResizeDirection(readDirection(event.currentTarget));
@@ -1350,6 +1480,12 @@ function TableInner<TData>(
       const columnId = getColumnId(
         header.column.columnDef as { accessorKey?: string; id?: string },
       );
+      const columnLabel = getColumnLabel(
+        header.column.columnDef as { accessorKey?: string; id?: string },
+        headerTexts[header.column.id],
+      );
+      const measuresHeaderText =
+        typeof header.column.columnDef.header !== "string";
       const isPinned = pinnedColumnIds.has(columnId);
       const isColumnPinnable =
         pinnableColumnIds.size === 0 || pinnableColumnIds.has(columnId);
@@ -1386,10 +1522,33 @@ function TableInner<TData>(
         >
           <div
             // pe-3 keeps the label clear of the resize handle; a synthetic column has none.
-            className={`${resizable && !isSyntheticHeader ? "overflow-hidden pe-3" : ""} ${headerCellContentClassName}`}
+            className={`${resizable && !isSyntheticHeader ? "overflow-hidden pe-3" : ""} ${isSortableColumn ? TABLE_SORTABLE_HEADER : ""} ${headerCellContentClassName}`}
+            // A pointer sorts from anywhere on the header's content, not only
+            // the 24 px button: the whole header looked like the control, and a
+            // click on its name did nothing. The button stays the keyboard's
+            // way in (and the one control a screen reader meets); the filter and
+            // pin buttons, and the resize handle outside this box, keep theirs.
+            onClick={
+              isSortableColumn
+                ? (e) => {
+                    if (isInteractiveElement(e.target)) return;
+                    header.column.toggleSorting();
+                  }
+                : undefined
+            }
           >
             <span
-              className={`flex items-center gap-1 ${resizable ? "truncate" : ""}`}
+              ref={
+                measuresHeaderText
+                  ? (el) => {
+                      if (el) headerLabelEls.current.set(header.column.id, el);
+                      else headerLabelEls.current.delete(header.column.id);
+                    }
+                  : undefined
+              }
+              // Resizable: the label shrinks with an ellipsis. It is a flex item
+              // of this span, so the span's own truncate never reached its text.
+              className={`flex items-center gap-1 ${resizable ? "truncate min-w-0 [&>:not(button)]:truncate [&>:not(button)]:min-w-0" : ""}`}
             >
               {flexRender(header.column.columnDef.header, header.getContext())}
               {/* Sort indicator - click only on icon to sort */}
@@ -1401,7 +1560,7 @@ function TableInner<TData>(
                     header.column.toggleSorting();
                   }}
                   className={sortIconClassName}
-                  aria-label={`Sort by ${columnId}`}
+                  aria-label={`Sort by ${columnLabel}`}
                   title={
                     sortDir === "asc"
                       ? "Sorted ascending"
@@ -1449,7 +1608,7 @@ function TableInner<TData>(
                 }}
                 className={filterIconClassName}
                 data-active={getColumnFilterValues(columnId).length > 0 || undefined}
-                aria-label={`Filter ${columnId}`}
+                aria-label={`Filter ${columnLabel}`}
                 aria-haspopup="dialog"
                 aria-expanded={openFilterColumn === columnId}
                 aria-controls={
@@ -1457,7 +1616,15 @@ function TableInner<TData>(
                     ? filterDropdownId
                     : undefined
                 }
-                title="Filter column"
+                // The title is the trigger's accessible description (the
+                // name comes from aria-label), so an active filter is said
+                // as well as drawn, the way the sort trigger's title says
+                // its direction. The name stays "Filter <column>" either way.
+                title={
+                  getColumnFilterValues(columnId).length > 0
+                    ? `Filtered, ${getColumnFilterValues(columnId).length} selected`
+                    : "Filter column"
+                }
               >
                 {renderFilterIcon ? (
                   renderFilterIcon({
@@ -1486,10 +1653,13 @@ function TableInner<TData>(
                 }`}
                 aria-label={
                   isPinned
-                    ? `Unpin ${columnId} column`
+                    ? `Unpin ${columnLabel} column`
                     : isDisabled
-                      ? `Cannot pin more columns (max ${effectiveMaxPinnedColumns})`
-                      : `Pin ${columnId} column`
+                      ? // Named like every other header control: at the limit
+                        // a dozen buttons shared one nameless label, and a
+                        // screen reader or voice user couldn't tell them apart.
+                        `Pin ${columnLabel} column (limit of ${effectiveMaxPinnedColumns} reached)`
+                      : `Pin ${columnLabel} column`
                 }
                 title={
                   isPinned
@@ -1500,7 +1670,7 @@ function TableInner<TData>(
                 }
               >
                 {isPinned
-                  ? (pinnedIcon ?? pinIcon ?? <PinIcon className={cn( pinIconClassName)} />)
+                  ? (pinnedIcon ?? pinIcon ?? <PinIcon pinned className={cn( pinIconClassName)} />)
                   : (pinIcon ?? <PinIcon className={cn( pinIconClassName)} />)}
               </button>
             )}
@@ -1511,14 +1681,14 @@ function TableInner<TData>(
               onMouseDown={startResize(header)}
               onTouchStart={startResize(header)}
               onKeyDown={(e) => handleResizeKeyDown(e, header.column.id)}
-              className={`absolute end-0 top-0 h-full w-4 cursor-col-resize select-none touch-none z-10 flex items-center justify-center group/resize ${resizeHandleClassName}`}
+              className={`${TABLE_RESIZE_HANDLE} ${resizeHandleClassName}`}
               data-resize-handle
               role="separator"
               aria-orientation="vertical"
               // SC 2.5.7: a keyboard route to the same resize, which is what
               // the criterion asks for rather than a bigger drag target.
               tabIndex={0}
-              aria-label={`Resize ${typeof header.column.columnDef.header === "string" ? header.column.columnDef.header : header.column.id} column`}
+              aria-label={`Resize ${columnLabel} column`}
               aria-valuenow={Math.round(header.getSize())}
               aria-valuemin={COLUMN_MIN_WIDTH}
               aria-valuemax={COLUMN_MAX_WIDTH}
@@ -1562,6 +1732,7 @@ function TableInner<TData>(
       getColumnFilterValues,
       FilterPanel,
       columnWidth,
+      headerTexts,
     ],
   );
 
@@ -1642,13 +1813,14 @@ function TableInner<TData>(
             }
           }}
           className={`w-full border rounded px-1 py-0.5 ${editInputClassName}`}
-          aria-label={`Edit ${columnId}`}
+          aria-label={`Edit ${getColumnLabel(cell.column.columnDef as { accessorKey?: string; id?: string }, headerTexts[cell.column.id])}`}
           data-edit-input
           autoFocus
         />
       ) : isGrouped ? (
         <button
           type="button"
+          aria-expanded={cell.row.getIsExpanded()}
           onClick={(e) => {
             e.stopPropagation();
             cell.row.toggleExpanded();
@@ -1660,8 +1832,16 @@ function TableInner<TData>(
           ) : (
             <ExpandIcon className={cn(MIRROR_IN_RTL, "w-4 h-4")} />
           )}
-          {flexRender(cell.column.columnDef.cell, cell.getContext())} (
-          {cell.row.subRows.length})
+          {/* Data rows, not sub-groups: under two levels of grouping the
+              count changed meaning and "Engineering (4)" read "(2)". The
+              label takes its direction from the value (dir="auto"), so an
+              English group in a right-to-left table reads "Engineering (4)",
+              not "(4) Engineering" or ")Engineering (4"; the value itself is
+              isolated, so "300 Touring" keeps its order either way. */}
+          <span dir="auto">
+            <bdi>{flexRender(cell.column.columnDef.cell, cell.getContext())}</bdi> (
+            {cell.row.getLeafRows().filter((r) => !r.getIsGrouped()).length})
+          </span>
         </button>
       ) : isAggregated ? (
         flexRender(
@@ -1704,6 +1884,7 @@ function TableInner<TData>(
           }
           data-highlighted={isFocused || undefined}
           data-editing={isEditing || undefined}
+          data-editable={canEdit || undefined}
           data-grouped={isGrouped || undefined}
           onDoubleClick={edit}
           onClick={
@@ -1737,6 +1918,7 @@ function TableInner<TData>(
       handleCellClick,
       resizable,
       columnWidth,
+      headerTexts,
     ],
   );
 
@@ -1769,19 +1951,31 @@ function TableInner<TData>(
             draggable: true,
             onDragStart: (e: React.DragEvent<HTMLTableRowElement>) =>
               handleDragStart(e, rowIndex),
-            onDragOver: handleDragOver,
+            onDragOver: (e: React.DragEvent<HTMLTableRowElement>) =>
+              handleDragOver(e, rowIndex),
+            onDragLeave: (e: React.DragEvent<HTMLTableRowElement>) =>
+              handleDragLeave(e, rowIndex),
             onDrop: (e: React.DragEvent<HTMLTableRowElement>) =>
               handleDrop(e, rowIndex),
             onDragEnd: handleDragEnd,
           }
         : {};
 
-      const rowIsActionable = Boolean(onRowClick) || Boolean(expandOnRowClick && expandable) || selectionMode === "single";
+      // Where the dragged row lands: after the target when it moves down, before
+      // it when it moves up. Dimming the dragged row was the only feedback.
+      const dropTarget =
+        dragRowIndex !== null && dropRowIndex === rowIndex && dragRowIndex !== rowIndex
+          ? rowIndex > dragRowIndex
+            ? "after"
+            : "before"
+          : undefined;
+
+      const rowIsActionable = isGroupRow || Boolean(onRowClick) || Boolean(expandOnRowClick && expandable) || selectionMode === "single";
 
       return (
         <React.Fragment key={row.id}>
           <tr
-            className={`${rowClassName} ${isStriped ? stripedClassNameProp || "bg-cl-bg-item-hover" : ""} ${isGroupRow ? groupHeaderClassName : ""} ${dragRowIndex === rowIndex ? "opacity-50" : ""} ${rowIsActionable ? "cursor-pointer" : ""}`}
+            className={`${rowClassName} ${isStriped ? stripedClassNameProp || "bg-cl-bg-item-hover" : ""} ${isGroupRow ? groupHeaderClassName : ""} ${dragRowIndex === rowIndex ? "opacity-50" : ""} ${dropTarget ? TABLE_DROP_TARGET_ROW : ""} ${rowIsActionable ? "cursor-pointer" : ""}`}
             // Bound only when the row actually does something. It used to be
             // bound always and early-return inside, so every row in every table
             // looked clickable to anything reading handlers — and the rows that
@@ -1792,6 +1986,7 @@ function TableInner<TData>(
               handleRowHover(rowIndex, { current: e.currentTarget })
             }
             onMouseLeave={() => handleRowHover(null)}
+            onFocus={onRowHover ? (e) => handleRowFocus(rowIndex, e.currentTarget) : undefined}
             onContextMenu={
               onContextMenu
                 ? (e) => {
@@ -1807,9 +2002,11 @@ function TableInner<TData>(
             data-clickable={onRowClick ? true : undefined}
             data-striped={isStriped || undefined}
             data-expanded={isExpanded || undefined}
-            data-state={isExpanded ? "open" : "closed"}
+            // A group row opens too; its state was always "closed".
+            data-state={isExpanded || (isGroupRow && row.getIsExpanded()) ? "open" : "closed"}
             data-group-row={isGroupRow || undefined}
             data-dragging={dragRowIndex === rowIndex || undefined}
+            data-drop-target={dropTarget}
             {...rowDragProps}
           >
             {filteredCells.map((cell, colIndex) =>
@@ -1832,6 +2029,8 @@ function TableInner<TData>(
       rowClassName,
       handleRowClick,
       handleRowHover,
+      handleRowFocus,
+      onRowHover,
       renderCell,
       onRowClick,
       striped,
@@ -1840,9 +2039,11 @@ function TableInner<TData>(
       reorderable,
       handleDragStart,
       handleDragOver,
+      handleDragLeave,
       handleDrop,
       handleDragEnd,
       dragRowIndex,
+      dropRowIndex,
       onContextMenu,
       grouping,
       groupHeaderClassName,
@@ -2105,7 +2306,9 @@ function TableInner<TData>(
               {globalFilter && (
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={(e) => {
+                    // The button goes with the text, so focus goes back to the field.
+                    e.currentTarget.parentElement?.querySelector("input")?.focus();
                     table.setGlobalFilter("");
                     onSearchClear?.();
                   }}
@@ -2300,7 +2503,9 @@ function TableInner<TData>(
                 {globalFilter && (
                   <button
                     type="button"
-                    onClick={() => {
+                    onClick={(e) => {
+                      // The button goes with the text, so focus goes back to the field.
+                      e.currentTarget.parentElement?.querySelector("input")?.focus();
                       table.setGlobalFilter("");
                       onSearchClear?.();
                     }}
@@ -2382,6 +2587,7 @@ function TableInner<TData>(
         data-testid="table-container"
         onMouseMove={onCursorPositionChange || onHeaderHoverChange ? handleMouseMove : undefined}
         onMouseLeave={onCursorPositionChange || onHeaderHoverChange || onRowHover ? handleMouseLeave : undefined}
+        onBlur={onRowHover ? handleContainerBlur : undefined}
       >
         {hasPinnedColumns &&
           renderTable(
@@ -2467,6 +2673,12 @@ function TableInner<TData>(
             triggerRef={filterTriggerRef}
             id={filterDropdownId}
             columnId={filterDropdownState.columnId}
+            columnLabel={getColumnLabel(
+              (table.getColumn(filterDropdownState.columnId)?.columnDef ?? {
+                id: filterDropdownState.columnId,
+              }) as { accessorKey?: string; id?: string },
+              headerTexts[filterDropdownState.columnId],
+            )}
             options={filterableColumns[filterDropdownState.columnId].options}
             multi={filterableColumns[filterDropdownState.columnId].multi}
             values={getColumnFilterValues(filterDropdownState.columnId)}
@@ -2488,7 +2700,12 @@ import { Fragment as __Fragment } from "react";
 import { motionSafeClasses } from "../../utils/classLayers.js";
 import { useReducedMotion } from "../../utils/useReducedMotion.js";
 /** Bounds and step for keyboard column resizing (SC 2.5.7). */
-const COLUMN_MIN_WIDTH = 40;
+/**
+ * Room for the cell padding (32), the resize gutter (pe-3, 12) and a short
+ * header label: "Name" needs 38 px, and the old 64 px floor cut it to "Na…",
+ * so the narrowest state always looked broken. Longer labels still truncate.
+ */
+const COLUMN_MIN_WIDTH = 96;
 const COLUMN_MAX_WIDTH = 800;
 const COLUMN_RESIZE_STEP = 8;
 

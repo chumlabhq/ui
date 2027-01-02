@@ -141,8 +141,9 @@ const LinkIcon = ({ className = "" }: { className?: string }) => (
     className={className}
   />
 );
+// Mirrored in RTL, where "forward" points left.
 const ArrowRightIcon = ({ className = "" }: { className?: string }) => (
-  <Icon d="M5 12h14|M12 5l7 7-7 7" className={className} />
+  <Icon d="M5 12h14|M12 5l7 7-7 7" className={`rtl:-scale-x-100 ${className}`} />
 );
 const CloseIcon = ({ className = "" }: { className?: string }) => (
   <Icon d="M18 6 6 18|M6 6l12 12" className={className} />
@@ -193,31 +194,36 @@ const AlertIcon = ({ className = "" }: { className?: string }) => (
   </svg>
 );
 
+/* No type size in the `input` slots below: `size` paints it (12/14/16px), and
+   a plain `text-sm` there would replace the library's on every size. */
 const getClasses = () => ({
   input: {
-    root: "flex flex-col data-[size=sm]:[&_[data-slot=wrapper]]:px-3 data-[size=sm]:[&_input]:text-xs data-[size=lg]:[&_[data-slot=wrapper]]:px-4 data-[size=lg]:[&_input]:text-base",
-    input: `w-full bg-transparent outline-none text-sm text-cl-text placeholder:text-cl-text-tertiary dark:[color-scheme:dark]`,
+    root: "flex flex-col",
+    input: `w-full bg-transparent outline-none text-cl-text placeholder:text-cl-text-tertiary dark:[color-scheme:dark]`,
     label: `text-[13px] font-medium mb-1.5 block text-cl-text-secondary`,
     description: `text-xs mt-1 mb-1.5 text-cl-text-tertiary`,
-    prefix: `text-sm select-none text-cl-text-tertiary`,
-    suffix: `text-sm select-none text-cl-text-tertiary`,
-    count: `text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary`,
+    prefix: `select-none text-cl-text-tertiary`,
+    suffix: `select-none text-cl-text-tertiary`,
+    count: `text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary data-[at-limit]:text-cl-error`,
   } satisfies InputClasses,
 
-  /* Class strings this page reuses in its own markup. Not `classes`
-     keys — Input has no such slots, and passing them there styled
-     nothing. */
-  inputExtra: {
-    wrapper: `px-3.5 py-2.5 rounded-cl-lg border gap-2.5 transition-all duration-150 text-cl-text-chrome border-cl-text/10 bg-cl-bg-input shadow-sm shadow-black/[0.04] focus-within:ring-2 focus-within:ring-cl-accent-halo focus-within:border-cl-border-input-focus`,
-  },
   /* The one native field this page renders, for the InputLabel section where
      pairing with a non-Chumlab control is the point. Written once rather than
      inline, so it cannot drift from the component's own look. */
-  nativeField: `w-full px-3.5 py-2.5 rounded-cl-lg border outline-none text-sm transition-all duration-150 bg-cl-bg-input border-cl-border text-cl-text placeholder:text-cl-text-tertiary shadow-sm focus:ring-2 focus:ring-cl-accent/15 focus:border-cl-border-input-focus`,
-  wrapperError: `px-3.5 py-2.5 rounded-cl-lg border gap-2.5 transition-all duration-150 border-cl-error shadow-sm shadow-danger/0.04 focus-within:ring-2 focus-within:ring-cl-error/15`,
-  wrapperSuccess: `px-3.5 py-2.5 rounded-cl-lg border gap-2.5 transition-all duration-150 border-cl-success shadow-sm shadow-success/0.04 focus-within:ring-2 focus-within:ring-cl-success/15`,
-  wrapperDisabled: `px-3.5 py-2.5 rounded-cl-lg border gap-2.5 opacity-50 cursor-not-allowed border-cl-border bg-cl-bg-hover`,
-  disabledInput: `w-full bg-transparent outline-none text-sm cursor-not-allowed text-cl-text-tertiary placeholder:text-cl-text-tertiary`,
+  /* The direction classes match the library's own field: text and placeholder
+     take their direction from their first strong character, and the alignment
+     stays on the field's side (Chromium and WebKit parse only the `-webkit-`
+     value, Firefox only the plain one). */
+  nativeField: `w-full px-3.5 py-2.5 rounded-cl-lg border outline-none text-sm pointer-coarse:text-base/5 transition-all duration-150 bg-cl-bg-input border-cl-border-input text-cl-text placeholder:text-cl-text-tertiary shadow-sm focus:ring-2 focus:ring-cl-accent focus:border-cl-border-input-focus [unicode-bidi:plaintext] placeholder:[unicode-bidi:plaintext] [text-align:-webkit-match-parent] [text-align:match-parent]`,
+  /* Error, success, disabled and read-only need no control classes: the
+     library paints each state's border, its focus ring and the disabled
+     fade itself. Overriding them here doubled the padding and the opacity
+     and weakened the focus ring. Only the cursor is added. */
+  /* The browser's own validity (pattern, min, max) on the border, once the
+     user has left the field: `:user-invalid`, not `:invalid`, so an empty
+     field is not red before anyone has typed. */
+  nativeInvalid: `has-[input:user-invalid]:border-cl-error`,
+  disabledInput: `w-full bg-transparent outline-none cursor-not-allowed text-cl-text placeholder:text-cl-text-tertiary`,
   icon: "text-cl-text-tertiary",
   iconHover: "text-cl-text-tertiary hover:text-cl-text-secondary",
   badge: `inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-cl-md text-[11px] font-semibold uppercase tracking-wider bg-cl-accent-bg text-cl-accent-hover ring-1 ring-inset ring-cl-accent/10`,
@@ -233,20 +239,29 @@ const getClasses = () => ({
   tableHead: `text-start py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-cl-text-tertiary`,
   tableCell: `py-2.5 px-4`,
   divider: `border-t border-cl-border`,
+  /* An event readout. It wraps anywhere, so a long value stays inside the card.
+     Each line takes its direction from its own text, so in RTL `value: ""` does
+     not reorder to `"" :value`, and `match-parent` keeps it on the card's side
+     (dir="auto" did the first and moved it to the far edge). `readoutLine` is
+     the same for a second line, as unicode-bidi is not inherited. */
+  readout: `rounded-cl-md px-3 py-2 text-xs font-mono [overflow-wrap:anywhere] [contain:inline-size] bg-cl-bg-elevated text-cl-text-tertiary [unicode-bidi:plaintext] [text-align:-webkit-match-parent] [text-align:match-parent]`,
+  readoutLine: `[unicode-bidi:plaintext]`,
 });
 
 const InputDemo = () => {
   const { isDarkMode: dark } = useTheme();
   const c = getClasses();
   const inputRef = useRef<HTMLInputElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
 
   const [showPw, setShowPw] = useState(false);
+  const [showLoginPw, setShowLoginPw] = useState(false);
   const [search, setSearch] = useState("");
   const [callbackValue, setCallbackValue] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
   const [search2, setSearch2] = useState("");
   // An alert() here blocks the page and every automated check with it.
-  const [lastAction, setLastAction] = useState("");
+  const [lastAction, setLastAction] = useState("not fired yet");
   const [refReadValue, setRefReadValue] = useState("not fired yet");
   const [loginSubmit, setLoginSubmit] = useState("not fired yet");
   const [forgotNote, setForgotNote] = useState<string | null>(null);
@@ -259,13 +274,16 @@ const InputDemo = () => {
   const [url, setUrl] = useState("");
   const [amount, setAmount] = useState("");
 
-  const emailOk = email.length > 0 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+  const emailOk = email.length > 0 && isEmail(email);
   const emailBad = email.length > 0 && !emailOk;
   const userOk = username.length >= 3;
   const userBad = username.length > 0 && username.length < 3;
-
-  const wrapperFor = (err: boolean, ok: boolean) =>
-    err ? c.wrapperError : ok ? c.wrapperSuccess : c.inputExtra.wrapper;
+  // The Registration Form validates its own fields, not the examples above.
+  const email2Ok = email2.length > 0 && isEmail(email2);
+  const email2Bad = email2.length > 0 && !email2Ok;
+  const user2Ok = username2.length >= 3;
+  const user2Bad = username2.length > 0 && username2.length < 3;
 
   return (
     <div className="space-y-10">
@@ -295,7 +313,7 @@ const InputDemo = () => {
               <Input
                 label="Email"
                 placeholder="you@example.com"
-                description="We'll never share your email"
+                description="We'll never share your email."
               />
               <Input
                 label="Password"
@@ -309,7 +327,7 @@ const InputDemo = () => {
 
         <Section
           title="Size Variants"
-          description="The size prop emits data-size on the container for CSS targeting."
+          description="size paints padding and type: sm is the compact one with 12px text, md (the default) 14px, lg 16px. On a touch screen every size uses 16px text so iOS Safari does not zoom on focus, and the sizes differ only in padding. The container also carries data-size for CSS targeting."
           isDarkMode={dark}
         >
           <DemoWrapper isDarkMode={dark}>
@@ -411,24 +429,36 @@ const InputDemo = () => {
               ))}
               <div className="space-y-1.5">
                 <span id="input-icons-clickable" className={c.sectionLabel}>Clickable icons</span>
-                <span className={c.sectionLabel} data-demo-action>
-                  {lastAction}
-                </span>
                 <Input
+                  ref={searchRef}
                   aria-labelledby="input-icons-clickable"
                   placeholder="Type to search..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   startIcon={<SearchIcon className={c.icon} />}
-                  onStartIconClick={() => setLastAction("Search submitted")}
+                  onStartIconClick={() =>
+                    setLastAction(`search submitted: ${JSON.stringify(search)}`)
+                  }
                   startIconAriaLabel="Submit search"
                   endIcon={
                     search ? <CloseIcon className={c.iconHover} /> : undefined
                   }
-                  onEndIconClick={search ? () => setSearch("") : undefined}
+                  onEndIconClick={
+                    search
+                      ? () => {
+                          setSearch("");
+                          // The Clear button unmounts with the value; hand
+                          // focus back to the field so it is not dropped.
+                          searchRef.current?.focus();
+                        }
+                      : undefined
+                  }
                   endIconAriaLabel="Clear"
                   classes={c.input}
                 />
+                <div className={c.readout} data-demo-action>
+                  {`onStartIconClick: ${lastAction}`}
+                </div>
               </div>
             </div>
           </DemoWrapper>
@@ -507,7 +537,7 @@ const InputDemo = () => {
 
         <Section
           title="Character Count"
-          description="Show remaining characters with showCount + maxLength."
+          description="showCount with maxLength shows the characters used against the limit (11/100). The count turns red at the limit."
           isDarkMode={dark}
         >
           <DemoWrapper isDarkMode={dark}>
@@ -538,8 +568,12 @@ const InputDemo = () => {
                   </>
                 }
                 error={userBad}
-                errorMessage="Minimum 3 characters"
-                classes={{ ...c.input, control: wrapperFor(userBad, userOk) }}
+                errorMessage={
+                  <>
+                    <AlertIcon /> Minimum 3 characters
+                  </>
+                }
+                classes={c.input}
               />
             </div>
           </DemoWrapper>
@@ -559,25 +593,25 @@ const InputDemo = () => {
               />
               <Input
                 label="Email"
-                value="invalid-email"
+                defaultValue="invalid-email"
                 error
                 errorMessage={
                   <>
                     <AlertIcon /> Please enter a valid email
                   </>
                 }
-                classes={{ ...c.input, control: c.wrapperError }}
+                classes={c.input}
               />
               <Input
                 label="Email"
-                value="john@example.com"
+                defaultValue="john@example.com"
                 success
                 successMessage={
                   <>
                     <CheckIcon /> Email is valid
                   </>
                 }
-                classes={{ ...c.input, control: c.wrapperSuccess }}
+                classes={c.input}
               />
             </div>
           </DemoWrapper>
@@ -611,7 +645,7 @@ const InputDemo = () => {
                     <CheckIcon /> Looks good!
                   </>
                 }
-                classes={{ ...c.input, control: wrapperFor(emailBad, emailOk) }}
+                classes={c.input}
               />
             </div>
           </DemoWrapper>
@@ -661,11 +695,8 @@ const InputDemo = () => {
                 onClear={() => setCallbackValue("")}
                 classes={c.input}
               />
-              <div
-                className={`rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary`}
-                data-demo-action
-              >
-                value: {JSON.stringify(callbackValue)}
+              <div className={c.readout} data-demo-action>
+                {`value: ${JSON.stringify(callbackValue)}`}
               </div>
             </div>
           </DemoWrapper>
@@ -677,7 +708,7 @@ const InputDemo = () => {
           isDarkMode={dark}
         >
           <DemoWrapper isDarkMode={dark}>
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-6 w-full">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 w-full">
               <div className="space-y-1.5">
                 <span id="input-loading-default" className={c.sectionLabel}>Default</span>
                 <Input
@@ -705,7 +736,8 @@ const InputDemo = () => {
                   loading
                   loader={
                     <span
-                      className={`text-[11px] font-medium animate-pulse text-cl-accent`}
+                      dir="auto"
+                      className={`shrink-0 whitespace-nowrap text-xs font-medium motion-safe:animate-pulse text-cl-text`}
                     >
                       Checking...
                     </span>
@@ -744,30 +776,19 @@ const InputDemo = () => {
                     className={"text-cl-text-secondary"}
                   />
                 }
-                classes={{
-                  ...c.input,
-                  input: c.disabledInput,
-                  control: c.wrapperDisabled,
-                }}
+                classes={{ ...c.input, input: c.disabledInput }}
               />
               <Input
                 label="Nickname"
                 placeholder="Ada"
                 disabled
-                classes={{
-                  ...c.input,
-                  input: c.disabledInput,
-                  control: c.wrapperDisabled,
-                }}
+                classes={{ ...c.input, input: c.disabledInput }}
               />
               <Input
                 label="Account ID"
                 value="ACC-20431"
                 readOnly
-                classes={{
-                  ...c.input,
-                  control: `${c.inputExtra.wrapper} cursor-default`,
-                }}
+                classes={{ ...c.input, control: "cursor-default" }}
               />
             </div>
           </DemoWrapper>
@@ -832,25 +853,27 @@ const InputDemo = () => {
         {/* Native HTML Features */}
         <Section
           title="Native HTML Attributes"
-          description="All native input attributes (pattern, min, max, autoComplete, autoFocus) pass through."
+          description="All native input attributes (pattern, min, max, autoComplete, spellCheck, and autoFocus, not shown here because it would take focus on page load) pass through. Type a value that breaks the pattern or range and leave the field: the browser's own validity turns the border red."
           isDarkMode={dark}
         >
           <DemoWrapper isDarkMode={dark}>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 w-full sm:max-w-2xl">
               <Input
                 label="Zip code"
+                description="Five digits"
                 placeholder="12345"
                 pattern="[0-9]{5}"
                 title="Five digit zip code"
-                classes={c.input}
+                classes={{ ...c.input, control: c.nativeInvalid }}
               />
               <Input
                 label="Age"
+                description="18 to 99"
                 type="number"
                 placeholder="18-99"
                 min={18}
                 max={99}
-                classes={c.input}
+                classes={{ ...c.input, control: c.nativeInvalid }}
               />
               <Input
                 label="First name"
@@ -908,7 +931,7 @@ const InputDemo = () => {
             <div className="space-y-4 w-full sm:max-w-sm">
               <Input
                 ref={inputRef}
-                aria-label="Note"
+                label="Ref target"
                 placeholder="Click buttons below"
                 classes={c.input}
               />
@@ -931,8 +954,8 @@ const InputDemo = () => {
                   </Button>
                 ))}
               </div>
-              <div className="rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary" data-demo-action>
-                ref.current.value: {refReadValue}
+              <div className={c.readout} data-demo-action>
+                {`ref.current.value: ${refReadValue}`}
               </div>
             </div>
           </DemoWrapper>
@@ -951,11 +974,11 @@ const InputDemo = () => {
                   standalone. Paired with a native input on purpose — with
                   `Input` you would pass `label` and not reach for this at
                   all. */}
-              <div className="flex items-center gap-3">
+              <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:gap-3">
                 <InputLabel
                   label="Display name"
                   htmlFor="custom-input"
-                  className={`${c.input.label} mb-0 shrink-0 w-32`}
+                  className={`${c.input.label} mb-0 shrink-0 sm:w-32`}
                 />
                 <input
                   id="custom-input"
@@ -964,12 +987,12 @@ const InputDemo = () => {
                   className={c.nativeField}
                 />
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:gap-3">
                 <InputLabel
                   label="Company"
                   htmlFor="req"
                   required
-                  className={`${c.input.label} mb-0 shrink-0 w-32`}
+                  className={`${c.input.label} mb-0 shrink-0 sm:w-32`}
                 />
                 <input
                   id="req"
@@ -995,31 +1018,38 @@ const InputDemo = () => {
                 [
                   [
                     "Pill shape",
- `px-5 rounded-full gap-2.5 transition-all duration-150 border border-cl-text/10 bg-cl-text/4 shadow-sm focus-within:ring-2 focus-within:ring-cl-accent-halo focus-within:border-cl-border-input-focus focus-within:bg-cl-bg-elevated`,
+                    `px-5 rounded-full`,
                     "Search...",
                     <SearchIcon className={c.icon} />,
                   ],
                   [
                     "Underline",
-                    `px-0 gap-2.5 transition-all duration-150 rounded-none border-0 border-b-2 bg-transparent shadow-none border-cl-border focus-within:ring-0 focus-within:border-cl-border-input-focus`,
+                    `px-0 gap-2.5 transition-all duration-150 rounded-none border-0 border-b-2 bg-transparent shadow-none border-cl-border-input focus-within:ring-0 focus-within:border-cl-border-input-focus`,
                     "Enter text...",
                     undefined,
                   ],
                   [
-                    "Purple accent",
-                    `px-3.5 rounded-cl-lg border gap-2.5 transition-all duration-150 border-cl-border-input-focus shadow-sm focus-within:ring-2 focus-within:ring-cl-accent-halo focus-within:border-cl-border-input-focus`,
-                    "Purple theme...",
+                    "Accent border",
+                    // A start-edge stripe, not an all-round accent border: at rest
+                    // that read as an already-focused field.
+                    `border-s-4 border-s-cl-accent`,
+                    "Accent theme...",
                     undefined,
                   ],
                   [
                     "Elevated shadow",
-                    `px-3.5 rounded-cl-lg border border-transparent gap-2.5 transition-all duration-150 bg-cl-bg-input shadow-cl-md focus-within:shadow-lg focus-within:ring-1 focus-within:ring-border-soft`,
+                    // The base carries dark:shadow-none, which outranks a plain
+                    // shadow-cl-md in dark, so the shadow is marked important
+                    // rather than restated under dark:. The elevated surface
+                    // token lifts the field in both themes: a shadow barely
+                    // reads on a near-black card.
+                    `shadow-cl-md! bg-cl-bg-elevated`,
                     "Floating...",
                     undefined,
                   ],
                   [
                     "Green money",
-                    `px-3.5 rounded-cl-lg border gap-2.5 transition-all duration-150 border-cl-success shadow-sm focus-within:ring-2 focus-within:ring-cl-success/15`,
+                    `border-cl-success focus-within:ring-cl-success focus-within:border-cl-success`,
                     "0.00",
                     <Icon
                       d="M12 2v20|M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"
@@ -1027,9 +1057,9 @@ const InputDemo = () => {
                     />,
                   ],
                   [
-                    "Large size",
-                    `px-4 rounded-cl-lg border gap-3 transition-all duration-150 border-cl-text/10 bg-cl-bg-input shadow-sm focus-within:ring-2 focus-within:ring-cl-accent-halo`,
-                    "Large input...",
+                    "Square, large type",
+                    `rounded-none gap-3`,
+                    "Square input...",
                     undefined,
                   ],
                 ] as const
@@ -1040,11 +1070,8 @@ const InputDemo = () => {
                     aria-label={String(label)}
                     placeholder={ph as string}
                     startIcon={icon}
-                    size={String(label) === "Large size" ? "lg" : undefined}
-                    classes={{
-                      ...c.input,
-                      control: wCls as string,
-                    }}
+                    size={String(label) === "Square, large type" ? "lg" : undefined}
+                    classes={{ control: wCls as string }}
                   />
                 </div>
               ))}
@@ -1060,13 +1087,13 @@ const InputDemo = () => {
           description="Real-world composition with multiple features."
           isDarkMode={dark}
         >
-          <DemoWrapper isDarkMode={dark} className="sm:w-fit">
+          <DemoWrapper isDarkMode={dark} layout="flex-col" className="sm:w-fit">
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 setLoginSubmit(JSON.stringify([...new FormData(e.currentTarget).entries()]));
               }}
-              className="w-full sm:max-w-sm space-y-5"
+              className="w-full sm:w-96 space-y-5"
             >
               <div className="text-center space-y-1 mb-8">
                 <h3
@@ -1090,24 +1117,26 @@ const InputDemo = () => {
                 classes={c.input}
               />
               <Input
+                name="password"
                 label="Password"
-                type={showPw ? "text" : "password"}
+                type={showLoginPw ? "text" : "password"}
                 placeholder="Enter password"
                 required
                 startIcon={<LockIcon className={c.icon} />}
                 endIcon={
-                  showPw ? (
+                  showLoginPw ? (
                     <EyeOffIcon className={c.iconHover} />
                   ) : (
                     <EyeIcon className={c.iconHover} />
                   )
                 }
-                onEndIconClick={() => setShowPw(!showPw)}
-                endIconAriaLabel={showPw ? "Hide" : "Show"}
+                onEndIconClick={() => setShowLoginPw(!showLoginPw)}
+                endIconAriaLabel={showLoginPw ? "Hide password" : "Show password"}
                 classes={c.input}
               />
               <div className="flex items-center justify-between">
                 <Checkbox
+                  name="remember"
                   label="Remember me"
                   checked={rememberMe}
                   onCheckedChange={setRememberMe}
@@ -1116,6 +1145,7 @@ const InputDemo = () => {
                 <Button
                   type="button"
                   size="sm"
+                  dir="auto"
                   className="bg-transparent text-cl-accent hover:bg-cl-accent-bg hover:text-cl-accent-hover"
                   onClick={() => setForgotNote("Password reset link sent (demo)")}
                 >
@@ -1130,9 +1160,9 @@ const InputDemo = () => {
                 Sign In
               </Button>
             </form>
-            <div className="mt-3 rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary" data-demo-action>
-              onSubmit: {loginSubmit}
-              {forgotNote && <div role="status">Forgot?: {forgotNote}</div>}
+            <div className={c.readout} data-demo-action>
+              {`onSubmit: ${loginSubmit}`}
+              {forgotNote && <div role="status" className={c.readoutLine}>{`Forgot?: ${forgotNote}`}</div>}
             </div>
           </DemoWrapper>
         </Section>
@@ -1143,13 +1173,13 @@ const InputDemo = () => {
           description="Combines prefix, suffix, clearable, showCount, and live validation."
           isDarkMode={dark}
         >
-          <DemoWrapper isDarkMode={dark} className="sm:w-fit">
+          <DemoWrapper isDarkMode={dark} layout="flex-col" className="sm:w-fit">
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 setRegistrationSubmit(JSON.stringify([...new FormData(e.currentTarget).entries()]));
               }}
-              className="w-full sm:max-w-md space-y-5"
+              className="w-full sm:w-md space-y-5"
             >
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Input
@@ -1179,15 +1209,19 @@ const InputDemo = () => {
                 onClear={() => setUsername2("")}
                 value={username2}
                 onChange={(e) => setUsername2(e.target.value)}
-                success={userOk}
+                success={user2Ok}
                 successMessage={
                   <>
                     <CheckIcon /> Available
                   </>
                 }
-                error={userBad}
-                errorMessage="Min 3 characters"
-                classes={{ ...c.input, control: wrapperFor(userBad, userOk) }}
+                error={user2Bad}
+                errorMessage={
+                  <>
+                    <AlertIcon /> Min 3 characters
+                  </>
+                }
+                classes={c.input}
               />
               <Input
                 label="Email"
@@ -1200,24 +1234,26 @@ const InputDemo = () => {
                 onClear={() => setEmail2("")}
                 value={email2}
                 onChange={(e) => setEmail2(e.target.value)}
-                success={emailOk}
+                success={email2Ok}
                 successMessage={
                   <>
                     <CheckIcon /> Valid
                   </>
                 }
-                error={emailBad}
+                error={email2Bad}
                 errorMessage={
                   <>
                     <AlertIcon /> Invalid format
                   </>
                 }
-                classes={{ ...c.input, control: wrapperFor(emailBad, emailOk) }}
+                classes={c.input}
               />
               <Input
+                name="password"
                 label="Password"
                 type="password"
                 placeholder="Min 8 characters"
+                minLength={8}
                 required
                 startIcon={<LockIcon className={c.icon} />}
                 classes={c.input}
@@ -1238,8 +1274,8 @@ const InputDemo = () => {
                 Create Account
               </Button>
             </form>
-            <div className="mt-3 rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary" data-demo-action>
-              onSubmit: {registrationSubmit}
+            <div className={c.readout} data-demo-action>
+              {`onSubmit: ${registrationSubmit}`}
             </div>
           </DemoWrapper>
         </Section>

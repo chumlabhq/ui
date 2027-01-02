@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type MockInstance } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createRef } from "react";
 import Modal, { ModalHeader, ModalBody, ModalFooter } from "../Modal.js";
@@ -360,6 +360,39 @@ describe("Modal", () => {
       // Element opacity would composite the default backdrop blur back against the sharp page.
       expect(overlay.style.opacity).toBe("1");
       expect(overlay.getAttribute("style")).toContain("70%");
+    });
+
+    it("leaves the default tint to the theme-aware classes so dark mode dims harder", () => {
+      render(
+        <Modal open onOpenChange={() => {}}>
+          <p>Content</p>
+        </Modal>
+      );
+
+      const overlay = document.querySelector("[data-modal-overlay]") as HTMLElement;
+      // An inline tint would override the dark: class, leaving dark pages at 32%.
+      expect(overlay.style.backgroundColor).toBe("");
+      expect(overlay.className).toContain("bg-black/32");
+      expect(overlay.className).toContain("dark:bg-black/60");
+    });
+
+    it("keeps an inline default tint when only overlayColor is set, or when unstyled", () => {
+      const { unmount } = render(
+        <Modal open onOpenChange={() => {}} overlayColor="#5b9bff">
+          <p>Content</p>
+        </Modal>
+      );
+      let overlay = document.querySelector("[data-modal-overlay]") as HTMLElement;
+      expect(overlay.getAttribute("style")).toMatch(/(#5b9bff|rgb\(91, 155, 255\)) 32%/);
+      unmount();
+
+      render(
+        <Modal open onOpenChange={() => {}} unstyled>
+          <p>Content</p>
+        </Modal>
+      );
+      overlay = document.querySelector("[data-modal-overlay]") as HTMLElement;
+      expect(overlay.getAttribute("style")).toContain("black 32%");
     });
   });
 
@@ -805,5 +838,139 @@ describe("Modal missing-name warning", () => {
     );
     expect(screen.getByRole("dialog")).not.toHaveAttribute("aria-label");
     expect(nameWarnings(warn)).toBe(1);
+  });
+});
+
+describe("Modal — QA round 1 regressions", () => {
+  it("lets Tab walk the top modal of a nested pair (only the top modal traps)", async () => {
+    const Pair = ({ inner }: { inner: boolean }) => (
+      <Modal open onOpenChange={() => {}} reduceMotion title="Outer">
+        <button>Outer action</button>
+        <Modal open={inner} onOpenChange={() => {}} reduceMotion title="Inner" nestingLevel={1}>
+          <button>Invite</button>
+          <button>Done</button>
+        </Modal>
+      </Modal>
+    );
+    const { rerender } = render(<Pair inner={false} />);
+    rerender(<Pair inner />);
+    const inner = await screen.findByRole("dialog", { name: "Inner" });
+    const innerClose = within(inner).getByRole("button", { name: "Close modal" });
+    innerClose.focus();
+
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
+
+    // Before the fix the outer modal pulled focus to its own first element and
+    // the inner one pulled it back to Close, so Tab never left Close.
+    expect(document.activeElement).toBe(within(inner).getByRole("button", { name: "Invite" }));
+  });
+
+  it("does not close when a press starts in the dialog and is released on the backdrop", () => {
+    const onOpenChange = vi.fn();
+    render(
+      <Modal open onOpenChange={onOpenChange} title="Drag">
+        <p>Selectable text</p>
+      </Modal>,
+    );
+    const container = document.querySelector("[data-modal-container]")!;
+    fireEvent.pointerDown(screen.getByText("Selectable text"));
+    fireEvent.pointerUp(container);
+    fireEvent.click(container);
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it("does not close when a press starts on the backdrop and is released in the dialog", () => {
+    const onOpenChange = vi.fn();
+    render(
+      <Modal open onOpenChange={onOpenChange} title="Drag">
+        <p>Selectable text</p>
+      </Modal>,
+    );
+    const container = document.querySelector("[data-modal-container]")!;
+    fireEvent.pointerDown(container);
+    fireEvent.pointerUp(screen.getByText("Selectable text"));
+    fireEvent.click(container);
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it("still closes on a press that starts and ends on the backdrop", () => {
+    const onOpenChange = vi.fn();
+    render(
+      <Modal open onOpenChange={onOpenChange} title="Drag">
+        <p>Selectable text</p>
+      </Modal>,
+    );
+    const container = document.querySelector("[data-modal-container]")!;
+    fireEvent.pointerDown(container);
+    fireEvent.pointerUp(container);
+    fireEvent.click(container);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("does not close on the second press of a double-click that opened it", () => {
+    const onOpenChange = vi.fn();
+    const { rerender } = render(
+      <Modal open={false} onOpenChange={onOpenChange} title="Dbl">Body</Modal>,
+    );
+    // The first click opened it on the trigger; the second press of the same
+    // double-click lands on the backdrop that has just appeared.
+    rerender(<Modal open onOpenChange={onOpenChange} title="Dbl">Body</Modal>);
+    const container = document.querySelector("[data-modal-container]")!;
+    fireEvent.pointerDown(container);
+    fireEvent.pointerUp(container);
+    fireEvent.click(container, { detail: 2 });
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    // A fresh single click on the backdrop still closes it.
+    fireEvent.pointerDown(container);
+    fireEvent.pointerUp(container);
+    fireEvent.click(container, { detail: 1 });
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("still closes on a double-click that starts on the backdrop", () => {
+    const onOpenChange = vi.fn();
+    render(<Modal open onOpenChange={onOpenChange} title="Dbl">Body</Modal>);
+    const container = document.querySelector("[data-modal-container]")!;
+    fireEvent.pointerDown(container);
+    fireEvent.pointerUp(container);
+    fireEvent.click(container, { detail: 1 });
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("retries the opening focus when the first attempt does not take (keepMounted, still hidden)", async () => {
+    const { rerender } = render(
+      <Modal open={false} onOpenChange={() => {}} keepMounted title="Kept">
+        <p>Body</p>
+      </Modal>,
+    );
+    const dialog = document.querySelector<HTMLElement>("[data-modal-content]")!;
+    let calls = 0;
+    // A `visibility: hidden` element ignores focus(); jsdom does not model
+    // that, so the first call is made a no-op the way the browser makes it.
+    const realFocus = dialog.focus;
+    Object.defineProperty(dialog, "focus", {
+      configurable: true,
+      value(options?: FocusOptions) {
+        calls += 1;
+        if (calls === 1) return;
+        realFocus.call(dialog, options);
+      },
+    });
+
+    rerender(
+      <Modal open onOpenChange={() => {}} keepMounted title="Kept">
+        <p>Body</p>
+      </Modal>,
+    );
+
+    await waitFor(() => expect(document.activeElement).toBe(dialog));
+    expect(calls).toBeGreaterThan(1);
+  });
+
+  it("gives the default close trigger a focus-visible ring and a coarse-pointer touch size", () => {
+    render(<Modal open onOpenChange={() => {}} title="Ring">Body</Modal>);
+    const close = screen.getByRole("button", { name: "Close modal" });
+    expect(close).toHaveClass("focus-visible:ring-2", "focus-visible:ring-cl-accent", "pointer-coarse:min-h-11", "pointer-coarse:min-w-11");
   });
 });

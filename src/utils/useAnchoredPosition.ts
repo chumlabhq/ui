@@ -40,6 +40,21 @@ export type AnchorTarget = HTMLElement | null | RefObject<HTMLElement | null>;
 const resolve = (target: AnchorTarget): HTMLElement | null =>
   target && "current" in target ? target.current : target;
 
+/**
+ * The height a capped surface hides: the most any of it, or a scroller in its
+ * first two levels, holds past its box.
+ *
+ * Read rather than measured by lifting the cap. Lifting it lays the surface
+ * out at full height, which clamps the scroll position of a list scrolled
+ * inside it to 0, and a restored position fires a scroll event that measures
+ * again, every frame.
+ */
+const hiddenHeight = (el: Element, depth = 0): number => {
+  let hidden = Math.max(0, el.scrollHeight - el.clientHeight);
+  if (depth < 2) for (const child of el.children) hidden = Math.max(hidden, hiddenHeight(child, depth + 1));
+  return hidden;
+};
+
 export function useAnchoredPosition(
   trigger: AnchorTarget,
   floating: AnchorTarget,
@@ -48,12 +63,17 @@ export function useAnchoredPosition(
 ): AnchoredPosition | null {
   const [position, setPosition] = useState<AnchoredPosition | null>(null);
 
+  // `clampOnlyWhenTriggerVisible` is on by default here, where every floating
+  // surface in the package is positioned: a surface whose trigger has left the
+  // viewport goes with it. Clamped, a `defaultOpen` Dropdown, DatePicker or
+  // CascadingDropdown far down chumlab.com's docs pages sat pinned to the
+  // viewport's edge over unrelated content, and followed the reader's scroll.
   const {
     side,
     gap,
     margin,
     forceSide,
-    clampOnlyWhenTriggerVisible,
+    clampOnlyWhenTriggerVisible = true,
     fit,
     belowWhenInlineFails,
   } = options;
@@ -65,6 +85,8 @@ export function useAnchoredPosition(
   const measuredWidthRef = useRef(0);
   /** Corrective measurements since the last one something else asked for. */
   const correctionsRef = useRef(0);
+  /** The `maxHeight` the last position capped the surface to, under `fit`. */
+  const cappedToRef = useRef<number | undefined>(undefined);
   const measure = useCallback(() => {
     const triggerEl = resolve(trigger);
     const floatingEl = resolve(floating);
@@ -76,8 +98,20 @@ export function useAnchoredPosition(
     // beside it again.
     const heldMinWidth = floatingEl.style.minWidth;
     if (heldMinWidth) floatingEl.style.minWidth = "";
-    const floatingRect = floatingEl.getBoundingClientRect();
+    let floatingRect: Pick<DOMRect, "top" | "left" | "width" | "height"> = floatingEl.getBoundingClientRect();
     if (heldMinWidth) floatingEl.style.minWidth = heldMinWidth;
+    // The surface's own height, past the cap a previous position gave it.
+    // Read at the cap, a menu that opened on its loading row (capped to the
+    // 97 px below its trigger) and then grew to 200 px of options still
+    // "fitted" below, and never flipped up to the room it needed (CD-05).
+    const cappedTo = cappedToRef.current;
+    if (cappedTo !== undefined && floatingRect.height >= cappedTo - 0.5) {
+      const hidden = hiddenHeight(floatingEl);
+      if (hidden > 0) {
+        const { top, left, width, height } = floatingRect;
+        floatingRect = { top, left, width, height: height + hidden };
+      }
+    }
     const next = computeAnchoredPosition(
       triggerEl.getBoundingClientRect(),
       floatingRect,
@@ -86,6 +120,7 @@ export function useAnchoredPosition(
     );
     // The width the surface will have once this position applies.
     measuredWidthRef.current = Math.max(floatingRect.width, next.minWidth ?? 0);
+    cappedToRef.current = next.maxHeight;
     setPosition(next);
   }, [trigger, floating, side, gap, margin, forceSide, clampOnlyWhenTriggerVisible, fit, belowWhenInlineFails]);
 
@@ -99,7 +134,13 @@ export function useAnchoredPosition(
     frameRef.current = requestAnimationFrame(() => {
       frameRef.current = null;
       correctionsRef.current = 0;
-      measure();
+      // Committed here, not in React's next task. Surfaces measure in the
+      // order they subscribed, so a menu commits its new position before the
+      // submenu anchored to one of its rows reads that row. Left to React, the
+      // submenu read the row where it was before the scroll, and stayed there
+      // after its menu moved (CD-02, 74 px off its row). `measureNow` does the
+      // same for resize.
+      flushSync(measure);
     });
   }, [measure]);
 
@@ -132,6 +173,7 @@ export function useAnchoredPosition(
 
   useIsomorphicLayoutEffect(() => {
     if (!isOpen) {
+      cappedToRef.current = undefined;
       setPosition(null);
       return;
     }
@@ -156,12 +198,17 @@ export function useAnchoredPosition(
    */
   useIsomorphicLayoutEffect(() => {
     const floatingEl = resolve(floating);
-    if (!position || !floatingEl || correctionsRef.current >= 2) return;
+    // Not while closed (V-07): a kept-mounted surface is display:none then, so
+    // its width reads 0 and never matches, and the correction measured it
+    // anyway — a position computed from a zero-size box, applied to the closed
+    // surface and carried into the next open (SearchableDropdown reopened near
+    // the viewport's bottom as a 56px panel below its trigger).
+    if (!isOpen || !position || !floatingEl || correctionsRef.current >= 2) return;
     if (Math.abs(floatingEl.getBoundingClientRect().width - measuredWidthRef.current) > 0.5) {
       correctionsRef.current += 1;
       measure();
     }
-  }, [position, floating, measure]);
+  }, [position, floating, measure, isOpen]);
 
   useEffect(() => {
     if (!isOpen || !isBrowser) return;
@@ -207,9 +254,19 @@ export function useAnchoredPosition(
       typeof ResizeObserver === "undefined" ? null : new ResizeObserver(schedule);
     const triggerEl = resolve(trigger);
     const floatingEl = resolve(floating);
+    /**
+     * The page's own box as well: content that lands above the trigger after
+     * the surface opens moves the trigger without resizing it or scrolling.
+     * On chumlab.com's docs pages a `defaultOpen` DatePicker and
+     * CascadingDropdown far down the page opened while the lazy sections above
+     * were still loading, and stayed where the short page had put their
+     * triggers: calendars over the page intro, a menu over the Anatomy table.
+     * A page that grows or shrinks above the trigger resizes the root element.
+     */
     if (observer) {
       if (triggerEl) observer.observe(triggerEl);
       if (floatingEl) observer.observe(floatingEl);
+      observer.observe(document.documentElement);
     }
 
     return () => {

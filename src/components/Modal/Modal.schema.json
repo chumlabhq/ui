@@ -10,7 +10,7 @@
     },
     "onOpenChange": {
       "type": "object",
-      "description": "(open: boolean) => void - Callback when the modal's open state changes.",
+      "description": "Callback when the modal's open state changes.",
       "x-tsType": "((open: boolean) => void) | undefined"
     },
     "defaultOpen": {
@@ -20,22 +20,22 @@
     },
     "children": {
       "type": "object",
-      "description": "React.ReactNode - Modal body content. Use ModalHeader, ModalBody, ModalFooter for structure.",
+      "description": "Modal body content. Use ModalHeader, ModalBody, ModalFooter for structure.",
       "x-tsType": "ReactNode"
     },
     "title": {
       "type": "object",
-      "description": "React.ReactNode - Title rendered in the modal header.",
+      "description": "Title rendered in the modal header.",
       "x-tsType": "ReactNode"
     },
     "description": {
       "type": "object",
-      "description": "React.ReactNode - Description rendered below the title in the header.",
+      "description": "Description rendered below the title in the header.",
       "x-tsType": "ReactNode"
     },
     "icon": {
       "type": "object",
-      "description": "React.ReactNode - Icon rendered in the modal header.",
+      "description": "Icon rendered in the modal header.",
       "x-tsType": "ReactNode"
     },
     "showIcon": {
@@ -50,7 +50,7 @@
     },
     "closeIcon": {
       "type": "object",
-      "description": "React.ReactNode - Custom close button icon.",
+      "description": "Custom close button icon.",
       "x-tsType": "ReactNode"
     },
     "showHeader": {
@@ -90,7 +90,7 @@
     },
     "initialFocus": {
       "type": "object",
-      "description": "RefObject<HTMLElement | null> - Element to focus when the modal opens.",
+      "description": "Element to focus when the modal opens.",
       "x-tsType": "RefObject<HTMLElement | null> | undefined"
     },
     "keepMounted": {
@@ -138,13 +138,11 @@
     },
     "overlayColor": {
       "type": "string",
-      "description": "Custom overlay background color.",
-      "default": "black"
+      "description": "Custom overlay background color. Setting it (or `overlayOpacity`) replaces the theme-aware default tint (black at 32% light / 60% dark) with an inline tint of this color, black when only `overlayOpacity` is set."
     },
     "overlayOpacity": {
       "type": "number",
-      "description": "How strongly `overlayColor` tints the page (0-1), applied as the background's alpha; the overlay element stays opaque so its blur is not diluted.",
-      "default": 0.32
+      "description": "How strongly `overlayColor` tints the page (0-1), applied as the background's alpha; the overlay element stays opaque so its blur is not diluted. While neither overlay prop is set the tint is theme-aware: 0.32 in light, 0.6 in dark. Once `overlayColor` is set it defaults to 0.32."
     },
     "animationDuration": {
       "type": "number",
@@ -152,12 +150,17 @@
       "default": 200
     },
     "reduceMotion": {
-      "type": [
-        "boolean",
-        "string"
-      ],
       "description": "Controls motion preferences. 'auto' respects the user's OS setting.",
-      "default": "auto"
+      "default": "auto",
+      "oneOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "string",
+          "const": "auto"
+        }
+      ]
     },
     "nestingLevel": {
       "type": "number",

@@ -78,7 +78,7 @@ const MailIcon = ({ className = "" }: { className?: string }) => (
 );
 
 export default function InputExample() {
-  const [showPw, setShowPw] = useState(false);
+  const [showLoginPw, setShowLoginPw] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
   const [loginSubmit, setLoginSubmit] = useState("not fired yet");
   const [forgotNote, setForgotNote] = useState<string | null>(null);
@@ -91,7 +91,7 @@ export default function InputExample() {
             setLoginSubmit(JSON.stringify([...new FormData(e.currentTarget).entries()]));
           }
         }
-        className="w-full sm:max-w-sm space-y-5"
+        className="w-full sm:w-96 space-y-5"
       >
         <div className="text-center space-y-1 mb-8">
           <h3 className="text-xl font-semibold tracking-tight text-cl-text">Welcome back</h3>
@@ -104,47 +104,45 @@ export default function InputExample() {
           placeholder="you@example.com"
           required
           startIcon={<MailIcon className="text-cl-text-tertiary" />}
-          classes={
-            {
-              root: "flex flex-col data-[size=sm]:[&_[data-slot=wrapper]]:px-3 data-[size=sm]:[&_input]:text-xs data-[size=lg]:[&_[data-slot=wrapper]]:px-4 data-[size=lg]:[&_input]:text-base",
-              input: "w-full bg-transparent outline-none text-sm text-cl-text placeholder:text-cl-text-tertiary dark:[color-scheme:dark]",
-              label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
-              description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
-              prefix: "text-sm select-none text-cl-text-tertiary",
-              suffix: "text-sm select-none text-cl-text-tertiary",
-              count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary"
-            }
-          }
+          classes={{
+            root: "flex flex-col",
+            input: "w-full bg-transparent outline-none text-cl-text placeholder:text-cl-text-tertiary dark:[color-scheme:dark]",
+            label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
+            description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
+            prefix: "select-none text-cl-text-tertiary",
+            suffix: "select-none text-cl-text-tertiary",
+            count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary data-[at-limit]:text-cl-error",
+          }}
         />
         <Input
+          name="password"
           label="Password"
-          type={showPw ? "text" : "password"}
+          type={showLoginPw ? "text" : "password"}
           placeholder="Enter password"
           required
           startIcon={<LockIcon className="text-cl-text-tertiary" />}
           endIcon={
-            showPw ? (
+            showLoginPw ? (
               <EyeOffIcon className="text-cl-text-tertiary hover:text-cl-text-secondary" />
             ) : (
               <EyeIcon className="text-cl-text-tertiary hover:text-cl-text-secondary" />
             )
           }
-          onEndIconClick={() => setShowPw(!showPw)}
-          endIconAriaLabel={showPw ? "Hide" : "Show"}
-          classes={
-            {
-              root: "flex flex-col data-[size=sm]:[&_[data-slot=wrapper]]:px-3 data-[size=sm]:[&_input]:text-xs data-[size=lg]:[&_[data-slot=wrapper]]:px-4 data-[size=lg]:[&_input]:text-base",
-              input: "w-full bg-transparent outline-none text-sm text-cl-text placeholder:text-cl-text-tertiary dark:[color-scheme:dark]",
-              label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
-              description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
-              prefix: "text-sm select-none text-cl-text-tertiary",
-              suffix: "text-sm select-none text-cl-text-tertiary",
-              count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary"
-            }
-          }
+          onEndIconClick={() => setShowLoginPw(!showLoginPw)}
+          endIconAriaLabel={showLoginPw ? "Hide password" : "Show password"}
+          classes={{
+            root: "flex flex-col",
+            input: "w-full bg-transparent outline-none text-cl-text placeholder:text-cl-text-tertiary dark:[color-scheme:dark]",
+            label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
+            description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
+            prefix: "select-none text-cl-text-tertiary",
+            suffix: "select-none text-cl-text-tertiary",
+            count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary data-[at-limit]:text-cl-error",
+          }}
         />
         <div className="flex items-center justify-between">
           <Checkbox
+            name="remember"
             label="Remember me"
             checked={rememberMe}
             onCheckedChange={setRememberMe}
@@ -153,6 +151,7 @@ export default function InputExample() {
           <Button
             type="button"
             size="sm"
+            dir="auto"
             className="bg-transparent text-cl-accent hover:bg-cl-accent-bg hover:text-cl-accent-hover"
             onClick={() => setForgotNote("Password reset link sent (demo)")}
           >
@@ -164,16 +163,13 @@ export default function InputExample() {
         </Button>
       </form>
       <div
-        className="mt-3 rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary"
-        data-demo-action
+        className="rounded-cl-md px-3 py-2 text-xs font-mono [overflow-wrap:anywhere] [contain:inline-size] bg-cl-bg-elevated text-cl-text-tertiary [unicode-bidi:plaintext] [text-align:-webkit-match-parent] [text-align:match-parent]"
       >
-        onSubmit:
-        {loginSubmit}
+        {`onSubmit: ${loginSubmit}`}
         {
           forgotNote && (
-            <div role="status">
-              Forgot?:
-              {forgotNote}
+            <div role="status" className="[unicode-bidi:plaintext]">
+              {`Forgot?: ${forgotNote}`}
             </div>
           )
         }

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Button } from "@chumlab/ui/button";
 import { Table } from "@chumlab/ui/table";
-import { ColumnDef } from "@tanstack/react-table";
+import type { ColumnDef } from "@tanstack/react-table";
 
 interface User {
   id: string;
@@ -13,39 +13,13 @@ interface User {
   joinDate: string;
 }
 
-function getTableClasses() {
-  return {
-    container: "w-full border rounded-cl-md overflow-hidden border-cl-border",
-    table: "w-full border-collapse",
-    headerRow: "",
-    headerCell: "px-4 py-3 h-[52px] text-start text-sm font-medium whitespace-nowrap border-b text-cl-text-chrome-quiet bg-cl-bg-elevated border-cl-border",
-    body: "",
-    row: "border-b transition-colors data-[clickable]:cursor-pointer border-cl-border hover:bg-cl-bg-hover",
-    selectedRow: "border-b transition-colors data-[clickable]:cursor-pointer border-cl-border bg-cl-accent-bg hover:bg-cl-accent-bg-hover",
-    cell: "px-4 py-3 h-[52px] text-sm whitespace-nowrap text-cl-text",
-    empty: "flex items-center justify-center py-12 text-cl-text-secondary",
-    pinnedContainer: "shrink-0 sticky start-0 z-30 bg-cl-bg-elevated [box-shadow:2px_0_0_0_var(--cl-border-input-focus)] transition-shadow duration-200",
-    pinnedTable: "border-collapse",
-    unpinnedContainer: "min-w-0 flex-1 overflow-x-auto",
-    unpinnedTable: "w-full border-collapse",
-    // Layer the hover tint via inset box-shadow so the opaque
-    // `bg-cl-bg-elevated` underneath stays in place. A bare
-    // `bg-cl-bg-hover` would REPLACE the base bg on hover, dropping it
-    // to 4% opacity and letting rows behind the sticky header show
-    // through. Inset box-shadow paints on top of the bg without
-    // touching it.
-    headerCellHover:
-      "[box-shadow:inset_0_0_0_9999px_var(--cl-bg-hover)]",
-    pinTrigger: "ms-2 p-1 rounded transition-colors hover:bg-cl-bg-hover",
-    pinnedPinButton: "ms-2 p-1 rounded transition-colors hover:bg-cl-accent/10",
-    pinIcon: "text-cl-text-tertiary",
-    pinnedPinIcon: "text-cl-accent",
-    shimmer: "w-full border rounded-cl-md overflow-hidden border-cl-border",
-    shimmerRow: "border-b border-cl-border",
-    shimmerCell: "px-4 py-2 h-14",
-    shimmerBar: "h-full w-full bg-linear-to-r rounded animate-pulse from-cl-bg-hover via-cl-bg-skeleton to-cl-bg-hover",
-  };
-}
+const formatDate = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
 
 const StatusBadge = ({
   status,
@@ -66,8 +40,6 @@ const StatusBadge = ({
     </span>
   );
 };
-
-const s = getTableClasses();
 
 const sampleData: User[] = [
   {
@@ -157,7 +129,13 @@ export default function TableExample() {
       {
         accessorKey: "email",
         header: () => <span>Email</span>,
-        cell: ({ row }) => row.getValue("email"),
+        // An address reads left to right in any page; truncated, it keeps its
+        // start (the part naming the person) in a right-to-left table too.
+        cell: ({ row }) => (
+          <span dir="ltr" className="inline-block max-w-full truncate align-top">
+            {row.getValue("email")}
+          </span>
+        ),
       },
       {
         accessorKey: "role",
@@ -179,14 +157,7 @@ export default function TableExample() {
       {
         accessorKey: "joinDate",
         header: () => <span>Join Date</span>,
-        cell: ({ row }) => {
-          const date = new Date(row.getValue("joinDate"));
-          return date.toLocaleDateString("en-US", {
-            year: "numeric",
-            month: "short",
-            day: "numeric",
-          });
-        },
+        cell: ({ row }) => formatDate(row.getValue("joinDate")),
       },
     ],
     [],
@@ -220,13 +191,11 @@ export default function TableExample() {
           data={sampleData.slice(0, 5)}
           size={size}
           getRowId={(row) => row.id}
-          classes={s}
         />
       </div>
-      <p className="mt-3 text-sm text-cl-text-secondary">
-        Current size:
-        {" "}
-        <code className="px-1 rounded bg-cl-bg-elevated">
+      <p dir="auto" className="mt-3 text-sm text-cl-text-secondary rtl:text-right">
+        Current size:{" "}
+        <code className="px-1 rounded bg-cl-bg-hover">
           {size}
         </code>
         . This controls cell padding and text size: sm (tight), md (default), lg (generous).

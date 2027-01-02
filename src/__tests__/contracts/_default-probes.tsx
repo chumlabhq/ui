@@ -187,6 +187,24 @@ const forceProbe = (props: Record<string, unknown>): Probe => ({
   read: sideRead,
 });
 
+/**
+ * SearchableDropdown's forced side yields when it cannot show the search row
+ * and two options (the review's CD-style fix: a 56 px panel under lockScroll
+ * could not be made taller), so the window's very top edge, where the top has
+ * no room at all, now flips both ways and proves nothing. Here the top has
+ * room for that floor but not for the whole 300 px panel: forced, it stays
+ * on top and scrolls its list; unforced, it takes the roomier bottom.
+ */
+const roomyForceProbe = (props: Record<string, unknown>): Probe => ({
+  why: "dropdownSide top, 250 px of room above for a 300 px panel: it flips to bottom unless forced, and the forced side has room for the search row and two options",
+  props: { ...props, dropdownSide: "top" },
+  act: async (ctx) => {
+    stubLayout(250, 300);
+    await openSurface(ctx);
+  },
+  read: sideRead,
+});
+
 /** An outside wheel while open: cancelled only under a scroll lock. */
 const lockProbe = (props: Record<string, unknown>): Probe => ({
   why: "a cancelable wheel on the page while open: lockScroll cancels it",
@@ -593,6 +611,11 @@ export const PROBES: Record<string, Probe> = {
       [`${c}.typeaheadTimeout`, typeaheadProbe({ "aria-label": "Fruit", ...(c.includes("Searchable") ? { showSearch: false } : {}) })],
     ]),
   ),
+  // After the shared rows above, so these replace the shared forceProbe.
+  "SearchableDropdown.forceDropdownSide": roomyForceProbe({ options: FRUITS, "aria-label": "Fruit" }),
+  // Dropdown's forced side now yields the same way when it has no room for two
+  // rows, so the window's top edge flips both ways there too.
+  "Dropdown.forceDropdownSide": roomyForceProbe({ options: FRUITS, "aria-label": "Fruit" }),
   "CascadingDropdown.dropdownSide": sideProbe({ options: FRUITS, "aria-label": "Fruit" }),
   "CascadingDropdown.lockScroll": lockProbe({ options: FRUITS, "aria-label": "Fruit" }),
   "DatePicker.dropdownSide": sideProbe({ "aria-label": "Date" }),

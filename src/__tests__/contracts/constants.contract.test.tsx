@@ -71,7 +71,7 @@ const BASELINE: Record<string, number> = {
   "CascadingDropdown/CascadingDropdown.tsx": 5,
   "Checkbox/Checkbox.tsx": 1,
   "CountryFlag/components/CountryFlagGroup.tsx": 1,
-  "CountryFlag/components/CountryFlagShimmer.tsx": 1,
+  "CountryFlag/components/CountryFlagShimmer.tsx": 0,
   // 21 before the optional halves moved into their own chunks: six of those
   // literals went with the marker tooltip, which is the same code in a new
   // file rather than any of it being cleaned up.
@@ -92,14 +92,14 @@ const BASELINE: Record<string, number> = {
   "RadioButton/RadioButton.tsx": 5,
   "ResizablePanel/ResizablePanel.tsx": 7,
   "SearchableDropdown/components/SearchableDropdownOption.tsx": 1,
-  "Stepper/Stepper.tsx": 9,
+  "Stepper/Stepper.tsx": 8,
   "Switch/Switch.tsx": 0,
   // 51 before the column-filter dialog moved into its own chunk: the three that
   // went with it are the same strings in a new file. They stay literals rather
   // than becoming class-map keys because they are the popup's structure —
   // `fixed`, the z-index, the viewport clamp — and a consumer who overrode
   // `filterContent` would otherwise take the positioning with it.
-  "Table/Table.tsx": 43,
+  "Table/Table.tsx": 42,
   "Table/FilterPanel.tsx": 3,
   "Table/icons.tsx": 0,
   "TextArea/TextArea.tsx": 1,
@@ -217,7 +217,7 @@ const BUILTIN_COLOUR =
  * a colour namespace being read as a keyword.
  */
 const NOT_A_COLOUR =
-  /^(\d|\[|linear-|radial|conic|gradient-|xs$|sm$|md$|lg$|xl$|\dxl$|left$|center$|right$|justify$|start$|end$|top$|bottom$|middle$|wrap$|nowrap$|balance$|pretty$|ellipsis$|clip$|solid$|dashed$|dotted$|double$|hidden$|collapse$|separate$|inset$|offset$|x$|y$|t$|r$|b$|l$|s$|e$|wavy$|line$|base$|through$|box$)/;
+  /^(\d|\[|linear-|radial|conic|gradient-|xs$|sm$|md$|lg$|xl$|\dxl$|left$|center$|right$|justify$|start$|end$|top$|bottom$|middle$|wrap$|nowrap$|balance$|pretty$|ellipsis$|clip$|solid$|dashed$|dotted$|double$|hidden$|collapse$|separate$|inset$|offset$|x$|y$|t$|r$|b$|l$|s$|e$|wavy$|line$|base$|through$|box$|radius$)/;
 
 /** A Tailwind palette colour written as a class: `bg-gray-200`, `via-gray-300`. */
 const RAW_PALETTE_CLASS =
@@ -372,7 +372,11 @@ describe("constants contract", () => {
       // `border-` colour utility with a namespace of `box` and was faulted as
       // an unshippable colour; the same shape reaches this scan from any
       // `boxSizing` in a style object.
-      "border-box";
+      "border-box " +
+      // Likewise `border-radius`, a CSS property NAME: Tooltip passes it to
+      // `style.setProperty` / `removeProperty` (assigning `style.borderRadius`
+      // on a node held in state trips react-hooks/immutability).
+      "border-radius";
     expect(
       shimmer.split(/\s+/).filter(unshippedColour),
       "the namespace check cannot see a marketing-namespace class, or faults a real one",

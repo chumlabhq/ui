@@ -21,7 +21,10 @@ describe("getSideStyles", () => {
     const styles = getSideStyles("start", size, fraction, duration);
     expect(styles.top).toBe(0);
     expect(styles.insetInlineStart).toBe(0);
-    expect(styles.height).toBe("100vh");
+    // Spans by its insets, not 100vh, which iOS Safari measures with the
+    // toolbar hidden and so runs the panel's bottom under the toolbar.
+    expect(styles.bottom).toBe(0);
+    expect(styles.height).toBeUndefined();
     expect(styles.width).toBe(size);
     expect(String(styles.transform)).toContain("translateX");
     expect(String(styles.transition)).toContain("300ms");
@@ -31,7 +34,10 @@ describe("getSideStyles", () => {
     const styles = getSideStyles("end", size, fraction, duration);
     expect(styles.top).toBe(0);
     expect(styles.insetInlineEnd).toBe(0);
-    expect(styles.height).toBe("100vh");
+    // Spans by its insets, not 100vh, which iOS Safari measures with the
+    // toolbar hidden and so runs the panel's bottom under the toolbar.
+    expect(styles.bottom).toBe(0);
+    expect(styles.height).toBeUndefined();
     expect(styles.width).toBe(size);
     expect(String(styles.transform)).toContain("translateX");
   });

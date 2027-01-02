@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CascadingDropdown, CascadingOption, CascadingValue } from "@chumlab/ui/cascading-dropdown";
+import { CascadingDropdown, type CascadingOption, type CascadingValue } from "@chumlab/ui/cascading-dropdown";
 import { CountryFlag } from "@chumlab/ui/country-flag";
 
 const LATENCY_MS = 400;
@@ -163,7 +163,8 @@ export default function CascadingDropdownExample() {
         placeholder="Search regions & countries..."
         showMenuSearch
         showSubmenuSearch
-        menuSearchPlaceholder="Search regions..."
+        menuSearchPlaceholder="Search by country..."
+        menuSearchAriaLabel="Search regions by country name"
         submenuSearchPlaceholder="Search countries..."
         searchMenu={asyncSearchRegions}
         searchSubmenu={asyncSearchCountries}

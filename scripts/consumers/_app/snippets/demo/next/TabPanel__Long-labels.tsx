@@ -13,7 +13,7 @@ export default function TabPanelExample() {
           ]
         }
       >
-        {(tab) => <p className="pt-4 text-sm text-cl-text-secondary">{tab.label}</p>}
+        {(tab) => <p dir="auto" className="pt-4 text-sm text-cl-text-secondary rtl:text-right">{tab.label}</p>}
       </TabPanel>
     </div>
   );

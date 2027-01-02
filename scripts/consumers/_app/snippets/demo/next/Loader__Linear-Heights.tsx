@@ -5,15 +5,14 @@ export default function LoaderExample() {
     <div className="flex flex-col gap-6 w-full max-w-xs sm:max-w-md">
       {
         [2, 4, 8].map((h) => (
-          <div key={h} className="space-y-1">
+          <div key={h} className="flex flex-col gap-2">
             <span className="text-xs font-medium text-cl-text-tertiary">
-              {h}
-              px
+              {h}px
             </span>
             <LinearLoader
               trackColor="var(--cl-bg-track)"
               height={h}
-              className="text-cl-accent"
+              aria-label={`Loading, ${h}px bar`}
             />
           </div>
         ))

@@ -1,7 +1,22 @@
 import type { ReactNode, CSSProperties, FocusEvent } from "react";
 import type { DropdownOption } from "../../Dropdown/utils/types.js";
 
-export type SearchableDropdownOption = DropdownOption;
+/**
+ * One selectable option: Dropdown's, plus what only a searchable list uses.
+ */
+export interface SearchableDropdownOption extends DropdownOption {
+  /**
+   * More terms the search matches, neither shown nor announced: an ISO code or
+   * a dialling code, so "GB" finds United Kingdom.
+   */
+  keywords?: string[];
+  /**
+   * Draws a dividing line above this option while no search is typed, to set
+   * apart a block such as preferred countries. Visual only: a listbox owns
+   * options and groups, not separators.
+   */
+  separatorBefore?: boolean;
+}
 
 export interface SearchableDropdownClasses {
   /** Root container element */
@@ -95,7 +110,7 @@ export interface SearchableDropdownBaseProps {
   keepMounted?: boolean;
   portalContainer?: HTMLElement | null;
   dropdownSide?: "top" | "bottom";
-  /** When true, locks the dropdown to the specified dropdownSide without auto-flipping. */
+  /** When true, holds the dropdown on dropdownSide instead of auto-flipping; it opens on the other side only when the forced side cannot fit the search row and two options. */
   forceDropdownSide?: boolean;
   dropdownZIndex?: number;
   dropdownOffset?: number;
@@ -147,6 +162,11 @@ export interface SearchableDropdownTriggerRenderProps {
   disabled?: boolean;
   onClick: () => void;
   onKeyDown: (event: React.KeyboardEvent) => void;
+  /**
+   * Attach this to your trigger element: a menu opened by touch leaves the
+   * search field unfocused, so the on-screen keyboard does not cover it.
+   */
+  onPointerDown?: (event: React.PointerEvent<HTMLElement>) => void;
   /** Fires when the trigger takes focus, with the native focus event. */
   onFocus?: (event: FocusEvent<HTMLElement>) => void;
   /** Fires when the trigger loses focus, with the native focus event. */

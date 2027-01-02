@@ -27,7 +27,7 @@ export interface SwitchClasses {
   thumb?: string;
   /** The error or hint line under the row. */
   message?: string;
-  /** The spinner shown on the thumb while the change is in flight. */
+  /** The spinner shown beside the track while the change is in flight. */
   loading?: string;
 }
 

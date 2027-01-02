@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { MultiSelectOption, MultiSelectSearchableDropdown } from "@chumlab/ui/multi-select-searchable-dropdown";
+import { type MultiSelectOption, MultiSelectSearchableDropdown } from "@chumlab/ui/multi-select-searchable-dropdown";
 
 const staticOptions: MultiSelectOption[] = [
   { value: "apple", label: "Apple" },

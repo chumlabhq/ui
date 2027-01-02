@@ -85,12 +85,18 @@ export interface ModalProps {
   fullScreen?: boolean;
   /** Vertically centers the modal in the viewport. Default: `true`. */
   centered?: boolean;
-  /** Custom overlay background color. */
+  /**
+   * Custom overlay background color. Setting it (or `overlayOpacity`) replaces
+   * the theme-aware default tint (black at 32% light / 60% dark) with an inline
+   * tint of this color. Default: `"black"`.
+   */
   overlayColor?: string;
   /**
    * How strongly `overlayColor` tints the page (0–1), applied as the
    * background's alpha. The overlay element itself stays opaque, so the
    * default backdrop blur is not diluted by the sharp page behind it.
+   * Default: `0.32` in light mode, `0.6` in dark mode while neither overlay
+   * prop is set; `0.32` once `overlayColor` is set.
    */
   overlayOpacity?: number;
   /** Open/close animation duration in ms. */

@@ -70,6 +70,15 @@ export interface AvatarColors {
   borders?: string[];
   /** Text color pool. */
   text?: string[];
+  /**
+   * Dark-theme background pool. Omitted, a custom `backgrounds`/`text` palette
+   * keeps its own colours in dark; only the default palette swaps to its dark twin.
+   */
+  darkBackgrounds?: string[];
+  /** Dark-theme border pool. Falls back like `darkBackgrounds`. */
+  darkBorders?: string[];
+  /** Dark-theme text color pool. Falls back like `darkBackgrounds`. */
+  darkText?: string[];
 }
 
 /** Full configuration object for avatar tooltips. */
@@ -191,7 +200,11 @@ export interface AvatarGroupProps extends HTMLAttributes<HTMLDivElement> {
   spacing?: number;
   /** Border ring color for overlapping avatars. */
   ringColor?: string;
-  /** Shows a tooltip with the avatar's name on hover. */
+  /**
+   * Gives the surplus count a tooltip listing the names of the avatars it
+   * hides, and makes it a Tab stop so keyboard users can open it. The visible
+   * avatars get no tooltip from this; pass `tooltip` on an `Avatar` for that.
+   */
   showTooltip?: boolean;
   /** Total count for surplus calculation (when not all items are rendered). */
   total?: number;
@@ -220,9 +233,12 @@ export interface AvatarGroupCountProps extends HTMLAttributes<HTMLDivElement> {
   /** Shape matching the group's avatar shape. */
   shape?: AvatarShape;
   /**
-   * Maximum count before showing `max+`. Inside an `AvatarGroup` this defaults
-   * to 99 and renders as `+99`, because three digits do not fit an
-   * avatar-sized circle; standalone there is no ceiling unless you set one.
+   * Maximum count before showing `max+`. Inside an `AvatarGroup` this
+   * defaults to 99, because three digits do not fit an avatar-sized circle;
+   * standalone there is no ceiling unless you set one. Past it the count reads
+   * `+99` with the `+` prefix (`showPlus`, the default) or `99+` without it,
+   * so the "more than" is said once. `AvatarBadge` has no prefix, so its cap
+   * reads `99+`.
    */
   max?: number;
   /** Whether to show a `+` prefix. Default: `true`. */
@@ -259,7 +275,11 @@ export interface BadgeOffset {
 export interface AvatarBadgeProps extends HTMLAttributes<HTMLSpanElement> {
   /** Notification count displayed in the badge. */
   count?: number;
-  /** Maximum count before showing `max+`. */
+  /**
+   * Highest count shown as a number. Past it the badge reads `max+`, which is
+   * `99+` with the default of 99. `AvatarGroupCount` puts its `+` in front
+   * instead (`+99`).
+   */
   max?: number;
   /** Shows the badge even when count is zero. Default: `false`. */
   showZero?: boolean;

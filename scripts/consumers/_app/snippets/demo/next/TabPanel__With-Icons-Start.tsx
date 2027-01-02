@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Tab, TabPanel } from "@chumlab/ui/tab-panel";
+import { type Tab, TabPanel } from "@chumlab/ui/tab-panel";
 
 const SettingsIcon = (props: React.SVGProps<SVGSVGElement>) => (
   <svg
@@ -74,21 +74,19 @@ export default function TabPanelExample() {
       value={iconLeftTab}
       onValueChange={setIconLeftTab}
       iconPosition="start"
-      classes={
-        {
-          root: "w-full",
-          list: "flex items-center gap-1 border-b border-cl-border",
-          item: "relative flex items-center gap-2 px-4 py-3 text-sm font-medium transition-colors duration-200 cursor-pointer bg-transparent border-none outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg data-[state=active]:text-cl-accent data-[state=inactive]:text-cl-text-secondary data-[state=inactive]:hover:text-cl-text data-[disabled]:opacity-40 data-[disabled]:cursor-not-allowed",
-          itemIcon: "data-[state=active]:text-cl-accent data-[state=inactive]:text-cl-text-secondary",
-          /* The inactive fill is a wash, not a surface token: in the dark theme
-             `--cl-bg-elevated` and `--cl-bg-hover` are both #0a0d12, the same
-             colour as the card these tabs sit on, so either one rendered the
-             badge as a bare number. Same idiom as the pill track above. */
-          count: "px-2 py-0.5 text-xs font-semibold rounded-full data-[state=active]:bg-cl-accent-surface data-[state=active]:text-cl-text data-[state=inactive]:bg-cl-bg-hover data-[state=inactive]:text-cl-text-secondary",
-          indicator: "absolute bottom-0 start-0 end-0 h-0.5 bg-cl-accent",
-          content: "p-4"
-        }
-      }
+      classes={{
+        root: "w-full",
+        list: "flex items-center gap-1 border-b border-cl-border",
+        item: "relative flex items-center gap-2 px-3 sm:px-4 py-3 text-sm font-medium transition-colors duration-200 cursor-pointer bg-transparent border-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cl-accent data-[state=active]:text-cl-accent data-[state=inactive]:text-cl-text-secondary data-[state=inactive]:hover:text-cl-text data-[disabled]:opacity-40 data-[disabled]:cursor-not-allowed",
+        itemIcon: "data-[state=active]:text-cl-accent data-[state=inactive]:text-cl-text-secondary",
+        /* The inactive fill is a wash, not a surface token: in the dark theme
+           `--cl-bg-elevated` and `--cl-bg-hover` are both #0a0d12, the same
+           colour as the card these tabs sit on, so either one rendered the
+           badge as a bare number. Same idiom as the pill track above. */
+        count: "px-2 py-0.5 text-xs font-semibold rounded-full data-[state=active]:bg-cl-accent-surface data-[state=active]:text-cl-text data-[state=inactive]:bg-cl-bg-hover data-[state=inactive]:text-cl-text-secondary",
+        indicator: "absolute bottom-0 start-0 end-0 h-0.5 bg-cl-accent",
+        content: "p-4",
+      }}
     >
       {
         iconLeftTab === "home" && (
@@ -102,7 +100,7 @@ export default function TabPanelExample() {
                 ].map(([label, value, change]) => (
                   <div
                     key={label}
-                    className="rounded-cl-md p-4 bg-cl-bg-hover border border-cl-border"
+                    className="rounded-cl-md p-4 bg-cl-bg-panel border border-cl-border"
                   >
                     <div className="text-xs text-cl-text-secondary">
                       {label}
@@ -110,7 +108,10 @@ export default function TabPanelExample() {
                     <div className="text-2xl font-bold text-cl-text">
                       {value}
                     </div>
-                    <div className="text-xs font-medium text-cl-success">
+                    <div
+                      className="text-xs font-medium text-cl-success rtl:text-right"
+                      dir="ltr"
+                    >
                       {change}
                     </div>
                   </div>
@@ -122,14 +123,20 @@ export default function TabPanelExample() {
       }
       {
         iconLeftTab === "users" && (
-          <div className="text-sm leading-relaxed text-cl-text-secondary">
+          <div
+            className="text-sm leading-relaxed text-cl-text-secondary rtl:text-right"
+            dir="auto"
+          >
             Team members, roles, and invitation management.
           </div>
         )
       }
       {
         iconLeftTab === "settings" && (
-          <div className="text-sm leading-relaxed text-cl-text-secondary">
+          <div
+            className="text-sm leading-relaxed text-cl-text-secondary rtl:text-right"
+            dir="auto"
+          >
             Workspace preferences, integrations, and security.
           </div>
         )

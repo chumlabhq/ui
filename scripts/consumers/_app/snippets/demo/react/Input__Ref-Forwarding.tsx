@@ -9,19 +9,17 @@ export default function InputExample() {
     <div className="space-y-4 w-full sm:max-w-sm">
       <Input
         ref={inputRef}
-        aria-label="Note"
+        label="Ref target"
         placeholder="Click buttons below"
-        classes={
-          {
-            root: "flex flex-col data-[size=sm]:[&_[data-slot=wrapper]]:px-3 data-[size=sm]:[&_input]:text-xs data-[size=lg]:[&_[data-slot=wrapper]]:px-4 data-[size=lg]:[&_input]:text-base",
-            input: "w-full bg-transparent outline-none text-sm text-cl-text placeholder:text-cl-text-tertiary dark:[color-scheme:dark]",
-            label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
-            description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
-            prefix: "text-sm select-none text-cl-text-tertiary",
-            suffix: "text-sm select-none text-cl-text-tertiary",
-            count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary"
-          }
-        }
+        classes={{
+          root: "flex flex-col",
+          input: "w-full bg-transparent outline-none text-cl-text placeholder:text-cl-text-tertiary dark:[color-scheme:dark]",
+          label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
+          description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
+          prefix: "select-none text-cl-text-tertiary",
+          suffix: "select-none text-cl-text-tertiary",
+          count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary data-[at-limit]:text-cl-error",
+        }}
       />
       <div className="flex gap-2 flex-wrap">
         {
@@ -47,11 +45,9 @@ export default function InputExample() {
         }
       </div>
       <div
-        className="rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary"
-        data-demo-action
+        className="rounded-cl-md px-3 py-2 text-xs font-mono [overflow-wrap:anywhere] [contain:inline-size] bg-cl-bg-elevated text-cl-text-tertiary [unicode-bidi:plaintext] [text-align:-webkit-match-parent] [text-align:match-parent]"
       >
-        ref.current.value:
-        {refReadValue}
+        {`ref.current.value: ${refReadValue}`}
       </div>
     </div>
   );

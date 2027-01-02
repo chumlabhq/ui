@@ -15,22 +15,37 @@ import {
   SHAPE_RADIUS_MAP,
 } from "./constants.js";
 
+/**
+ * The first letter or digit of a word, or `undefined` when it has none.
+ *
+ * Taking `word[0]` blindly put punctuation in the circle: a name written as
+ * `accent (default)` drew `A(`, which a right-to-left page then mirrored to
+ * `)A`. Brackets, quotes and dashes are not anybody's initial.
+ */
+const INITIAL_CHAR = /[\p{L}\p{N}]/u;
+
+const firstInitial = (word: string): string | undefined =>
+  Array.from(word).find((char) => INITIAL_CHAR.test(char));
+
 export const getInitials = (name?: string, maxInitials: number = 2): string => {
   if (!name) return "";
 
   const cleanName = name.trim().toUpperCase();
   if (cleanName.length === 0) return "";
 
-  if (cleanName.includes(" ")) {
-    return cleanName
-      .split(" ")
-      .filter((word) => word.length > 0)
-      .map((word) => word[0])
+  const words = cleanName.split(/\s+/).filter((word) => word.length > 0);
+
+  if (words.length > 1) {
+    return words
+      .map(firstInitial)
+      .filter((char): char is string => char !== undefined)
       .join("")
       .slice(0, maxInitials);
   }
 
-  return cleanName[0];
+  // A name with nothing initial-like in it (`?`, `—`) still shows something
+  // rather than an empty disc: its own first character, as it always did.
+  return firstInitial(cleanName) ?? Array.from(cleanName)[0];
 };
 
 export const getNumericSize = (size: AvatarSize): number => {
@@ -97,14 +112,45 @@ export const generateColors = (
 
   const index = hash % Math.max(backgrounds.length, borders.length, textColors.length);
 
-  return {
-    background: backgrounds[index % backgrounds.length],
-    border: borders[index % borders.length],
-    text: textColors[index % textColors.length],
-    darkBackground: DEFAULT_DARK_BACKGROUND_COLORS[index % DEFAULT_DARK_BACKGROUND_COLORS.length],
-    darkBorder: DEFAULT_DARK_BORDER_COLORS[index % DEFAULT_DARK_BORDER_COLORS.length],
-    darkText: DEFAULT_DARK_TEXT_COLORS[index % DEFAULT_DARK_TEXT_COLORS.length],
-  };
+  const pick = (pool: string[] | undefined): string | undefined =>
+    pool?.length ? pool[index % pool.length] : undefined;
+
+  const background = backgrounds[index % backgrounds.length];
+  const text = textColors[index % textColors.length];
+
+  // A caller who supplied a palette chose each fill and its text as a pair.
+  // Reaching into the default arrays for anything they left out split that
+  // pair: the dark values came from DEFAULT_DARK_* at the same index, so brand
+  // blue with white text turned indigo with tinted text in dark, and a border
+  // from the 12-entry default array landed on a different hue from the fill
+  // whenever the palette had another length (a yellow disc, a green ring).
+  const customFill = Boolean(colors?.backgrounds?.length || colors?.text?.length);
+
+  // No border pool of their own: the palette's text colour is the saturated
+  // shade of the same hue, which is what a default border is to its fill.
+  const border =
+    pick(colors?.borders) ??
+    (customFill ? text : DEFAULT_BORDER_COLORS[index % DEFAULT_BORDER_COLORS.length]);
+
+  // In dark, an explicit dark pool wins; otherwise a custom palette keeps its
+  // own colours, and only the default palette switches to its dark twin.
+  const darkBackground =
+    pick(colors?.darkBackgrounds) ??
+    (customFill
+      ? background
+      : DEFAULT_DARK_BACKGROUND_COLORS[index % DEFAULT_DARK_BACKGROUND_COLORS.length]);
+  const darkText =
+    pick(colors?.darkText) ??
+    (customFill ? text : DEFAULT_DARK_TEXT_COLORS[index % DEFAULT_DARK_TEXT_COLORS.length]);
+  const darkBorder =
+    pick(colors?.darkBorders) ??
+    (colors?.borders?.length
+      ? border
+      : customFill
+        ? darkText
+        : DEFAULT_DARK_BORDER_COLORS[index % DEFAULT_DARK_BORDER_COLORS.length]);
+
+  return { background, border, text, darkBackground, darkBorder, darkText };
 };
 
 export const getStatusColor = (status: AvatarStatus, customColor?: string): string => {

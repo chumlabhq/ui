@@ -10,12 +10,12 @@
     },
     "label": {
       "type": "object",
-      "description": "React.ReactNode — Label displayed alongside the switch.",
+      "description": "Label displayed alongside the switch.",
       "x-tsType": "ReactNode"
     },
     "description": {
       "type": "object",
-      "description": "React.ReactNode — Description text below the label.",
+      "description": "Description text below the label.",
       "x-tsType": "ReactNode"
     },
     "checked": {
@@ -29,7 +29,7 @@
     },
     "onCheckedChange": {
       "type": "object",
-      "description": "(checked: boolean) => void — Fires with the new `checked` state. The `value` prop is form data and is never reported here.",
+      "description": "Fires with the new `checked` state. The `value` prop is form data and is never reported here.",
       "x-tsType": "((checked: boolean) => void) | undefined"
     },
     "name": {
@@ -62,7 +62,7 @@
     },
     "errorMessage": {
       "type": "object",
-      "description": "React.ReactNode — Error message displayed below the switch.",
+      "description": "Error message displayed below the switch.",
       "x-tsType": "ReactNode"
     },
     "success": {
@@ -72,7 +72,7 @@
     },
     "successMessage": {
       "type": "object",
-      "description": "React.ReactNode — Success message displayed below the switch.",
+      "description": "Success message displayed below the switch.",
       "x-tsType": "ReactNode"
     },
     "loading": {
@@ -82,7 +82,7 @@
     },
     "loader": {
       "type": "object",
-      "description": "React.ReactNode — Custom loader element.",
+      "description": "Custom loader element.",
       "x-tsType": "ReactNode"
     },
     "loaderSize": {
@@ -92,12 +92,12 @@
     },
     "checkedIcon": {
       "type": "object",
-      "description": "React.ReactNode — Icon displayed inside the thumb when checked.",
+      "description": "Icon displayed inside the thumb when checked.",
       "x-tsType": "ReactNode"
     },
     "uncheckedIcon": {
       "type": "object",
-      "description": "React.ReactNode — Icon displayed inside the thumb when unchecked.",
+      "description": "Icon displayed inside the thumb when unchecked.",
       "x-tsType": "ReactNode"
     },
     "animationDuration": {
@@ -110,12 +110,12 @@
     },
     "renderLabel": {
       "type": "object",
-      "description": "(props: SwitchRenderProps) => ReactNode — Custom label render function.",
+      "description": "Custom label render function.",
       "x-tsType": "((props: SwitchRenderProps) => ReactNode) | undefined"
     },
     "renderDescription": {
       "type": "object",
-      "description": "(props: SwitchRenderProps) => ReactNode — Custom description render function.",
+      "description": "Custom description render function.",
       "x-tsType": "((props: SwitchRenderProps) => ReactNode) | undefined"
     },
     "classes": {

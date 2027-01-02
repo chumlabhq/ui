@@ -26,6 +26,11 @@ const getClasses = () => ({
     thumb:
       "inline-flex items-center justify-center transform h-4 w-4 rounded-full bg-white shadow-md transition-transform duration-200 motion-reduce:transition-none",
   } satisfies SwitchClasses,
+ /* A stacked list of settings: the label at the start, every track at the
+    end, so the tracks form a straight column instead of one that follows
+    each label's length. */
+  stack: "w-full max-w-xs space-y-4",
+  stackRow: { row: "justify-between" } satisfies SwitchClasses,
  card: `rounded-cl-lg p-5 bg-cl-bg-elevated`,
  kbd: `px-2 py-1 rounded-cl-md text-[11px] font-mono min-w-[2.5rem] text-center font-medium bg-cl-bg-elevated border border-cl-border text-cl-text-secondary`,
   label: `text-xs font-medium text-cl-text-tertiary`,
@@ -34,9 +39,15 @@ const getClasses = () => ({
  note: `mt-3 p-3 rounded-cl-md text-xs bg-cl-bg-elevated border border-cl-border text-cl-accent`,
 });
 
+/* The thumb is white in both themes, so each icon's colour is chosen against
+   white, not against the page: the text and accent tokens are tuned for the
+   page's surface and fall to 1.07:1 (dark's tertiary text) or 2.77:1 (dark's
+   accent) on the thumb. `--cl-accent-fill` is the accent made for a white
+   mark, 3.68:1 in dark and 5.17:1 in light; the grey and the amber are fixed
+   colours at 4.8:1 and 5.0:1 in either theme. */
 const CheckIcon = () => (
   <svg
-    className="w-2.5 h-2.5 text-cl-accent"
+    className="w-2.5 h-2.5 text-cl-accent-fill"
     fill="none"
     viewBox="0 0 24 24"
     stroke="currentColor"
@@ -48,7 +59,7 @@ const CheckIcon = () => (
 
 const CrossIcon = () => (
   <svg
-    className="w-2.5 h-2.5 text-cl-text-tertiary"
+    className="w-2.5 h-2.5 text-[#6b7280]"
     fill="none"
     viewBox="0 0 24 24"
     stroke="currentColor"
@@ -64,7 +75,7 @@ const CrossIcon = () => (
 
 const SunIcon = () => (
   <svg
-    className="w-2.5 h-2.5 text-cl-warning"
+    className="w-2.5 h-2.5 text-[#b45309]"
     fill="currentColor"
     viewBox="0 0 24 24"
   >
@@ -74,7 +85,7 @@ const SunIcon = () => (
 
 const MoonIcon = () => (
   <svg
-    className="w-2.5 h-2.5 text-cl-accent"
+    className="w-2.5 h-2.5 text-cl-accent-fill"
     fill="currentColor"
     viewBox="0 0 24 24"
   >
@@ -96,11 +107,17 @@ const SwitchDemo = () => {
   const [descSwitch, setDescSwitch] = useState(false);
   const [iconSwitch, setIconSwitch] = useState(true);
   const [themeSwitch, setThemeSwitch] = useState(false);
-  const [colorSwitch, setColorSwitch] = useState(false);
+  // Both start on: the example is about the checked track colour, so it shows it on load.
+  // Auto-save's checked track is #15803d (light theme's --cl-success) in both
+  // themes: dark's #22c55e under the white thumb is 2.28:1, #15803d is
+  // 5.02:1, and one colour needs no dark: override.
+  const [colorSwitch, setColorSwitch] = useState(true);
+  const [colorSwitchDanger, setColorSwitchDanger] = useState(true);
   const [sizeSwitch, setSizeSwitch] = useState(false);
   const [sizeSwitchSmall, setSizeSwitchSmall] = useState(false);
   const [sizeSwitchLarge, setSizeSwitchLarge] = useState(false);
   const [cssVarSwitch, setCssVarSwitch] = useState(false);
+  const [cssVarSwitchGreen, setCssVarSwitchGreen] = useState(true);
   const [animationSwitch, setAnimationSwitch] = useState(false);
   const [animationSwitchBouncy, setAnimationSwitchBouncy] = useState(false);
   const [renderPropsSwitch, setRenderPropsSwitch] = useState(false);
@@ -110,11 +127,11 @@ const SwitchDemo = () => {
   const [formSubmit, setFormSubmit] = useState("not fired yet");
   const [requiredSwitch, setRequiredSwitch] = useState(false);
   const [refSwitch, setRefSwitch] = useState(false);
+  const [refFocused, setRefFocused] = useState(false);
   const [successSwitch, setSuccessSwitch] = useState(true);
-  /* Controlled with no handler before, so neither could be toggled: a switch
-     in a section about validation that does not switch. The error state is
-     unconditional here — it is what the section shows — and the control is
-     live underneath it. */
+  /* The terms error follows the switch: turning it on clears the message, as
+     a real form would. The notification error is a service state the switch
+     cannot fix, so it stays. */
   const [termsSwitch, setTermsSwitch] = useState(false);
   const [notifySwitch, setNotifySwitch] = useState(true);
   const [callbackSwitch, setCallbackSwitch] = useState(false);
@@ -133,24 +150,26 @@ const SwitchDemo = () => {
 
       <Section
         title="Basic Usage"
-        description="Works out-of-the-box with built-in styles and dark mode. No custom classes needed."
+        description="Works out of the box with built-in styles and dark mode. The only class here is row: justify-between, which lines the tracks up in a column at the end of each row."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
-          <div className="flex flex-col gap-4">
-            {}
+          <div className={c.stack}>
             <Switch
               label="Email notifications"
               checked={basicSwitch}
               onCheckedChange={setBasicSwitch}
+              classes={c.stackRow}
             />
             <Switch
-              label="Dark mode"
+              label="Autoplay videos"
               defaultChecked
+              classes={c.stackRow}
             />
             <Switch
               label="Maintenance mode"
               disabled
+              classes={c.stackRow}
             />
           </div>
         </DemoWrapper>
@@ -192,8 +211,8 @@ const SwitchDemo = () => {
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
           <Switch
-            label="Dark mode"
-            description="Enable dark theme for the application"
+            label="Compact view"
+            description="Show more rows with tighter spacing"
             checked={descSwitch}
             onCheckedChange={setDescSwitch}
             classes={c.switch}
@@ -223,27 +242,29 @@ const SwitchDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
-          <div className="space-y-4">
+          <div className={c.stack}>
             <Switch
               label="Email notifications"
               checked={iconSwitch}
               onCheckedChange={setIconSwitch}
               checkedIcon={<CheckIcon />}
               uncheckedIcon={<CrossIcon />}
-              classes={c.switch}
+              classes={c.stackRow}
             />
             <Switch
-              label="Theme"
+              label="Reading view theme"
               description={
-                themeSwitch ? "Dark mode enabled" : "Light mode enabled"
+                // Scoped to a sample reading view, so it never contradicts
+                // the docs page's own theme.
+                themeSwitch
+                  ? "Dark mode enabled for articles"
+                  : "Light mode enabled for articles"
               }
               checked={themeSwitch}
               onCheckedChange={setThemeSwitch}
               checkedIcon={<MoonIcon />}
               uncheckedIcon={<SunIcon />}
-              classes={{
-                ...c.switch,
-              }}
+              classes={c.stackRow}
             />
           </div>
         </DemoWrapper>
@@ -255,18 +276,18 @@ const SwitchDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
-          <div className="space-y-4">
+          <div className={c.stack}>
             <Switch
               label="Location sharing"
               checked={false}
               disabled
-              classes={c.switch}
+              classes={c.stackRow}
             />
             <Switch
               label="Two-factor authentication"
               checked={true}
               disabled
-              classes={c.switch}
+              classes={c.stackRow}
             />
           </div>
         </DemoWrapper>
@@ -278,17 +299,17 @@ const SwitchDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
-          <div className="space-y-4">
+          <div className={c.stack}>
+            {/* min-h-12 keeps the message's line while it is hidden, so
+                accepting the terms does not pull everything below up 28px. */}
             <Switch
               label="Accept terms of service"
               checked={termsSwitch}
               onCheckedChange={setTermsSwitch}
-              error
+              error={!termsSwitch}
               errorMessage="You must accept the terms to continue"
-              classes={{
-                ...c.switch,
-                label: `text-sm font-medium text-cl-error cursor-pointer`,
-              }}
+              className="min-h-12"
+              classes={c.stackRow}
             />
             <Switch
               label="Enable notifications"
@@ -296,7 +317,7 @@ const SwitchDemo = () => {
               onCheckedChange={setNotifySwitch}
               error
               errorMessage="Notification service is currently unavailable"
-              classes={c.switch}
+              classes={c.stackRow}
             />
           </div>
         </DemoWrapper>
@@ -314,6 +335,9 @@ const SwitchDemo = () => {
             onCheckedChange={setSuccessSwitch}
             success={successSwitch}
             successMessage="Notifications are enabled"
+            // Keeps the message's line while it is hidden, so turning the
+            // switch off does not pull the page up.
+            className="min-h-12"
             classes={c.switch}
           />
         </DemoWrapper>
@@ -325,10 +349,18 @@ const SwitchDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
-          <div className="flex flex-col gap-4">
-            <Switch label="Sync" loading checked classes={c.switch} />
+          <div className={c.stack}>
+            {/* The spinner renders after the track, so in a justify-between row
+                it would push the track off the column. order-last keeps the
+                track at the end; ms-auto parks the spinner just before it. */}
+            <Switch
+              label="Sync"
+              loading
+              checked
+              classes={{ row: "justify-between", control: "order-last", loading: "ms-auto" }}
+            />
             {/* The comparison: an idle switch toggles; the one above, loading, does not. */}
-            <Switch label="Backups" defaultChecked classes={c.switch} />
+            <Switch label="Backups" defaultChecked classes={c.stackRow} />
           </div>
         </DemoWrapper>
       </Section>
@@ -341,35 +373,29 @@ const SwitchDemo = () => {
         <DemoWrapper isDarkMode={dark} layout="inline">
           <div className="flex flex-col gap-2">
             <Switch label="Notifications" onCheckedChange={setCallbackSwitch} checked={callbackSwitch} classes={c.switch} />
-            <p className={`text-sm text-cl-text-chrome-quiet`} data-demo-action>Value: {String(callbackSwitch)}</p>
+            <p className={`text-sm text-cl-text-chrome-quiet`} data-demo-action>{`Value: ${String(callbackSwitch)}`}</p>
           </div>
         </DemoWrapper>
       </Section>
 
       <Section
         title="Custom Colors"
-        description="Override tracker colors via the classes prop."
+        description="Override the checked track colour with a data-[state=checked] class on the control slot."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
-          <div className="space-y-4">
-            <Switch
-              label="Notifications"
-              checked={colorSwitch}
-              onCheckedChange={setColorSwitch}
-              classes={{
-                ...c.switch,
-                label: `text-sm font-medium text-cl-accent cursor-pointer`,
-              }}
-            />
+          <div className={c.stack}>
             <Switch
               label="Auto-save"
-              checked={!colorSwitch}
-              onCheckedChange={(checked) => setColorSwitch(!checked)}
-              classes={{
-                ...c.switch,
-                label: `text-sm font-medium text-cl-success cursor-pointer`,
-              }}
+              checked={colorSwitch}
+              onCheckedChange={setColorSwitch}
+              classes={{ row: "justify-between", control: "data-[state=checked]:bg-[#15803d]" }}
+            />
+            <Switch
+              label="Delete drafts on exit"
+              checked={colorSwitchDanger}
+              onCheckedChange={setColorSwitchDanger}
+              classes={{ row: "justify-between", control: "data-[state=checked]:bg-cl-error" }}
             />
           </div>
         </DemoWrapper>
@@ -377,40 +403,38 @@ const SwitchDemo = () => {
 
       <Section
         title="Custom Sizes"
-        description="Override tracker and thumb sizes via classes."
+        description="Size the track and thumb with --switch-tracker-width, --switch-tracker-height and --switch-thumb-size. The thumb's travel is worked out from the same three, so it stops 2px from the end at any size. Keep the track 0.25rem taller than the thumb and the gap is an even 2px all round."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
-          <div className="space-y-4">
+          <div className={c.stack}>
             <Switch
-              label="Notifications"
+              label="Small"
               checked={sizeSwitchSmall}
               onCheckedChange={setSizeSwitchSmall}
-              classes={{
-                ...c.switch,
-                label: `text-xs font-medium text-cl-text cursor-pointer`,
-                control: `relative inline-flex items-center h-4 w-7 rounded-full transition-colors duration-200 motion-reduce:transition-none focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 cursor-pointer focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg`,
-                thumb:
-                  "inline-flex items-center justify-center transform h-3 w-3 rounded-full bg-white shadow-md transition-transform duration-200 motion-reduce:transition-none",
+              style={{
+                ["--switch-tracker-width" as string]: "1.75rem",
+                ["--switch-tracker-height" as string]: "1rem",
+                ["--switch-thumb-size" as string]: "0.75rem",
               }}
+              classes={{ ...c.stackRow, label: "text-xs" }}
             />
             <Switch
-              label="Notifications"
+              label="Default"
               checked={sizeSwitch}
               onCheckedChange={setSizeSwitch}
-              classes={c.switch}
+              classes={c.stackRow}
             />
             <Switch
-              label="Notifications"
+              label="Large"
               checked={sizeSwitchLarge}
               onCheckedChange={setSizeSwitchLarge}
-              classes={{
-                ...c.switch,
-                label: `text-base font-medium text-cl-text cursor-pointer`,
-                control: `relative inline-flex items-center h-7 w-12 rounded-full transition-colors duration-200 motion-reduce:transition-none focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 cursor-pointer focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg`,
-                thumb:
-                  "inline-flex items-center justify-center transform h-5 w-5 rounded-full bg-white shadow-md transition-transform duration-200 motion-reduce:transition-none",
+              style={{
+                ["--switch-tracker-width" as string]: "3rem",
+                ["--switch-tracker-height" as string]: "1.75rem",
+                ["--switch-thumb-size" as string]: "1.5rem",
               }}
+              classes={{ ...c.stackRow, label: "text-base" }}
             />
           </div>
         </DemoWrapper>
@@ -422,11 +446,13 @@ const SwitchDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
-          <div className="space-y-4">
+          <div className={c.stack}>
+            {/* Only the checked colour and the focus ring are themed: the off
+                track keeps the library's neutral, which holds 3:1 on both
+                themes' surfaces where a pale tint of the brand colour does not. */}
             <div
               style={{
                 ["--switch-tracker-checked-bg" as string]: "#7c3aed",
-                ["--switch-tracker-unchecked-bg" as string]: "#ddd6fe",
                 ["--switch-focus-ring" as string]: "#7c3aed",
               }}
             >
@@ -434,27 +460,20 @@ const SwitchDemo = () => {
                 label="Notifications"
                 checked={cssVarSwitch}
                 onCheckedChange={setCssVarSwitch}
-                classes={{
-                  ...c.switch,
-                  label: `text-sm font-medium text-cl-accent cursor-pointer`,
-                }}
+                classes={c.stackRow}
               />
             </div>
             <div
               style={{
                 ["--switch-tracker-checked-bg" as string]: "#047857",
-                ["--switch-tracker-unchecked-bg" as string]: "#d1fae5",
                 ["--switch-focus-ring" as string]: "#047857",
               }}
             >
               <Switch
                 label="Auto-save"
-                checked={!cssVarSwitch}
-                onCheckedChange={(checked) => setCssVarSwitch(!checked)}
-                classes={{
-                  ...c.switch,
-                  label: `text-sm font-medium text-cl-success cursor-pointer`,
-                }}
+                checked={cssVarSwitchGreen}
+                onCheckedChange={setCssVarSwitchGreen}
+                classes={c.stackRow}
               />
             </div>
           </div>
@@ -467,14 +486,14 @@ const SwitchDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
-          <div className="space-y-4">
+          <div className={c.stack}>
             <Switch
               label="Notifications"
               checked={animationSwitch}
               onCheckedChange={setAnimationSwitch}
               animationDuration={500}
               transitionTimingFunction="ease-in-out"
-              classes={c.switch}
+              classes={c.stackRow}
             />
             <Switch
               label="Auto-save"
@@ -482,7 +501,7 @@ const SwitchDemo = () => {
               onCheckedChange={setAnimationSwitchBouncy}
               animationDuration={300}
               transitionTimingFunction="cubic-bezier(0.68, -0.55, 0.265, 1.55)"
-              classes={c.switch}
+              classes={c.stackRow}
             />
           </div>
         </DemoWrapper>
@@ -497,13 +516,15 @@ const SwitchDemo = () => {
           <Switch
             checked={renderPropsSwitch}
             onCheckedChange={setRenderPropsSwitch}
-            aria-label="Toggle feature status"
-            renderLabel={({ checked }) => (
-              <span
-                className={`font-bold ${checked ? ("text-cl-success") : "text-cl-error"}`}
-              >
-                {checked ? "Active" : "Inactive"}
-              </span>
+            renderLabel={({ checked, switchId }) => (
+              <label htmlFor={switchId} className="text-sm text-cl-text cursor-pointer">
+                Feature:{" "}
+                <span
+                  className={`font-bold ${checked ? ("text-cl-success") : "text-cl-error"}`}
+                >
+                  {checked ? "Active" : "Inactive"}
+                </span>
+              </label>
             )}
             renderDescription={({ checked }) => (
               <span
@@ -551,13 +572,17 @@ const SwitchDemo = () => {
               >
                 Event Log:
               </p>
-              {focusLog.length === 0 ? (
-                <span className={"text-cl-text-tertiary"}>
-                  Focus or blur the switch to see events...
-                </span>
-              ) : (
-                focusLog.map((log, i) => <div key={i}>{log}</div>)
-              )}
+              {/* Room for all five lines from the start, so the log growing
+                  does not push the examples below it down the page. */}
+              <div className="min-h-[6.25rem]">
+                {focusLog.length === 0 ? (
+                  <span className={"text-cl-text-tertiary"}>
+                    Focus or blur the switch to see events...
+                  </span>
+                ) : (
+                  focusLog.map((log, i) => <div key={i}>{log}</div>)
+                )}
+              </div>
             </div>
           </div>
         </DemoWrapper>
@@ -566,7 +591,7 @@ const SwitchDemo = () => {
       {/* ── Form Semantics ─────────────────────────────────────────────── */}
       <Section
         title="Form Semantics"
-        description="Use name and value props for HTML form integration. A hidden input is automatically rendered."
+        description="Use name and value for HTML form integration: a hidden input is rendered for you, and a checked switch submits its value (“on” when value is left out)."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
@@ -580,6 +605,7 @@ const SwitchDemo = () => {
             <Switch
               id="notifications-switch"
               name="notifications"
+              value="yes"
               label="Enable notifications"
               checked={formSwitch}
               onCheckedChange={setFormSwitch}
@@ -588,8 +614,8 @@ const SwitchDemo = () => {
             <Button type="submit" className={c.btnPrimary}>
               Submit Form
             </Button>
-            <div className="rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary" data-demo-action>
-              onSubmit: {formSubmit}
+            <div className="block whitespace-pre-wrap break-all rounded-cl-md border border-cl-border bg-cl-bg-elevated p-3 font-mono text-xs text-cl-text" data-demo-action>
+              {`onSubmit: ${formSubmit}`}
             </div>
           </form>
         </DemoWrapper>
@@ -608,12 +634,16 @@ const SwitchDemo = () => {
               label="Notifications"
               checked={refSwitch}
               onCheckedChange={setRefSwitch}
+              onFocus={() => setRefFocused(true)}
+              onBlur={() => setRefFocused(false)}
               classes={c.switch}
             />
             <div className="flex gap-2">
               <Button
                 size="sm"
-                onClick={() => switchRef.current?.focus()}
+                // `focusVisible` asks for the ring a mouse click would
+                // otherwise suppress; it is in the HTML spec, not yet lib.dom.
+                onClick={() => switchRef.current?.focus({ focusVisible: true } as FocusOptions)}
                 className="rounded-cl-md bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover"
               >
                 Focus Switch
@@ -626,6 +656,9 @@ const SwitchDemo = () => {
                 Toggle Switch
               </Button>
             </div>
+            <p className="text-sm text-cl-text-chrome-quiet">
+              {`Switch focused: ${refFocused ? "yes" : "no"}`}
+            </p>
           </div>
         </DemoWrapper>
       </Section>

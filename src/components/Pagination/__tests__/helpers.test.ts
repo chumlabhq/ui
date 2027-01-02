@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { getVisiblePages } from "../utils/helpers.js";
+import { getVisiblePages, listEdgeMask, revealInList, settleListScroll } from "../utils/helpers.js";
 
 describe("getVisiblePages", () => {
   describe("edge cases", () => {
@@ -104,5 +104,84 @@ describe("getVisiblePages", () => {
       const resultNorm = getVisiblePages(20, 20, 1);
       expect(resultOver).toEqual(resultNorm);
     });
+  });
+});
+
+describe("getVisiblePages never spends an ellipsis on a single page", () => {
+  it("shows page 2 rather than an ellipsis that would hide only page 2", () => {
+    // siblingCount=2 on page 5: the left gap is page 2 alone.
+    expect(getVisiblePages(30, 5, 2)).toEqual([1, 2, 3, 4, 5, 6, 7, "ellipsis", 30]);
+    // siblingCount=0 on page 3, the fit's narrowest step.
+    expect(getVisiblePages(10, 3, 0)).toEqual([1, 2, 3, "ellipsis", 10]);
+  });
+
+  it("shows the second-to-last page rather than an ellipsis that would hide only it", () => {
+    expect(getVisiblePages(30, 26, 2)).toEqual([1, "ellipsis", 24, 25, 26, 27, 28, 29, 30]);
+    expect(getVisiblePages(10, 8, 0)).toEqual([1, "ellipsis", 8, 9, 10]);
+  });
+
+  it("keeps the ellipsis once it hides two pages or more, at the same item count", () => {
+    expect(getVisiblePages(30, 6, 2)).toEqual([1, "ellipsis", 4, 5, 6, 7, 8, "ellipsis", 30]);
+    expect(getVisiblePages(10, 4, 0)).toEqual([1, "ellipsis", 4, "ellipsis", 10]);
+  });
+
+  it("never renders the same page twice or out of order", () => {
+    for (let total = 1; total <= 40; total += 1) {
+      for (let s = 0; s <= 3; s += 1) {
+        for (let page = 1; page <= total; page += 1) {
+          const nums = getVisiblePages(total, page, s).filter((x): x is number => x !== "ellipsis");
+          expect(nums).toEqual([...nums].sort((a, b) => a - b));
+          expect(new Set(nums).size).toBe(nums.length);
+          expect(nums).toContain(page);
+        }
+      }
+    }
+  });
+});
+
+describe("listEdgeMask", () => {
+  it("dims a faded edge to 30% rather than to nothing, so a cut page still shows", () => {
+    expect(listEdgeMask({ start: false, end: true }, false)).toBe(
+      "linear-gradient(to right, #000, #000 0px, #000 calc(100% - 24px), rgb(0 0 0 / 0.3))",
+    );
+    // RTL: the end is on the left.
+    expect(listEdgeMask({ start: false, end: true }, true)).toBe(
+      "linear-gradient(to right, rgb(0 0 0 / 0.3), #000 24px, #000 calc(100% - 0px), #000)",
+    );
+  });
+});
+
+describe("settleListScroll", () => {
+  // A 130 px list, 22 px of range (five 28 px pages with 4 px gaps).
+  const five = { max: 22, width: 130 };
+
+  it("settles on the start when the centred offset is within the fade and the page shows there", () => {
+    expect(settleListScroll({ ...five, itemStart: 32, itemEnd: 60, at: -19 })).toBe(0);
+  });
+
+  it("settles on the far end for a last page when the whole range is narrower than the fade", () => {
+    expect(settleListScroll({ ...five, itemStart: 128, itemEnd: 156, at: 22 })).toBe(22);
+  });
+
+  it("keeps the centred offset when the page is clear of both fades there", () => {
+    expect(settleListScroll({ max: 200, width: 130, itemStart: 136, itemEnd: 164, at: 85 })).toBe(85);
+  });
+});
+
+describe("revealInList", () => {
+  it("leaves the scroll alone when the item is already clear of the fades", () => {
+    expect(revealInList({ max: 50, width: 100, itemStart: 32, itemEnd: 60, at: 0 })).toBe(0);
+  });
+
+  it("scrolls the least distance that clears the trailing fade", () => {
+    expect(revealInList({ max: 50, width: 100, itemStart: 64, itemEnd: 92, at: 0 })).toBe(16);
+  });
+
+  it("goes to the end when clearing the fade lands within the fade width of it", () => {
+    expect(revealInList({ max: 50, width: 100, itemStart: 122, itemEnd: 150, at: 0 })).toBe(50);
+  });
+
+  it("clears the leading fade", () => {
+    expect(revealInList({ max: 100, width: 100, itemStart: 64, itemEnd: 92, at: 60 })).toBe(40);
   });
 });

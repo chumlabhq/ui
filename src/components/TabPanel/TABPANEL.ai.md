@@ -66,6 +66,12 @@ export default function Example() {
 - `data-disabled` — on disabled tabs
 - `data-orientation` — on tablist and root
 - `data-reduce-motion="true"` — on the root, while reduced motion is in force
+- `data-overflow="start" | "end" | "both"` — on a horizontal tablist that
+  scrolls, naming the end(s) with tabs scrolled out of view (logical: `end` is
+  the left in RTL). Absent when the row fits. The default `list` fades that
+  edge; restyle with `data-[overflow=end]:…`
+- `data-side` — on the content of a tab's tooltip (the library's `Tooltip`, see
+  TOOLTIP.ai.md), the side it opened on after any flip
 - `data-state` is also on the label, the icon and the count badge inside each
   tab, not only on the button — which is what makes
   `classes={{ count: "data-[state=active]:bg-cl-accent/10" }}` work
@@ -77,7 +83,7 @@ DOM nesting: `root > list(role="tablist") > item(role="tab") + indicator > conte
 | Slot | Element |
 |------|---------|
 | `root` | The outer container. |
-| `list` | The tablist strip holding every tab button. |
+| `list` | The tablist strip holding every tab button. Carries `data-overflow` when it scrolls. |
 | `item` | One tab button. Carries `data-state` and `data-disabled`. |
 | `itemText` | The tab's label text, so it can be hidden at narrow widths without hiding the icon. |
 | `itemIcon` | The icon inside a tab. |
@@ -97,12 +103,12 @@ There is no `tabList`, `tab`, `tabActive`, `tabInactive`, `tabFocus`,
 
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
-| `tabs` **(required)** | array | — | Array of tab definitions. |
+| `tabs` **(required)** | `Tab[]` | — | Array of tab definitions. |
 | `id` | string | — | HTML id attribute. |
 | `value` | string | — | Controlled active tab ID. |
 | `defaultValue` | string | — | Default uncontrolled active tab ID. |
-| `onValueChange` | object | — | (tabId: string) => void — Callback fired when the active tab changes. |
-| `children` | object | — | React.ReactNode \| ((tab: Tab) => ReactNode) — Tab panel content, either static or a render function. |
+| `onValueChange` | `(tabId: string) => void` | — | Callback fired when the active tab changes. |
+| `children` | `ReactNode \| ((tab: Tab) => ReactNode)` | — | React.ReactNode \| ((tab: Tab) => ReactNode) — Tab panel content, either static or a render function. |
 | `orientation` | `"horizontal"` \| `"vertical"` | `"horizontal"` | Layout orientation of the tab list. |
 | `activationMode` | `"automatic"` \| `"manual"` | `"automatic"` | Whether tabs activate automatically on focus or require manual activation. |
 | `loop` | boolean | `true` | Whether keyboard navigation loops from last tab to first. |
@@ -115,13 +121,13 @@ There is no `tabList`, `tab`, `tabActive`, `tabInactive`, `tabFocus`,
 | `disabled` | boolean | `false` | Whether the entire tab panel is disabled. |
 | `reduceMotion` | boolean \| `"auto"` | `"auto"` | Controls motion preferences. 'auto' respects the user's OS setting. |
 | `unstyled` | boolean | `false` | When true, removes all default styling. |
-| `renderTab` | object | — | (props: TabRenderProps, defaultElement: React.ReactElement) => ReactNode — Custom tab render function. |
+| `renderTab` | `(props: TabRenderProps, defaultElement: ReactElement<unknown, string \| JSXElementConstructor<any>>) => ReactNode` | — | Custom tab render function. |
 | `aria-label` | string | — | Accessible label for the tab list. |
 | `aria-labelledby` | string | — | ID of the element that labels the tab list. |
 | `aria-describedby` | string | — | Ids of the elements that describe the tab list. |
-| `classes` | object | — | CSS class overrides for sub-elements. |
+| `classes` | `TabPanelClasses` | — | CSS class overrides for sub-elements. |
 | `className` | string | — | CSS class for the root element. |
-| `style` | object | — | Inline styles applied to the root element. |
+| `style` | `CSSProperties` | — | Inline styles applied to the root element. |
 | `keepMounted` | `false` \| `"visited"` \| `true` | `false` | Which panels' content is in the DOM: `false` the active panel only, `"visited"` every panel opened so far, `true` every panel, including ones never opened. |
 
 ## Styling Guide
@@ -189,7 +195,7 @@ root (w-full)
 
 ### Responsive sizing
 
-Default tab list uses `overflow-x-auto` with `gap-4 sm:gap-6`. Tabs use `shrink-0` + `text-xs sm:text-sm` + `py-2.5 sm:py-3` for compact mobile sizing.
+Default tab list uses `overflow-x-auto` with `gap-6 sm:gap-8`. When the row scrolls, it fades 4rem at each edge that has tabs out of view (a mask keyed to `data-overflow`, mirrored in RTL), sets `scroll-padding-inline` to 4rem (`scroll-px-16`) so a tab scrolled to is not left under the fade, and scrolls the focused or selected tab into view inside the row. Tabs use `shrink-0` + `text-xs sm:text-sm` + `py-2.5 sm:py-3` for compact mobile sizing.
 
 ### Dark mode
 
@@ -266,7 +272,7 @@ const tabs = [
 | Problem | Cause | Fix |
 |---------|-------|-----|
 | Styles wrong after overriding one class | Your class composes with the slot's defaults; only a utility in the same group replaces a default | Pass the utility that conflicts (a plain one overrides every state too), or use `unstyled` to start from nothing |
-| Tabs overflow on mobile | Many tabs | Default includes `overflow-x-auto`; reduce tabs or use vertical |
+| Tabs overflow on mobile | Many tabs | The default `list` scrolls and fades the edge with hidden tabs (`data-overflow`); reduce tabs or use vertical. |
 | Panel content not rendering | Missing children render function | Pass `{(tab) => ...}` as children |
 | Tab not activating on arrow key | `activationMode="manual"` | User must press Enter/Space |
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Dropdown, DropdownOption } from "@chumlab/ui/dropdown";
+import { Dropdown, type DropdownOption } from "@chumlab/ui/dropdown";
 
 const fruitOptions: DropdownOption[] = [
   { value: "apple", label: "Apple" },
@@ -25,14 +25,12 @@ export default function DropdownExample() {
         value={renderTriggerValue}
         onValueChange={(v) => setRenderTriggerValue(v)}
         placeholder="Pick a fruit..."
-        classes={
-          {
-            root: "w-full",
-            trigger: "flex items-center justify-between gap-2 w-full px-3 py-2 text-start rounded-cl-md transition-colors border border-cl-border-input bg-cl-bg-panel text-cl-text hover:border-cl-border-input-hover focus:outline-none focus:ring-2 focus:ring-cl-accent focus:border-transparent data-[error]:border-cl-error has-[[data-error]]:border-cl-error data-[valid]:border-cl-success has-[[data-valid]]:border-cl-success",
-            content: "rounded-cl-md shadow-lg overflow-hidden bg-cl-bg-panel border border-cl-border",
-            label: "block text-sm font-medium mb-1 text-cl-text-secondary"
-          }
-        }
+        classes={{
+          root: "w-full",
+          trigger: "flex items-center justify-between gap-2 w-full px-3 py-2.5 text-start rounded-cl-md transition-colors border border-cl-border-input bg-cl-bg-panel text-cl-text data-[placeholder]:text-cl-text-tertiary hover:border-cl-border-input-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:border-transparent data-[error]:border-cl-error has-[[data-error]]:border-cl-error data-[valid]:border-cl-success has-[[data-valid]]:border-cl-success",
+          content: "rounded-cl-md shadow-lg overflow-hidden bg-cl-bg-panel border border-cl-border",
+          label: "block text-sm font-medium mb-1 text-cl-text-secondary",
+        }}
         renderTrigger={
           (
             { ref, ...triggerProps },
@@ -48,13 +46,22 @@ export default function DropdownExample() {
                   : "border-cl-border-input bg-cl-bg-input text-cl-text hover:border-cl-border-input"
               } cursor-pointer`}
             >
-              <span
-                className={`text-xl ${selectedOption ? "" : "opacity-50"}`}
-              >
-                {selectedOption ? "🍎" : "🔍"}
-              </span>
+              {selectedOption ? (
+                <span
+                  aria-hidden="true"
+                  className="flex items-center justify-center w-7 h-7 shrink-0 rounded-full text-sm font-semibold bg-cl-accent/15 text-cl-text"
+                >
+                  {selectedOption.label.charAt(0)}
+                </span>
+              ) : (
+                <span aria-hidden="true" className="text-xl opacity-50">
+                  🔍
+                </span>
+              )}
               <span className="flex-1 truncate font-medium">
-                {selectedOption?.label ?? placeholder}
+                {/* <bdi> keeps a Latin label's trailing "..." at its end
+                    in a right-to-left page. */}
+                <bdi>{selectedOption?.label ?? placeholder}</bdi>
               </span>
               <span
                 className={`text-xs px-2 py-0.5 rounded-full ${

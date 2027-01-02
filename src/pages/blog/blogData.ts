@@ -24,7 +24,7 @@ export interface BlogSection {
 export const BLOG_POSTS: BlogPost[] = [
   {
     id: "what-is-frontend-development",
-    title: "What is Frontend Development? Complete Guide (2026)",
+    title: "What is Frontend Development? Complete Guide",
     subtitle: "The part of the internet you actually see, feel, and interact with.",
     date: "March 28, 2026",
     readTime: "18 min read",
@@ -766,12 +766,12 @@ export const BLOG_POSTS: BlogPost[] = [
       {
         type: "paragraph",
         content:
-          "Specificity is scored like a three-digit number. Inline styles score highest (1,0,0). ID selectors score (0,1,0). Class selectors, attribute selectors, and pseudo-classes score (0,0,1). Element selectors and pseudo-elements score almost nothing. The rule with the higher specificity wins, regardless of source order.",
+          "Specificity is scored in three columns: IDs, classes, elements. ID selectors score (1,0,0). Class selectors, attribute selectors, and pseudo-classes score (0,1,0). Element selectors and pseudo-elements score (0,0,1). The columns compare left to right, so one ID beats any number of classes. Inline styles outrank all three. The rule with the higher specificity wins, regardless of source order.",
       },
       {
         type: "code",
         language: "css",
-        content: "/* Specificity: 0,0,1 (one element selector) */\np { color: black; }\n\n/* Specificity: 0,1,0 (one class selector) */\n.intro { color: blue; }\n\n/* Specificity: 0,1,0 (one ID selector) */\n#hero { color: red; }\n\n/* A paragraph with class=\"intro\" id=\"hero\" will be red,\n   because ID specificity (0,1,0) beats class (0,0,1) */",
+        content: "/* Specificity: 0,0,1 (one element selector) */\np { color: black; }\n\n/* Specificity: 0,1,0 (one class selector) */\n.intro { color: blue; }\n\n/* Specificity: 1,0,0 (one ID selector) */\n#hero { color: red; }\n\n/* A paragraph with class=\"intro\" id=\"hero\" will be red,\n   because ID specificity (1,0,0) beats class (0,1,0) */",
       },
       {
         type: "paragraph",
@@ -2157,7 +2157,7 @@ export const BLOG_POSTS: BlogPost[] = [
   },
   {
     id: "javascript-vs-typescript",
-    title: "JavaScript vs TypeScript: Which Should You Learn in 2026?",
+    title: "JavaScript vs TypeScript: Which Should You Learn?",
     subtitle: "One is the foundation. The other builds on it. Here's when each one matters.",
     date: "March 31, 2026",
     readTime: "13 min read",
@@ -2476,9 +2476,9 @@ export const BLOG_POSTS: BlogPost[] = [
       {
         type: "list",
         items: [
-          "**Asynchronous operations**; work you start now and finish later",
-          "**The event loop**; the scheduler that decides what runs next",
-          "**Promises**; a standard way to represent future values",
+          "**Asynchronous operations**: work you start now and finish later",
+          "**The event loop**: the scheduler that decides what runs next",
+          "**Promises**: a standard way to represent future values",
         ],
       },
       {
@@ -2599,9 +2599,9 @@ export const BLOG_POSTS: BlogPost[] = [
       {
         type: "list",
         items: [
-          "**Pending**; waiting for a result",
-          "**Fulfilled**; the operation succeeded",
-          "**Rejected**; the operation failed",
+          "**Pending**: waiting for a result",
+          "**Fulfilled**: the operation succeeded",
+          "**Rejected**: the operation failed",
         ],
       },
       {
@@ -2731,10 +2731,10 @@ export const BLOG_POSTS: BlogPost[] = [
       {
         type: "list",
         items: [
-          "**Forgetting `await`**; you get a Promise, not the value",
-          "**Not handling errors**; rejections can fail silently",
-          "**Blocking the UI**; heavy synchronous work on the main thread still freezes the page",
-          "**Misreading execution order**; async code does not always run in source order",
+          "**Forgetting `await`**: you get a Promise, not the value",
+          "**Not handling errors**: rejections can fail silently",
+          "**Blocking the UI**: heavy synchronous work on the main thread still freezes the page",
+          "**Misreading execution order**: async code does not always run in source order",
         ],
       },
       {
@@ -2776,10 +2776,10 @@ export const BLOG_POSTS: BlogPost[] = [
       {
         type: "list",
         items: [
-          "**Build faster-feeling apps**; keep the main thread responsive",
-          "**Avoid UI freezes**; move heavy work off the hot path or chunk it",
-          "**Handle APIs properly**; loading states, retries, and errors",
-          "**Debug real-world issues**; race conditions and network timing",
+          "**Build faster-feeling apps**: keep the main thread responsive",
+          "**Avoid UI freezes**: move heavy work off the hot path or chunk it",
+          "**Handle APIs properly**: loading states, retries, and errors",
+          "**Debug real-world issues**: race conditions and network timing",
         ],
       },
       {
@@ -2847,7 +2847,7 @@ export const BLOG_POSTS: BlogPost[] = [
       {
         type: "paragraph",
         content:
-          "**ES6** (also called **ES2015**) was a major update to JavaScript. Everything after that is often grouped as **ES6+**; yearly releases that keep adding small, practical improvements.",
+          "**ES6** (also called **ES2015**) was a major update to JavaScript. Everything after that is often grouped as **ES6+**: yearly releases that keep adding small, practical improvements.",
       },
       {
         type: "paragraph",
@@ -2896,7 +2896,7 @@ export const BLOG_POSTS: BlogPost[] = [
       {
         type: "callout",
         content:
-          "This is the **standard** now; not an optional upgrade. Interview rubrics, starter templates, and production codebases all assume ES6+.",
+          "This is the **standard** now, not an optional upgrade. Interview rubrics, starter templates, and production codebases all assume ES6+.",
       },
       {
         type: "diagram",
@@ -2970,7 +2970,7 @@ export const BLOG_POSTS: BlogPost[] = [
         items: [
           "**Less boilerplate** than `function` for one-liners and array methods",
           "**Readable** pipelines: `.map((x) => x * 2)` reads like math",
-          "**Lexical `this`**; no surprise rebinding in callbacks (still learn when *not* to use arrows, e.g. object methods that need dynamic `this`)",
+          "**Lexical `this`**: no surprise rebinding in callbacks (still learn when *not* to use arrows, e.g. object methods that need dynamic `this`)",
         ],
       },
       {
@@ -3223,7 +3223,7 @@ export const BLOG_POSTS: BlogPost[] = [
       },
       {
         type: "paragraph",
-        content: "The **`??`** operator picks the right-hand side only when the left is **`null`** or **`undefined`**; not other falsy values like `0` or `\"\"`.",
+        content: "The **`??`** operator picks the right-hand side only when the left is **`null`** or **`undefined`**, not other falsy values like `0` or `\"\"`.",
       },
       {
         type: "code",
@@ -3325,7 +3325,7 @@ export const BLOG_POSTS: BlogPost[] = [
           "**Reduces bugs** from legacy patterns (especially scope and mutation)",
           "**Improves readability** for you and for code review",
           "**Speeds up development** because examples and libraries match the same idioms",
-          "**Makes collaboration easier**; teams converge on one modern baseline",
+          "**Makes collaboration easier**: teams converge on one modern baseline",
         ],
       },
       {
@@ -3382,7 +3382,7 @@ export const BLOG_POSTS: BlogPost[] = [
       },
       {
         type: "callout",
-        content: "ES6+ is about writing **less code** with **more clarity**; not about using every operator in one line.",
+        content: "ES6+ is about writing **less code** with **more clarity**, not about using every operator in one line.",
       },
       {
         type: "divider",
@@ -3423,7 +3423,7 @@ export const BLOG_POSTS: BlogPost[] = [
       {
         type: "paragraph",
         content:
-          "If you're serious about frontend development, this set of features is your default toolkit; not a specialization.",
+          "If you're serious about frontend development, this set of features is your default toolkit, not a specialization.",
       },
       {
         type: "paragraph",
@@ -3517,11 +3517,11 @@ export const BLOG_POSTS: BlogPost[] = [
       {
         type: "list",
         items: [
-          "**1. User action**; You click a button, open a route, or submit a form.",
-          "**2. Frontend sends a request**; Typically with **`fetch`**, **Axios**, or your framework's data layer (`useQuery`, server actions, etc.).",
-          "**3. API receives it**; The server checks auth, validates input, talks to databases or other services.",
-          "**4. API sends a response**; Often **JSON**, plus an HTTP status code (`200`, `401`, `422`, …).",
-          "**5. Frontend updates the UI**; Success state, error toast, loading skeleton; driven by that response.",
+          "**1. User action**: You click a button, open a route, or submit a form.",
+          "**2. Frontend sends a request**: Typically with **`fetch`**, **Axios**, or your framework's data layer (`useQuery`, server actions, etc.).",
+          "**3. API receives it**: The server checks auth, validates input, talks to databases or other services.",
+          "**4. API sends a response**: Often **JSON**, plus an HTTP status code (`200`, `401`, `422`, …).",
+          "**5. Frontend updates the UI**: Success state, error toast, loading skeleton, all driven by that response.",
         ],
       },
       {
@@ -3538,7 +3538,7 @@ export const BLOG_POSTS: BlogPost[] = [
       },
       {
         type: "paragraph",
-        content: "This pattern; **request → parse JSON → update state**; is how most frontend apps load data.",
+        content: "This pattern (**request → parse JSON → update state**) is how most frontend apps load data.",
       },
       {
         type: "diagram",
@@ -3563,9 +3563,9 @@ export const BLOG_POSTS: BlogPost[] = [
       {
         type: "list",
         items: [
-          "`/users`; collection of users",
-          "`/users/1`; user with ID `1`",
-          "`/posts`; posts resource",
+          "`/users`: collection of users",
+          "`/users/1`: user with ID `1`",
+          "`/posts`: posts resource",
         ],
       },
       {
@@ -3580,10 +3580,10 @@ export const BLOG_POSTS: BlogPost[] = [
       {
         type: "list",
         items: [
-          "**GET**; read data",
-          "**POST**; create data",
-          "**PUT** / **PATCH**; update data",
-          "**DELETE**; remove data",
+          "**GET**: read data",
+          "**POST**: create data",
+          "**PUT** / **PATCH**: update data",
+          "**DELETE**: remove data",
         ],
       },
       {
@@ -3609,8 +3609,8 @@ export const BLOG_POSTS: BlogPost[] = [
       {
         type: "list",
         items: [
-          "**Over-fetching**; the response includes fields you do not need for this screen.",
-          "**Under-fetching**; one screen needs users *and* posts, so you fire **multiple requests** and stitch results in the client.",
+          "**Over-fetching**: the response includes fields you do not need for this screen.",
+          "**Under-fetching**: one screen needs users *and* posts, so you fire **multiple requests** and stitch results in the client.",
           "**Many endpoints** for related data; more routes to version, document, and cache.",
         ],
       },
@@ -3641,7 +3641,7 @@ export const BLOG_POSTS: BlogPost[] = [
       },
       {
         type: "paragraph",
-        content: "You get **only** `name` and `email`; not an entire user record unless you ask for it.",
+        content: "You get **only** `name` and `email`, not an entire user record unless you ask for it.",
       },
       {
         type: "list",
@@ -3672,11 +3672,11 @@ export const BLOG_POSTS: BlogPost[] = [
       {
         type: "list",
         items: [
-          "**Endpoints**; REST: **many resource URLs**. GraphQL: typically **one** endpoint for reads/writes.",
-          "**Data shape**; REST: **server-defined** per route. GraphQL: **client-selected** fields (within the schema).",
-          "**Over-fetching**; REST: **common** unless you add conventions. GraphQL: **easier to avoid** for a given screen.",
-          "**Complexity**; REST: **simpler** mental model early on. GraphQL: **more infrastructure** (server, tooling, performance discipline).",
-          "**Great fit**; REST: CRUD apps, public APIs, CDNs, caching with standard HTTP. GraphQL: **varied** client needs, nested graphs, mobile + web with different payloads.",
+          "**Endpoints**: REST: **many resource URLs**. GraphQL: typically **one** endpoint for reads/writes.",
+          "**Data shape**: REST: **server-defined** per route. GraphQL: **client-selected** fields (within the schema).",
+          "**Over-fetching**: REST: **common** unless you add conventions. GraphQL: **easier to avoid** for a given screen.",
+          "**Complexity**: REST: **simpler** mental model early on. GraphQL: **more infrastructure** (server, tooling, performance discipline).",
+          "**Great fit**: REST: CRUD apps, public APIs, CDNs, caching with standard HTTP. GraphQL: **varied** client needs, nested graphs, mobile + web with different payloads.",
         ],
       },
       {
@@ -3758,8 +3758,8 @@ export const BLOG_POSTS: BlogPost[] = [
         items: [
           "Adopting **GraphQL** for a **toy** app where REST would ship faster",
           "Issuing **dozens** of REST calls per view without batching, caching, or server-side composition",
-          "Ignoring **errors**, **retries**, and **timeouts**; APIs fail in production constantly",
-          "Shipping **no loading or empty states**; API latency is part of UX",
+          "Ignoring **errors**, **retries**, and **timeouts**: APIs fail in production constantly",
+          "Shipping **no loading or empty states**: API latency is part of UX",
         ],
       },
       {
@@ -3849,7 +3849,7 @@ export const BLOG_POSTS: BlogPost[] = [
       {
         type: "paragraph",
         content:
-          "Every modern web app stores data on the user's browser; **login sessions**, **preferences**, **cart state**, **theme**; often before anything hits your database.",
+          "Every modern web app stores data on the user's browser (**login sessions**, **preferences**, **cart state**, **theme**), often before anything hits your database.",
       },
       {
         type: "paragraph",
@@ -3874,10 +3874,10 @@ export const BLOG_POSTS: BlogPost[] = [
       {
         type: "list",
         items: [
-          "**Lifespan**; how long values survive refreshes, tab closes, and browser restarts",
-          "**Size limits**; cookies are tiny; Web Storage is much larger (still per-origin)",
-          "**Accessibility**; JavaScript vs HTTP-only cookies; tab scope vs origin scope",
-          "**Networking**; cookies are (by default) **sent on requests**; Web Storage is **not**",
+          "**Lifespan**: how long values survive refreshes, tab closes, and browser restarts",
+          "**Size limits**: cookies are tiny; Web Storage is much larger (still per-origin)",
+          "**Accessibility**: JavaScript vs HTTP-only cookies; tab scope vs origin scope",
+          "**Networking**: cookies are (by default) **sent on requests**; Web Storage is **not**",
         ],
       },
       {
@@ -3970,7 +3970,7 @@ export const BLOG_POSTS: BlogPost[] = [
       {
         type: "list",
         items: [
-          "**Temporary**; cleared when the storage session ends (most often: tab closed)",
+          "**Temporary**: cleared when the storage session ends (most often: tab closed)",
           "**Not shared** with other tabs by default",
           "Same **string-only** storage and similar **size** expectations as localStorage",
           "Also **not sent** to the server automatically",
@@ -4057,7 +4057,7 @@ export const BLOG_POSTS: BlogPost[] = [
           "Small budget; **roughly 4KB per cookie** in many stacks; total per domain also capped",
           "Automatically **included** on requests when domain/path/SameSite rules match",
           "Support **expiry** (`Expires` / `Max-Age`) and scope (`Domain`, `Path`)",
-          "Can be **`HttpOnly`**, **`Secure`**, **`SameSite`**; essential for tightening session theft and CSRF risk",
+          "Can be **`HttpOnly`**, **`Secure`**, **`SameSite`**, essential for tightening session theft and CSRF risk",
         ],
       },
       {
@@ -4087,11 +4087,11 @@ export const BLOG_POSTS: BlogPost[] = [
       {
         type: "list",
         items: [
-          "**Lifespan**; localStorage: long-lived; sessionStorage: tab/session; cookies: you set expiry",
-          "**Size**; Web Storage: **much larger**; cookies: **very small**",
-          "**Sent to server**; cookies: **yes** (when applicable); Web Storage: **no**",
-          "**Scope**; localStorage: all tabs same origin; sessionStorage: one tab session; cookies: domain/path rules + SameSite",
-          "**Typical jobs**; Web Storage: client UX state; cookies: identifiers the **origin server** must see",
+          "**Lifespan**: localStorage: long-lived; sessionStorage: tab/session; cookies: you set expiry",
+          "**Size**: Web Storage: **much larger**; cookies: **very small**",
+          "**Sent to server**: cookies: **yes** (when applicable); Web Storage: **no**",
+          "**Scope**: localStorage: all tabs same origin; sessionStorage: one tab session; cookies: domain/path rules + SameSite",
+          "**Typical jobs**: Web Storage: client UX state; cookies: identifiers the **origin server** must see",
         ],
       },
       {
@@ -4177,7 +4177,7 @@ export const BLOG_POSTS: BlogPost[] = [
       {
         type: "paragraph",
         content:
-          "**Any data readable by JavaScript**; including localStorage, sessionStorage, and non-HttpOnly cookies; can be stolen if an XSS vulnerability fires. Treat **access tokens** like cash.",
+          "**Any data readable by JavaScript**: including localStorage, sessionStorage, and non-HttpOnly cookies; can be stolen if an XSS vulnerability fires. Treat **access tokens** like cash.",
       },
       {
         type: "list",
@@ -4331,7 +4331,7 @@ export const BLOG_POSTS: BlogPost[] = [
       },
       {
         type: "callout",
-        content: "Simple mental model: **UI = f(state)**; you model state; React derives the view and keeps it consistent.",
+        content: "Simple mental model: **UI = f(state)**. You model state; React derives the view and keeps it consistent.",
       },
       {
         type: "paragraph",
@@ -4369,9 +4369,9 @@ export const BLOG_POSTS: BlogPost[] = [
       {
         type: "list",
         items: [
-          "**Component-based architecture**; isolate pieces you can test and reuse",
-          "**Declarative UI**; render output from data instead of micromanaging nodes",
-          "**Predictable updates**; state transitions drive renders instead of scattered listeners",
+          "**Component-based architecture**: isolate pieces you can test and reuse",
+          "**Declarative UI**: render output from data instead of micromanaging nodes",
+          "**Predictable updates**: state transitions drive renders instead of scattered listeners",
         ],
       },
       {
@@ -4388,7 +4388,7 @@ export const BLOG_POSTS: BlogPost[] = [
       {
         type: "paragraph",
         content:
-          "**Everything** in React is a **component**; a reusable piece of UI. Components are usually functions that return **elements** describing what to show.",
+          "**Everything** in React is a **component**: a reusable piece of UI. Components are usually functions that return **elements** describing what to show.",
       },
       {
         type: "code",
@@ -4402,9 +4402,9 @@ export const BLOG_POSTS: BlogPost[] = [
       {
         type: "list",
         items: [
-          "**Reusability**; same button, different labels and handlers via props",
-          "**Structure**; split large pages into files that fit in your head",
-          "**Maintenance**; bugs stay localized when boundaries are clear",
+          "**Reusability**: same button, different labels and handlers via props",
+          "**Structure**: split large pages into files that fit in your head",
+          "**Maintenance**: bugs stay localized when boundaries are clear",
         ],
       },
       {
@@ -4471,7 +4471,7 @@ export const BLOG_POSTS: BlogPost[] = [
       {
         type: "paragraph",
         content:
-          "**Props are read-only**; they flow **parent → child**. When props change, React re-renders the child with the new values.",
+          "**Props are read-only**: they flow **parent → child**. When props change, React re-renders the child with the new values.",
       },
       {
         type: "divider",
@@ -4495,7 +4495,7 @@ export const BLOG_POSTS: BlogPost[] = [
         type: "list",
         items: [
           "`count` is the **current state**; `setCount` **updates** it",
-          "**Changing state triggers a re-render**; React applies the new UI snapshot",
+          "**Changing state triggers a re-render**: React applies the new UI snapshot",
           "When the next value **depends on the previous one**, prefer **`setCount((c) => c + 1)`** so updates stay correct under batching",
           "**Do not mutate** state in place; use new values / copies so React can detect changes",
         ],
@@ -4603,11 +4603,11 @@ export const BLOG_POSTS: BlogPost[] = [
       {
         type: "list",
         items: [
-          "**`useState`**; local component state",
-          "**`useEffect`**; sync with the outside world (fetch, subscriptions, timers)",
-          "**`useMemo` / `useCallback`**; cache values and function identities when profiling shows churn",
-          "**`useRef`**; mutable box + DOM handle",
-          "**`useContext`**; read context without prop drilling",
+          "**`useState`**: local component state",
+          "**`useEffect`**: sync with the outside world (fetch, subscriptions, timers)",
+          "**`useMemo` / `useCallback`**: cache values and function identities when profiling shows churn",
+          "**`useRef`**: mutable box + DOM handle",
+          "**`useContext`**: read context without prop drilling",
         ],
       },
       {
@@ -4699,9 +4699,9 @@ export const BLOG_POSTS: BlogPost[] = [
       {
         type: "list",
         items: [
-          "**Profile first**; React DevTools Profiler shows what actually re-renders",
+          "**Profile first**: React DevTools Profiler shows what actually re-renders",
           "**`React.memo`**, **`useMemo`**, **`useCallback`** when you have measured waste",
-          "**Code splitting**; `React.lazy` + `Suspense` or route-based dynamic `import()`",
+          "**Code splitting**: `React.lazy` + `Suspense` or route-based dynamic `import()`",
           "Virtualize long lists; debounce expensive handlers",
         ],
       },
@@ -4777,11 +4777,11 @@ export const BLOG_POSTS: BlogPost[] = [
       {
         type: "list",
         items: [
-          "`components/`; presentational pieces",
-          "`features/` or `modules/`; user flows",
-          "`hooks/`; shared `use*` logic",
-          "`services/` or `api/`; HTTP clients",
-          "`utils/`; pure helpers",
+          "`components/`: presentational pieces",
+          "`features/` or `modules/`: user flows",
+          "`hooks/`: shared `use*` logic",
+          "`services/` or `api/`: HTTP clients",
+          "`utils/`: pure helpers",
         ],
       },
       {
@@ -4831,10 +4831,10 @@ export const BLOG_POSTS: BlogPost[] = [
       {
         type: "list",
         items: [
-          "**Overusing state**; not every value needs React state (derive when you can)",
-          "**Not understanding re-renders**; what actually causes components to run again",
-          "**Ignoring component structure**; giant files and vague boundaries",
-          "**Writing everything in one file**; composition suffers",
+          "**Overusing state**: not every value needs React state (derive when you can)",
+          "**Not understanding re-renders**: what actually causes components to run again",
+          "**Ignoring component structure**: giant files and vague boundaries",
+          "**Writing everything in one file**: composition suffers",
         ],
       },
       {
@@ -4850,7 +4850,7 @@ export const BLOG_POSTS: BlogPost[] = [
       },
       {
         type: "paragraph",
-        content: "Don't just watch tutorials. **Build small projects**, **break things and fix them**, and chase **why** something works; not only **how** to copy it.",
+        content: "Don't just watch tutorials. **Build small projects**, **break things and fix them**, and chase **why** something works, not only **how** to copy it.",
       },
       {
         type: "subheading",
@@ -4927,7 +4927,7 @@ export const BLOG_POSTS: BlogPost[] = [
       {
         type: "paragraph",
         content:
-          "If you understand **three** hooks well; **`useState`**, **`useEffect`**, **`useMemo`**; you can build a large slice of real-world applications. Let's break them down properly.",
+          "If you understand **three** hooks well (**`useState`**, **`useEffect`**, **`useMemo`**), you can build a large slice of real-world applications. Let's break them down properly.",
       },
       {
         type: "divider",
@@ -4974,8 +4974,8 @@ export const BLOG_POSTS: BlogPost[] = [
       {
         type: "list",
         items: [
-          "`count`; current snapshot for this render",
-          "`setCount`; enqueues an update (React may **batch** multiple setters)",
+          "`count`: current snapshot for this render",
+          "`setCount`: enqueues an update (React may **batch** multiple setters)",
           "When state **changes**, React **re-renders** the component",
           "State **persists** between renders until you change it",
         ],
@@ -5029,9 +5029,9 @@ export const BLOG_POSTS: BlogPost[] = [
       {
         type: "list",
         items: [
-          "**Missing dependencies** (stale closures); ESLint `exhaustive-deps` is your friend",
-          "**Wrong mental model**; using effects for things that belong in event handlers or in render",
-          "**Infinite loops**; effect sets state → re-render → effect runs again because deps always “change”",
+          "**Missing dependencies** (stale closures): ESLint `exhaustive-deps` is your friend",
+          "**Wrong mental model**: using effects for things that belong in event handlers or in render",
+          "**Infinite loops**: effect sets state → re-render → effect runs again because deps always “change”",
         ],
       },
       {
@@ -5106,9 +5106,9 @@ export const BLOG_POSTS: BlogPost[] = [
       {
         type: "list",
         items: [
-          "**`useState`**; the user or your code changes data and the UI must react",
-          "**`useEffect`**; sync with **outside** React: network, browser APIs, timers, external stores (use the right tool for subscriptions; e.g. `useSyncExternalStore` when appropriate)",
-          "**`useMemo`**; **expensive** pure calculations or **stable** object/array identities for child memoization",
+          "**`useState`**: the user or your code changes data and the UI must react",
+          "**`useEffect`**: sync with **outside** React: network, browser APIs, timers, external stores (use the right tool for subscriptions; e.g. `useSyncExternalStore` when appropriate)",
+          "**`useMemo`**: **expensive** pure calculations or **stable** object/array identities for child memoization",
         ],
       },
       {
@@ -5121,7 +5121,7 @@ export const BLOG_POSTS: BlogPost[] = [
       {
         type: "list",
         items: [
-          "**Memoizing everything**; adds noise without fixing real bottlenecks",
+          "**Memoizing everything**: adds noise without fixing real bottlenecks",
           "**Putting “business logic” in effects** that belongs in event handlers",
           "**Stuffing unrelated data** into one mega state object instead of splitting components",
         ],
@@ -5796,7 +5796,7 @@ export const BLOG_POSTS: BlogPost[] = [
     subtitle: "React lets you build UI. Next.js lets you build real-world applications.",
     date: "April 1, 2026",
     readTime: "14 min read",
-    category: "React",
+    category: "Next.js",
     tags: ["Next.js", "React", "SSR", "SSG", "Full-Stack"],
     coverGradient: ["#000000", "#3b82f6"],
     coverImage: new URL("../../assets/images/blog-images/nextjs-complete-guide.png", import.meta.url).href,
@@ -6096,7 +6096,7 @@ export const BLOG_POSTS: BlogPost[] = [
     subtitle: "One builds UI. The other builds full applications. Let's make it clear.",
     date: "April 1, 2026",
     readTime: "22 min read",
-    category: "React",
+    category: "Next.js",
     tags: ["Next.js", "React", "Comparison", "Frontend"],
     coverGradient: ["#3b82f6", "#06b6d4"],
     coverImage: new URL("../../assets/images/blog-images/nextjs-vs-reactjs.png", import.meta.url).href,
@@ -7298,7 +7298,7 @@ export const BLOG_POSTS: BlogPost[] = [
   },
   {
     id: "react-vs-angular-vs-vue",
-    title: "React vs Angular vs Vue: Which Framework to Choose in 2026?",
+    title: "React vs Angular vs Vue: Which Framework to Choose?",
     subtitle: "Three powerful frameworks. One decision that can shape how you build for years.",
     date: "April 2, 2026",
     readTime: "18 min read",

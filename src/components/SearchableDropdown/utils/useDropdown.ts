@@ -3,6 +3,7 @@ import { useMenuNavigation } from "../../../utils/menu/useMenuNavigation.js";
 import type { SearchableDropdownOption } from "./types.js";
 import { useControllableState } from "../../../utils/useControllableState.js";
 import { useIsomorphicLayoutEffect } from "../../../utils/useIsomorphicLayoutEffect.js";
+import { normalizeSearchText } from "./helpers.js";
 
 interface UseDropdownProps {
   options?: SearchableDropdownOption[];
@@ -32,6 +33,8 @@ interface UseDropdownReturn {
   focusedIndex: number;
   isSearching: boolean;
   isLoadingInitial: boolean;
+  /** The last load for the current query rejected: the list is empty because nothing was searched. */
+  loadFailed: boolean;
   displayOptions: SearchableDropdownOption[];
   selectedOption: SearchableDropdownOption | null;
   internalValue: string | null;
@@ -93,6 +96,12 @@ export function useDropdown({
   const [asyncOptions, setAsyncOptions] = useState<SearchableDropdownOption[]>([]);
   const [loadedInitialOptions, setLoadedInitialOptions] = useState<SearchableDropdownOption[]>([]);
   const [hasLoadedInitial, setHasLoadedInitial] = useState(false);
+  /**
+   * The query whose load rejected ("" for `loadInitialOptions`). Kept as the
+   * query rather than a flag, so typing again — the retry — clears it without
+   * an effect, and a load that succeeds clears it outright.
+   */
+  const [failedQuery, setFailedQuery] = useState<string | null>(null);
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const shouldRestoreFocusRef = useRef(false);
@@ -106,19 +115,32 @@ export function useDropdown({
     [initialOptions, loadedInitialOptions],
   );
 
+  /**
+   * The option last picked, kept for the async lists that do not outlive the
+   * menu. Search results are dropped on every close, so an option picked from
+   * them had nothing left to resolve the value against: the trigger went back
+   * to its placeholder while `onValueChange` had already reported the choice.
+   */
+  const [pickedOption, setPickedOption] = useState<SearchableDropdownOption | null>(null);
+
   const selectedOption = useMemo(() => {
     if (!currentValue) return null;
     const allOptions = isAsync
       ? [...options, ...asyncOptions, ...allInitialOptions]
       : options;
-    return allOptions.find((option) => option.value === currentValue) || null;
-  }, [options, asyncOptions, allInitialOptions, currentValue, isAsync]);
+    return (
+      allOptions.find((option) => option.value === currentValue) ||
+      (isAsync && pickedOption?.value === currentValue ? pickedOption : null)
+    );
+  }, [options, asyncOptions, allInitialOptions, currentValue, isAsync, pickedOption]);
 
   const filteredSyncOptions = useMemo(() => {
     if (isAsync || !showSearch || !searchQuery.trim()) return options;
-    const query = searchQuery.toLowerCase();
-    return options.filter((option) =>
-      option.label.toLowerCase().includes(query),
+    const query = normalizeSearchText(searchQuery);
+    return options.filter(
+      (option) =>
+        normalizeSearchText(option.label).includes(query) ||
+        !!option.keywords?.some((keyword) => normalizeSearchText(keyword).includes(query)),
     );
   }, [options, searchQuery, showSearch, isAsync]);
 
@@ -127,14 +149,69 @@ export function useDropdown({
       if (searchQuery.trim()) {
         return asyncOptions;
       }
+      // Before a query the selection heads the list when no initial option
+      // holds it, so reopening shows what is chosen rather than nothing.
+      if (selectedOption && !allInitialOptions.some((o) => o.value === selectedOption.value)) {
+        return [selectedOption, ...allInitialOptions];
+      }
       return allInitialOptions;
     }
     return filteredSyncOptions;
-  }, [isAsync, searchQuery, asyncOptions, allInitialOptions, filteredSyncOptions]);
+  }, [isAsync, searchQuery, asyncOptions, allInitialOptions, filteredSyncOptions, selectedOption]);
 
   useIsomorphicLayoutEffect(() => {
     displayOptionsRef.current = displayOptions;
   });
+
+  /** Where the current value sits in the list shown, or -1. */
+  const selectedIndex = useMemo(
+    () =>
+      currentValue == null
+        ? -1
+        : displayOptions.findIndex((option) => option.value === currentValue && !option.disabled),
+    [displayOptions, currentValue],
+  );
+
+  /**
+   * Opening lands on the current value. It opened with nothing active and the
+   * list at its top, so a value below the fold — Grape, seventh of ten — was
+   * out of sight, and ArrowDown went to the first option instead of the one
+   * after it. The keyboard paths below seed the same index themselves.
+   */
+  const [wasOpen, setWasOpen] = useState(false);
+  if (wasOpen !== isOpen) {
+    setWasOpen(isOpen);
+    if (isOpen && focusedIndex === -1 && selectedIndex !== -1 && !searchQuery) {
+      setFocusedIndex(selectedIndex);
+    }
+  }
+
+  /**
+   * A new query moves the highlight to the first option it matches, so
+   * "germ" then Enter picks Germany. The old index pointed into the list
+   * before the filter: it marked an unrelated option — Enter picked it — or
+   * one past the end. An async query has nothing to point at until its
+   * results land, which seed the same way below.
+   */
+  const firstMatchIndex = (list: SearchableDropdownOption[]) =>
+    searchQuery.trim() ? list.findIndex((option) => !option.disabled) : -1;
+  const [prevSearchQuery, setPrevSearchQuery] = useState(searchQuery);
+  const [prevAsyncOptions, setPrevAsyncOptions] = useState(asyncOptions);
+  if (prevSearchQuery !== searchQuery) {
+    setPrevSearchQuery(searchQuery);
+    const first = isAsync ? -1 : firstMatchIndex(displayOptions);
+    if (focusedIndex !== first) setFocusedIndex(first);
+  } else if (prevAsyncOptions !== asyncOptions) {
+    setPrevAsyncOptions(asyncOptions);
+    if (isAsync) {
+      const first = firstMatchIndex(asyncOptions);
+      if (focusedIndex !== first) setFocusedIndex(first);
+    }
+  } else if (focusedIndex >= displayOptions.length) {
+    // Options replaced under an open menu: an index past the end left
+    // `aria-activedescendant` naming no element, and Enter selected nothing.
+    setFocusedIndex(-1);
+  }
 
   useEffect(() => {
     loadInitialMountedRef.current = true;
@@ -173,9 +250,11 @@ export function useDropdown({
         if (cancelled) return;
         setLoadedInitialOptions(results);
         setHasLoadedInitial(true);
+        setFailedQuery(null);
       })
       .catch((error: unknown) => {
         if (cancelled) return;
+        setFailedQuery("");
         onLoadError?.(error);
       })
       .finally(() => {
@@ -213,11 +292,13 @@ export function useDropdown({
         .then((results) => {
           if (searchVersionRef.current === currentVersion) {
             setAsyncOptions(results);
+            setFailedQuery(null);
           }
         })
         .catch((error) => {
           if (searchVersionRef.current === currentVersion) {
             setAsyncOptions([]);
+            setFailedQuery(searchQuery);
             onLoadError?.(error);
           }
         })
@@ -275,7 +356,8 @@ export function useDropdown({
 
   const handleOptionSelect = useCallback(
     (option: SearchableDropdownOption) => {
-      if (option.disabled) return;
+      if (!option || option.disabled) return;
+      setPickedOption(option);
       setCurrentValue(option.value);
       handleClose();
     },
@@ -324,7 +406,17 @@ export function useDropdown({
       if (!isOpen && (event.key === "Enter" || event.key === " ")) {
         event.preventDefault();
         handleOpen();
-        if (firstEnabledIndex !== -1) setFocusedIndex(firstEnabledIndex);
+        const seed = selectedIndex !== -1 ? selectedIndex : firstEnabledIndex;
+        if (seed !== -1) setFocusedIndex(seed);
+        return;
+      }
+
+      // The arrows open on the current value too, when there is one; without
+      // one they keep the shared model's near end.
+      if (!isOpen && selectedIndex !== -1 && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+        event.preventDefault();
+        handleOpen();
+        setFocusedIndex(selectedIndex);
         return;
       }
 
@@ -367,6 +459,7 @@ export function useDropdown({
       handleOpen,
       setFocusedIndex,
       firstEnabledIndex,
+      selectedIndex,
       onMenuKeyDown,
     ],
   );
@@ -377,6 +470,7 @@ export function useDropdown({
     focusedIndex,
     isSearching,
     isLoadingInitial,
+    loadFailed: isOpen && failedQuery !== null && failedQuery === searchQuery,
     displayOptions,
     selectedOption,
     internalValue: currentValue,

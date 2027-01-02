@@ -1117,6 +1117,29 @@ describe("Tooltip", () => {
     });
   });
 
+  // TT-1: the asChild element is the consumer's own. The default trigger
+  // slot's `block truncate` belongs on the span the library makes for
+  // `truncate`, not on a consumer's button, where it forced display:block and
+  // overflow:hidden (a stretched inline-flex button, a clipped ::after).
+  describe("asChild keeps the consumer element's own display", () => {
+    it("adds none of the default trigger classes to the child", () => {
+      render(
+        <Tooltip content="Tip" asChild>
+          <button className="inline-flex" data-testid="own">Trigger</button>
+        </Tooltip>,
+      );
+      // cl-s is the JSX runtime's scoping marker, not a trigger class.
+      const classes = screen.getByTestId("own").className.split(/\s+/).filter((c) => c !== "cl-s");
+      expect(classes).toEqual(["inline-flex"]);
+    });
+
+    it("still puts them on the span it makes to truncate", () => {
+      render(<Tooltip content="Tip" truncate>A long label</Tooltip>);
+      const span = screen.getByText("A long label");
+      expect(span.className.split(/\s+/)).toEqual(expect.arrayContaining(["block", "truncate"]));
+    });
+  });
+
   describe("Portal Rendering", () => {
     it("renders tooltip content in document.body by default via portal", async () => {
       render(
@@ -1713,6 +1736,188 @@ describe("Tooltip", () => {
     });
   });
 
+  describe("QA round 1 (docs page)", () => {
+    it("does not clip a wrapped child: the wrapper has no truncate, so a focus ring shows", () => {
+      render(
+        <Tooltip content="Tip" classes={{ trigger: "consumer-trigger" }}>
+          <button>Wrapped</button>
+        </Tooltip>
+      );
+      const wrapper = screen.getByText("Wrapped").parentElement as HTMLElement;
+      expect(wrapper.tagName).toBe("SPAN");
+      expect(wrapper).not.toHaveClass("truncate");
+      expect(wrapper).toHaveClass("whitespace-nowrap", "consumer-trigger");
+    });
+
+    // CF-11: the span a Tooltip makes focusable showed the browser's default
+    // 1px outline, so Avatar and CountryFlag each drew their own ring.
+    it("rings the span it makes focusable, and only that span", () => {
+      const ring = [
+        "focus-visible:outline-2",
+        "focus-visible:outline-solid",
+        "focus-visible:outline-offset-2",
+        "focus-visible:outline-cl-accent",
+      ];
+      const { unmount } = render(<Tooltip content="Tip"><span>Plain</span></Tooltip>);
+      const plain = screen.getByText("Plain").parentElement as HTMLElement;
+      expect(plain).toHaveAttribute("tabindex", "0");
+      expect(plain).toHaveClass(...ring);
+      unmount();
+
+      // A wrapped interactive child keeps its own ring; the wrapper is not focused.
+      const { unmount: unmountButton } = render(<Tooltip content="Tip"><button>Own ring</button></Tooltip>);
+      expect(screen.getByText("Own ring").parentElement).not.toHaveClass("focus-visible:outline-cl-accent");
+      unmountButton();
+
+      // A consumer's own focus treatment replaces it, and unstyled has none.
+      const { unmount: unmountConsumer } = render(
+        <Tooltip content="Tip" className="focus-visible:outline-none focus-visible:ring-2"><span>Consumer</span></Tooltip>
+      );
+      const consumer = screen.getByText("Consumer").parentElement as HTMLElement;
+      expect(consumer).toHaveClass("focus-visible:outline-none", "focus-visible:ring-2");
+      expect(consumer).not.toHaveClass("focus-visible:outline-solid");
+      unmountConsumer();
+      render(<Tooltip content="Tip" unstyled><span>Bare</span></Tooltip>);
+      expect(screen.getByText("Bare").parentElement).not.toHaveClass("focus-visible:outline-cl-accent");
+    });
+
+    it("gives the truncating span the text's own direction, so an RTL page cuts the end of an LTR label", () => {
+      render(<Tooltip truncate>Long English label</Tooltip>);
+      expect(screen.getByText("Long English label")).toHaveAttribute("dir", "auto");
+    });
+
+    it("keeps the container's alignment on the dir=auto span, in both engines' spellings and unstyled too", () => {
+      const { unmount } = render(<Tooltip truncate>Aligned label</Tooltip>);
+      // `dir="auto"` alone sent every LTR value in an RTL table to the left edge.
+      expect(screen.getByText("Aligned label")).toHaveClass(
+        "[text-align:match-parent]",
+        "[text-align:-webkit-match-parent]"
+      );
+      unmount();
+      render(<Tooltip truncate unstyled classes={{ trigger: "text-center" }}>Bare label</Tooltip>);
+      expect(screen.getByText("Bare label")).toHaveClass(
+        "[text-align:match-parent]",
+        "[text-align:-webkit-match-parent]",
+        "text-center"
+      );
+    });
+
+    it("puts data-state on the trigger and data-state and data-side on the tooltip", async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      render(
+        <Tooltip content="Tip" side="bottom" delayDuration={0}>
+          <button>Trigger</button>
+        </Tooltip>
+      );
+      const wrapper = screen.getByText("Trigger").parentElement as HTMLElement;
+      expect(wrapper).toHaveAttribute("data-state", "closed");
+      await user.hover(wrapper);
+      const tooltip = await screen.findByRole("tooltip");
+      expect(wrapper).toHaveAttribute("data-state", "open");
+      expect(tooltip).toHaveAttribute("data-state", "open");
+      expect(tooltip).toHaveAttribute("data-side", "bottom");
+    });
+
+    it("puts data-state on an asChild child, unless the child sets its own", () => {
+      render(
+        <>
+          <Tooltip content="A" asChild defaultOpen>
+            <button>Plain</button>
+          </Tooltip>
+          <Tooltip content="B" asChild>
+            <button data-state="active">Own</button>
+          </Tooltip>
+        </>
+      );
+      expect(screen.getByText("Plain")).toHaveAttribute("data-state", "open");
+      expect(screen.getByText("Own")).toHaveAttribute("data-state", "active");
+    });
+
+    it("caps a numeric maxWidth to the viewport less 8px each side", async () => {
+      const original = window.innerWidth;
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: 390 });
+      try {
+        render(
+          <Tooltip content="Wide" maxWidth={400} defaultOpen>
+            <button>Trigger</button>
+          </Tooltip>
+        );
+        await waitFor(() => {
+          expect(screen.getByRole("tooltip")).toHaveStyle({ maxWidth: "374px" });
+        });
+      } finally {
+        Object.defineProperty(window, "innerWidth", { configurable: true, value: original });
+      }
+    });
+
+    it("closes one tooltip per Escape, the newest first", async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      render(
+        <>
+          <Tooltip content="First tip" defaultOpen>
+            <button>First</button>
+          </Tooltip>
+          <Tooltip content="Second tip" defaultOpen>
+            <button>Second</button>
+          </Tooltip>
+        </>
+      );
+      expect(screen.getAllByRole("tooltip")).toHaveLength(2);
+      await user.keyboard("{Escape}");
+      await waitFor(() => {
+        expect(screen.getAllByRole("tooltip")).toHaveLength(1);
+      });
+      expect(screen.getByRole("tooltip")).toHaveTextContent("First tip");
+      await user.keyboard("{Escape}");
+      await waitFor(() => {
+        expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+      });
+    });
+
+    it("lets Escape through while its only open tooltip is off screen", async () => {
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      const nativeRect = Element.prototype.getBoundingClientRect;
+      vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+        if (this.getAttribute("role") === "tooltip") {
+          return { x: 0, y: 5000, top: 5000, bottom: 5040, left: 0, right: 120, width: 120, height: 40, toJSON: () => ({}) } as DOMRect;
+        }
+        return nativeRect.call(this);
+      });
+      const seen = vi.fn();
+      const listener = (event: KeyboardEvent) => seen(event.defaultPrevented);
+      document.addEventListener("keydown", listener);
+      try {
+        render(
+          <Tooltip content="Far away" defaultOpen>
+            <button>Trigger</button>
+          </Tooltip>
+        );
+        expect(screen.getByRole("tooltip")).toBeInTheDocument();
+        await user.keyboard("{Escape}");
+        expect(seen).toHaveBeenCalledWith(false);
+        expect(screen.getByRole("tooltip")).toBeInTheDocument();
+      } finally {
+        document.removeEventListener("keydown", listener);
+      }
+    });
+
+    it("closes on a tap on the trigger of an open tooltip", async () => {
+      render(
+        <Tooltip content="Tap tip" defaultOpen>
+          <button>Trigger</button>
+        </Tooltip>
+      );
+      const wrapper = screen.getByText("Trigger").parentElement as HTMLElement;
+      expect(screen.getByRole("tooltip")).toBeInTheDocument();
+      act(() => {
+        wrapper.dispatchEvent(new Event("touchstart", { bubbles: true }));
+      });
+      await waitFor(() => {
+        expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+      });
+    });
+  });
+
   describe("HideDelayDuration", () => {
     it("respects custom hideDelayDuration", async () => {
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
@@ -1887,6 +2092,17 @@ describe("calculatePosition", () => {
     }
   });
 
+  it("leaves a tooltip with its trigger when the trigger is out of the viewport", () => {
+    // A `defaultOpen` tooltip far down a page was clamped to the viewport's
+    // bottom edge, over unrelated content, and followed the reader's scroll.
+    const below = makeDOMRect(100, 2000, 80, 30);
+    const pos = calculatePosition(below, tooltip, "bottom", "center", 6, 0);
+    expect(pos.top).toBe(2000 + 30 + 6);
+    // The same trigger in view is still clamped.
+    const inView = calculatePosition(makeDOMRect(100, 580, 80, 30), tooltip, "bottom", "center", 6, 0);
+    expect(inView.top).toBeLessThanOrEqual(600 - 8 - 40);
+  });
+
   it("flips side when primary side would overflow", () => {
     // Trigger at very top of viewport - "top" placement should flip to "bottom"
     const topTrigger = makeDOMRect(100, 0, 80, 30);
@@ -1965,5 +2181,139 @@ describe("Tooltip arrow sits on its anchor", () => {
       </Tooltip>,
     );
     await waitFor(() => expect(screen.getByRole("tooltip").querySelector("svg")?.style.top).toBe("9px"));
+  });
+});
+
+describe("QA final round 1 (docs page)", () => {
+  // TT-1: near the bottom of a 390x844 screen the `right` flip of a `left`
+  // tooltip poked past the bottom edge, so the flip was refused and the tooltip
+  // was clamped over its own trigger. Only the main axis decides the flip.
+  it("flips a side that does not fit even when the flipped side overflows on the cross axis", () => {
+    Object.defineProperty(window, "innerWidth", { value: 390, configurable: true });
+    Object.defineProperty(window, "innerHeight", { value: 844, configurable: true });
+    const trigger = makeDOMRect(37, 806, 60, 38);
+    const tooltip = makeDOMRect(0, 0, 82, 31);
+    const pos = calculatePosition(trigger, tooltip, "left", "center", 6, 0);
+    expect(pos.resolvedSide).toBe("right");
+    expect(pos.inlineStart).toBeGreaterThanOrEqual(trigger.right);
+    // Still clamped into the viewport on the cross axis.
+    expect(pos.top + tooltip.height).toBeLessThanOrEqual(844 - 8);
+  });
+
+  // TT-7: the arrow was drawn inside the `sideOffset` gap, so at sideOffset 0
+  // it cut into the trigger. Its reach past the bubble's border is added.
+  it("adds the arrow's reach past the bubble's border to sideOffset", async () => {
+    const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      return this.getAttribute("role") === "tooltip" ? makeDOMRect(0, 0, 100, 30) : makeDOMRect(200, 100, 80, 30);
+    });
+    const clientTop = vi.spyOn(HTMLElement.prototype, "clientTop", "get").mockReturnValue(1);
+    const { unmount } = render(
+      <Tooltip content="Tip" defaultOpen side="bottom" sideOffset={0} portal={false}>
+        <button>Trigger</button>
+      </Tooltip>,
+    );
+    // 130 (trigger bottom) + 0 + (6 - 1).
+    await waitFor(() => expect(screen.getByRole("tooltip").style.top).toBe("135px"));
+    unmount();
+    render(
+      <Tooltip content="Tip" defaultOpen side="bottom" sideOffset={0} showArrow={false} portal={false}>
+        <button>Trigger</button>
+      </Tooltip>,
+    );
+    await waitFor(() => expect(screen.getByRole("tooltip").style.top).toBe("130px"));
+    rect.mockRestore();
+    clientTop.mockRestore();
+  });
+
+  // TT-6: `whitespace-nowrap` inherits, so a block-level trigger's card or
+  // paragraph could never wrap and overflowed its own padding at 320px.
+  it("keeps whitespace-nowrap off a block-level wrapper, and on an inline one", () => {
+    render(
+      <>
+        <Tooltip content="Tip" triggerDisplay="block">
+          <div>Block content</div>
+        </Tooltip>
+        <Tooltip content="Tip">
+          <span>Inline content</span>
+        </Tooltip>
+      </>,
+    );
+    expect(screen.getByText("Block content").parentElement).not.toHaveClass("whitespace-nowrap");
+    expect(screen.getByText("Inline content").parentElement).toHaveClass("whitespace-nowrap");
+  });
+
+  // TT-12: the span's outline was square around a rounded child.
+  it("gives the focusable wrapper its child's corner radius, and leaves a consumer's own alone", () => {
+    render(
+      <>
+        <Tooltip content="Tip" triggerDisplay="block">
+          <div style={{ borderRadius: "8px" }}>Rounded</div>
+        </Tooltip>
+        <Tooltip content="Tip" style={{ borderRadius: "2px" }}>
+          <div style={{ borderRadius: "8px" }}>Own radius</div>
+        </Tooltip>
+        <Tooltip content="Tip">
+          <div>Square</div>
+        </Tooltip>
+      </>,
+    );
+    expect((screen.getByText("Rounded").parentElement as HTMLElement).style.borderRadius).toBe("8px");
+    expect((screen.getByText("Own radius").parentElement as HTMLElement).style.borderRadius).toBe("2px");
+    expect((screen.getByText("Square").parentElement as HTMLElement).style.borderRadius).toBe("");
+  });
+});
+
+describe("QA final integration (Tooltip V-1): a fixed header covers the trigger", () => {
+  // chumlab.com's sticky header is declared as the root's scroll-padding-top,
+  // the inset every anchored surface in the package already reads. Scrolled
+  // under it, the `defaultOpen` Save tooltip flipped below its hidden trigger
+  // and floated over the next control, pointing at nothing.
+  beforeEach(() => {
+    Object.defineProperty(window, "innerWidth", { value: 1440, configurable: true });
+    Object.defineProperty(window, "innerHeight", { value: 900, configurable: true });
+    document.documentElement.style.scrollPaddingTop = "72px";
+  });
+  afterEach(() => {
+    document.documentElement.style.scrollPaddingTop = "";
+    vi.restoreAllMocks();
+  });
+
+  const tooltip = makeDOMRect(0, 0, 150, 31);
+
+  it("reports a trigger wholly under the header as hidden", () => {
+    expect(calculatePosition(makeDOMRect(600, 10, 80, 38), tooltip, "top", "center", 11, 0).triggerHidden).toBe(true);
+    expect(calculatePosition(makeDOMRect(600, 300, 80, 38), tooltip, "top", "center", 11, 0).triggerHidden).toBe(false);
+  });
+
+  it("counts the band under the header as no room: a top tooltip that would sit under it flips below", () => {
+    const pos = calculatePosition(makeDOMRect(600, 80, 80, 38), tooltip, "top", "center", 11, 0);
+    expect(pos.resolvedSide).toBe("bottom");
+    expect(pos.triggerHidden).toBe(false);
+  });
+
+  it("hides the open bubble while its trigger is under the header, keeps it open, and lets Escape pass", async () => {
+    let triggerTop = 10;
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      return this.getAttribute("role") === "tooltip" ? makeDOMRect(0, 0, 150, 31) : makeDOMRect(600, triggerTop, 80, 38);
+    });
+    const onEscape = vi.fn();
+    window.addEventListener("keydown", onEscape);
+    render(
+      <Tooltip content="Saved" defaultOpen portal={false}>
+        <button>Save</button>
+      </Tooltip>,
+    );
+    const tip = screen.getByRole("tooltip", { hidden: true });
+    await waitFor(() => expect(tip.style.opacity).toBe("0"));
+    expect(tip.style.pointerEvents).toBe("none");
+    // Not seen, so it does not take the key.
+    await userEvent.keyboard("{Escape}");
+    expect(onEscape).toHaveBeenCalled();
+    expect(screen.getByRole("tooltip", { hidden: true })).toBeInTheDocument();
+    // Scrolled back into view it shows again, still open.
+    triggerTop = 300;
+    act(() => { window.dispatchEvent(new Event("scroll")); });
+    await waitFor(() => expect(screen.getByRole("tooltip").style.opacity).toBe("1"));
+    window.removeEventListener("keydown", onEscape);
   });
 });

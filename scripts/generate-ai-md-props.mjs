@@ -24,13 +24,60 @@ const INSERT_BEFORE = ["## Styling Guide", "## Patterns", "## Accessibility", "#
 // Skipped: BrandLogo is site-only, not shipped as a public subpath.
 const SKIP = new Set(["BrandLogo"]);
 
+/**
+ * The declared TypeScript type where the schema records one, as the site's
+ * API tables already do: JSON Schema says `array` for `Table.columns` and
+ * `object` for a callback, and the .ai.md is what the codegen prompt reads.
+ * `| undefined` is left to the table's "(required)" flag, as on the site.
+ */
+/** `((v: T) => void)`: parentheses that wrap the whole type and nothing else. */
+function outerParens(t) {
+  if (!t.startsWith("(") || !t.endsWith(")")) return false;
+  let depth = 0;
+  for (let i = 0; i < t.length; i += 1) {
+    if (t[i] === "(") depth += 1;
+    else if (t[i] === ")") { depth -= 1; if (depth === 0 && i < t.length - 1) return false; }
+  }
+  return true;
+}
+
+function tsTypeOf(schema) {
+  const raw = schema?.["x-tsType"];
+  if (!raw) return null;
+  const parts = [];
+  let depth = 0;
+  let cur = "";
+  for (let i = 0; i < raw.length; i += 1) {
+    const ch = raw[i];
+    if ("([{<".includes(ch)) depth += 1;
+    else if (")]}".includes(ch) || (ch === ">" && raw[i - 1] !== "=")) depth -= 1;
+    if (depth === 0 && raw.startsWith(" | ", i)) { parts.push(cur); cur = ""; i += 2; continue; }
+    cur += ch;
+  }
+  parts.push(cur);
+  const kept = parts.map((p) => p.trim()).filter((p) => p && p !== "undefined");
+  const type = kept.length === 1 && outerParens(kept[0]) ? kept[0].slice(1, -1) : kept.join(" | ");
+  return `\`${type || raw}\``.replace(/\|/g, "\\|");
+}
+
 function renderType(schema) {
   if (!schema) return "—";
+  const ts = tsTypeOf(schema);
+  if (ts) return ts;
   if (schema.enum) return schema.enum.map((v) => `\`${JSON.stringify(v)}\``).join(" \\| ");
   if (schema.const !== undefined) return `\`${JSON.stringify(schema.const)}\``;
   if (schema.oneOf) {
     const parts = schema.oneOf.map(renderType).filter((t) => t !== "—");
     return parts.length ? [...new Set(parts)].join(" \\| ") : "—";
+  }
+  // As on the site: the item type, or a tuple when the length is fixed
+  // (Slider's range value). A bare `array` tells the codegen prompt nothing.
+  if (schema.type === "array" && schema.items) {
+    const item = renderType(schema.items).replace(/^`|`$/g, "");
+    if (item === "—") return "array";
+    const n = schema.minItems;
+    if (Number.isInteger(n) && n > 0 && n === schema.maxItems && n <= 4) return `\`[${Array(n).fill(item).join(", ")}]\``;
+    return `\`${/\s/.test(item) ? `(${item})` : item}[]\``;
   }
   if (Array.isArray(schema.type)) return schema.type.join(" \\| ");
   return schema.type || "—";

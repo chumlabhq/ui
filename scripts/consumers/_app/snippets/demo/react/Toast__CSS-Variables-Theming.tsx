@@ -10,7 +10,11 @@ function ToastTrigger() {
         onClick={
           () =>
           toast.success("Themed success", {
-            description: "Uses --toast-success-bg CSS variable"
+            description: "--toast-success-bg set to teal on this toast",
+            style: {
+              "--toast-success-bg": "#0f766e",
+              "--toast-success-border": "#0f766e"
+            } as React.CSSProperties
           })
         }
       >
@@ -21,7 +25,11 @@ function ToastTrigger() {
         onClick={
           () =>
           toast.error("Themed error", {
-            description: "Uses --toast-error-bg CSS variable"
+            description: "--toast-error-bg set to rose on this toast",
+            style: {
+              "--toast-error-bg": "#9f1239",
+              "--toast-error-border": "#9f1239"
+            } as React.CSSProperties
           })
         }
       >

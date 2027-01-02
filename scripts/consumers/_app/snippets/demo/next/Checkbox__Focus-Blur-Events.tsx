@@ -11,13 +11,6 @@ export default function CheckboxExample() {
         label="Remember me"
         size="md"
         shape="rounded"
-        classes={
-          {
-            root: "",
-            label: "text-sm font-medium text-cl-text",
-            description: "text-xs text-cl-text-secondary"
-          }
-        }
         onFocus={
           () =>
           setFocusLog((prev) => ["Focused", ...prev.slice(0, 4)])
@@ -29,7 +22,7 @@ export default function CheckboxExample() {
       />
       {
         focusLog.length > 0 && (
-          <div className="mt-3 text-xs font-mono space-y-1 text-cl-text-secondary">
+          <div className="mt-3 space-y-1 text-xs font-mono text-cl-text-secondary">
             {
               focusLog.map((log, i) => (
                 <div key={i}>

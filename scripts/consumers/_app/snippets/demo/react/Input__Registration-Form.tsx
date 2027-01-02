@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Button } from "@chumlab/ui/button";
 import { Input } from "@chumlab/ui/input";
 
+const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
+
 const LockIcon = ({ className = "" }: { className?: string }) => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
@@ -17,6 +19,24 @@ const LockIcon = ({ className = "" }: { className?: string }) => (
   >
     <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
     <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+  </svg>
+);
+
+const MailIcon = ({ className = "" }: { className?: string }) => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    width="16"
+    height="16"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    className={className}
+  >
+    <rect width="20" height="16" x="2" y="4" rx="2" />
+    <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
   </svg>
 );
 
@@ -39,27 +59,6 @@ const AlertIcon = ({ className = "" }: { className?: string }) => (
   </svg>
 );
 
-const MailIcon = ({ className = "" }: { className?: string }) => (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="16"
-    height="16"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    className={className}
-  >
-    <rect width="20" height="16" x="2" y="4" rx="2" />
-    <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
-  </svg>
-);
-
-const wrapperFor = (err: boolean, ok: boolean) =>
-    err ? "px-3.5 py-2.5 rounded-cl-lg border gap-2.5 transition-all duration-150 border-cl-error shadow-sm shadow-danger/0.04 focus-within:ring-2 focus-within:ring-cl-error/15" : ok ? "px-3.5 py-2.5 rounded-cl-lg border gap-2.5 transition-all duration-150 border-cl-success shadow-sm shadow-success/0.04 focus-within:ring-2 focus-within:ring-cl-success/15" : "px-3.5 py-2.5 rounded-cl-lg border gap-2.5 transition-all duration-150 text-cl-text-chrome border-cl-text/10 bg-cl-bg-input shadow-sm shadow-black/[0.04] focus-within:ring-2 focus-within:ring-cl-accent-halo focus-within:border-cl-border-input-focus";
-
 const CheckIcon = ({ className = "" }: { className?: string }) => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
@@ -80,14 +79,12 @@ const CheckIcon = ({ className = "" }: { className?: string }) => (
 
 export default function InputExample() {
   const [registrationSubmit, setRegistrationSubmit] = useState("not fired yet");
-  const [email, setEmail] = useState("");
   const [email2, setEmail2] = useState("");
-  const [username, setUsername] = useState("");
   const [username2, setUsername2] = useState("");
-  const emailOk = email.length > 0 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-  const emailBad = email.length > 0 && !emailOk;
-  const userOk = username.length >= 3;
-  const userBad = username.length > 0 && username.length < 3;
+  const email2Ok = email2.length > 0 && isEmail(email2);
+  const email2Bad = email2.length > 0 && !email2Ok;
+  const user2Ok = username2.length >= 3;
+  const user2Bad = username2.length > 0 && username2.length < 3;
   return (
     <>
       <form
@@ -97,7 +94,7 @@ export default function InputExample() {
             setRegistrationSubmit(JSON.stringify([...new FormData(e.currentTarget).entries()]));
           }
         }
-        className="w-full sm:max-w-md space-y-5"
+        className="w-full sm:w-md space-y-5"
       >
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <Input
@@ -105,34 +102,30 @@ export default function InputExample() {
             label="First name"
             placeholder="John"
             required
-            classes={
-              {
-                root: "flex flex-col data-[size=sm]:[&_[data-slot=wrapper]]:px-3 data-[size=sm]:[&_input]:text-xs data-[size=lg]:[&_[data-slot=wrapper]]:px-4 data-[size=lg]:[&_input]:text-base",
-                input: "w-full bg-transparent outline-none text-sm text-cl-text placeholder:text-cl-text-tertiary dark:[color-scheme:dark]",
-                label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
-                description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
-                prefix: "text-sm select-none text-cl-text-tertiary",
-                suffix: "text-sm select-none text-cl-text-tertiary",
-                count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary"
-              }
-            }
+            classes={{
+              root: "flex flex-col",
+              input: "w-full bg-transparent outline-none text-cl-text placeholder:text-cl-text-tertiary dark:[color-scheme:dark]",
+              label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
+              description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
+              prefix: "select-none text-cl-text-tertiary",
+              suffix: "select-none text-cl-text-tertiary",
+              count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary data-[at-limit]:text-cl-error",
+            }}
           />
           <Input
             name="lastName"
             label="Last name"
             placeholder="Doe"
             required
-            classes={
-              {
-                root: "flex flex-col data-[size=sm]:[&_[data-slot=wrapper]]:px-3 data-[size=sm]:[&_input]:text-xs data-[size=lg]:[&_[data-slot=wrapper]]:px-4 data-[size=lg]:[&_input]:text-base",
-                input: "w-full bg-transparent outline-none text-sm text-cl-text placeholder:text-cl-text-tertiary dark:[color-scheme:dark]",
-                label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
-                description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
-                prefix: "text-sm select-none text-cl-text-tertiary",
-                suffix: "text-sm select-none text-cl-text-tertiary",
-                count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary"
-              }
-            }
+            classes={{
+              root: "flex flex-col",
+              input: "w-full bg-transparent outline-none text-cl-text placeholder:text-cl-text-tertiary dark:[color-scheme:dark]",
+              label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
+              description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
+              prefix: "select-none text-cl-text-tertiary",
+              suffix: "select-none text-cl-text-tertiary",
+              count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary data-[at-limit]:text-cl-error",
+            }}
           />
         </div>
         <Input
@@ -147,26 +140,27 @@ export default function InputExample() {
           onClear={() => setUsername2("")}
           value={username2}
           onChange={(e) => setUsername2(e.target.value)}
-          success={userOk}
+          success={user2Ok}
           successMessage={
             <>
-              <CheckIcon />
-              Available
+              <CheckIcon /> Available
             </>
           }
-          error={userBad}
-          errorMessage="Min 3 characters"
-          classes={
-            { ...({
-              root: "flex flex-col data-[size=sm]:[&_[data-slot=wrapper]]:px-3 data-[size=sm]:[&_input]:text-xs data-[size=lg]:[&_[data-slot=wrapper]]:px-4 data-[size=lg]:[&_input]:text-base",
-              input: "w-full bg-transparent outline-none text-sm text-cl-text placeholder:text-cl-text-tertiary dark:[color-scheme:dark]",
-              label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
-              description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
-              prefix: "text-sm select-none text-cl-text-tertiary",
-              suffix: "text-sm select-none text-cl-text-tertiary",
-              count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary"
-            }), control: wrapperFor(userBad, userOk) }
+          error={user2Bad}
+          errorMessage={
+            <>
+              <AlertIcon /> Min 3 characters
+            </>
           }
+          classes={{
+            root: "flex flex-col",
+            input: "w-full bg-transparent outline-none text-cl-text placeholder:text-cl-text-tertiary dark:[color-scheme:dark]",
+            label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
+            description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
+            prefix: "select-none text-cl-text-tertiary",
+            suffix: "select-none text-cl-text-tertiary",
+            count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary data-[at-limit]:text-cl-error",
+          }}
         />
         <Input
           label="Email"
@@ -179,49 +173,45 @@ export default function InputExample() {
           onClear={() => setEmail2("")}
           value={email2}
           onChange={(e) => setEmail2(e.target.value)}
-          success={emailOk}
+          success={email2Ok}
           successMessage={
             <>
-              <CheckIcon />
-              Valid
+              <CheckIcon /> Valid
             </>
           }
-          error={emailBad}
+          error={email2Bad}
           errorMessage={
             <>
-              <AlertIcon />
-              Invalid format
+              <AlertIcon /> Invalid format
             </>
           }
-          classes={
-            { ...({
-              root: "flex flex-col data-[size=sm]:[&_[data-slot=wrapper]]:px-3 data-[size=sm]:[&_input]:text-xs data-[size=lg]:[&_[data-slot=wrapper]]:px-4 data-[size=lg]:[&_input]:text-base",
-              input: "w-full bg-transparent outline-none text-sm text-cl-text placeholder:text-cl-text-tertiary dark:[color-scheme:dark]",
-              label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
-              description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
-              prefix: "text-sm select-none text-cl-text-tertiary",
-              suffix: "text-sm select-none text-cl-text-tertiary",
-              count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary"
-            }), control: wrapperFor(emailBad, emailOk) }
-          }
+          classes={{
+            root: "flex flex-col",
+            input: "w-full bg-transparent outline-none text-cl-text placeholder:text-cl-text-tertiary dark:[color-scheme:dark]",
+            label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
+            description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
+            prefix: "select-none text-cl-text-tertiary",
+            suffix: "select-none text-cl-text-tertiary",
+            count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary data-[at-limit]:text-cl-error",
+          }}
         />
         <Input
+          name="password"
           label="Password"
           type="password"
           placeholder="Min 8 characters"
+          minLength={8}
           required
           startIcon={<LockIcon className="text-cl-text-tertiary" />}
-          classes={
-            {
-              root: "flex flex-col data-[size=sm]:[&_[data-slot=wrapper]]:px-3 data-[size=sm]:[&_input]:text-xs data-[size=lg]:[&_[data-slot=wrapper]]:px-4 data-[size=lg]:[&_input]:text-base",
-              input: "w-full bg-transparent outline-none text-sm text-cl-text placeholder:text-cl-text-tertiary dark:[color-scheme:dark]",
-              label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
-              description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
-              prefix: "text-sm select-none text-cl-text-tertiary",
-              suffix: "text-sm select-none text-cl-text-tertiary",
-              count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary"
-            }
-          }
+          classes={{
+            root: "flex flex-col",
+            input: "w-full bg-transparent outline-none text-cl-text placeholder:text-cl-text-tertiary dark:[color-scheme:dark]",
+            label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
+            description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
+            prefix: "select-none text-cl-text-tertiary",
+            suffix: "select-none text-cl-text-tertiary",
+            count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary data-[at-limit]:text-cl-error",
+          }}
         />
         <Input
           name="website"
@@ -229,17 +219,15 @@ export default function InputExample() {
           placeholder="yoursite"
           prefix="https://"
           suffix=".com"
-          classes={
-            {
-              root: "flex flex-col data-[size=sm]:[&_[data-slot=wrapper]]:px-3 data-[size=sm]:[&_input]:text-xs data-[size=lg]:[&_[data-slot=wrapper]]:px-4 data-[size=lg]:[&_input]:text-base",
-              input: "w-full bg-transparent outline-none text-sm text-cl-text placeholder:text-cl-text-tertiary dark:[color-scheme:dark]",
-              label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
-              description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
-              prefix: "text-sm select-none text-cl-text-tertiary",
-              suffix: "text-sm select-none text-cl-text-tertiary",
-              count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary"
-            }
-          }
+          classes={{
+            root: "flex flex-col",
+            input: "w-full bg-transparent outline-none text-cl-text placeholder:text-cl-text-tertiary dark:[color-scheme:dark]",
+            label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
+            description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
+            prefix: "select-none text-cl-text-tertiary",
+            suffix: "select-none text-cl-text-tertiary",
+            count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary data-[at-limit]:text-cl-error",
+          }}
         />
         <Button
           type="submit"
@@ -250,11 +238,9 @@ export default function InputExample() {
         </Button>
       </form>
       <div
-        className="mt-3 rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary"
-        data-demo-action
+        className="rounded-cl-md px-3 py-2 text-xs font-mono [overflow-wrap:anywhere] [contain:inline-size] bg-cl-bg-elevated text-cl-text-tertiary [unicode-bidi:plaintext] [text-align:-webkit-match-parent] [text-align:match-parent]"
       >
-        onSubmit:
-        {registrationSubmit}
+        {`onSubmit: ${registrationSubmit}`}
       </div>
     </>
   );

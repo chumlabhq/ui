@@ -15,7 +15,7 @@
     },
     "onOpenChange": {
       "type": "object",
-      "description": "(open: boolean) => void — Callback when the drawer's open state changes.",
+      "description": "Callback when the drawer's open state changes.",
       "x-tsType": "((open: boolean) => void) | undefined"
     },
     "zIndex": {
@@ -25,7 +25,7 @@
     },
     "children": {
       "type": "object",
-      "description": "React.ReactNode — Drawer content (DrawerHeader, DrawerBody, DrawerFooter).",
+      "description": "Drawer content (DrawerHeader, DrawerBody, DrawerFooter).",
       "x-tsType": "ReactNode"
     },
     "side": {
@@ -125,18 +125,18 @@
     },
     "portalContainer": {
       "type": "object",
-      "description": "HTMLElement | null — Portal container for the drawer.",
+      "description": "Portal container for the drawer.",
       "x-tsType": "HTMLElement | null | undefined",
       "x-defaultSource": "document.body"
     },
     "initialFocus": {
       "type": "object",
-      "description": "RefObject<HTMLElement> — Element to receive focus when the drawer opens.",
+      "description": "Element to receive focus when the drawer opens.",
       "x-tsType": "RefObject<HTMLElement | null> | undefined"
     },
     "onTransitionEnd": {
       "type": "object",
-      "description": "(open: boolean) => void — Called when the open/close transition completes.",
+      "description": "Called when the open/close transition completes.",
       "x-tsType": "((open: boolean) => void) | undefined"
     },
     "keepMounted": {
@@ -164,7 +164,8 @@
       "items": {
         "type": "number"
       },
-      "description": "Array of snap point positions (0-1) for the drawer panel."
+      "description": "Array of snap point positions (0-1) for the drawer panel.",
+      "x-tsType": "number[] | undefined"
     },
     "snapPointIndex": {
       "type": "number",
@@ -177,7 +178,7 @@
     },
     "onSnapPointIndexChange": {
       "type": "object",
-      "description": "(index: number) => void — Called when the active snap point changes.",
+      "description": "Called when the active snap point changes.",
       "x-tsType": "((index: number) => void) | undefined"
     }
   },

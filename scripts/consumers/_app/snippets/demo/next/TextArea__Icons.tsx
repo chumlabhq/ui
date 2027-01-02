@@ -58,7 +58,8 @@ const MessageIcon = ({ className = "" }: { className?: string }) => (
 
 export default function TextAreaExample() {
   const [message, setMessage] = useState("");
-  const [lastAction, setLastAction] = useState("");
+  const [sendAction, setSendAction] = useState("");
+  const [attachAction, setAttachAction] = useState("");
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 w-full max-w-2xl">
       <div className="space-y-1.5">
@@ -72,20 +73,14 @@ export default function TextAreaExample() {
           aria-labelledby="textarea-icon-start"
           placeholder="Write a message..."
           startIcon={<MessageIcon className="text-cl-text-tertiary" />}
-          classes={
-            {
-              control: "rounded-cl-lg border gap-2.5 transition-all duration-150 text-cl-text-chrome border-cl-text/10 bg-cl-bg-input shadow-sm shadow-black/[0.04] focus-within:ring-2 focus-within:ring-cl-accent-halo focus-within:border-cl-border-input-focus",
-              input: "w-full bg-transparent outline-none text-sm resize-y text-cl-text placeholder:text-cl-text-tertiary",
-              label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
-              description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
-              /* No colour here on purpose. The library paints this slot
-                 `data-[invalid]:text-cl-error data-[valid]:text-cl-success`; a plain
-                 colour token drops both variants and then only the last one survives,
-                 which is how every error message on this page rendered green. */
-              message: "text-xs mt-1.5 flex items-center gap-1.5",
-              count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary"
-            }
-          }
+          classes={{
+            control: "rounded-cl-lg border gap-2.5 transition-all duration-150 text-cl-text-chrome border-cl-border-input bg-cl-bg-input shadow-sm shadow-black/[0.04] focus-within:ring-2 focus-within:ring-cl-accent-halo focus-within:border-cl-border-input-focus",
+            input: "w-full bg-transparent outline-none resize-y disabled:resize-none text-cl-text placeholder:text-cl-text-tertiary",
+            label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
+            description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
+            message: "text-xs mt-1.5 flex items-center gap-1.5",
+            count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary data-[at-limit]:font-medium data-[at-limit]:text-cl-text-secondary",
+          }}
         />
       </div>
       <div className="space-y-1.5">
@@ -95,12 +90,6 @@ export default function TextAreaExample() {
         >
           Clickable end icon
         </span>
-        <span
-          className="text-[11px] font-semibold uppercase tracking-wider text-cl-text-tertiary"
-          data-demo-action
-        >
-          {lastAction}
-        </span>
         <TextArea
           aria-labelledby="textarea-icon-end"
           placeholder="Type and send..."
@@ -109,26 +98,27 @@ export default function TextAreaExample() {
           endIcon={<SendIcon className="text-cl-text-tertiary hover:text-cl-text-secondary" />}
           onEndIconClick={
             () => {
-              setLastAction(`Sent: ${message}`);
+              if (!message.trim()) {
+                setSendAction("Nothing to send yet");
+                return;
+              }
+              setSendAction(`Sent: ${message}`);
               setMessage("");
             }
           }
           endIconAriaLabel="Send message"
-          classes={
-            {
-              control: "rounded-cl-lg border gap-2.5 transition-all duration-150 text-cl-text-chrome border-cl-text/10 bg-cl-bg-input shadow-sm shadow-black/[0.04] focus-within:ring-2 focus-within:ring-cl-accent-halo focus-within:border-cl-border-input-focus",
-              input: "w-full bg-transparent outline-none text-sm resize-y text-cl-text placeholder:text-cl-text-tertiary",
-              label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
-              description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
-              /* No colour here on purpose. The library paints this slot
-                 `data-[invalid]:text-cl-error data-[valid]:text-cl-success`; a plain
-                 colour token drops both variants and then only the last one survives,
-                 which is how every error message on this page rendered green. */
-              message: "text-xs mt-1.5 flex items-center gap-1.5",
-              count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary"
-            }
-          }
+          classes={{
+            control: "rounded-cl-lg border gap-2.5 transition-all duration-150 text-cl-text-chrome border-cl-border-input bg-cl-bg-input shadow-sm shadow-black/[0.04] focus-within:ring-2 focus-within:ring-cl-accent-halo focus-within:border-cl-border-input-focus",
+            input: "w-full bg-transparent outline-none resize-y disabled:resize-none text-cl-text placeholder:text-cl-text-tertiary",
+            label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
+            description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
+            message: "text-xs mt-1.5 flex items-center gap-1.5",
+            count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary data-[at-limit]:font-medium data-[at-limit]:text-cl-text-secondary",
+          }}
         />
+        <p className="text-xs text-cl-text-tertiary break-words">
+          {sendAction || "Type, then press the send icon."}
+        </p>
       </div>
       <div className="space-y-1.5">
         <span
@@ -141,23 +131,20 @@ export default function TextAreaExample() {
           aria-labelledby="textarea-icon-attach"
           placeholder="Click the icon to attach..."
           startIcon={<FileIcon className="text-cl-text-tertiary hover:text-cl-text-secondary" />}
-          onStartIconClick={() => setLastAction("Attach file clicked")}
+          onStartIconClick={() => setAttachAction("Attach file clicked")}
           startIconAriaLabel="Attach file"
-          classes={
-            {
-              control: "rounded-cl-lg border gap-2.5 transition-all duration-150 text-cl-text-chrome border-cl-text/10 bg-cl-bg-input shadow-sm shadow-black/[0.04] focus-within:ring-2 focus-within:ring-cl-accent-halo focus-within:border-cl-border-input-focus",
-              input: "w-full bg-transparent outline-none text-sm resize-y text-cl-text placeholder:text-cl-text-tertiary",
-              label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
-              description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
-              /* No colour here on purpose. The library paints this slot
-                 `data-[invalid]:text-cl-error data-[valid]:text-cl-success`; a plain
-                 colour token drops both variants and then only the last one survives,
-                 which is how every error message on this page rendered green. */
-              message: "text-xs mt-1.5 flex items-center gap-1.5",
-              count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary"
-            }
-          }
+          classes={{
+            control: "rounded-cl-lg border gap-2.5 transition-all duration-150 text-cl-text-chrome border-cl-border-input bg-cl-bg-input shadow-sm shadow-black/[0.04] focus-within:ring-2 focus-within:ring-cl-accent-halo focus-within:border-cl-border-input-focus",
+            input: "w-full bg-transparent outline-none resize-y disabled:resize-none text-cl-text placeholder:text-cl-text-tertiary",
+            label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
+            description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
+            message: "text-xs mt-1.5 flex items-center gap-1.5",
+            count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary data-[at-limit]:font-medium data-[at-limit]:text-cl-text-secondary",
+          }}
         />
+        <p className="text-xs text-cl-text-tertiary">
+          {attachAction || "Press the file icon."}
+        </p>
       </div>
     </div>
   );

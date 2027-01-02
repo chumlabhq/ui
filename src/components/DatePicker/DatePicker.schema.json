@@ -15,21 +15,22 @@
       "default": "single"
     },
     "value": {
-      "description": "Controlled selected value. Type depends on `selectionMode`: Date | null (single), DateRange | null (range), Date[] | null (multiple)."
+      "description": "Controlled selected value. Type depends on `selectionMode`: Date | null (single), DateRange | null (range), Date[] | null (multiple).",
+      "x-tsType": "Date | null | DateRange | Date[] | undefined"
     },
     "onValueChange": {
       "type": "object",
       "description": "Callback when the selected value changes. Signature depends on `selectionMode`.",
-      "x-tsType": "((dates: Date[] | null, dateValues: DateValue[] | null) => void) | undefined"
+      "x-tsType": "((date: Date | null, dateValue: DateValue | null) => void) | ((range: DateRange | null, rangeValue: DateRangeValue | null) => void) | ((dates: Date[] | null, dateValues: DateValue[] | null) => void) | undefined"
     },
     "onClear": {
       "type": "object",
-      "description": "() => void — Called when the clear button is clicked.",
+      "description": "Called when the clear button is clicked.",
       "x-tsType": "(() => void) | undefined"
     },
     "onMonthChange": {
       "type": "object",
-      "description": "(month: Date) => void — Called when the displayed month changes.",
+      "description": "Called when the displayed month changes.",
       "x-tsType": "((month: Date) => void) | undefined"
     },
     "open": {
@@ -42,21 +43,22 @@
       "default": false
     },
     "defaultValue": {
-      "description": "Initial selection for uncontrolled usage. Type depends on `selectionMode`: Date | null (single), DateRange | null (range), Date[] | null (multiple). Use `value` instead for controlled usage."
+      "description": "Initial selection for uncontrolled usage. Type depends on `selectionMode`: Date | null (single), DateRange | null (range), Date[] | null (multiple). Use `value` instead for controlled usage.",
+      "x-tsType": "Date | null | DateRange | Date[] | undefined"
     },
     "onOpenChange": {
       "type": "object",
-      "description": "(open: boolean) => void",
+      "description": "Called when the calendar opens or closes.",
       "x-tsType": "((open: boolean) => void) | undefined"
     },
     "minDate": {
       "type": "object",
-      "description": "Date — Earliest selectable date.",
+      "description": "Earliest selectable date.",
       "x-tsType": "Date | undefined"
     },
     "maxDate": {
       "type": "object",
-      "description": "Date — Latest selectable date.",
+      "description": "Latest selectable date.",
       "x-tsType": "Date | undefined"
     },
     "disabledDates": {
@@ -65,11 +67,11 @@
       "properties": {
         "before": {
           "type": "object",
-          "description": "Date — Disable dates before this date."
+          "description": "Disable dates before this date."
         },
         "after": {
           "type": "object",
-          "description": "Date — Disable dates after this date."
+          "description": "Disable dates after this date."
         },
         "disablePast": {
           "type": "boolean"
@@ -93,7 +95,7 @@
         },
         "custom": {
           "type": "object",
-          "description": "(date: Date) => boolean — Custom disable function."
+          "description": "Custom disable function."
         }
       },
       "x-tsType": "DisabledDateOptions | undefined"
@@ -124,8 +126,8 @@
     },
     "dateFormat": {
       "type": "string",
-      "description": "Date format string (date-fns format).",
-      "default": "MMM d, yyyy"
+      "description": "Date format string (date-fns format). The default is the locale's medium date: `Jan 12, 2027` in English, `12 janv. 2027` with `fr`. A range joins its dates with an en dash and collapses to one date when both ends are the same day; a half-picked range shows `Jan 9, 2027 – …`; multiple dates show the first and a count, `Jan 12, 2027 +2 more`.",
+      "default": "PP"
     },
     "showTodayIndicator": {
       "type": "boolean",
@@ -144,13 +146,13 @@
     },
     "showWeekNumbers": {
       "type": "boolean",
-      "description": "Shows week numbers in the calendar.",
+      "description": "Shows ISO 8601 week numbers in the calendar. With a `weekStartsOn` other than Monday, a row shows the ISO week holding most of its days (the week of its Thursday).",
       "default": false
     },
     "showOutsideDays": {
       "type": "boolean",
-      "description": "Shows days from adjacent months.",
-      "default": true
+      "description": "Shows days from adjacent months. Follows `numberOfMonths` when omitted: on with one month, off beside another, so no day appears twice.",
+      "x-defaultSource": "numberOfMonths === 1"
     },
     "outsideDaysSelectable": {
       "type": "boolean",
@@ -185,7 +187,8 @@
           "label",
           "getValue"
         ]
-      }
+      },
+      "x-tsType": "DatePreset[] | undefined"
     },
     "markers": {
       "type": "array",
@@ -214,7 +217,8 @@
           "date",
           "label"
         ]
-      }
+      },
+      "x-tsType": "DateMarker[] | undefined"
     },
     "showMarkerIndicator": {
       "type": "boolean",
@@ -251,17 +255,17 @@
     },
     "errorMessage": {
       "type": "object",
-      "description": "React.ReactNode — Error message.",
+      "description": "Error message.",
       "x-tsType": "ReactNode"
     },
     "label": {
       "type": "object",
-      "description": "React.ReactNode — Label above the trigger.",
+      "description": "Label above the trigger.",
       "x-tsType": "ReactNode"
     },
     "description": {
       "type": "object",
-      "description": "React.ReactNode — Description text.",
+      "description": "Description text.",
       "x-tsType": "ReactNode"
     },
     "success": {
@@ -271,7 +275,7 @@
     },
     "successMessage": {
       "type": "object",
-      "description": "React.ReactNode — Success message.",
+      "description": "Success message.",
       "x-tsType": "ReactNode"
     },
     "loading": {
@@ -301,47 +305,47 @@
     },
     "calendarIcon": {
       "type": "object",
-      "description": "React.ReactNode — Custom calendar icon.",
+      "description": "Custom calendar icon.",
       "x-tsType": "ReactNode"
     },
     "clearIcon": {
       "type": "object",
-      "description": "React.ReactNode — Custom clear icon.",
+      "description": "Custom clear icon.",
       "x-tsType": "ReactNode"
     },
     "prevMonthIcon": {
       "type": "object",
-      "description": "React.ReactNode — Custom previous month icon.",
+      "description": "Custom previous month icon.",
       "x-tsType": "ReactNode"
     },
     "nextMonthIcon": {
       "type": "object",
-      "description": "React.ReactNode — Custom next month icon.",
+      "description": "Custom next month icon.",
       "x-tsType": "ReactNode"
     },
     "prevYearIcon": {
       "type": "object",
-      "description": "React.ReactNode — Custom previous year icon.",
+      "description": "Custom previous year icon.",
       "x-tsType": "ReactNode"
     },
     "nextYearIcon": {
       "type": "object",
-      "description": "React.ReactNode — Custom next year icon.",
+      "description": "Custom next year icon.",
       "x-tsType": "ReactNode"
     },
     "todayIcon": {
       "type": "object",
-      "description": "React.ReactNode — Custom today button icon.",
+      "description": "Custom today button icon.",
       "x-tsType": "ReactNode"
     },
     "monthDropdownSelectedIcon": {
       "type": "object",
-      "description": "React.ReactNode — Icon for selected month in dropdown.",
+      "description": "Icon for selected month in dropdown.",
       "x-tsType": "ReactNode"
     },
     "yearDropdownSelectedIcon": {
       "type": "object",
-      "description": "React.ReactNode — Icon for selected year in dropdown.",
+      "description": "Icon for selected year in dropdown.",
       "x-tsType": "ReactNode"
     },
     "classes": {
@@ -442,7 +446,7 @@
     },
     "portalContainer": {
       "type": "object",
-      "description": "HTMLElement | null — Portal container for the calendar popup.",
+      "description": "Portal container for the calendar popup.",
       "x-tsType": "HTMLElement | null | undefined"
     },
     "lockScroll": {

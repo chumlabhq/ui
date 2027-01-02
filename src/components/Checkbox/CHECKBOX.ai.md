@@ -62,12 +62,13 @@ This renders correctly with no additional props, classes, or setup.
 - `data-invalid="true"` on the message — when it is the error message
 - `data-indeterminate` on root and checkbox span — when indeterminate
 - `data-disabled` on checkbox span — when disabled
-- `data-error` on checkbox span — when `error={true}`
+- `data-error` on checkbox span — when `error={true}`; a checked or indeterminate box in error fills with the error colour (`--cl-error`), not the accent
 - `data-size` on root — preset size name (not set for numeric sizes)
 - `data-shape` on root — "square", "rounded", or "circle"
 - `data-reduce-motion` on root — when reduced motion active
-- `data-loading` on root — when loading
+- `data-loading` on the root, the box, the label text group and the label — when loading (only the label is dimmed; the description stays at full contrast, since it often carries status text such as "Saving…")
 - `data-valid` on root — when success state
+- `data-checkbox-spinner` on the spinner `<svg>` in the box — when loading (present only while `loading`); under reduced motion or `unstyled` it stops spinning
 
 DOM nesting: `root > label > (checkbox-span > hidden-input + icon) + (labelContainer > label-text + description) + error/success`
 
@@ -79,28 +80,29 @@ DOM nesting: `root > label > (checkbox-span > hidden-input + icon) + (labelConta
 
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
-| `label` | object | — | React.ReactNode — Text label rendered beside the checkbox. |
-| `description` | object | — | React.ReactNode — Helper text rendered below the label. |
+| `label` | `ReactNode` | — | Text label rendered beside the checkbox. |
+| `description` | `ReactNode` | — | Helper text rendered below the label. |
 | `checked` | boolean | — | Controlled checked state. |
 | `defaultChecked` | boolean | `false` | Initial checked state for uncontrolled usage. |
 | `indeterminate` | boolean | `false` | Displays the indeterminate (minus) indicator instead of a checkmark. |
-| `onCheckedChange` | object | — | (checked: boolean) => void — Fires with the new `checked` state. |
-| `onFocus` | object | — | (event: FocusEvent) => void |
-| `onBlur` | object | — | (event: FocusEvent) => void |
+| `onCheckedChange` | `(checked: boolean) => void` | — | Fires with the new `checked` state. |
+| `onFocus` | `(event: FocusEvent<HTMLInputElement, Element>) => void` | — | Fires when the checkbox receives focus. |
+| `onBlur` | `(event: FocusEvent<HTMLInputElement, Element>) => void` | — | Fires when the checkbox loses focus. |
 | `error` | boolean | `false` | Displays the checkbox in an error state. |
-| `errorMessage` | object | — | React.ReactNode — Error message displayed below the checkbox. |
+| `errorMessage` | `ReactNode` | — | Error message displayed below the checkbox. |
 | `success` | boolean | `false` | Displays the checkbox in a success state. |
-| `successMessage` | object | — | React.ReactNode — Success message displayed below the checkbox. |
+| `successMessage` | `ReactNode` | — | Success message displayed below the checkbox. |
 | `loading` | boolean | `false` | Displays the checkbox in a loading state. |
 | `size` | `"xs"` \| `"sm"` \| `"md"` \| `"lg"` \| `"xl"` \| number | `"md"` | Size of the checkbox indicator. |
 | `shape` | `"square"` \| `"rounded"` \| `"circle"` | `"rounded"` | Shape of the checkbox indicator. |
-| `checkedIcon` | object | — | React.ReactNode — Custom icon for the checked state. |
-| `uncheckedIcon` | object | — | React.ReactNode — Custom icon for the unchecked state. |
-| `indeterminateIcon` | object | — | React.ReactNode — Custom icon for the indeterminate state. |
-| `classes` | object | — | CSS class overrides for checkbox sub-elements. |
+| `checkedIcon` | `ReactNode` | — | Custom icon for the checked state. |
+| `uncheckedIcon` | `ReactNode` | — | Custom icon for the unchecked state. |
+| `indeterminateIcon` | `ReactNode` | — | Custom icon for the indeterminate state. |
+| `classes` | `CheckboxClasses` | — | CSS class overrides for checkbox sub-elements. |
 | `unstyled` | boolean | `false` | Removes all default styling. |
 | `reduceMotion` | boolean \| `"auto"` | `"auto"` | Controls motion preferences. 'auto' respects OS setting. |
 | `disabled` | boolean | `false` | Disables the checkbox. |
+| `readOnly` | boolean | `false` | Shows the value but blocks changes: the box gets a dashed border and no hover, stays focusable, and sets aria-readonly. |
 | `name` | string | — | Form field name. |
 | `value` | string | — | Form field value. |
 | `id` | string | — | HTML id attribute. |
@@ -135,7 +137,7 @@ DOM nesting: `root > label > (checkbox-span > hidden-input + icon) + (labelConta
 ### How class merging works
 
 1. **Default** (no classes, no unstyled) — uses `DEFAULT_CHECKBOX_CLASSES` with dark mode
-2. **Partial override** (`classes={{ checked: "..." }}`) — your classes compose with that slot's defaults; slots you don't name keep theirs.
+2. **Partial override** (`classes={{ control: "..." }}`) — your classes compose with that slot's defaults; slots you don't name keep theirs.
 
 **A plain utility of yours wins over every default in its group on that slot, states included.**
 `classes={{ control: "bg-green-500" }}` paints green in every state, where a default
@@ -286,6 +288,7 @@ const someChecked = items.some(Boolean);
 - **Submitted value.** With `name`, it submits `value` (default `"on"`) when checked, and nothing when unchecked — the input is native.
 - **Reset.** A form reset — a `type="reset"` button or `form.reset()` — restores an uncontrolled checkbox to `defaultChecked`, on screen as well as in the submitted value, and the submitted value with it. Like a native input it fires no change callback: `onCheckedChange` is not called. A controlled Checkbox is left alone: it keeps the `checked` you pass and calls nothing, as a controlled React `<input>` does. Reset your own state in the form's `onReset` if you want the field cleared.
 - **Required.** A `required` Checkbox must be checked: unchecked, it blocks the form's submit and the browser focuses it. The field shows an error state only when you pass `error` and `errorMessage`.
+- **Loading.** `loading` draws a spinner in the box and ignores changes, but does not set the native `disabled`: the input stays in the Tab order with `aria-busy` and `aria-disabled`, and it still submits its value. Pass `disabled` as well if it should drop out.
 
 ## Keyboard Interactions
 

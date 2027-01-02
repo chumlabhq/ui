@@ -2,17 +2,42 @@ import type { AvatarSize, AvatarStatus, AvatarClasses , AvatarShimmerClasses} fr
 import { structuralOnly } from "../../../utils/classLayers.js";
 
 export const AVATAR_ACTION = "cursor-pointer";
+
+/**
+ * The Tooltip trigger around an avatar, when the trigger is the Tab stop. The
+ * span Tooltip wraps a non-truncating child in has no overflow clip (it once
+ * was `truncate`, which cut this ring to four corner arcs).
+ */
+export const AVATAR_TOOLTIP_TRIGGER =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cl-bg";
+/**
+ * A focusable group item's ring. Items stack in descending z-index, so the
+ * earlier sibling painted over the left arc of a later item's ring. A focused
+ * item rises to one above the top of the stack (`--cl-group-item-top`, set per
+ * group) — high enough to show its whole ring, not so high it climbs over the
+ * page's own overlays. The `!` is needed to beat the inline z-index the stack
+ * order is written in.
+ */
+export const AVATAR_GROUP_ITEM_FOCUS =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cl-bg focus-visible:z-(--cl-group-item-top)!";
 export const DEFAULT_SIZE: AvatarSize = "md";
 export const DEFAULT_SHAPE = "circle" as const;
 export const DEFAULT_SPACING = -8;
 
 export const DEFAULT_AVATAR_CLASSES: Required<AvatarClasses> = {
-  root: "shrink-0 flex items-center justify-center font-medium select-none",
+  // A neutral disc of its own. Without one, an avatar with no `autoColor` and
+  // no image painted bare initials beside a name — `AL Ada Lovelace` read as a
+  // stray abbreviation — and a fallback glyph floated with no shape around it.
+  // The same fill and text the group surplus uses, so the two match in a stack.
+  // `autoColor` and a caller's `style` set the colours inline and still win.
+  root: "shrink-0 flex items-center justify-center font-medium select-none bg-cl-border-strong text-cl-text-secondary",
   loading: { root: "shrink-0 bg-cl-bg-skeleton animate-pulse" },
   control: "absolute inset-0 overflow-hidden flex items-center justify-center",
   image: "w-full h-full object-cover",
   fallback: "",
-  status: "absolute block rounded-full",
+  // The page-coloured ring the badge wears, for the same reason: without it a
+  // busy red dot sank into a dark red or purple avatar with no edge at all.
+  status: "absolute block rounded-full ring-2 ring-cl-bg",
 };
 
 export const UNSTYLED_AVATAR_CLASSES: Required<AvatarClasses> =

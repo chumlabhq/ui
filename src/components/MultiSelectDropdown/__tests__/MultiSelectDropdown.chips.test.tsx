@@ -51,4 +51,12 @@ describe("MultiSelectDropdown chips", () => {
     fireEvent.click(remove);
     expect(onValueChange).not.toHaveBeenCalled();
   });
+
+  it("does not show a pointer over a disabled remove button", () => {
+    // The trigger shows not-allowed while disabled; the × kept `cursor-pointer`
+    // and looked clickable in a field that cannot be used.
+    render(<MultiSelectDropdown aria-label="F" options={OPTIONS} defaultValue={["a"]} disabled />);
+    const remove = screen.getByRole("button", { name: "Remove Apple" });
+    expect(remove).toHaveClass("disabled:cursor-not-allowed");
+  });
 });

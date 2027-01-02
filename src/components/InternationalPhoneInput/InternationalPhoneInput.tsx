@@ -31,6 +31,7 @@ import {
   parseInternationalNumber,
   formatForCopy,
   computeCursorPosition,
+  getMaxNationalDigits,
 } from "./utils.js";
 import { CountryFlag } from "../CountryFlag/index.js";
 import { CircularLoader } from "../Loader/index.js";
@@ -42,11 +43,63 @@ import { useIsomorphicLayoutEffect } from "../../utils/useIsomorphicLayoutEffect
 import { cn, composeClasses } from "../../utils/scopedCn.js";
 import { useAccessibleNameWarning } from "../../utils/useAccessibleNameWarning.js";
 import { mergeRefs } from "../../utils/mergeRefs.js";
-import { SR_ONLY_STYLE } from "../../utils/srOnlyStyle.js";
 
-import { motionSafeClasses } from "../../utils/classLayers.js";
+import { motionSafe, motionSafeClasses } from "../../utils/classLayers.js";
 import { useReducedMotion } from "../../utils/useReducedMotion.js";
 import { mergeSlot } from "../../utils/mergeSlot.js";
+
+/**
+ * The clear button had no class at all: a 14px-wide glyph with the browser's
+ * focus outline, and no hover. It is not a slot (that would grow the classes
+ * API for one button), so `unstyled` keeps only its layout.
+ */
+const CLEAR_BUTTON_CLASS =
+  "inline-flex items-center justify-center shrink-0 size-10 rounded-cl-md cursor-pointer text-cl-text-tertiary hover:text-cl-text hover:bg-cl-bg-item-hover outline-none focus-visible:ring-2 focus-visible:ring-cl-accent transition-colors duration-150";
+const CLEAR_BUTTON_CLASS_UNSTYLED = "inline-flex items-center justify-center shrink-0";
+
+/** Shown when a pasted international number's code matches no country in the list. */
+const UNKNOWN_COUNTRY_CODE_MESSAGE =
+  "That country code is not in the list, so the number was not pasted";
+
+/**
+ * Whether a mouse or pen button is held, and when the last touch lifted.
+ *
+ * Blur validation inserts the error line under the field. When the blur came
+ * from pressing a button below it — Submit, most often — the button moved down
+ * by that line between mousedown and mouseup, the mouseup landed off it, and
+ * the click never fired: the first Submit was lost. So a blur that happens
+ * mid-press shows its error only once the press is over (after the click), and
+ * one that follows a tap waits a task, past the tap's synthesized click.
+ * Installed once, lazily, from the first focus — never during render or SSR.
+ */
+const pointerState = { down: false, lastTouchUp: -Infinity, installed: false };
+const trackPointer = () => {
+  if (pointerState.installed || typeof document === "undefined") return;
+  pointerState.installed = true;
+  document.addEventListener("pointerdown", () => { pointerState.down = true; }, true);
+  const up = (e: PointerEvent) => {
+    pointerState.down = false;
+    if (e.pointerType === "touch") pointerState.lastTouchUp = performance.now();
+  };
+  document.addEventListener("pointerup", up, true);
+  document.addEventListener("pointercancel", up, true);
+};
+const afterPointerInteraction = (apply: () => void) => {
+  if (pointerState.down) {
+    const onUp = () => {
+      document.removeEventListener("pointerup", onUp, true);
+      document.removeEventListener("pointercancel", onUp, true);
+      setTimeout(apply, 0);
+    };
+    document.addEventListener("pointerup", onUp, true);
+    document.addEventListener("pointercancel", onUp, true);
+  } else if (performance.now() - pointerState.lastTouchUp < 400) {
+    setTimeout(apply, 0);
+  } else {
+    apply();
+  }
+};
+
 function resolveInitialCountry(
   value: PhoneNumberValue | undefined,
   defaultValue: PhoneNumberValue | undefined,
@@ -96,7 +149,7 @@ function resolveInitialPhone(
  * - Auto-formats numbers per country-specific patterns
  * - Validates phone length on blur (configurable via `validateOnBlur`)
  * - Country dropdown rendered via portal (never clipped by overflow)
- * - Auto-flips dropdown position when insufficient viewport space (disable with `forceDropdownSide`)
+ * - Auto-flips dropdown position when insufficient viewport space (`forceDropdownSide` holds the side unless it cannot fit the search row and two options)
  * - Copies in E.164, international, or national format
  *
  * Reference:
@@ -207,7 +260,6 @@ const InternationalPhoneInput = forwardRef<
     const descriptionId = `${inputId}-description`;
     const errorId = `${inputId}-error`;
     const successId = `${inputId}-success`;
-    const statusId = `${inputId}-status`;
 
     const sortedCountries = useMemo(
       () => sortCountryOptions(countries, preferredCountries),
@@ -248,8 +300,33 @@ const InternationalPhoneInput = forwardRef<
       string | undefined
     >(undefined);
 
+    // No live region of its own: SearchableDropdown's polite region already
+    // says "Selected: …" whenever the country changes — picked from the list or
+    // detected from a paste — and a second region read every change out twice.
+
+    // A controlled value set from outside (Set, Clear) makes an earlier blur
+    // verdict meaningless; so does going back to uncontrolled (value undefined),
+    // which also puts the country back to its default rather than whatever
+    // was last chosen.
+    const valueKey = value ? `${value.countryCode ?? ""}|${getDigitsOnly(value.phoneNumber ?? "")}` : null;
+    const [prevValueKey, setPrevValueKey] = useState(valueKey);
+    // The number an over-long paste was flagged for. Its own echo through a
+    // controlled `value` is not a value set from outside and keeps the error.
+    const [overLongKey, setOverLongKey] = useState<string | null>(null);
+    if (prevValueKey !== valueKey) {
+      setPrevValueKey(valueKey);
+      if (hasValidationError && (valueKey === null || valueKey !== overLongKey)) {
+        setHasValidationError(false);
+      }
+    }
+
     const internalInputRef = useRef<HTMLInputElement>(null);
     const pendingCursorRef = useRef<number | null>(null);
+    const validationTokenRef = useRef(0);
+    // True while the error on show is a refused paste's. It describes the
+    // paste, not the number still in the field, so blur judges that number
+    // afresh instead of leaving the refusal up on a valid value.
+    const pasteRefusedRef = useRef(false);
 
     const mergedInputRef = useMemo(() => mergeRefs(internalInputRef, ref), [ref]);
 
@@ -266,16 +343,48 @@ const InternationalPhoneInput = forwardRef<
       phoneInputRef.current = phoneInput;
     });
 
+    const wasControlledRef = useRef(value !== undefined);
+    useEffect(() => {
+      const controlled = value !== undefined;
+      if (wasControlledRef.current && !controlled) {
+        const country = resolveInitialCountry(undefined, defaultValue, defaultCountry, sortedCountries);
+        setSelectedCountryCode(country);
+        setPhoneInput(
+          formatPhoneNumber(
+            defaultValue?.phoneNumber ?? "",
+            findCountryByCode(country, sortedCountries),
+            formatPatterns,
+          ),
+        );
+      }
+      wasControlledRef.current = controlled;
+    });
+
     const selectedCountry = useMemo(
       () => findCountryByCode(selectedCountryCode, sortedCountries),
       [selectedCountryCode, sortedCountries],
     );
 
+    /**
+     * How many preferred countries lead the list. `sortCountryOptions` puts
+     * them first, matched by flag code as it is here; a code that names no
+     * country in the list is not counted.
+     */
+    const preferredCount = useMemo(() => {
+      const preferred = new Set(preferredCountries.map((c) => c.toLowerCase()));
+      return sortedCountries.filter((country) => preferred.has(country.flag.toLowerCase())).length;
+    }, [sortedCountries, preferredCountries]);
+
     const dropdownOptions: SearchableDropdownOption[] = useMemo(
       () =>
-        sortedCountries.map((country) => ({
+        sortedCountries.map((country, index) => ({
           value: country.value,
           label: `${country.name} ${country.dialCode}`,
+          // "GB" and "44" find the United Kingdom, neither shown nor announced.
+          keywords: [country.value, country.dialCode.replace(/\D/g, "")],
+          // A line between the preferred block and the rest, while no search
+          // is typed.
+          separatorBefore: preferredCount > 0 && index === preferredCount,
           content: renderCountryOption ? (
             renderCountryOption({
               country,
@@ -312,6 +421,7 @@ const InternationalPhoneInput = forwardRef<
         })),
       [
         sortedCountries,
+        preferredCount,
         renderCountryOption,
         renderSelectedCountry,
         selectedCountryCode,
@@ -337,8 +447,36 @@ const InternationalPhoneInput = forwardRef<
       [validate],
     );
 
+    // The most digits the field takes for a country. A custom `validate` owns
+    // validity, so then only E.164's 15-digit ceiling applies. `floor` keeps a
+    // number that is already longer (an over-long paste) from being cut while
+    // it is edited: the user deletes digits, the field never drops them.
+    const capDigits = useCallback(
+      (digits: string, country: CountryOption | null, floor = 0) =>
+        digits.slice(
+          0,
+          Math.max(floor, getMaxNationalDigits(digits, country, lengthRules, !validate)),
+        ),
+      [lengthRules, validate],
+    );
+
+    // A paste is not cut to the country's length: cutting "+44 20 7123 4567
+    // 999" kept one of the extra digits and made a different, valid-looking
+    // number. Its digits are kept (up to E.164's ceiling) and an over-long one
+    // is shown invalid at once.
+    const preparePaste = useCallback(
+      (digits: string, country: CountryOption | null) => ({
+        kept: digits.slice(0, getMaxNationalDigits(digits, country, lengthRules, false, false)),
+        overLong:
+          digits.length > getMaxNationalDigits(digits, country, lengthRules, !validate),
+      }),
+      [lengthRules, validate],
+    );
+
+    // `flagged`: the field shows this number invalid (an over-long paste), so
+    // what is emitted says so too, whatever a custom pattern kept of it.
     const emitChange = useCallback(
-      (digits: string, country: CountryOption | null) => {
+      (digits: string, country: CountryOption | null, flagged = false) => {
         if (!onValueChange) return;
         const phoneData = validatePhoneNumber(
           digits,
@@ -347,7 +485,7 @@ const InternationalPhoneInput = forwardRef<
           formatPatterns,
         );
         const { isValid } = runValidate(phoneData);
-        onValueChange({ ...phoneData, isValid });
+        onValueChange({ ...phoneData, isValid: isValid && !flagged });
       },
       [onValueChange, lengthRules, formatPatterns, runValidate],
     );
@@ -365,8 +503,9 @@ const InternationalPhoneInput = forwardRef<
 
         const digits = getDigitsOnly(phoneInputRef.current);
         const formatted = formatPhoneNumber(digits, country, formatPatterns);
+        validationTokenRef.current += 1;
         setPhoneInput(formatted);
-        emitChange(digits, country);
+        emitChange(getDigitsOnly(formatted), country);
       },
       [
         sortedCountries,
@@ -387,11 +526,28 @@ const InternationalPhoneInput = forwardRef<
         const cursorPos = input.selectionStart ?? rawValue.length;
 
         const digits = getDigitsOnly(rawValue);
+        // The country's length rule caps the number (and E.164 caps every
+        // country), as does a pattern that cuts it (US stops at 10 digits).
+        // What is emitted is what is shown: the displayed digits, never the raw
+        // ones, so onValueChange, blur validation and FormValue agree.
         const formatted = formatPhoneNumber(
-          digits,
+          capDigits(digits, selectedCountry, getDigitsOnly(phoneInput).length),
           selectedCountry,
           formatPatterns,
         );
+        const shownDigits = getDigitsOnly(formatted);
+        if (
+          shownDigits.length < digits.length &&
+          getDigitsOnly(phoneInput).length >= shownDigits.length
+        ) {
+          // The number was already full: a further digit (typed at the end or
+          // inserted mid-number) would push a shown digit off. Refuse it and
+          // keep the caret where it was.
+          const caret = Math.max(0, cursorPos - (rawValue.length - phoneInput.length));
+          input.value = phoneInput;
+          input.setSelectionRange(caret, caret);
+          return;
+        }
 
         pendingCursorRef.current = computeCursorPosition(
           rawValue,
@@ -399,17 +555,31 @@ const InternationalPhoneInput = forwardRef<
           cursorPos,
         );
 
+        validationTokenRef.current += 1;
         setPhoneInput(formatted);
         setHasValidationError(false);
-        emitChange(digits, selectedCountry);
+        emitChange(shownDigits, selectedCountry);
       },
-      [selectedCountry, emitChange, readOnly, setPhoneInput, formatPatterns],
+      [selectedCountry, emitChange, readOnly, setPhoneInput, formatPatterns, phoneInput, capDigits],
+    );
+
+    const handleFocus = useCallback(
+      (e: React.FocusEvent<HTMLInputElement>) => {
+        trackPointer();
+        onFocus?.(e);
+      },
+      [onFocus],
     );
 
     const handleBlur = useCallback(
       (e: React.FocusEvent<HTMLInputElement>) => {
         onBlur?.(e);
 
+        if (pasteRefusedRef.current) {
+          pasteRefusedRef.current = false;
+          setHasValidationError(false);
+          setValidationErrorMessage(undefined);
+        }
         if (!validateOnBlur) return;
 
         const digits = getDigitsOnly(phoneInput);
@@ -423,8 +593,15 @@ const InternationalPhoneInput = forwardRef<
         );
         const { isValid, message } = runValidate(phoneData);
         if (!isValid) {
-          setHasValidationError(true);
-          setValidationErrorMessage(message);
+          const token = validationTokenRef.current;
+          afterPointerInteraction(() => {
+            // The user typed, picked a country, or the value was set from
+            // outside since (a Clear button under the field): this verdict is stale.
+            if (token !== validationTokenRef.current) return;
+            if (getDigitsOnly(internalInputRef.current?.value ?? "") !== digits) return;
+            setHasValidationError(true);
+            setValidationErrorMessage(message);
+          });
         }
       },
       [
@@ -455,38 +632,58 @@ const InternationalPhoneInput = forwardRef<
           e.preventDefault();
 
           setSelectedCountryCode(parsed.detectedCountry.value);
-          const formatted = formatPhoneNumber(
-            parsed.phoneNumber,
-            parsed.detectedCountry,
-            formatPatterns,
-          );
+          const { kept, overLong } = preparePaste(parsed.phoneNumber, parsed.detectedCountry);
+          const formatted = formatPhoneNumber(kept, parsed.detectedCountry, formatPatterns);
+          const shownDigits = getDigitsOnly(formatted);
+          validationTokenRef.current += 1;
           setPhoneInput(formatted);
-          setHasValidationError(false);
+          pasteRefusedRef.current = false;
+          setHasValidationError(overLong);
+          setValidationErrorMessage(undefined);
+          setOverLongKey(overLong ? `${parsed.detectedCountry.value}|${shownDigits}` : null);
 
           onCountryChange?.(parsed.detectedCountry);
-          emitChange(parsed.phoneNumber, parsed.detectedCountry);
+          emitChange(shownDigits, parsed.detectedCountry, overLong);
 
           onPasteDetect?.({
             rawValue: pastedText,
             detectedCountry: parsed.detectedCountry,
-            phoneNumber: parsed.phoneNumber,
+            phoneNumber: shownDigits,
           });
-        } else if (parsed.phoneNumber) {
+        } else if (parsed.international) {
+          // "+999 123": an international number whose code matches no country
+          // in the list. Pouring its digits into the selected country's
+          // national number ("+7 999123") makes a different, wrong number, so
+          // the paste is refused and the field says why.
           e.preventDefault();
-
-          const formatted = formatPhoneNumber(
-            parsed.phoneNumber,
-            selectedCountry,
-            formatPatterns,
-          );
-          setPhoneInput(formatted);
-          setHasValidationError(false);
-          emitChange(parsed.phoneNumber, selectedCountry);
+          validationTokenRef.current += 1;
+          pasteRefusedRef.current = true;
+          setHasValidationError(true);
+          setValidationErrorMessage(UNKNOWN_COUNTRY_CODE_MESSAGE);
 
           onPasteDetect?.({
             rawValue: pastedText,
             detectedCountry: null,
-            phoneNumber: parsed.phoneNumber,
+            phoneNumber: "",
+          });
+        } else if (parsed.phoneNumber) {
+          e.preventDefault();
+
+          const { kept, overLong } = preparePaste(parsed.phoneNumber, selectedCountry);
+          const formatted = formatPhoneNumber(kept, selectedCountry, formatPatterns);
+          const shownDigits = getDigitsOnly(formatted);
+          validationTokenRef.current += 1;
+          setPhoneInput(formatted);
+          pasteRefusedRef.current = false;
+          setHasValidationError(overLong);
+          setValidationErrorMessage(undefined);
+          setOverLongKey(overLong ? `${selectedCountry?.value ?? ""}|${shownDigits}` : null);
+          emitChange(shownDigits, selectedCountry, overLong);
+
+          onPasteDetect?.({
+            rawValue: pastedText,
+            detectedCountry: null,
+            phoneNumber: shownDigits,
           });
         }
       },
@@ -502,6 +699,7 @@ const InternationalPhoneInput = forwardRef<
         setSelectedCountryCode,
         setPhoneInput,
         formatPatterns,
+        preparePaste,
       ],
     );
 
@@ -509,6 +707,12 @@ const InternationalPhoneInput = forwardRef<
       (e: React.ClipboardEvent<HTMLInputElement>) => {
         const digits = getDigitsOnly(phoneInput);
         if (!digits) return;
+        // Only a copy of the whole number is reformatted. A partial selection
+        // (the first three digits, say) copies what was selected, natively.
+        const el = e.currentTarget;
+        const start = el.selectionStart ?? 0;
+        const end = el.selectionEnd ?? phoneInput.length;
+        if (start !== end && getDigitsOnly(phoneInput.slice(start, end)) !== digits) return;
 
         e.preventDefault();
         const formatted = formatForCopy(
@@ -523,9 +727,13 @@ const InternationalPhoneInput = forwardRef<
     );
 
     const handleClear = useCallback(() => {
+      validationTokenRef.current += 1;
       setPhoneInput("");
       setHasValidationError(false);
       emitChange("", selectedCountry);
+      // The button unmounts with the number it cleared; focus goes back to the
+      // field rather than falling to <body>.
+      internalInputRef.current?.focus();
       onClear?.();
     }, [onClear, setPhoneInput, emitChange, selectedCountry]);
 
@@ -547,9 +755,6 @@ const InternationalPhoneInput = forwardRef<
     const ariaDescribedBy =
       describedByParts.length > 0 ? describedByParts.join(" ") : undefined;
 
-    const statusMessage = selectedCountry
-      ? `${selectedCountry.name} ${selectedCountry.dialCode}`
-      : "";
 
     const rootClassName = cn(mergedClasses.root, className) || undefined;
     const rootStyle: CSSProperties = {
@@ -578,12 +783,12 @@ const InternationalPhoneInput = forwardRef<
             data-slot="label"
           >
             {label}
-            {required && <span aria-hidden="true">*</span>}
+            {required && <span aria-hidden="true"> *</span>}
           </label>
         )}
 
         {description && (
-          <div id={descriptionId} className={mergedClasses.description || undefined}>{description}</div>
+          <div id={descriptionId} className={mergedClasses.description || undefined}><bdi>{description}</bdi></div>
         )}
 
         <div
@@ -634,7 +839,7 @@ const InternationalPhoneInput = forwardRef<
             autoComplete="off"
             value={phoneInput}
             onChange={handlePhoneInputChange}
-            onFocus={onFocus}
+            onFocus={handleFocus}
             onBlur={handleBlur}
             onPaste={handlePaste}
             onCopy={handleCopy}
@@ -662,6 +867,7 @@ const InternationalPhoneInput = forwardRef<
               type="button"
               aria-label="Clear phone number"
               onClick={handleClear}
+              className={cn(unstyled ? CLEAR_BUTTON_CLASS_UNSTYLED : motionSafe(CLEAR_BUTTON_CLASS, prefersReducedMotion)) || undefined}
               style={{ cursor: "pointer" }}
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -691,16 +897,6 @@ const InternationalPhoneInput = forwardRef<
             }}
           />
         )}
-
-        <div
-          id={statusId}
-          role="status"
-          aria-live="polite"
-          aria-atomic="true"
-          style={SR_ONLY_STYLE}
-        >
-          {statusMessage}
-        </div>
 
         <ErrorAlert
           id={errorId}

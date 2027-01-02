@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   type ChangeEvent,
+  type KeyboardEvent,
 } from "react";
 import type { InputProps, InputClasses } from "./utils/types.js";
 import {
@@ -12,6 +13,7 @@ import {
   UNSTYLED_INPUT_CLASSES,
   INPUT_SIZE_CLASSES,
   DEFAULT_INPUT_SIZE,
+  INPUT_TEXT_ALIGN_PREFIXED,
 } from "./utils/constants.js";
 import { FieldLabel } from "../../utils/FieldLabel.js";
 import { FieldWrapper } from "../../utils/FieldWrapper.js";
@@ -68,6 +70,7 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
       endIconAriaLabel,
       onValueChange,
       onChange,
+      onKeyDown,
       clearable = false,
       onClear,
       showCount = false,
@@ -162,11 +165,12 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
       const input = internalRef.current;
       if (!input) return;
 
-      const nativeInputValueSetter = Object.getOwnPropertyDescriptor(
-        HTMLInputElement.prototype,
-        "value",
-      )?.set;
-      nativeInputValueSetter?.call(input, "");
+      // Assign through the element itself, not HTMLInputElement.prototype's
+      // setter: React wraps `value` on the node to keep its value tracker in
+      // step. Bypassing it left the tracker holding the cleared text, so
+      // typing (or pasting) that same text again read as "no change" and
+      // onChange never fired.
+      input.value = "";
 
       setCurrentValue("");
 
@@ -188,7 +192,36 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
       });
       onChange?.(event as unknown as ChangeEvent<HTMLInputElement>);
       onClear?.();
+      // The clear button renders only while there is a value, so it unmounts
+      // as this empties the field and focus would fall to <body>: a keyboard
+      // user loses their place and a touch keyboard closes. Back to the field.
+      input.focus();
     }, [onClear, onChange, setCurrentValue]);
+
+    // Escape empties a clearable field, as a native search field does, and by
+    // the same path as the clear button. The consumer's handler runs first and
+    // can opt out with preventDefault. Only when there is something to clear:
+    // an empty field lets Escape through, so it still closes a dialog. When it
+    // clears, it stops there, so one press does not also close the dialog.
+    const handleKeyDown = useCallback(
+      (e: KeyboardEvent<HTMLInputElement>) => {
+        onKeyDown?.(e);
+        if (
+          e.defaultPrevented ||
+          e.key !== "Escape" ||
+          e.nativeEvent.isComposing ||
+          !clearable ||
+          !isInteractive ||
+          !currentValue
+        ) {
+          return;
+        }
+        e.preventDefault();
+        e.stopPropagation();
+        handleClear();
+      },
+      [onKeyDown, clearable, isInteractive, currentValue, handleClear],
+    );
 
     return (
       <FieldWrapper
@@ -226,7 +259,11 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
         labelClassName={mergedClasses.label}
         errorClassName={mergedClasses.message}
         successClassName={mergedClasses.message}
-        descriptionClassName={mergedClasses.description}
+        descriptionClassName={
+          unstyled
+            ? mergedClasses.description
+            : `${INPUT_TEXT_ALIGN_PREFIXED} ${cn(mergedClasses.description)}`
+        }
         prefixClassName={mergedClasses.prefix}
         suffixClassName={mergedClasses.suffix}
         countClassName={mergedClasses.count}
@@ -245,7 +282,11 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
           readOnly={readOnly}
           maxLength={maxLength}
           data-slot="input"
-          className={cn(mergedClasses.input)}
+          className={
+            unstyled
+              ? cn(mergedClasses.input)
+              : `${INPUT_TEXT_ALIGN_PREFIXED} ${cn(mergedClasses.input)}`
+          }
           aria-invalid={error || undefined}
           aria-describedby={ariaDescribedBy}
           aria-required={required || undefined}
@@ -255,6 +296,7 @@ const Input = forwardRef<HTMLInputElement, InputProps>(
           data-valid={(!error && success) || undefined}
           data-readonly={readOnly || undefined}
           onChange={handleChange}
+          onKeyDown={handleKeyDown}
           value={currentValue}
         />
       </FieldWrapper>

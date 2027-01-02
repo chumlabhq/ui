@@ -6,7 +6,7 @@
   "properties": {
     "children": {
       "type": "object",
-      "description": "React.ReactNode — Button content.",
+      "description": "Button content.",
       "x-tsType": "ReactNode"
     },
     "as": {
@@ -31,7 +31,8 @@
         "md",
         "lg"
       ],
-      "description": "Sets padding, type size, gap, icon box and loader together: 28, 40 and 52px tall. Also emits data-size on the root, so CSS can target it; the attribute is a hook, not the mechanism."
+      "description": "Sets padding, type size, gap, icon box and loader together: 28, 40 and 52px tall. Also emits data-size on the root, so CSS can target it; the attribute is a hook, not the mechanism. Unset paints md (40px, loader 16); data-size is only emitted when size is set.",
+      "x-defaultSource": "unset (paints md)"
     },
     "disabled": {
       "type": "boolean",
@@ -39,12 +40,12 @@
     },
     "startIcon": {
       "type": "object",
-      "description": "React.ReactNode — Icon rendered before the button label.",
+      "description": "Icon rendered before the button label.",
       "x-tsType": "ReactNode"
     },
     "endIcon": {
       "type": "object",
-      "description": "React.ReactNode — Icon rendered after the button label.",
+      "description": "Icon rendered after the button label.",
       "x-tsType": "ReactNode"
     },
     "loading": {
@@ -54,7 +55,7 @@
     },
     "loadingContent": {
       "type": "object",
-      "description": "React.ReactNode — Text displayed alongside the loading spinner.",
+      "description": "Text displayed alongside the loading spinner.",
       "x-tsType": "ReactNode"
     },
     "loaderPosition": {
@@ -73,7 +74,7 @@
     },
     "loader": {
       "type": "object",
-      "description": "React.ReactNode — Custom loader element replacing the default spinner.",
+      "description": "Custom loader element replacing the default spinner.",
       "x-tsType": "ReactNode"
     },
     "fullWidth": {
@@ -150,7 +151,7 @@
     },
     "tooltip": {
       "type": "object",
-      "description": "React.ReactNode — Tooltip content shown on hover.",
+      "description": "Tooltip content shown on hover.",
       "x-tsType": "ReactNode"
     },
     "tooltipProps": {

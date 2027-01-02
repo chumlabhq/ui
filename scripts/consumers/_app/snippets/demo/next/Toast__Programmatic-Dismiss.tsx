@@ -1,12 +1,12 @@
 "use client";
 
-import { useRef } from "react";
+import { useState } from "react";
 import { Button } from "@chumlab/ui/button";
 import { ToastProvider, useToast } from "@chumlab/ui/toast";
 
 function ToastTrigger() {
   const toast = useToast();
-  const toastIdRef = useRef<string | null>(null);
+  const [trackedIds, setTrackedIds] = useState<string[]>([]);
   return (
     <div className="flex flex-col gap-4 w-full">
       <div className="flex flex-wrap gap-3">
@@ -14,10 +14,12 @@ function ToastTrigger() {
           className="px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors cursor-pointer bg-cl-accent text-cl-on-accent hover:bg-cl-accent/90"
           onClick={
             () => {
-              toastIdRef.current = toast.info("Persistent toast", {
+              const id = toast.info("Persistent toast", {
                 duration: Infinity,
-                description: "Use the dismiss button to remove this"
+                description: "Use the dismiss button to remove this",
+                onDismiss: (gone) => setTrackedIds((ids) => ids.filter((x) => x !== gone))
               });
+              setTrackedIds((ids) => [...ids, id]);
             }
           }
         >
@@ -27,10 +29,10 @@ function ToastTrigger() {
           className="px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors cursor-pointer bg-cl-bg-panel border border-cl-border-input text-cl-text hover:bg-cl-bg-hover"
           onClick={
             () => {
-              if (toastIdRef.current) {
-                toast.dismiss(toastIdRef.current);
-                toastIdRef.current = null;
-              }
+              const newest = trackedIds.at(-1);
+              if (!newest) return;
+              toast.dismiss(newest);
+              setTrackedIds((ids) => ids.filter((x) => x !== newest));
             }
           }
         >
@@ -38,18 +40,22 @@ function ToastTrigger() {
         </Button>
         <Button
           className="px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors cursor-pointer bg-cl-error text-cl-bg hover:bg-cl-error/90"
-          onClick={() => toast.dismissAll()}
+          onClick={
+            () => {
+              toast.dismissAll();
+              setTrackedIds([]);
+            }
+          }
         >
           Dismiss All
         </Button>
       </div>
-      <p className="text-xs text-cl-text-secondary">
-        The
-        <code className="font-mono">toast()</code>
-        methods return a unique ID that can be used with
-        {" "}
-        <code className="font-mono">dismiss(id)</code>
-        .
+      <p className="text-xs font-mono text-cl-text-secondary" aria-live="polite">
+        {
+          trackedIds.length
+           ? `Tracked toasts on screen: ${trackedIds.length} (Dismiss by ID removes the newest)`
+           : "No tracked toast on screen"
+        }
       </p>
     </div>
   );

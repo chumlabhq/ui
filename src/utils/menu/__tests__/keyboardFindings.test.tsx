@@ -233,10 +233,12 @@ describe("CascadingDropdown's documented keys", () => {
   it("type-ahead jumps inside a submenu", async () => {
     await opened();
     await key("ArrowRight", menuTrigger());
-    await screen.findByRole("menuitemcheckbox", { name: /Banana/ });
+    // Single-select submenu leaves are menuitemradio (CASCADINGDROPDOWN.ai.md
+    // "Accessibility"); menuitemcheckbox is the multi-select role.
+    await screen.findByRole("menuitemradio", { name: /Banana/ });
     await key("d", menuTrigger());
     await waitFor(() =>
-      expect(screen.getByRole("menuitemcheckbox", { name: /Damson/ }).getAttribute("data-highlighted")).not.toBeNull(),
+      expect(screen.getByRole("menuitemradio", { name: /Damson/ }).getAttribute("data-highlighted")).not.toBeNull(),
     );
   });
 

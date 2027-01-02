@@ -33,7 +33,7 @@ export default function DrawerExample() {
   return (
     <>
       <Button
-        className="inline-flex items-center justify-center gap-2 h-10 px-5 text-sm font-medium rounded-cl-md transition-colors bg-cl-accent text-cl-on-accent hover:bg-cl-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cl-bg cursor-pointer"
+        className="inline-flex items-center justify-center gap-2 h-10 pointer-coarse:h-11 px-5 text-sm font-medium rounded-cl-md transition-colors bg-cl-accent text-cl-on-accent hover:bg-cl-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cl-bg cursor-pointer"
         onClick={classesDemo.onOpen}
       >
         Custom Styled Drawer
@@ -43,12 +43,11 @@ export default function DrawerExample() {
         onOpenChange={classesDemo.onOpenChange}
         side="end"
         size="360px"
-        classes={
-          {
-            overlay: "fixed inset-0 transition-opacity bg-cl-accent/30",
-            content: "fixed z-999999 shadow-2xl shadow-accent/20"
-          }
-        }
+        overlayColor="var(--cl-accent)"
+        overlayOpacity={0.3}
+        classes={{
+          content: "fixed z-999999 shadow-2xl shadow-accent/20",
+        }}
       >
         <div className="flex flex-col h-full bg-cl-bg border-s border-cl-border-input-focus">
           <DrawerHeader
@@ -56,14 +55,14 @@ export default function DrawerExample() {
           >
             <h2 className="text-lg font-semibold text-cl-accent">Custom Classes</h2>
             <DrawerCloseButton
-              className="p-2 rounded-cl-md text-cl-accent hover:bg-cl-accent/10"
+              className="inline-flex shrink-0 items-center justify-center w-9 h-9 pointer-coarse:w-11 pointer-coarse:h-11 rounded-cl-md text-cl-accent hover:bg-cl-accent/10"
             >
               <CloseIcon />
             </DrawerCloseButton>
           </DrawerHeader>
           <DrawerBody className="flex-1 px-5 py-4 text-cl-text-secondary">
             <p className="text-sm">
-              Indigo-themed overlay and panel shadow via the classes prop.
+              Accent-tinted overlay via overlayColor, and the panel shadow via classes.content.
             </p>
           </DrawerBody>
         </div>

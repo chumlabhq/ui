@@ -979,15 +979,42 @@ describe("Drawer", () => {
         renderDrawer({ swipeable: true, side: "bottom", unstyled });
         const panel = screen.getByRole("dialog");
         const handle = document.querySelector<HTMLElement>("[data-drawer-handle]")!;
-        expect(panel.className.split(" ")).toContain("pt-5");
-        expect(handle.className.split(" ")).toEqual(expect.arrayContaining(["sticky", "h-5", "-mt-5", "-top-5"]));
-        expect(handle.className.split(" ")).not.toContain("top-0");
+        // The row lies over the child's top (its height cancelled in flow),
+        // rather than taking a band of panel padding: that band had no
+        // surface under it, so the bar floated on the dimmed page.
+        expect(panel.className.split(" ")).not.toContain("pt-5");
+        expect(handle.className.split(" ")).toEqual(expect.arrayContaining(["sticky", "top-0", "z-10", "h-5", "-mb-5"]));
+        expect(handle.className.split(" ")).not.toContain("bg-inherit");
+        expect(handle.className.split(" ")).not.toContain("-mt-5");
       },
     );
+
+    it.each([false, true])(
+      "lets the handle row's corners through to the content under it (unstyled: %s)",
+      (unstyled) => {
+        renderDrawer({ swipeable: true, side: "bottom", unstyled });
+        const handle = document.querySelector<HTMLElement>("[data-drawer-handle]")!;
+        // The row spans the full width over the top 20px of the consumer's
+        // surface; hit-testable, it covered the top of a header's close X.
+        // Only a strip centred on the bar takes the pointer.
+        expect(handle.className.split(" ")).toContain("pointer-events-none");
+        const hit = handle.firstElementChild as HTMLElement;
+        expect(hit.className.split(" ")).toEqual(expect.arrayContaining(["pointer-events-auto", "h-full", "w-24"]));
+        expect(hit.closest("[data-drawer-handle]")).toBe(handle);
+      },
+    );
+
+    it("lets a consumer take the full-width handle target back", () => {
+      renderDrawer({ swipeable: true, side: "bottom", classes: { handle: "pointer-events-auto" } });
+      const handle = document.querySelector<HTMLElement>("[data-drawer-handle]")!;
+      expect(handle.className.split(" ")).toContain("pointer-events-auto");
+      expect(handle.className.split(" ")).not.toContain("pointer-events-none");
+    });
 
     it("leaves a non-swipeable panel unpadded", () => {
       renderDrawer({ swipeable: false, side: "bottom" });
       expect(screen.getByRole("dialog").className.split(" ")).not.toContain("pt-5");
+      expect(document.querySelector("[data-drawer-handle]")).toBeNull();
     });
 
     it("leaves a side drawer's header to the browser", () => {
@@ -1469,5 +1496,153 @@ describe("Drawer side follows the inline direction", () => {
     const panel = screen.getByRole("dialog");
     expect(panel.style.insetInlineEnd).toBe("0");
     expect(panel.style.right).toBe("");
+  });
+
+  describe("QA round 1 regressions", () => {
+    it("leaves an Escape already handled inside the drawer to its handler", async () => {
+      const user = userEvent.setup();
+      // A popover inside the drawer, the way Dropdown closes its listbox:
+      // capture phase, and the key marked as handled.
+      const onKey = (e: KeyboardEvent) => {
+        if (e.key === "Escape") e.preventDefault();
+      };
+      document.addEventListener("keydown", onKey, true);
+      try {
+        const { onOpenChange } = renderDrawer();
+        await user.keyboard("{Escape}");
+        expect(onOpenChange).not.toHaveBeenCalled();
+      } finally {
+        document.removeEventListener("keydown", onKey, true);
+      }
+    });
+
+    it("names the dialog by the header's heading, not its close button or subtitle", () => {
+      render(
+        <Drawer open onOpenChange={() => {}} animationDuration={0}>
+          <DrawerHeader>
+            <h2>Basic Drawer</h2>
+            <p>Snap points: 30%, 60%</p>
+            <DrawerCloseButton />
+          </DrawerHeader>
+        </Drawer>,
+      );
+      const dialog = screen.getByRole("dialog");
+      const heading = screen.getByRole("heading", { name: "Basic Drawer" });
+      expect(heading.id).toBeTruthy();
+      expect(dialog).toHaveAttribute("aria-labelledby", heading.id);
+      expect(dialog).toHaveAccessibleName("Basic Drawer");
+    });
+
+    it("keeps a heading's own id when naming the dialog by it", () => {
+      render(
+        <Drawer open onOpenChange={() => {}} animationDuration={0}>
+          <DrawerHeader>
+            <h2 id="mine">Mine</h2>
+          </DrawerHeader>
+        </Drawer>,
+      );
+      expect(screen.getByRole("dialog")).toHaveAttribute("aria-labelledby", "mine");
+    });
+
+    it("keeps focus where it was when the overlay is pressed", () => {
+      renderDrawer({ closeOnOverlayClick: false });
+      const overlay = document.querySelector("[data-drawer-overlay]")!;
+      const event = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+      overlay.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+    });
+
+    it("moves focus without a keyboard ring when a pointer opened the drawer", async () => {
+      const focus = vi.spyOn(HTMLElement.prototype, "focus");
+      try {
+        function Harness() {
+          const [open, setOpen] = useState(false);
+          return (
+            <>
+              <button onClick={() => setOpen(true)}>open</button>
+              <Drawer open={open} onOpenChange={setOpen} aria-label="d" animationDuration={0}>
+                <DrawerCloseButton />
+              </Drawer>
+            </>
+          );
+        }
+        render(<Harness />);
+        const user = userEvent.setup();
+        await user.click(screen.getByText("open"));
+        await waitFor(() =>
+          expect(document.activeElement).toHaveAttribute("data-drawer-close"),
+        );
+        const call = focus.mock.calls.find(
+          (_, i) => (focus.mock.contexts[i] as Element).hasAttribute?.("data-drawer-close"),
+        );
+        expect(call?.[0]).toMatchObject({ focusVisible: false });
+
+        focus.mockClear();
+        await user.keyboard("{Escape}");
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+        screen.getByText("open").focus();
+        await user.keyboard("{Enter}");
+        await waitFor(() =>
+          expect(document.activeElement).toHaveAttribute("data-drawer-close"),
+        );
+        const kbCall = focus.mock.calls.find(
+          (_, i) => (focus.mock.contexts[i] as Element).hasAttribute?.("data-drawer-close"),
+        );
+        expect(kbCall?.[0]).not.toHaveProperty("focusVisible");
+      } finally {
+        focus.mockRestore();
+      }
+    });
+
+    it("pads a snapped panel's hidden side so a full-height child fits the visible part", async () => {
+      const height = vi
+        .spyOn(HTMLElement.prototype, "offsetHeight", "get")
+        .mockImplementation(function (this: HTMLElement) {
+          return this.hasAttribute("data-drawer-panel") ? 1000 : 0;
+        });
+      try {
+        const { rerender } = render(
+          <Drawer open onOpenChange={() => {}} aria-label="s" animationDuration={0} side="bottom" snapPoints={[0.3, 1]} snapPointIndex={0}>
+            <div />
+          </Drawer>,
+        );
+        const panel = screen.getByRole("dialog");
+        await waitFor(() => expect(panel.style.paddingBottom).toBe("700px"));
+        expect(panel.style.boxSizing).toBe("border-box");
+        rerender(
+          <Drawer open onOpenChange={() => {}} aria-label="s" animationDuration={0} side="bottom" snapPoints={[0.3, 1]} snapPointIndex={1}>
+            <div />
+          </Drawer>,
+        );
+        await waitFor(() => expect(panel.style.paddingBottom).toBe("0px"));
+      } finally {
+        height.mockRestore();
+      }
+    });
+
+    it("hands a snapped panel back its transform after a drag that snaps back", async () => {
+      render(
+        <Drawer open onOpenChange={() => {}} aria-label="s" animationDuration={0} side="bottom" swipeable snapPoints={[0.3, 1]} snapPointIndex={0}>
+          <DrawerHeader>h</DrawerHeader>
+        </Drawer>,
+      );
+      const panel = screen.getByRole("dialog");
+      await waitFor(() => expect(panel.style.transform).toContain("70%"));
+      Object.defineProperty(panel, "offsetHeight", { value: 1000, configurable: true });
+      const header = document.querySelector("[data-drawer-header]")!;
+      const ev = (type: string, y: number) =>
+        new PointerEvent(type, { bubbles: true, clientX: 100, clientY: y, pointerId: 1, pointerType: "touch", button: 0, buttons: type === "pointerup" ? 0 : 1 });
+      await act(async () => { header.dispatchEvent(ev("pointerdown", 700)); });
+      await act(async () => { header.dispatchEvent(ev("pointermove", 680)); });
+      await act(async () => { header.dispatchEvent(ev("pointerup", 680)); });
+      // 20px of 1000 is nearest the 30% it started at: the panel must be back
+      // at 30%, not cleared to no transform (which is fully open).
+      expect(panel.style.transform).toContain("70%");
+    });
+
+    it("leaves a panel without snap points unpadded", () => {
+      renderDrawer({ side: "bottom" });
+      expect(screen.getByRole("dialog").style.paddingBottom).toBe("");
+    });
   });
 });

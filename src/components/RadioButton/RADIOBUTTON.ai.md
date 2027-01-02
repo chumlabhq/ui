@@ -28,7 +28,7 @@ import { RadioGroup, RadioButton } from "@chumlab/ui/radio-button";
 
 export default function Example() {
   return (
-    <RadioGroup name="plan" defaultValue="basic">
+    <RadioGroup name="plan" label="Plan" defaultValue="basic">
       <RadioButton value="basic" label="Basic" />
       <RadioButton value="pro" label="Pro" />
       <RadioButton value="enterprise" label="Enterprise" />
@@ -49,25 +49,25 @@ export default function Example() {
 |------|------|---------|-------------|
 | `value` | string | — | Currently selected value. |
 | `defaultValue` | string | `""` | Initial selected value for uncontrolled usage. |
-| `onValueChange` | object | — | (value: string) => void - Fires when the selected value changes. |
-| `onFocus` | object | — | (event: FocusEvent<HTMLInputElement>) => void - Fires when a radio receives focus. |
-| `onBlur` | object | — | (event: FocusEvent<HTMLInputElement>) => void - Fires when a radio loses focus. |
-| `label` | object | — | React.ReactNode - Text label for the group. |
-| `description` | object | — | React.ReactNode - Helper text for the group. |
+| `onValueChange` | `(value: string) => void` | — | Fires when the selected value changes. |
+| `onFocus` | `(event: FocusEvent<HTMLInputElement, Element>) => void` | — | Fires when a radio receives focus. |
+| `onBlur` | `(event: FocusEvent<HTMLInputElement, Element>) => void` | — | Fires when a radio loses focus. |
+| `label` | `ReactNode` | — | Text label for the group. |
+| `description` | `ReactNode` | — | Helper text for the group. |
 | `name` | string | — | Field name for form submission. Defaults to a generated name; pass one if the group is submitted in a form. |
 | `required` | boolean | `false` | Required field indicator. |
 | `disabled` | boolean | `false` | Disables all radio buttons in the group. |
 | `error` | boolean | `false` | Displays the group in an error state. |
-| `errorMessage` | object | — | React.ReactNode - Error message displayed below the group. |
+| `errorMessage` | `ReactNode` | — | Error message displayed below the group. |
 | `success` | boolean | `false` | Displays the group in a success state. |
-| `successMessage` | object | — | React.ReactNode - Success message displayed below the group. |
+| `successMessage` | `ReactNode` | — | Success message displayed below the group. |
 | `loading` | boolean | `false` | Loading state. |
 | `size` | `"xs"` \| `"sm"` \| `"md"` \| `"lg"` \| `"xl"` \| number | `"md"` | Size of all radio indicators. |
 | `orientation` | `"horizontal"` \| `"vertical"` | `"vertical"` | Layout orientation. |
-| `classes` | object | — | CSS class overrides for group sub-elements. |
+| `classes` | `RadioGroupClasses` | — | CSS class overrides for group sub-elements. |
 | `unstyled` | boolean | `false` | Removes all default styling. |
 | `reduceMotion` | `true` \| `false` \| `"auto"` | `"auto"` | Controls motion preferences. 'auto' respects the user's OS setting. |
-| `children` **(required)** | object | — | React.ReactNode - RadioButton children. |
+| `children` **(required)** | `ReactNode` | — | Radio button children. |
 | `className` | string | — | Additional class names applied to the group root. |
 
 ### RadioButton
@@ -75,13 +75,13 @@ export default function Example() {
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
 | `value` **(required)** | string | — | Unique value for this radio option. |
-| `label` | object | — | React.ReactNode - Text label rendered beside the radio. |
-| `description` | object | — | React.ReactNode - Helper text rendered below the label. |
+| `label` | `ReactNode` | — | Text label rendered beside the radio. |
+| `description` | `ReactNode` | — | Helper text rendered below the label. |
 | `disabled` | boolean | `false` | Disables this radio option. |
 | `size` | `"xs"` \| `"sm"` \| `"md"` \| `"lg"` \| `"xl"` \| number | — | Size of the radio indicator. Inherits the group's size when unset. |
-| `checkedIcon` | object | — | React.ReactNode - Custom icon for the checked state. |
-| `uncheckedIcon` | object | — | React.ReactNode - Custom icon for the unchecked state. |
-| `classes` | object | — | CSS class overrides for radio sub-elements. |
+| `checkedIcon` | `ReactNode` | — | Custom icon for the checked state. |
+| `uncheckedIcon` | `ReactNode` | — | Custom icon for the unchecked state. |
+| `classes` | `RadioButtonClasses` | — | CSS class overrides for radio sub-elements. |
 | `className` | string | — | Additional class names applied to the radio root. |
 
 ## Class overrides (RadioButton item)
@@ -108,8 +108,9 @@ Each is written or absent, never `"false"`.
 
 **RadioGroup root** (`role="radiogroup"`):
 - `data-disabled` — when `disabled`
-- `data-loading` — when `loading`; the group disables its radios, which dim, and a spinner shows after the last one
+- `data-loading` — when `loading`; the group disables its radios, which dim, and a spinner shows beside the group `label`, or after the last radio when the group has no `label`
 - `data-reduce-motion` on that spinner, too, while reduced motion is in force
+- `data-default-track` on that spinner's track circle — while the track keeps its default colour (the arc's colour faded); absent once a track colour is passed
 - `data-error` — when `error`
 - `data-valid` — when `success` and not `error`
 - `data-orientation="vertical" | "horizontal"` — from `orientation`
@@ -157,10 +158,10 @@ const ref = useRef<HTMLInputElement>(null);
 ## Accessibility
 
 - Native `<input type="radio">` — browser handles arrow key navigation
-- `<div role="radiogroup">` wrapper with `aria-label`
+- `<div role="radiogroup">` wrapper, named by `aria-labelledby` pointing at the `label` when one is given, otherwise by the `aria-label` / `aria-labelledby` you pass
 - Labels associated via `htmlFor` / `id`
 - `aria-invalid`, `aria-describedby` for errors
-- Focus ring via `focus-visible:ring-2`
+- Focus ring on the circle via `has-[:focus-visible]:ring-2`: the native input is transparent, so the ring is drawn on the control that contains it
 - **Reduced motion:** `reduceMotion` defaults to `"auto"`, which follows the OS
   `prefers-reduced-motion` setting. `true` always reduces motion. `false` always
   animates — **including for a user who has asked their OS for less motion**, so

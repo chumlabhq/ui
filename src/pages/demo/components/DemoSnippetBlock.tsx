@@ -35,7 +35,7 @@ export const DemoSnippetBlock: FC<{ component: string; title: string }> = ({ com
       type="button"
       onClick={() => setVariant(key)}
       aria-pressed={variant === key}
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[12px] transition-colors cursor-pointer ${
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 pointer-coarse:min-h-11 pointer-coarse:px-3 rounded-md text-[12px] transition-colors cursor-pointer ${
         variant === key
           ? "bg-bg-elevated text-fg border border-border-soft"
           : "text-fg-tertiary border border-transparent hover:text-fg-secondary"
@@ -53,7 +53,7 @@ export const DemoSnippetBlock: FC<{ component: string; title: string }> = ({ com
           type="button"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
-          className="px-2.5 py-1 rounded-md border border-border-soft text-[12px] text-fg-secondary hover:border-border-active transition-colors cursor-pointer"
+          className="inline-flex items-center px-2.5 py-1 pointer-coarse:min-h-11 rounded-md border border-border-soft text-[12px] text-fg-secondary hover:border-border-active transition-colors cursor-pointer"
         >
           {open ? "Hide code" : "Show code"}
         </button>
@@ -64,7 +64,7 @@ export const DemoSnippetBlock: FC<{ component: string; title: string }> = ({ com
             <button
               type="button"
               onClick={copy}
-              className="px-2.5 py-1 rounded-md border border-border-soft text-[12px] text-fg-secondary hover:border-border-active transition-colors cursor-pointer ms-auto"
+              className="inline-flex items-center px-2.5 py-1 pointer-coarse:min-h-11 rounded-md border border-border-soft text-[12px] text-fg-secondary hover:border-border-active transition-colors cursor-pointer ms-auto"
             >
               {copied ? "Copied" : "Copy"}
             </button>

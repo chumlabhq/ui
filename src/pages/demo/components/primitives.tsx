@@ -14,6 +14,8 @@ import {
   type ReactNode,
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
+  useEffect,
+  useRef,
   useState,
 } from "react";
 import { cn } from "../../../utils/cn.js";
@@ -260,19 +262,31 @@ const CopyIcon = ({ check }: { check?: boolean }) =>
     </svg>
   );
 
+/** How long "Copied" / "Copy failed" stays up, from the latest click. */
+const COPY_STATUS_MS = 1500;
+
 export const CodeFenced: React.FC<CodeFencedProps> = ({
   code,
   filename = "Code",
   className,
 }) => {
-  const [copied, setCopied] = useState(false);
+  const [status, setStatus] = useState<"idle" | "copied" | "failed">("idle");
+  // One timer, restarted by every click and cleared on unmount: a timer per
+  // click let the first click's reset cut a second click's "Copied" short.
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const show = (next: "copied" | "failed") => {
+    window.clearTimeout(timer.current);
+    setStatus(next);
+    timer.current = window.setTimeout(() => setStatus("idle"), COPY_STATUS_MS);
+  };
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(code);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
+      show("copied");
     } catch {
-      // No clipboard permission: leave the button in its idle state.
+      // No clipboard permission: say so rather than leave a click that did nothing.
+      show("failed");
     }
   };
   return (
@@ -286,17 +300,27 @@ export const CodeFenced: React.FC<CodeFencedProps> = ({
         <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-cl-text-tertiary">
           {filename}
         </span>
+        {/* 28px box; on a coarse pointer an ::after reaches 44px without
+            making the header row taller. The ring is offset onto the code
+            background, the halo the Accessibility page describes. */}
         <button
           type="button"
           onClick={copy}
-          aria-label={copied ? "Copied" : "Copy code"}
-          className="inline-flex items-center justify-center w-7 h-7 rounded-cl-sm text-cl-text-tertiary hover:text-cl-text hover:bg-cl-bg-hover transition-colors"
+          aria-label={status === "copied" ? "Copied" : status === "failed" ? "Copy failed" : "Copy code"}
+          className="relative inline-flex items-center justify-center w-7 h-7 rounded-cl-sm text-cl-text-tertiary hover:text-cl-text hover:bg-cl-bg-hover transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cl-code-bg pointer-coarse:after:absolute pointer-coarse:after:-inset-2 pointer-coarse:after:content-['']"
         >
-          <CopyIcon check={copied} />
+          <CopyIcon check={status === "copied"} />
         </button>
+        {/* The label change alone is not announced: focus stays on the button. */}
+        <span role="status" className="sr-only">
+          {status === "copied" ? "Copied" : status === "failed" ? "Copy failed" : ""}
+        </span>
       </div>
-      {/* Scrolls, so it needs a tab stop — axe's scrollable-region-focusable. */}
-      <pre tabIndex={0} className="code-scroll px-4 py-3 font-mono text-[12px] leading-[1.65] text-cl-code-text overflow-x-auto">
+      {/* Scrolls, so it needs a tab stop — axe's scrollable-region-focusable.
+          The ring is inset: the wrapper's overflow-hidden clips an outer one.
+          No ligatures: the mono font joined `=>`, `!==` and `<!--` into
+          glyphs a reader cannot type back. */}
+      <pre tabIndex={0} dir="ltr" className="code-scroll px-4 py-3 font-mono text-[12px] leading-[1.65] text-cl-code-text overflow-x-auto [font-variant-ligatures:none] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cl-accent">
         <code>{code}</code>
       </pre>
     </div>

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Input, InputLabel } from "../index.js";
 
 import { setReducedMotion } from "../../../test/matchMedia.js";
@@ -230,6 +230,24 @@ describe("Input", () => {
       expect(screen.getByRole("button", { name: "Clear input" })).toBeInTheDocument();
     });
 
+    // FieldWrapper's in-field buttons carry no class of their own; the control
+    // styles them. Without this they were 14px targets with the UA outline.
+    it("gives in-field buttons a 24px target, a coarse-pointer tap area and a focus ring", () => {
+      render(<Input aria-label="test" clearable defaultValue="x" endIcon={<span>E</span>} onEndIconClick={() => {}} endIconAriaLabel="Show password" />);
+      const clear = screen.getByRole("button", { name: "Clear input" });
+      const cls = clear.parentElement!.className;
+      expect(clear.parentElement).toBe(document.querySelector('[data-slot="wrapper"]'));
+      expect(screen.getByRole("button", { name: "Show password" }).parentElement).toBe(clear.parentElement);
+      for (const c of [
+        "[&>button]:min-w-6",
+        "[&>button]:min-h-6",
+        "[&>button]:-my-1",
+        "[&>button]:focus-visible:ring-2",
+        "[&>button]:focus-visible:ring-cl-accent",
+        "[&>button]:pointer-coarse:after:-inset-y-2",
+      ]) expect(cls).toContain(c);
+    });
+
     it("does not show clear button when value is empty", () => {
       render(<Input aria-label="test" clearable value="" onChange={() => {}} />);
       expect(screen.queryByRole("button", { name: "Clear input" })).not.toBeInTheDocument();
@@ -243,6 +261,65 @@ describe("Input", () => {
     it("does not show clear button when readOnly", () => {
       render(<Input aria-label="test" clearable value="test" readOnly onChange={() => {}} />);
       expect(screen.queryByRole("button", { name: "Clear input" })).not.toBeInTheDocument();
+    });
+
+    it("Escape empties a clearable field by the clear button's path and stops there", async () => {
+      const user = userEvent.setup();
+      const onClear = vi.fn();
+      const onValueChange = vi.fn();
+      const outer = vi.fn();
+      render(
+        <div onKeyDown={outer}>
+          <Input aria-label="test" clearable defaultValue="abc" onClear={onClear} onValueChange={onValueChange} />
+        </div>,
+      );
+      const input = screen.getByRole("textbox");
+      await user.click(input);
+      await user.keyboard("{Escape}");
+      expect(input).toHaveValue("");
+      expect(onValueChange).toHaveBeenLastCalledWith("");
+      expect(onClear).toHaveBeenCalledTimes(1);
+      expect(outer).not.toHaveBeenCalled();
+      expect(input).toHaveFocus();
+      // Empty now: the next Escape is not the field's, so it reaches a dialog.
+      await user.keyboard("{Escape}");
+      expect(outer).toHaveBeenCalledTimes(1);
+    });
+
+    it("Escape leaves the value when not clearable, or when the consumer's onKeyDown prevents it", async () => {
+      const user = userEvent.setup();
+      const { rerender } = render(<Input aria-label="test" defaultValue="abc" />);
+      await user.click(screen.getByRole("textbox"));
+      await user.keyboard("{Escape}");
+      expect(screen.getByRole("textbox")).toHaveValue("abc");
+      const onKeyDown = vi.fn((e: React.KeyboardEvent) => e.preventDefault());
+      rerender(<Input aria-label="test" clearable defaultValue="abc" onKeyDown={onKeyDown} />);
+      await user.keyboard("{Escape}");
+      expect(onKeyDown).toHaveBeenCalled();
+      expect(screen.getByRole("textbox")).toHaveValue("abc");
+    });
+
+    // The order every clearable field in the library shares: onChange (with
+    // the emptied input), then onClear. Escape takes the same path.
+    it("calls onChange before onClear, from the button and from Escape", async () => {
+      const user = userEvent.setup();
+      const calls: string[] = [];
+      render(
+        <Input
+          aria-label="test"
+          clearable
+          defaultValue="abc"
+          onChange={(e) => calls.push(`change:${e.target.value}`)}
+          onClear={() => calls.push("clear")}
+        />,
+      );
+      await user.click(screen.getByRole("button", { name: "Clear input" }));
+      expect(calls).toEqual(["change:", "clear"]);
+      calls.length = 0;
+      await user.type(screen.getByRole("textbox"), "a");
+      calls.length = 0;
+      await user.keyboard("{Escape}");
+      expect(calls).toEqual(["change:", "clear"]);
     });
 
     it("calls onClear when clear button clicked", async () => {
@@ -272,6 +349,132 @@ describe("Input", () => {
       await user.click(screen.getByRole("button", { name: "Clear input" }));
       expect(onValueChange).toHaveBeenCalledWith("");
     });
+
+    // The button unmounts as the value empties, so without this focus fell
+    // to <body>: the next Tab restarted from the page and a touch keyboard
+    // closed.
+    it("returns focus to the field after clearing, by keyboard and by pointer", async () => {
+      const user = userEvent.setup();
+      render(<Input aria-label="note" clearable defaultValue="" />);
+      const input = screen.getByRole("textbox", { name: "note" });
+
+      await user.type(input, "hello");
+      await user.tab();
+      expect(screen.getByRole("button", { name: "Clear input" })).toHaveFocus();
+      await user.keyboard("{Enter}");
+      expect(input).toHaveValue("");
+      expect(screen.queryByRole("button", { name: "Clear input" })).not.toBeInTheDocument();
+      expect(input).toHaveFocus();
+
+      await user.type(input, "again");
+      await user.click(screen.getByRole("button", { name: "Clear input" }));
+      expect(input).toHaveValue("");
+      expect(input).toHaveFocus();
+    });
+
+    // The clear wrote "" past React's value tracker, which kept the cleared
+    // text, so typing that same text again read as "no change": onChange
+    // never fired, the controlled state stayed "" and the button stayed gone.
+    it("fires onChange when the cleared value is typed again", async () => {
+      const user = userEvent.setup();
+      const onChange = vi.fn();
+      function Controlled() {
+        const [value, setValue] = useState("");
+        return (
+          <Input
+            aria-label="search"
+            clearable
+            value={value}
+            onChange={(e) => {
+              onChange(e.target.value);
+              setValue(e.target.value);
+            }}
+          />
+        );
+      }
+      render(<Controlled />);
+      const input = screen.getByRole("textbox", { name: "search" });
+
+      await user.type(input, "h");
+      await user.click(screen.getByRole("button", { name: "Clear input" }));
+      expect(input).toHaveValue("");
+      onChange.mockClear();
+
+      await user.type(input, "h");
+      expect(onChange).toHaveBeenCalledWith("h");
+      expect(input).toHaveValue("h");
+      expect(screen.getByRole("button", { name: "Clear input" })).toBeInTheDocument();
+    });
+  });
+
+  // In RTL, `https://` rendered as `//:https` and `.com` as `com.`: the addon
+  // took the field's direction. Each addon now resolves its own.
+  describe("Prefix and suffix direction", () => {
+    it("lets each addon take its direction from its own text", () => {
+      const { container } = render(<Input label="Website" prefix="https://" suffix=".com" />);
+      for (const slot of ["prefix", "suffix"]) {
+        const el = container.querySelector(`[data-slot="${slot}"]`);
+        expect(el?.className.split(/\s+/)).toContain("[unicode-bidi:plaintext]");
+      }
+    });
+
+    // In RTL an English placeholder `Search...` rendered `...Search` and a
+    // typed `Hello.` rendered `.Hello`. The text and the placeholder now take
+    // their own direction, and the alignment stays on the field's side.
+    it("lets the typed text and the placeholder take their direction from their own text", () => {
+      render(<Input aria-label="Search" placeholder="Search..." classes={{ input: "text-cl-text" }} />);
+      const tokens = screen.getByRole("textbox").className.split(/\s+/);
+      expect(tokens).toEqual(
+        expect.arrayContaining([
+          "[unicode-bidi:plaintext]",
+          "placeholder:[unicode-bidi:plaintext]",
+          "[text-align:match-parent]",
+          "[text-align:-webkit-match-parent]",
+        ]),
+      );
+    });
+
+    // In RTL an English description `We'll never share your email.` rendered
+    // `.We'll never share your email`, and a message ending in a period did the
+    // same. Both now take their own direction; the description, a block, also
+    // keeps the field's side.
+    it("lets the description and the message take their direction from their own text", () => {
+      const { container } = render(
+        <Input
+          label="Email"
+          description="We'll never share your email."
+          error
+          errorMessage="Please enter a valid email."
+          classes={{ description: "text-cl-text-secondary", message: "gap-2" }}
+        />,
+      );
+      const description = container.querySelector('[data-slot="description"]')!.className.split(/\s+/);
+      expect(description).toEqual(
+        expect.arrayContaining([
+          "[unicode-bidi:plaintext]",
+          "[text-align:match-parent]",
+          "[text-align:-webkit-match-parent]",
+        ]),
+      );
+      expect(screen.getByRole("alert").className.split(/\s+/)).toContain("[unicode-bidi:plaintext]");
+    });
+
+    it("leaves the description and message direction to the consumer when unstyled", () => {
+      const { container } = render(
+        <Input label="Email" description="Helper." unstyled error errorMessage="Bad." />,
+      );
+      const description = container.querySelector('[data-slot="description"]')!.className.split(/\s+/);
+      expect(description).not.toContain("[unicode-bidi:plaintext]");
+      expect(description).not.toContain("[text-align:-webkit-match-parent]");
+      expect(screen.getByRole("alert").className.split(/\s+/)).not.toContain("[unicode-bidi:plaintext]");
+    });
+
+    it("leaves the text direction to the consumer when unstyled", () => {
+      render(<Input aria-label="Search" unstyled />);
+      const tokens = screen.getByRole("textbox").className.split(/\s+/);
+      expect(tokens).not.toContain("[unicode-bidi:plaintext]");
+      expect(tokens).not.toContain("[text-align:-webkit-match-parent]");
+    });
   });
 
   describe("Character Count", () => {
@@ -290,10 +493,25 @@ describe("Input", () => {
       expect(screen.queryByText(/\/\d+/)).not.toBeInTheDocument();
     });
 
-    it("count has aria-live=polite", () => {
+    it("the visible count is not a live region, so typing is not announced per keystroke", () => {
       render(<Input aria-label="test" showCount maxLength={50} value="hi" onChange={() => {}} />);
       const count = screen.getByText("2/50");
-      expect(count).toHaveAttribute("aria-live", "polite");
+      expect(count).not.toHaveAttribute("aria-live");
+      expect(count).not.toHaveAttribute("role");
+      expect(count).not.toHaveAttribute("data-at-limit");
+      expect(count).not.toHaveAttribute("data-near-limit");
+      expect(document.querySelector('[data-slot="count"] + [role="status"]')).toBeEmptyDOMElement();
+    });
+
+    it("marks the count near and at the limit and announces the count once it is reached", () => {
+      const { rerender } = render(<Input aria-label="test" showCount maxLength={10} value="123456789" onChange={() => {}} />);
+      const count = document.querySelector('[data-slot="count"]')!;
+      expect(count).toHaveAttribute("data-near-limit");
+      expect(count).not.toHaveAttribute("data-at-limit");
+      expect(document.querySelector('[data-slot="count"] + [role="status"]')).toBeEmptyDOMElement();
+      rerender(<Input aria-label="test" showCount maxLength={10} value="1234567890" onChange={() => {}} />);
+      expect(count).toHaveAttribute("data-at-limit");
+      expect(document.querySelector('[data-slot="count"] + [role="status"]')).toHaveTextContent("10/10");
     });
 
     it("links count to input via aria-describedby", () => {
@@ -904,6 +1122,19 @@ describe("InputLabel", () => {
       const unset = classesOf(container.querySelector("input"));
       expect(unset.has("py-2.5")).toBe(true);
       expect(unset.has("text-sm")).toBe(true);
+    });
+
+    // iOS Safari zooms the page when a focused field's text is under 16px.
+    // The line-height stays the size's own, so the field keeps its height.
+    it("paints 16px type on a coarse pointer for sm and md, and a consumer's text-* replaces it", () => {
+      const { container, rerender } = render(<Input label="Email" size="sm" />);
+      expect(classesOf(container.querySelector("input")).has("pointer-coarse:text-base/4")).toBe(true);
+      rerender(<Input label="Email" />);
+      expect(classesOf(container.querySelector("input")).has("pointer-coarse:text-base/5")).toBe(true);
+      rerender(<Input label="Email" classes={{ input: "text-lg" }} />);
+      const custom = classesOf(container.querySelector("input"));
+      expect(custom.has("text-lg")).toBe(true);
+      expect([...custom].some((c) => c.startsWith("pointer-coarse:text-"))).toBe(false);
     });
 
     it("emits data-size only when the consumer asked for one", () => {

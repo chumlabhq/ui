@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Table } from "@chumlab/ui/table";
-import { ColumnDef } from "@tanstack/react-table";
+import type { ColumnDef } from "@tanstack/react-table";
 
 interface User {
   id: string;
@@ -14,35 +14,15 @@ interface User {
 
 function getTableClasses() {
   return {
-    container: "w-full border rounded-cl-md overflow-hidden border-cl-border",
-    table: "w-full border-collapse",
     headerRow: "",
     headerCell: "px-4 py-3 h-[52px] text-start text-sm font-medium whitespace-nowrap border-b text-cl-text-chrome-quiet bg-cl-bg-elevated border-cl-border",
     body: "",
-    row: "border-b transition-colors data-[clickable]:cursor-pointer border-cl-border hover:bg-cl-bg-hover",
-    selectedRow: "border-b transition-colors data-[clickable]:cursor-pointer border-cl-border bg-cl-accent-bg hover:bg-cl-accent-bg-hover",
     cell: "px-4 py-3 h-[52px] text-sm whitespace-nowrap text-cl-text",
     empty: "flex items-center justify-center py-12 text-cl-text-secondary",
-    pinnedContainer: "shrink-0 sticky start-0 z-30 bg-cl-bg-elevated [box-shadow:2px_0_0_0_var(--cl-border-input-focus)] transition-shadow duration-200",
-    pinnedTable: "border-collapse",
-    unpinnedContainer: "min-w-0 flex-1 overflow-x-auto",
-    unpinnedTable: "w-full border-collapse",
-    // Layer the hover tint via inset box-shadow so the opaque
-    // `bg-cl-bg-elevated` underneath stays in place. A bare
-    // `bg-cl-bg-hover` would REPLACE the base bg on hover, dropping it
-    // to 4% opacity and letting rows behind the sticky header show
-    // through. Inset box-shadow paints on top of the bg without
-    // touching it.
-    headerCellHover:
-      "[box-shadow:inset_0_0_0_9999px_var(--cl-bg-hover)]",
     pinTrigger: "ms-2 p-1 rounded transition-colors hover:bg-cl-bg-hover",
-    pinnedPinButton: "ms-2 p-1 rounded transition-colors hover:bg-cl-accent/10",
-    pinIcon: "text-cl-text-tertiary",
-    pinnedPinIcon: "text-cl-accent",
-    shimmer: "w-full border rounded-cl-md overflow-hidden border-cl-border",
-    shimmerRow: "border-b border-cl-border",
-    shimmerCell: "px-4 py-2 h-14",
-    shimmerBar: "h-full w-full bg-linear-to-r rounded animate-pulse from-cl-bg-hover via-cl-bg-skeleton to-cl-bg-hover",
+    // A plain colour here replaces the default's pinned colour too, so the
+    // pinned state has to be restated or pinned and unpinned look the same.
+    pinIcon: "text-cl-text-tertiary data-[pinned]:text-cl-accent",
   };
 }
 
@@ -121,6 +101,14 @@ const sampleData: User[] = [
   },
 ];
 
+const formatDate = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+
 const StatusBadge = ({
   status,
 }: {
@@ -147,6 +135,7 @@ export default function TableExample() {
   const [editedCells, setEditedCells] = useState<
     { rowId: string; columnId: string; value: unknown }[]
   >([]);
+  const [editNotice, setEditNotice] = useState<string | null>(null);
   const [editableData, setEditableData] = useState<User[]>(() =>
     sampleData.slice(0, 5),
   );
@@ -169,7 +158,11 @@ export default function TableExample() {
         ),
       },
       { accessorKey: "department", header: "Department" },
-      { accessorKey: "joinDate", header: "Join Date" },
+      {
+        accessorKey: "joinDate",
+        header: "Join Date",
+        cell: ({ row }) => formatDate(row.getValue("joinDate")),
+      },
     ],
     [],
   );
@@ -183,11 +176,23 @@ export default function TableExample() {
           editableColumns={["name", "email", "role"]}
           onCellEdit={
             (rowId, columnId, value) => {
-              setEditedCells((prev) => [...prev, { rowId, columnId, value }]);
+              // Validate before saving: trimmed, not empty, at most 40
+              // characters. A rejected edit keeps the previous value.
+              const next = String(value).trim();
+              if (!next) {
+                setEditNotice(`"${columnId}" can't be empty; kept the previous value.`);
+                return;
+              }
+              if (next.length > 40) {
+                setEditNotice(`"${columnId}" is limited to 40 characters; kept the previous value.`);
+                return;
+              }
+              setEditNotice(null);
+              setEditedCells((prev) => [...prev, { rowId, columnId, value: next }]);
               setEditableData((prev) =>
                 prev.map((row) =>
                   row.id === rowId
-                    ? { ...row, [columnId]: value as string }
+                    ? { ...row, [columnId]: next }
                     : row,
                 ),
               );
@@ -197,21 +202,20 @@ export default function TableExample() {
           classes={s}
         />
         {
+          editNotice && (
+            <p role="alert" className="text-sm text-cl-error">
+              {editNotice}
+            </p>
+          )
+        }
+        {
           editedCells.length > 0 && (
             <div className="text-sm text-cl-text-secondary">
               <p className="font-medium">Edited cells:</p>
               <ul className="list-disc list-inside ms-2">
                 {
                   editedCells.slice(-5).map((c, i) => (
-                    <li key={i}>
-                      Row
-                      {c.rowId}
-                      , column "
-                      {c.columnId}
-                      " = "
-                      {String(c.value)}
-                      "
-                    </li>
+                    <li key={i}>Row {c.rowId}, column "{c.columnId}" = "{String(c.value)}"</li>
                   ))
                 }
               </ul>
@@ -219,8 +223,8 @@ export default function TableExample() {
           )
         }
       </div>
-      <p className="mt-3 text-sm text-cl-text-secondary">
-        Double-click a cell in the Name, Email, or Role columns to edit inline, or focus it and press Enter or F2. Press Enter to save, Escape to cancel.
+      <p dir="auto" className="mt-3 text-sm text-cl-text-secondary rtl:text-right">
+        Double-click a cell in the Name, Email, or Role columns to edit inline, or focus it and press Enter or F2; editable cells show an outline on hover. Press Enter to save, Escape to cancel. Empty values and values over 40 characters are rejected.
       </p>
     </>
   );

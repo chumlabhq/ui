@@ -1275,3 +1275,394 @@ describe("Toast Escape layering", () => {
     });
   });
 });
+
+describe("Toast round-1 QA fixes", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
+  afterEach(() => {
+    vi.runOnlyPendingTimers();
+    vi.useRealTimers();
+  });
+
+  const setup = (providerProps?: Partial<Parameters<typeof ToastProvider>[0]>) => {
+    let api!: ReturnType<typeof useToast>;
+    render(
+      <ToastProvider {...providerProps}>
+        <TestConsumer onMount={(a) => (api = a)} />
+        <input aria-label="Field" />
+      </ToastProvider>,
+    );
+    return () => api;
+  };
+
+  // TOAST-01
+  it("does not pull focus back when the user has moved on before the toast leaves", async () => {
+    const api = setup({ defaultDuration: 1000 });
+    const trigger = screen.getByRole("button", { name: "Info" });
+    act(() => trigger.focus());
+    await act(async () => {
+      api().info("Saved");
+    });
+    const field = screen.getByRole("textbox", { name: "Field" });
+    act(() => field.focus());
+    await act(async () => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(screen.queryByText("Saved")).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(field);
+  });
+
+  it("returns focus to the trigger when the toast is closed from inside it", async () => {
+    const api = setup();
+    const trigger = screen.getByRole("button", { name: "Info" });
+    act(() => trigger.focus());
+    await act(async () => {
+      api().info("Saved", { duration: Infinity });
+    });
+    const close = screen.getByRole("button", { name: "Close notification" });
+    act(() => close.focus());
+    fireEvent.click(close);
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it("does not pull focus back on dismissAll when focus is outside the toasts", async () => {
+    const api = setup();
+    act(() => screen.getByRole("button", { name: "Info" }).focus());
+    await act(async () => {
+      api().info("One", { duration: Infinity });
+    });
+    const field = screen.getByRole("textbox", { name: "Field" });
+    act(() => field.focus());
+    await act(async () => {
+      api().dismissAll();
+      vi.advanceTimersByTime(1000);
+    });
+    expect(document.activeElement).toBe(field);
+  });
+
+  // TOAST-14
+  it("moves focus to the notifications region on F8, and Escape returns it", async () => {
+    const api = setup();
+    const field = screen.getByRole("textbox", { name: "Field" });
+    act(() => field.focus());
+    await act(async () => {
+      api().info("Saved", { duration: Infinity });
+    });
+    fireEvent.keyDown(window, { key: "F8" });
+    const region = screen.getByRole("region", { name: "Notifications" });
+    expect(document.activeElement).toBe(region);
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(document.activeElement).toBe(field);
+  });
+
+  it("ignores F8 when no toast is showing", () => {
+    setup();
+    const field = screen.getByRole("textbox", { name: "Field" });
+    act(() => field.focus());
+    fireEvent.keyDown(window, { key: "F8" });
+    expect(document.activeElement).toBe(field);
+  });
+
+  // TOAST-13
+  it("renders no icon when icon is null", async () => {
+    const api = setup();
+    await act(async () => {
+      api().success("", { icon: null, content: <p>Custom</p> });
+    });
+    expect(screen.getByRole("status").querySelector("svg:not(button svg)")).toBeNull();
+  });
+
+  it("still renders the variant icon when icon is omitted", async () => {
+    const api = setup();
+    await act(async () => {
+      api().success("Done");
+    });
+    expect(screen.getByRole("status").querySelector("svg:not(button svg)")).not.toBeNull();
+  });
+
+  // TOAST-17
+  it("does not pause on the compatibility mouseenter a touch tap sends", async () => {
+    const api = setup({ defaultDuration: 2000 });
+    await act(async () => {
+      api().info("Tapped");
+    });
+    const toast = screen.getByRole("status");
+    fireEvent.pointerEnter(toast, { pointerType: "touch" });
+    fireEvent.mouseEnter(toast);
+    await act(async () => {
+      vi.advanceTimersByTime(2600);
+    });
+    expect(screen.queryByText("Tapped")).not.toBeInTheDocument();
+  });
+
+  it("still pauses for a mouse pointer", async () => {
+    const api = setup({ defaultDuration: 2000 });
+    await act(async () => {
+      api().info("Hovered");
+    });
+    const toast = screen.getByRole("status");
+    fireEvent.pointerEnter(toast, { pointerType: "mouse" });
+    fireEvent.mouseEnter(toast);
+    await act(async () => {
+      vi.advanceTimersByTime(2600);
+    });
+    expect(screen.getByText("Hovered")).toBeInTheDocument();
+  });
+
+  // TOAST-04 / TOAST-16
+  it("caps the toast and its stack to the viewport and a readable width", async () => {
+    const api = setup();
+    await act(async () => {
+      api().info("Wide");
+    });
+    const region = screen.getByRole("region", { name: "Notifications" });
+    expect(region.className).toContain("max-w-[calc(100vw-2rem)]");
+    expect(region.className).toContain("w-max");
+    expect(screen.getByRole("status").className).toContain("max-w-md");
+    expect(screen.getByRole("button", { name: "Close notification" }).className).toContain("after:-inset-2");
+  });
+});
+
+describe("Toast round-2 QA fixes", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
+  afterEach(() => {
+    vi.runOnlyPendingTimers();
+    vi.useRealTimers();
+  });
+
+  const Capture = ({ onMount }: { onMount: (api: ReturnType<typeof useToast>) => void }) => {
+    onMount(useToast());
+    return null;
+  };
+
+  // V-01
+  it("reports a toast pushed out by maxToasts to its onDismiss, once", async () => {
+    let api!: ReturnType<typeof useToast>;
+    render(
+      <ToastProvider maxToasts={2} animationDuration={100}>
+        <Capture onMount={(a) => (api = a)} />
+      </ToastProvider>,
+    );
+    const onFirst = vi.fn();
+    const onSecond = vi.fn();
+    await act(async () => {
+      api.info("First", { duration: 150, onDismiss: onFirst });
+      api.info("Second", { duration: Infinity, onDismiss: onSecond });
+      api.info("Third", { duration: Infinity });
+    });
+    expect(onFirst.mock.calls).toEqual([[expect.any(String)]]);
+    // Its own duration runs out while it leaves: still one call.
+    await act(async () => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(onFirst).toHaveBeenCalledTimes(1);
+    expect(onSecond).not.toHaveBeenCalled();
+    expect(screen.queryByText("First")).not.toBeInTheDocument();
+  });
+
+  // V-08
+  it("takes a toast pushed out by maxToasts out of the flow while it fades", async () => {
+    let api!: ReturnType<typeof useToast>;
+    render(
+      <ToastProvider maxToasts={2} animationDuration={500}>
+        <Capture onMount={(a) => (api = a)} />
+      </ToastProvider>,
+    );
+    await act(async () => {
+      api.info("First", { duration: Infinity });
+      api.info("Second", { duration: Infinity });
+      api.info("Third", { duration: Infinity });
+    });
+    const slot = (text: string) =>
+      screen.getByText(text).closest("[data-toast-id]")!.parentElement!.parentElement as HTMLElement;
+    // Still fading: out of the flow, behind, not clickable.
+    expect(slot("First").style.position).toBe("absolute");
+    expect(slot("First").style.zIndex).toBe("-1");
+    expect(slot("First").style.pointerEvents).toBe("none");
+    expect(slot("First")).toHaveAttribute("data-evicted");
+    // The ones that stay hold their slots.
+    expect(slot("Second").style.position).toBe("");
+    expect(slot("Third").style.position).toBe("");
+    expect(slot("Third")).not.toHaveAttribute("data-evicted");
+  });
+
+  // V-09
+  it("takes a leaving toast out of the tab order while it fades", async () => {
+    let api!: ReturnType<typeof useToast>;
+    render(
+      <ToastProvider maxToasts={2} animationDuration={500}>
+        <Capture onMount={(a) => (api = a)} />
+      </ToastProvider>,
+    );
+    let secondId = "";
+    await act(async () => {
+      api.info("First", { duration: Infinity });
+      secondId = api.info("Second", { duration: Infinity });
+      api.info("Third", { duration: Infinity });
+    });
+    const slot = (text: string) =>
+      screen.getByText(text).closest("[data-toast-id]")!.parentElement!.parentElement as HTMLElement;
+    // Pushed out by maxToasts: inert for the length of its fade.
+    expect(slot("First")).toHaveAttribute("inert");
+    expect(slot("Second")).not.toHaveAttribute("inert");
+    expect(slot("Third")).not.toHaveAttribute("inert");
+    // Dismissed: the same while it leaves.
+    await act(async () => {
+      api.dismiss(secondId);
+    });
+    expect(slot("Second")).toHaveAttribute("inert");
+    expect(slot("Third")).not.toHaveAttribute("inert");
+  });
+
+  // V-09: inert drops focus to the body a frame later, so focus inside a toast
+  // pushed out by maxToasts goes back now, not when the fade ends.
+  it("returns focus at once when the toast holding it is pushed out by maxToasts", async () => {
+    let api!: ReturnType<typeof useToast>;
+    render(
+      <ToastProvider maxToasts={1} animationDuration={500}>
+        <Capture onMount={(a) => (api = a)} />
+        <button type="button">Trigger</button>
+      </ToastProvider>,
+    );
+    const trigger = screen.getByRole("button", { name: "Trigger" });
+    act(() => trigger.focus());
+    await act(async () => {
+      api.info("First", { duration: Infinity });
+    });
+    const close = screen.getByText("First").closest("[data-toast-id]")!.querySelector("button")!;
+    act(() => close.focus());
+    expect(close).toHaveFocus();
+    await act(async () => {
+      api.info("Second", { duration: Infinity });
+    });
+    expect(trigger).toHaveFocus();
+  });
+
+  // V-02
+  it("keeps a toast added while dismissAll's toasts are leaving", async () => {
+    let api!: ReturnType<typeof useToast>;
+    render(
+      <ToastProvider animationDuration={500}>
+        <Capture onMount={(a) => (api = a)} />
+      </ToastProvider>,
+    );
+    await act(async () => {
+      api.info("Old", { duration: Infinity });
+    });
+    await act(async () => {
+      api.dismissAll();
+      vi.advanceTimersByTime(200);
+    });
+    await act(async () => {
+      api.info("New", { duration: Infinity });
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(screen.queryByText("Old")).not.toBeInTheDocument();
+    expect(screen.getByText("New")).toBeInTheDocument();
+  });
+
+  // V-04 / V-06
+  it("moves F8 through every provider's region in turn", async () => {
+    let page!: ReturnType<typeof useToast>;
+    let local!: ReturnType<typeof useToast>;
+    render(
+      <ToastProvider>
+        <Capture onMount={(a) => (page = a)} />
+        <input aria-label="Field" />
+        <ToastProvider containerAriaLabel="Local">
+          <Capture onMount={(a) => (local = a)} />
+        </ToastProvider>
+      </ToastProvider>,
+    );
+    const field = screen.getByRole("textbox", { name: "Field" });
+    act(() => field.focus());
+    await act(async () => {
+      page.info("Page", { duration: Infinity });
+      local.info("Local one", { duration: Infinity });
+    });
+    const regions = screen.getAllByRole("region");
+    const seen: (string | null)[] = [];
+    for (let i = 0; i < 3; i++) {
+      fireEvent.keyDown(window, { key: "F8" });
+      seen.push(document.activeElement?.getAttribute("aria-label") ?? null);
+    }
+    const order = regions.map((r) => r.getAttribute("aria-label"));
+    expect(seen).toEqual([order[0], order[1], order[0]]);
+    // The library's ring, not the browser outline.
+    expect(regions[0].className).toContain("focus-visible:ring-cl-accent");
+    // Escape in the second region closes that region's toast, not the first
+    // provider's, and focus goes back to the page.
+    fireEvent.keyDown(window, { key: "F8" });
+    expect(document.activeElement).toBe(regions[1]);
+    const inSecond = regions[1].querySelector("[data-toast-id]")!.textContent;
+    fireEvent.keyDown(window, { key: "Escape" });
+    await act(async () => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(regions[1].querySelector("[data-toast-id]")).toBeNull();
+    expect(regions[0].textContent).not.toContain(inSecond);
+    expect(regions[0].querySelector("[data-toast-id]")).not.toBeNull();
+    expect(document.activeElement).toBe(field);
+  });
+
+  it("leaves the toast of a region with Escape off when focus is in it", async () => {
+    let page!: ReturnType<typeof useToast>;
+    let local!: ReturnType<typeof useToast>;
+    render(
+      <ToastProvider>
+        <Capture onMount={(a) => (page = a)} />
+        <ToastProvider containerAriaLabel="No escape" closeOnEscape={false}>
+          <Capture onMount={(a) => (local = a)} />
+        </ToastProvider>
+      </ToastProvider>,
+    );
+    await act(async () => {
+      page.info("Page toast", { duration: Infinity });
+      local.info("Local toast", { duration: Infinity });
+    });
+    const noEscape = screen.getByRole("region", { name: "No escape" });
+    act(() => {
+      noEscape.tabIndex = -1;
+      noEscape.focus();
+    });
+    fireEvent.keyDown(window, { key: "Escape" });
+    await act(async () => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(screen.getByText("Local toast")).toBeInTheDocument();
+    expect(screen.getByText("Page toast")).toBeInTheDocument();
+  });
+});
+
+describe("Toast final-pass QA fixes", () => {
+  const Capture = ({ onMount }: { onMount: (api: ReturnType<typeof useToast>) => void }) => {
+    onMount(useToast());
+    return null;
+  };
+
+  // TOAST-1: `max-w-md` caps the toast, so a token with no break point has to
+  // break inside it rather than run under the close button and be clipped.
+  it.each([false, true])("lets a long unbroken token wrap inside the toast (unstyled: %s)", async (unstyled) => {
+    let api!: ReturnType<typeof useToast>;
+    render(
+      <ToastProvider unstyled={unstyled}>
+        <Capture onMount={(a) => (api = a)} />
+      </ToastProvider>,
+    );
+    const email = "a.really.long.email.address.for.testing.wrapping@subdomain.example-company.com";
+    await act(async () => {
+      api.success(`Subscribed ${email}`, { description: email, duration: Infinity });
+      api.info("", { content: <span>{email}-content</span>, duration: Infinity });
+    });
+    for (const text of [`Subscribed ${email}`, email, `${email}-content`]) {
+      const wrapper = screen.getByText(text).closest(".min-w-0");
+      expect(wrapper).not.toBeNull();
+      expect(wrapper!.className).toContain("wrap-anywhere");
+    }
+  });
+});

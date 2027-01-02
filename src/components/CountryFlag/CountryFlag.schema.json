@@ -25,11 +25,12 @@
           "type": "number"
         }
       ],
-      "description": "Flag size as a preset or numeric pixel value."
+      "description": "Flag size as a preset or numeric pixel value.",
+      "default": "md"
     },
     "aspectRatio": {
       "type": "number",
-      "description": "Aspect ratio for the flag image.",
+      "description": "Height-to-width ratio (height = size × aspectRatio).",
       "default": 0.75
     },
     "alt": {
@@ -38,7 +39,7 @@
     },
     "fallback": {
       "type": "object",
-      "description": "React.ReactNode — Custom fallback content when the flag image fails to load.",
+      "description": "Custom content shown when the code has no flag or the image fails to load.",
       "x-tsType": "ReactNode"
     },
     "loading": {
@@ -67,7 +68,8 @@
                 "right",
                 "bottom",
                 "left"
-              ]
+              ],
+              "default": "top"
             },
             "align": {
               "type": "string",
@@ -75,19 +77,23 @@
                 "start",
                 "center",
                 "end"
-              ]
+              ],
+              "default": "center"
             },
             "sideOffset": {
-              "type": "number"
+              "type": "number",
+              "default": 6
             },
             "delayDuration": {
-              "type": "number"
+              "type": "number",
+              "default": 200
             },
             "className": {
               "type": "string"
             },
             "showArrow": {
-              "type": "boolean"
+              "type": "boolean",
+              "default": true
             }
           },
           "required": [
@@ -95,7 +101,7 @@
           ]
         }
       ],
-      "description": "Tooltip shown on hover. Pass a ReactNode or a config object.",
+      "description": "Tooltip shown on hover, keyboard focus and tap; the flag becomes a Tab stop. Pass a ReactNode or a config object.",
       "x-tsType": "ReactNode | CountryFlagTooltipConfig"
     },
     "basePath": {
@@ -138,12 +144,12 @@
     },
     "onLoad": {
       "type": "object",
-      "description": "(event: SyntheticEvent<HTMLImageElement>) => void — Fires when the flag image loads.",
+      "description": "Fires when the flag image loads.",
       "x-tsType": "((event: SyntheticEvent<HTMLImageElement, Event>) => void) | undefined"
     },
     "onError": {
       "type": "object",
-      "description": "(event: SyntheticEvent<HTMLImageElement>) => void — Fires when the flag image fails to load.",
+      "description": "Fires when the flag image fails to load.",
       "x-tsType": "((event: SyntheticEvent<HTMLImageElement, Event>) => void) | undefined"
     }
   },
@@ -214,7 +220,7 @@
         },
         "aspectRatio": {
           "type": "number | undefined",
-          "description": "Width-to-height ratio of the placeholder, matching the flag it stands in for.",
+          "description": "Height-to-width ratio of the placeholder, matching the flag it stands in for: height is `size` times this, so 0.75 draws a 4:3 flag.",
           "default": 0.75
         },
         "animate": {
@@ -244,7 +250,7 @@
         },
         "aspectRatio": {
           "type": "number | undefined",
-          "description": "Width-to-height ratio of each placeholder.",
+          "description": "Height-to-width ratio of each placeholder: height is `size` times this, so 0.75 draws a 4:3 flag.",
           "default": 0.75
         },
         "animate": {

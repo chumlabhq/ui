@@ -95,15 +95,15 @@ DOM nesting: `root > overlay + container > content(role="dialog") > header(icon 
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
 | `open` | boolean | — | Whether the modal is visible (controlled). |
-| `onOpenChange` | object | — | (open: boolean) => void - Callback when the modal's open state changes. |
+| `onOpenChange` | `(open: boolean) => void` | — | Callback when the modal's open state changes. |
 | `defaultOpen` | boolean | `false` | Whether the modal is initially open (uncontrolled). |
-| `children` **(required)** | object | — | React.ReactNode - Modal body content. Use ModalHeader, ModalBody, ModalFooter for structure. |
-| `title` | object | — | React.ReactNode - Title rendered in the modal header. |
-| `description` | object | — | React.ReactNode - Description rendered below the title in the header. |
-| `icon` | object | — | React.ReactNode - Icon rendered in the modal header. |
+| `children` **(required)** | `ReactNode` | — | Modal body content. Use ModalHeader, ModalBody, ModalFooter for structure. |
+| `title` | `ReactNode` | — | Title rendered in the modal header. |
+| `description` | `ReactNode` | — | Description rendered below the title in the header. |
+| `icon` | `ReactNode` | — | Icon rendered in the modal header. |
 | `showIcon` | boolean | `false` | Whether to display the icon in the header. |
 | `showCloseButton` | boolean | `true` | Whether to display the close button. |
-| `closeIcon` | object | — | React.ReactNode - Custom close button icon. |
+| `closeIcon` | `ReactNode` | — | Custom close button icon. |
 | `showHeader` | boolean | `true` | Whether to render the built-in header section. |
 | `showOverlay` | boolean | `true` | Whether to render the backdrop overlay. |
 | `closeOnOverlayClick` | boolean | `true` | Closes the modal when the overlay is clicked. `false` keeps it open until an explicit action. |
@@ -111,7 +111,7 @@ DOM nesting: `root > overlay + container > content(role="dialog") > header(icon 
 | `lockScroll` | boolean | `true` | Locks body scroll when the modal is open. |
 | `trapFocus` | boolean | `true` | Traps keyboard focus within the modal. |
 | `restoreFocus` | boolean | `true` | Restores focus to the previously focused element on close. |
-| `initialFocus` | object | — | RefObject<HTMLElement \| null> - Element to focus when the modal opens. |
+| `initialFocus` | `RefObject<HTMLElement \| null>` | — | Element to focus when the modal opens. |
 | `keepMounted` | boolean | `false` | Keeps the modal DOM mounted when closed. |
 | `maxWidth` | string \| number | — | Maximum width of the modal dialog. |
 | `maxHeight` | string \| number | — | Maximum height of the modal dialog. |
@@ -119,18 +119,18 @@ DOM nesting: `root > overlay + container > content(role="dialog") > header(icon 
 | `minHeight` | string \| number | — | Minimum height of the modal dialog. |
 | `fullScreen` | boolean | `false` | Expands the modal to fill the viewport. |
 | `centered` | boolean | `true` | Vertically centers the modal in the viewport. |
-| `overlayColor` | string | `"black"` | Custom overlay background color. |
-| `overlayOpacity` | number | `0.32` | How strongly `overlayColor` tints the page (0-1), applied as the background's alpha; the overlay element stays opaque so its blur is not diluted. |
+| `overlayColor` | string | — | Custom overlay background color. Setting it (or `overlayOpacity`) replaces the theme-aware default tint (black at 32% light / 60% dark) with an inline tint of this color, black when only `overlayOpacity` is set. |
+| `overlayOpacity` | number | — | How strongly `overlayColor` tints the page (0-1), applied as the background's alpha; the overlay element stays opaque so its blur is not diluted. While neither overlay prop is set the tint is theme-aware: 0.32 in light, 0.6 in dark. Once `overlayColor` is set it defaults to 0.32. |
 | `animationDuration` | number | `200` | Open/close animation duration in milliseconds. |
-| `reduceMotion` | boolean \| string | `"auto"` | Controls motion preferences. 'auto' respects the user's OS setting. |
+| `reduceMotion` | boolean \| `"auto"` | `"auto"` | Controls motion preferences. 'auto' respects the user's OS setting. |
 | `nestingLevel` | number | — | Current nesting depth for stacked modals. Managed automatically. |
 | `maxNestingLevel` | number | `5` | Maximum allowed nesting depth for stacked modals. |
 | `zIndex` | number | — | CSS z-index for the modal layer. |
-| `classes` | object | — | CSS class overrides for modal sub-elements. |
+| `classes` | `ModalClasses` | — | CSS class overrides for modal sub-elements. |
 | `unstyled` | boolean | `false` | Removes all default styling, rendering a plain dialog. |
 | `className` | string | `""` | Additional classes for the root, the outer fixed layer, with `classes.root`. Style the dialog surface with `classes.content`. |
-| `style` | object | — | Inline styles for the root, the outer fixed layer. |
-| `contentStyle` | object | — | Inline styles for the dialog content panel. |
+| `style` | `CSSProperties` | — | Inline styles for the root, the outer fixed layer. |
+| `contentStyle` | `CSSProperties` | — | Inline styles for the dialog content panel. |
 | `id` | string | — | The dialog element's id. |
 | `aria-label` | string | — | Accessible label for the modal dialog. |
 | `aria-labelledby` | string | — | ID of the element that labels the modal dialog. |
@@ -200,14 +200,14 @@ Generated from the types by `scripts/build-subcomponent-schemas.mjs`.
 
 ```
 root (fixed inset-0, z-50, flex center)
-├── overlay (fixed inset-0, bg-black/60, backdrop-blur)
+├── overlay (fixed inset-0, bg-black/32 dark:bg-black/60, backdrop-blur)
 └── positioner (fixed inset-0, overflow-y-auto, flex center, p-4)
-    └── content (role="dialog", w-full max-w-lg, rounded-xl, shadow, bg-white dark:bg-gray-800)
+    └── content (role="dialog", w-full max-w-lg, rounded-cl-lg, shadow, bg-cl-bg-panel)
         ├── header (flex items-start gap-3, p-6 pb-4)
         │   ├── icon (shrink-0)
         │   ├── div (flex-1)
         │   │   ├── title (font-semibold text-lg)
-        │   │   └── description (text-sm text-gray-600)
+        │   │   └── description (text-sm text-cl-text-chrome-quiet)
         │   └── closeTrigger (shrink-0, aria-label="Close modal")
         │       └── closeIcon (w-5 h-5)
         └── body (px-6 pb-6)
@@ -216,7 +216,7 @@ root (fixed inset-0, z-50, flex center)
 | "I want to change..." | Slot to use | Notes |
 |------------------------|-------------|-------|
 | Root fixed wrapper | `root` | Positioning layer |
-| Backdrop color/blur | `overlay` | Also see `overlayColor`/`overlayOpacity` props |
+| Backdrop color/blur | `overlay` | A `bg-*` class here applies while neither `overlayColor` nor `overlayOpacity` is set; setting either paints an inline tint over it |
 | Scroll/centering wrapper | `positioner` | Controls modal placement |
 | Dialog panel | `content` | The visible card |
 | Header layout | `header` | Contains icon, title, close button |
@@ -337,6 +337,7 @@ const emailRef = useRef<HTMLInputElement>(null);
 |-----|-----------|
 | `Escape` | Closes the modal, unless `closeOnEscape={false}`. With nesting, only the topmost one closes. |
 | `Tab` | Cycles focus inside the dialog while `trapFocus` is on. Focus returns to the trigger on close. |
+| `Shift+Tab` | Moves focus to the previous focusable element in the modal, wrapping from the first to the last. |
 
 ---
 
@@ -353,7 +354,6 @@ const emailRef = useRef<HTMLInputElement>(null);
 - Body scroll locked when open
 - Close button has `aria-label="Close modal"`
 - Nested modals: Escape only closes the topmost (open modals are tracked in a stack)
-- Supports `prefers-reduced-motion` via `reduceMotion="auto"`
 - **Reduced motion:** `reduceMotion` defaults to `"auto"`, which follows the OS
   `prefers-reduced-motion` setting. `true` always reduces motion. `false` always
   animates — **including for a user who has asked their OS for less motion**, so

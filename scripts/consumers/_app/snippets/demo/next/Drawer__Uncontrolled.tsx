@@ -4,12 +4,21 @@ import { useState } from "react";
 import { Button } from "@chumlab/ui/button";
 import { Drawer, DrawerBody, DrawerCloseButton, DrawerHeader } from "@chumlab/ui/drawer";
 
+type Side = "start" | "end" | "top" | "bottom";
+
+const PANEL_EDGE = {
+  start: "border-e border-cl-border-input",
+  end: "border-s border-cl-border-input",
+  top: "border-b border-cl-border-input",
+  bottom: "border-t border-cl-border-input",
+} satisfies Record<Side, string>;
+
 export default function DrawerExample() {
   const [announcementMounts, setAnnouncementMounts] = useState(0);
   return (
     <>
       <Button
-        className="border border-cl-border bg-cl-bg-elevated text-cl-text"
+        className="inline-flex items-center justify-center gap-2 h-10 pointer-coarse:h-11 px-5 text-sm font-medium rounded-cl-md transition-colors bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cl-bg cursor-pointer"
         onClick={() => setAnnouncementMounts((n) => n + 1)}
       >
         Show it
@@ -17,13 +26,17 @@ export default function DrawerExample() {
       {
         announcementMounts > 0 && (
           <Drawer key={announcementMounts} defaultOpen side="end" aria-label="What's new">
-            <div className="flex h-full flex-col bg-cl-bg text-cl-text">
+            <div className={`flex flex-col h-full bg-cl-bg text-cl-text ${PANEL_EDGE.end}`}>
               <DrawerHeader
-                className="flex items-center justify-between border-b border-cl-border px-6 py-4"
+                className="flex items-center justify-between gap-3 px-6 py-4 border-b border-cl-border"
               >
-                <h2 className="text-[17px] font-semibold">What's new</h2>
+                <h2
+                  className="min-w-0 break-words text-[17px] font-semibold text-cl-text leading-tight tracking-[-0.01em]"
+                >
+                  What's new
+                </h2>
                 <DrawerCloseButton
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-cl-md text-cl-text-tertiary hover:bg-cl-bg-hover hover:text-cl-text"
+                  className="inline-flex shrink-0 items-center justify-center w-9 h-9 pointer-coarse:w-11 pointer-coarse:h-11 rounded-cl-md transition-colors text-cl-text-tertiary hover:text-cl-text hover:bg-cl-bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cl-bg"
                 >
                   <svg
                     className="h-5 w-5"

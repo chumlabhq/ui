@@ -5,24 +5,15 @@ export default function SwitchExample() {
   const [termsSwitch, setTermsSwitch] = useState(false);
   const [notifySwitch, setNotifySwitch] = useState(true);
   return (
-    <div className="space-y-4">
+    <div className="w-full max-w-xs space-y-4">
       <Switch
         label="Accept terms of service"
         checked={termsSwitch}
         onCheckedChange={setTermsSwitch}
-        error
+        error={!termsSwitch}
         errorMessage="You must accept the terms to continue"
-        classes={
-          {
-                        ...({
-            label: "text-sm font-medium text-cl-text cursor-pointer data-[disabled]:cursor-not-allowed",
-            description: "text-xs text-cl-text-secondary",
-            thumb:
-              "inline-flex items-center justify-center transform h-4 w-4 rounded-full bg-white shadow-md transition-transform duration-200 motion-reduce:transition-none"
-          }),
-                        label: "text-sm font-medium text-cl-error cursor-pointer"
-                      }
-        }
+        className="min-h-12"
+        classes={{ row: "justify-between" }}
       />
       <Switch
         label="Enable notifications"
@@ -30,14 +21,7 @@ export default function SwitchExample() {
         onCheckedChange={setNotifySwitch}
         error
         errorMessage="Notification service is currently unavailable"
-        classes={
-          {
-            label: "text-sm font-medium text-cl-text cursor-pointer data-[disabled]:cursor-not-allowed",
-            description: "text-xs text-cl-text-secondary",
-            thumb:
-              "inline-flex items-center justify-center transform h-4 w-4 rounded-full bg-white shadow-md transition-transform duration-200 motion-reduce:transition-none"
-          }
-        }
+        classes={{ row: "justify-between" }}
       />
     </div>
   );

@@ -36,10 +36,10 @@ export interface ToastClasses {
 export type ToastOptions = Omit<ToastConfig, "id"> & { id?: string };
 
 /**
- * Everything one toast can be told. `useToast()`'s methods take this minus the fields they fill in themselves.
+ * Everything one toast can be told. The useToast methods take it with the id optional, and fill in what they set themselves.
  */
 export interface ToastConfig {
-  /** Identifies the toast so it can be dismissed by name later; generated when omitted. Showing a toast with the id of one still on screen replaces it. */
+  /** Every toast on screen has one. You never have to pass it: the useToast methods take it as optional and generate one when it is left out. Pass your own to dismiss the toast by name later; showing a toast with the id of one still on screen replaces it. */
   id: string;
   /** Which status this is, choosing the colour and the status glyph. */
   variant?: ToastVariant;
@@ -55,11 +55,11 @@ export interface ToastConfig {
   showProgress?: boolean;
   /** Overrides that bar's colour. */
   progressColor?: string;
-  /** Replaces the variant's default status glyph. */
+  /** Replaces the variant's default status glyph. Pass `null` to render no icon. */
   icon?: ReactNode;
   /** Renders the dismiss button. */
   showCloseButton?: boolean;
-  /** Fires with the toast's `id` when it is dismissed: its close button, Escape, or its duration running out. */
+  /** Fires with the toast's `id` when it is dismissed: its close button, Escape, its duration running out, or `maxToasts` pushing it out. */
   onDismiss?: (id: string) => void;
   /** `alert` interrupts a screen reader, `status` waits for a pause. Errors want the first, confirmations the second. */
   role?: "alert" | "status";
@@ -133,7 +133,7 @@ export interface ToastProviderProps {
 }
 
 /**
- * What `useToast()` returns: one method per status, plus the two dismissals.
+ * What useToast returns: one method per status, plus the two dismissals.
  */
 export interface ToastContextValue {
   /** Shows a toast and returns its id. The other methods are this with `variant` filled in. */

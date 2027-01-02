@@ -115,6 +115,17 @@ describe("Table onRowClick", () => {
 });
 
 describe("Table filter trigger", () => {
+  // The active state was only drawn (a filled icon): the trigger read
+  // "Filter role" whether or not a filter was applied.
+  it("says when its column is filtered, and by how many values", () => {
+    const filterableColumns = { role: { options: [{ label: "Engineer", value: "Engineer" }, { label: "Designer", value: "Designer" }] } };
+    const { rerender } = render(<Table {...base} filterableColumns={filterableColumns} columnFilters={[]} />);
+    const trigger = screen.getByRole("button", { name: "Filter role" });
+    expect(trigger).toHaveAccessibleDescription("Filter column");
+    rerender(<Table {...base} filterableColumns={filterableColumns} columnFilters={[{ id: "role", value: ["Engineer", "Designer"] }]} />);
+    expect(screen.getByRole("button", { name: "Filter role" })).toHaveAccessibleDescription("Filtered, 2 selected");
+  });
+
   // release-gates 53093595365, WebKit: Escape pressed while the filter panel's
   // chunk was still in flight reached nothing (the panel's own Escape did not
   // exist yet), and the panel then opened and took focus. Nothing else in this

@@ -1,19 +1,17 @@
 import { OtpInput } from "@chumlab/ui/otp-input";
 
-const len = 4;
-
 export default function OtpInputExample() {
   return (
-    <OtpInput
-      length={len}
-      classes={
-        {
-          group: "flex items-center gap-2",
-          input: "w-12 h-12 text-center text-lg font-semibold border-2 rounded-cl-lg transition-all focus:outline-none bg-cl-bg-panel border-cl-border-input text-cl-text focus:border-cl-border-input-focus focus:ring-2 focus:ring-cl-accent/20 disabled:opacity-50 disabled:cursor-not-allowed data-[error]:border-cl-error data-[valid]:border-cl-success",
-          label: "block text-sm font-medium mb-2 text-cl-text-secondary",
-          separator: "text-lg select-none text-cl-text-tertiary"
-        }
-      }
-    />
+    <>
+      <OtpInput length={4} />
+      <OtpInput length={6} />
+      <OtpInput
+        length={8}
+        classes={{
+          control: "gap-1 sm:gap-2",
+          input: "w-9 h-9 sm:w-12 sm:h-12 pointer-coarse:h-11",
+        }}
+      />
+    </>
   );
 }

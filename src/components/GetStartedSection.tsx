@@ -29,7 +29,7 @@ const HOWTO_JSONLD = {
       "@type": "HowToStep",
       position: 1,
       name: "Install",
-      text: "Install the Chumlab UI package using your preferred package manager. Tree-shakable, zero runtime dependencies, around 4.2kb gzipped per import.",
+      text: "Install the Chumlab UI package using your preferred package manager. Tree-shakable ESM: you ship only the components you import.",
       url: "https://chumlab.com/#get-started",
     },
     {
@@ -115,73 +115,75 @@ export function GetStartedSection() {
             </Reveal>
 
             <Reveal delay={100} translateY={8} duration={200}>
-              <p className="mt-5 sm:mt-6 mb-9 font-sans text-base sm:text-lg leading-[1.55] text-fg/55 max-w-[580px]">
+              <p className="mt-5 sm:mt-6 mb-9 font-sans text-base sm:text-lg leading-[1.55] text-fg-secondary max-w-[580px]">
                 Three steps. No bundler config, no PostCSS plugins, no fragile
                 scaffolding.
               </p>
             </Reveal>
 
             <Reveal delay={150} translateY={12} duration={200}>
-            <div className="relative pl-7 mb-8">
-              <div className="absolute left-[7px] top-2 bottom-2 w-px bg-fg/[0.08]" />
+            {/* Logical insets (ps / start) so the rail and its markers follow
+                the text to the right under dir="rtl". */}
+            <div className="relative ps-7 mb-8">
+              <div className="absolute start-[7px] top-2 bottom-2 w-px bg-fg/[0.08]" />
 
               <div
-                className="timeline-progress absolute left-[7px] top-2 w-px bg-gradient-to-b from-accent to-accent/40"
+                className="timeline-progress absolute start-[7px] top-2 w-px bg-gradient-to-b from-accent to-accent/40"
                 style={{ height: "0%" }}
               />
 
               <div className="step step-1 relative pb-7">
-                <div className="marker absolute -left-[28.5px] top-[5px] w-4 h-4 rounded-full bg-bg-base border-[1.5px] border-accent/40 flex items-center justify-center z-10">
+                <div className="marker absolute -start-[28.5px] top-[5px] w-4 h-4 rounded-full bg-bg-base border-[1.5px] border-accent/40 flex items-center justify-center z-10">
                   <div className="dot w-1.5 h-1.5 rounded-full bg-accent/40" />
                 </div>
-                <div className="step-eyebrow font-mono text-[10px] uppercase tracking-[0.2em] text-fg/40 mb-1.5">
+                <div className="step-eyebrow font-mono text-[10px] uppercase tracking-[0.2em] text-fg-tertiary mb-1.5">
                   01 / Install
                 </div>
                 <h3 className="font-sans text-[18px] font-medium tracking-[-0.025em] leading-[1.3] text-fg mb-2">
                   Pick your{" "}
-                  <em className="step-em font-serif italic font-normal text-fg/70">
+                  <em className="step-em font-serif italic font-normal text-fg-secondary">
                     package manager.
                   </em>
                 </h3>
-                <p className="font-sans text-[14px] text-fg/55 leading-[1.6] max-w-[380px]">
-                  Tree-shakable, zero runtime dependencies. Around 4.2kb gzipped
-                  per import.
+                <p className="font-sans text-[14px] text-fg-secondary leading-[1.6] max-w-[380px]">
+                  Tree-shakable ESM. You ship only the components you
+                  import.
                 </p>
               </div>
 
               <div className="step step-2 relative pb-7">
-                <div className="marker absolute -left-[28.5px] top-[5px] w-4 h-4 rounded-full bg-bg-base border-[1.5px] border-accent/40 flex items-center justify-center z-10">
+                <div className="marker absolute -start-[28.5px] top-[5px] w-4 h-4 rounded-full bg-bg-base border-[1.5px] border-accent/40 flex items-center justify-center z-10">
                   <div className="dot w-1.5 h-1.5 rounded-full bg-accent/40" />
                 </div>
-                <div className="step-eyebrow font-mono text-[10px] uppercase tracking-[0.2em] text-fg/40 mb-1.5">
+                <div className="step-eyebrow font-mono text-[10px] uppercase tracking-[0.2em] text-fg-tertiary mb-1.5">
                   02 / Import
                 </div>
                 <h3 className="font-sans text-[18px] font-medium tracking-[-0.025em] leading-[1.3] text-fg mb-2">
                   Pull in{" "}
-                  <em className="step-em font-serif italic font-normal text-fg/70">
+                  <em className="step-em font-serif italic font-normal text-fg-secondary">
                     only what you use.
                   </em>
                 </h3>
-                <p className="font-sans text-[14px] text-fg/55 leading-[1.6] max-w-[380px]">
+                <p className="font-sans text-[14px] text-fg-secondary leading-[1.6] max-w-[380px]">
                   First-class TypeScript types. Unused components disappear in
                   your build.
                 </p>
               </div>
 
               <div className="step step-3 relative">
-                <div className="marker absolute -left-[28.5px] top-[5px] w-4 h-4 rounded-full bg-bg-base border-[1.5px] border-accent/40 flex items-center justify-center z-10">
+                <div className="marker absolute -start-[28.5px] top-[5px] w-4 h-4 rounded-full bg-bg-base border-[1.5px] border-accent/40 flex items-center justify-center z-10">
                   <div className="dot w-1.5 h-1.5 rounded-full bg-accent/40" />
                 </div>
-                <div className="step-eyebrow font-mono text-[10px] uppercase tracking-[0.2em] text-fg/40 mb-1.5">
+                <div className="step-eyebrow font-mono text-[10px] uppercase tracking-[0.2em] text-fg-tertiary mb-1.5">
                   03 / Use
                 </div>
                 <h3 className="font-sans text-[18px] font-medium tracking-[-0.025em] leading-[1.3] text-fg mb-2">
                   Drop it in.{" "}
-                  <em className="step-em font-serif italic font-normal text-fg/70">
+                  <em className="step-em font-serif italic font-normal text-fg-secondary">
                     You're done.
                   </em>
                 </h3>
-                <p className="font-sans text-[14px] text-fg/55 leading-[1.6] max-w-[380px]">
+                <p className="font-sans text-[14px] text-fg-secondary leading-[1.6] max-w-[380px]">
                   Accessible, themed, SSR-safe — ready for production from line
                   one.
                 </p>
@@ -193,8 +195,8 @@ export function GetStartedSection() {
                 variant="primary"
                 size="md"
                 as="a"
-                href="/introduction"
-                endIcon={<span aria-hidden="true">→</span>}
+                href="/getting-started"
+                endIcon={<span aria-hidden="true" className="inline-block rtl:-scale-x-100">→</span>}
                 data-track-event="cta_click"
                 data-track-location="home_get_started"
                 data-track-target="read_docs"
@@ -249,87 +251,97 @@ export function GetStartedSection() {
                   <span className="w-2.5 h-2.5 rounded-full bg-fg/[0.18]" />
                   <span className="w-2.5 h-2.5 rounded-full bg-fg/[0.18]" />
                 </div>
-                <span className="font-mono text-[11px] text-fg/45 ml-1.5">
+                <span dir="ltr" className="font-mono text-[11px] text-fg-tertiary ms-1.5">
                   ~/my-app
                 </span>
-                <span className="ml-auto inline-flex items-center gap-1.5 font-mono text-[9px] text-[color:var(--success)] tracking-[0.12em] uppercase">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[color:var(--success)] animate-pulse" />
+                <span className="ms-auto inline-flex items-center gap-1.5 font-mono text-[9px] text-cl-success tracking-[0.12em] uppercase">
+                  <span className="w-1.5 h-1.5 rounded-full bg-cl-success motion-safe:animate-pulse" />
                   <span>RUNNING</span>
                 </span>
               </div>
 
+              {/* Each line is a plain block with a 24 px line box, not a
+                  flex row: a flex container drops the whitespace between its
+                  text and a child span, which rendered "npm i@chumlab/ui" and
+                  "import {Button,Input}". `dir="ltr"` because code reads left
+                  to right on any page; under rtl the runs reordered. Colours
+                  are theme tokens that clear 4.5:1 on the card in both themes
+                  (the old fg/35 comments were 2.3:1 in light). */}
               <div
                 role="img"
                 aria-label="Animated demo showing the three steps to install Chumlab"
-                className="px-6 py-6 h-[250px] sm:h-[290px] overflow-hidden relative font-mono text-[12px] sm:text-[13px] leading-[1.85] text-fg/85"
+                dir="ltr"
+                className="px-6 py-6 h-[250px] sm:h-[290px] overflow-hidden relative font-mono text-[12px] sm:text-[13px] text-fg/85 text-left"
               >
-                <div className="term-tape">
-                  <div className="h-[120px] flex flex-col">
-                    <div className="h-[24px] flex items-center">
-                      <span className="text-fg/40">$</span>
-                      &nbsp;npm i{" "}
+                <div className="term-tape [&_.term-line]:h-[24px] [&_.term-line]:leading-[24px] [&_.term-line]:whitespace-pre">
+                  <div className="h-[120px]">
+                    <div className="term-line">
+                      <span className="text-fg-muted">$</span> npm i{" "}
                       <span className="text-accent">@chumlab/ui</span>
                     </div>
-                    <div className="h-[24px] flex items-center text-fg/50">
+                    <div className="term-line text-fg-tertiary">
                       added 1 package in 1.8s
                     </div>
-                    <div className="h-[24px] flex items-center">
-                      <span className="text-[color:var(--success)]">+</span>&nbsp;
-                      <span className="text-fg/50">
-                        @chumlab/ui@2.4.1
-                      </span>
-                      &nbsp;<span className="text-[color:var(--success)]">✓</span>
+                    <div className="term-line">
+                      <span className="text-cl-success">+</span>{" "}
+                      {/* The version the package is published at
+                          (package.json). */}
+                      <span className="text-fg-tertiary">@chumlab/ui@0.1.0</span>{" "}
+                      <span className="text-cl-success">✓</span>
                     </div>
-                    <div className="h-[24px] flex items-center text-fg/35">
+                    <div className="term-line text-fg-muted">
                       # installed. tree-shakable.
                     </div>
-                    <div className="h-[24px] flex items-center">
-                      <span className="text-fg/40">$</span>
+                    <div className="term-line">
+                      <span className="text-fg-muted">$</span>
                     </div>
                   </div>
 
-                  <div className="h-[120px] flex flex-col">
-                    <div className="h-[24px] flex items-center">
-                      <span className="text-fg/40">$</span>&nbsp;cat
-                      App.tsx
+                  <div className="h-[120px]">
+                    <div className="term-line">
+                      <span className="text-fg-muted">$</span> cat App.tsx
                     </div>
-                    <div className="h-[24px] flex items-center">
-                      <span className="text-[color:var(--code-keyword)]">import</span>&nbsp;{"{ "}
+                    <div className="term-line">
+                      <span className="text-[color:var(--code-keyword)]">import</span>
+                      {" { "}
                       <span className="text-[color:var(--code-fn)]">Button</span>,{" "}
                       <span className="text-[color:var(--code-fn)]">Input</span>
                       {" }"}
                     </div>
-                    <div className="h-[24px] flex items-center">
-                      &nbsp;&nbsp;
-                      <span className="text-[color:var(--code-keyword)]">from</span>&nbsp;
-                      <span className="text-[color:var(--code-string)]">"@chumlab/ui"</span>;
+                    <div className="term-line">
+                      {"  "}
+                      <span className="text-[color:var(--code-keyword)]">from</span>{" "}
+                      <span className="text-cl-success">
+                        "@chumlab/ui"
+                      </span>
+                      ;
                     </div>
-                    <div className="h-[24px] flex items-center text-fg/35">
+                    <div className="term-line text-fg-muted">
                       # types resolved automatically
                     </div>
-                    <div className="h-[24px] flex items-center">
-                      <span className="text-fg/40">$</span>
+                    <div className="term-line">
+                      <span className="text-fg-muted">$</span>
                     </div>
                   </div>
 
-                  <div className="h-[120px] flex flex-col">
-                    <div className="h-[24px] flex items-center">
-                      &lt;<span className="text-[color:var(--code-fn)]">Button</span>&nbsp;
+                  <div className="h-[120px]">
+                    <div className="term-line">
+                      &lt;<span className="text-[color:var(--code-fn)]">Button</span>{" "}
                       <span className="text-[color:var(--code-fn)]">variant</span>=
-                      <span className="text-[color:var(--code-string)]">"primary"</span>&gt;
+                      <span className="text-cl-success">
+                        "primary"
+                      </span>
+                      &gt;
                     </div>
-                    <div className="h-[24px] flex items-center">
-                      &nbsp;&nbsp;Get started →
-                    </div>
-                    <div className="h-[24px] flex items-center">
+                    <div className="term-line">{"  "}Get started →</div>
+                    <div className="term-line">
                       &lt;/<span className="text-[color:var(--code-fn)]">Button</span>&gt;
                     </div>
-                    <div className="h-[24px] flex items-center">
-                      <span className="text-fg/40">$</span>&nbsp;npm run
-                      dev
+                    <div className="term-line">
+                      <span className="text-fg-muted">$</span> npm run dev
                     </div>
-                    <div className="h-[24px] flex items-center">
-                      <span className="text-[color:var(--success)]">
+                    <div className="term-line">
+                      <span className="text-cl-success">
                         ✓ Running on localhost:3000
                       </span>
                       <span className="blink-cursor inline-block w-[7px] h-[13px] bg-accent align-[-1px] ml-[2px]" />

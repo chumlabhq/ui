@@ -31,7 +31,7 @@ export interface SliderClasses {
   mark?: string;
   /** The text under a mark's dot, when `showMarkLabels` is set. */
   markLabel?: string;
-  /** Error message */
+  /** The error or success message under the control */
   message?: string;
 }
 
@@ -106,7 +106,7 @@ export interface SliderProps
   /** Show mark labels. Default: true when marks are provided */
   showMarkLabels?: boolean;
 
-  /** Custom thumb content renderer. */
+  /** Custom thumb content renderer. It renders inside the `role="slider"` element, so mark decorative content `aria-hidden` or a screen reader announces it with the value. */
   renderThumb?: (props: SliderThumbRenderProps) => ReactNode;
   /** Custom mark dot renderer. Return null to hide the default dot. */
   renderMark?: (props: SliderMarkRenderProps) => ReactNode;

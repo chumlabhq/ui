@@ -9,7 +9,7 @@
 
 ## Quick Answer
 
-Use `<Stepper steps={[...]} value={activeStep} onValueChange={setActiveStep} />` for a controlled stepper. Steps have `id`, `itemText`, optional `description` and `icon`. Supports horizontal/vertical layouts, numbered/icon/dot variants, tooltips, non-linear navigation, and responsive sizing. Works out-of-the-box with built-in Tailwind styles.
+Use `<Stepper steps={[...]} value={activeStep} onValueChange={setActiveStep} />` for a controlled stepper. Steps have `id`, `label`, optional `description` and `icon`. Supports horizontal/vertical layouts, numbered/icon/dot variants, tooltips, non-linear navigation, and responsive sizing. Works out-of-the-box with built-in Tailwind styles.
 
 ---
 
@@ -29,9 +29,9 @@ import { useState } from "react";
 import { Stepper } from "@chumlab/ui/stepper";
 
 const steps = [
-  { id: 1, itemText: "Account" },
-  { id: 2, itemText: "Profile" },
-  { id: 3, itemText: "Review" },
+  { id: 1, label: "Account" },
+  { id: 2, label: "Profile" },
+  { id: 3, label: "Review" },
 ];
 
 export default function Example() {
@@ -92,6 +92,7 @@ export default function Example() {
   are `<div role="group">`. Pass `isStepClickable` to widen it.
 - `data-align` — on the row, from `labelPosition`
 - `data-invalid="true"` — on a step in the `error` status
+- `data-side` — on the content of a step's tooltip (the library's `Tooltip`, see TOOLTIP.ai.md), the side it opened on after any flip; the tooltip's trigger also carries `data-state="open" | "closed"`
 
 ### Slot → element
 
@@ -119,38 +120,38 @@ DOM nesting: `root(nav) > ol(list) > li(stepContainer) > button/div(step) > indi
 
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
-| `steps` **(required)** | array | `[]` | Array of step definitions. |
+| `steps` **(required)** | `Step[]` | `[]` | Array of step definitions. |
 | `value` | string \| number | — | Controlled active step ID. |
 | `defaultValue` | string \| number | — | Default uncontrolled active step ID. |
-| `onValueChange` | object | — | (stepId: string \| number) => void — Callback fired when the active step changes. |
-| `beforeStepChange` | object | — | (nextStepId: string \| number, currentStepId: string \| number) => boolean — Guard callback invoked before changing steps. Return false to prevent the change. |
+| `onValueChange` | `(stepId: string \| number) => void` | — | Callback fired when the active step changes. |
+| `beforeStepChange` | `(nextStepId: string \| number, currentStepId: string \| number) => boolean` | — | Guard callback invoked before changing steps. Return false to prevent the change. |
 | `orientation` | `"horizontal"` \| `"vertical"` | `"horizontal"` | Layout orientation of the stepper. |
 | `variant` | `"numbered"` \| `"icon"` \| `"dot"` | `"numbered"` | Visual variant of the step indicators. |
 | `activationMode` | `"automatic"` \| `"manual"` | `"manual"` | Whether steps activate automatically on focus or require manual activation. |
-| `isStepClickable` | object | — | (stepId: string \| number, status: StepStatus) => boolean — Determines whether a step is clickable. |
-| `getStepStatus` | object | — | (stepId: string \| number, index: number, activeIndex: number) => StepStatus — Custom function to determine step status. |
+| `isStepClickable` | `(stepId: string \| number, status: StepStatus) => boolean` | — | Determines whether a step is clickable. |
+| `getStepStatus` | `(stepId: string \| number, index: number, activeIndex: number) => StepStatus` | — | Custom function to determine step status. |
 | `showLabels` | boolean | `true` | Whether to show step labels. |
 | `showDescriptions` | boolean | `false` | Whether to show step descriptions. |
 | `showConnectors` | boolean | `true` | Whether to show connectors between steps. |
 | `labelPosition` | `"bottom"` \| `"end"` | `"end"` | Where each step's label sits: under its indicator, or after it (`end`). |
-| `completedIcon` | object | — | ReactNode — Replaces every step's completed check. Rendered as given; a step's own `completedIcon` wins. |
-| `errorIcon` | object | — | ReactNode — Replaces every step's error mark. Rendered as given; a step's own `errorIcon` wins. |
+| `completedIcon` | `ReactNode` | — | Replaces every step's completed check. Rendered as given; a step's own `completedIcon` wins. |
+| `errorIcon` | `ReactNode` | — | Replaces every step's error mark. Rendered as given; a step's own `errorIcon` wins. |
 | `fullWidth` | boolean | `false` | Whether the stepper expands to fill its container. |
 | `aria-label` | string | — | Accessible label for the stepper. |
 | `aria-labelledby` | string | — | Ids of the elements that name the navigation; wins over `aria-label`. |
 | `aria-describedby` | string | — | Ids of the elements that describe the navigation. |
 | `showTooltips` | boolean | `false` | Whether to show tooltips on steps. |
-| `tooltipDefaults` | object | `{}` | Default tooltip configuration applied to all step tooltips. |
+| `tooltipDefaults` | `StepperTooltipDefaults` | `{}` | Default tooltip configuration applied to all step tooltips. |
 | `indicatorSize` | number | — | Override indicator size in pixels for connector alignment, at every breakpoint. Defaults: dot 10 (12 from sm), icon 32 (40 from sm), numbered 28 (32 from sm). |
 | `reduceMotion` | boolean \| `"auto"` | `"auto"` | Controls motion preferences. 'auto' respects the user's OS setting. |
-| `classes` | object | — | CSS class overrides for sub-elements. |
+| `classes` | `StepperClasses` | — | CSS class overrides for sub-elements. |
 | `unstyled` | boolean | `false` | When true, removes all default styling. |
 | `className` | string | — | CSS class for the root element. |
-| `style` | object | — | Inline styles applied to the root element. |
+| `style` | `CSSProperties` | — | Inline styles applied to the root element. |
 | `id` | string | — | HTML id attribute. |
 | `disabled` | boolean | `false` | Whether the entire stepper is disabled. |
 | `loop` | boolean | `false` | Whether keyboard navigation loops from last step to first. |
-| `renderStep` | object | — | (props: StepRenderProps, defaultElement: ReactElement) => ReactNode — Custom step render function. |
+| `renderStep` | `(props: StepRenderProps, defaultElement: ReactElement<unknown, string \| JSXElementConstructor<any>>) => ReactNode` | — | Custom step render function. |
 
 ## Styling Guide
 
@@ -237,9 +238,9 @@ Default classes include responsive sizing: indicators, labels, descriptions, gap
 
 ```tsx
 const steps = [
-  { id: 1, itemText: "Account", description: "Set up your account", icon: UserIcon },
-  { id: 2, itemText: "Payment", description: "Add payment method", icon: CreditCardIcon },
-  { id: 3, itemText: "Confirm", description: "Review and submit", icon: CheckIcon },
+  { id: 1, label: "Account", description: "Set up your account", icon: UserIcon },
+  { id: 2, label: "Payment", description: "Add payment method", icon: CreditCardIcon },
+  { id: 3, label: "Confirm", description: "Review and submit", icon: CheckIcon },
 ];
 <Stepper steps={steps} variant="icon" showDescriptions labelPosition="bottom" fullWidth />
 ```

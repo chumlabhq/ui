@@ -6,12 +6,12 @@
   "properties": {
     "label": {
       "type": "object",
-      "description": "React.ReactNode — Label displayed above the textarea.",
+      "description": "Label displayed above the textarea.",
       "x-tsType": "ReactNode"
     },
     "description": {
       "type": "object",
-      "description": "React.ReactNode — Description text below the label.",
+      "description": "Description text below the label.",
       "x-tsType": "ReactNode"
     },
     "error": {
@@ -21,7 +21,7 @@
     },
     "errorMessage": {
       "type": "object",
-      "description": "React.ReactNode — Error message displayed below the textarea.",
+      "description": "Error message displayed below the textarea.",
       "x-tsType": "ReactNode"
     },
     "success": {
@@ -31,7 +31,7 @@
     },
     "successMessage": {
       "type": "object",
-      "description": "React.ReactNode — Success message displayed below the textarea.",
+      "description": "Success message displayed below the textarea.",
       "x-tsType": "ReactNode"
     },
     "size": {
@@ -41,26 +41,27 @@
         "md",
         "lg"
       ],
-      "description": "Sets the control's padding and type size together: a 28, 40 and 52px field, 30/42/54 with its border. Also emits data-size on the root for CSS to target; the attribute is a hook beside the sizing, not the sizing itself."
+      "description": "Sets the control's padding and type size together: a 28, 40 and 52px field, 30/42/54 with its border. Also emits data-size on the root for CSS to target; the attribute is a hook beside the sizing, not the sizing itself.",
+      "x-defaultSource": "unset (paints md)"
     },
     "startIcon": {
       "type": "object",
-      "description": "React.ReactNode — Icon rendered before the textarea.",
+      "description": "Icon rendered before the textarea.",
       "x-tsType": "ReactNode"
     },
     "endIcon": {
       "type": "object",
-      "description": "React.ReactNode — Icon rendered after the textarea.",
+      "description": "Icon rendered after the textarea.",
       "x-tsType": "ReactNode"
     },
     "onStartIconClick": {
       "type": "object",
-      "description": "(event: MouseEvent<HTMLButtonElement>) => void — Makes startIcon a clickable button, called with the native click event.",
+      "description": "Makes startIcon a clickable button, called with the native click event.",
       "x-tsType": "((event: MouseEvent<HTMLButtonElement, MouseEvent>) => void) | undefined"
     },
     "onEndIconClick": {
       "type": "object",
-      "description": "(event: MouseEvent<HTMLButtonElement>) => void — Makes endIcon a clickable button, called with the native click event.",
+      "description": "Makes endIcon a clickable button, called with the native click event.",
       "x-tsType": "((event: MouseEvent<HTMLButtonElement, MouseEvent>) => void) | undefined"
     },
     "startIconAriaLabel": {
@@ -73,7 +74,7 @@
     },
     "onValueChange": {
       "type": "object",
-      "description": "(value: string) => void — Fires with the current string value when the value changes.",
+      "description": "Fires with the current string value when the value changes.",
       "x-tsType": "((value: string) => void) | undefined"
     },
     "clearable": {
@@ -83,7 +84,7 @@
     },
     "onClear": {
       "type": "object",
-      "description": "() => void — Callback when the clear button is clicked.",
+      "description": "Callback when the clear button is clicked.",
       "x-tsType": "(() => void) | undefined"
     },
     "showCount": {
@@ -103,7 +104,7 @@
     },
     "loader": {
       "type": "object",
-      "description": "React.ReactNode — Custom loader element.",
+      "description": "Custom loader element.",
       "x-tsType": "ReactNode"
     },
     "loaderSize": {

@@ -12,13 +12,6 @@ export default function CheckboxExample() {
       errorMessage={!errorDemo ? "You must accept the terms to continue" : undefined}
       size="md"
       shape="rounded"
-      classes={
-        {
-          root: "",
-          label: "text-sm font-medium text-cl-text",
-          description: "text-xs text-cl-text-secondary"
-        }
-      }
     />
   );
 }

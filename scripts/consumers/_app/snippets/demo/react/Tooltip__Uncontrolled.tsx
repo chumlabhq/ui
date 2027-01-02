@@ -5,7 +5,11 @@ export default function TooltipExample() {
   return (
     <div className="pt-10">
       <Tooltip content="Saved to your library" defaultOpen>
-        <Button className="border border-cl-border bg-cl-bg-elevated text-cl-text">Save</Button>
+        <Button
+          className="cursor-pointer px-4 py-2 rounded-cl-md font-medium text-sm transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 bg-cl-bg-hover text-cl-text hover:bg-cl-text/[0.14] border border-cl-border focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg"
+        >
+          Save
+        </Button>
       </Tooltip>
     </div>
   );

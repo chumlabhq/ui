@@ -9,6 +9,11 @@ const fixtures: Fixtures<typeof DatePicker> = [
   { name: "closed", props: {} },
   { name: "labelled", props: { label: "Date", description: "Pick a day" } },
   { name: "open", props: { defaultOpen: true } },
+  {
+    name: "two-months",
+    props: { defaultOpen: true, numberOfMonths: 2 },
+    note: "The only fixture rendering a second month: its grid, and the divider between the months.",
+  },
   { name: "open-with-value", props: { defaultOpen: true, value: D, clearable: true } },
   { name: "range", props: { defaultOpen: true, selectionMode: "range", value: { start: D, end: new Date(2026, 0, 20) } } },
   { name: "multiple", props: { defaultOpen: true, selectionMode: "multiple", value: [D] } },

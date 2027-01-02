@@ -12,6 +12,11 @@ const fixtures: Fixtures<typeof MultiSelectSearchableDropdown> = [
   { name: "labelled", props: { options: OPTIONS, label: "Fruit", description: "Pick one." } },
   { name: "open", props: { options: OPTIONS, defaultOpen: true } },
   {
+    name: "open-forced-top",
+    props: { options: OPTIONS, defaultOpen: true, dropdownSide: "top", forceDropdownSide: true },
+    note: "The panel held to the top side rather than flipped to the roomier one.",
+  },
+  {
     name: "open-with-selection",
     props: { options: OPTIONS, defaultOpen: true, defaultValue: ["a"], clearable: true },
     note: "Drives the selected item, its indicator, and the clear control.",

@@ -16,10 +16,12 @@ import type {
 import {
   DEFAULT_BREADCRUMB_CLASSES,
   UNSTYLED_BREADCRUMB_CLASSES,
+  BREADCRUMB_TOOLTIP_WRAPPER,
 } from "./utils/constants.js";
 import { ChevronRightIcon, EllipsisIcon as DefaultEllipsisIcon } from "./icons.js";
 import BreadcrumbItemContent from "./components/BreadcrumbItemContent.js";
 import Tooltip from "../Tooltip/Tooltip.js";
+import type { TooltipBaseProps } from "../Tooltip/utils/types.js";
 import { cn } from "../../utils/scopedCn.js";
 import { mergeSlot } from "../../utils/mergeSlot.js";
 import { isBrowser, MIRROR_IN_RTL, returnFocusAfterOutsidePress } from "../../utils/isBrowser.js";
@@ -29,8 +31,95 @@ import { useReducedMotion } from "../../utils/useReducedMotion.js";
 import MenuSurface from "../../utils/menu/MenuSurface.js";
 import { useMenuNavigation } from "../../utils/menu/useMenuNavigation.js";
 
+/**
+ * A click the browser should keep: a new tab, a new window, a download.
+ *
+ * SPA navigation through `onItemClick` is for a plain primary click. Cmd/Ctrl,
+ * Shift, Alt or a non-primary button ask for the link's native behaviour, and
+ * calling `preventDefault` on them swallowed the new tab.
+ */
+const isModifiedClick = (event?: React.MouseEvent): boolean =>
+  !!event && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0);
+
+const TABBABLE =
+  "a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),summary,[contenteditable]:not([contenteditable=false]),[tabindex]";
+
+/**
+ * The first tab stop after `from` in document order, outside `skip`.
+ *
+ * The menu is portalled to the end of `<body>`, so a native Tab out of it
+ * continued from there — forward to the top of the page, backward to the last
+ * code block. Tab out of the menu moves on from the trigger instead.
+ */
+const nextTabStopAfter = (from: HTMLElement, skip: Element | null): HTMLElement | null => {
+  for (const el of from.ownerDocument.querySelectorAll<HTMLElement>(TABBABLE)) {
+    if (el.tabIndex < 0 || from.contains(el) || skip?.contains(el)) continue;
+    if (!(from.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)) continue;
+    if (el.getClientRects().length === 0) continue;
+    return el;
+  }
+  return null;
+};
+
+/**
+ * Cancels the focus ring on the item a pointer open focuses.
+ *
+ * The menu focuses its first item on every open, and that programmatic focus
+ * inherits whatever modality the browser last saw: WebKit showed the ring after
+ * a tap, Chromium after any earlier Escape. A pointer user did not ask for a
+ * ring; the first arrow key drops this class and the ring comes back.
+ */
+const POINTER_OPEN_ITEM = "focus-visible:outline-none focus-visible:ring-0";
+
+
+/**
+ * A trail item's tooltip, closed by activating the item.
+ *
+ * A tap opens a tooltip through the emulated `mouseenter`, and on a touch
+ * screen nothing closes it until the next tap somewhere else: on a wrapped
+ * trail `Go to homepage` sat over `Reports`, the crumb below it, and covered
+ * the next tap target. A click — tap, mouse or Enter — closes it and keeps it
+ * closed, delay timer included, until the pointer leaves or focus moves on.
+ */
+function CrumbTooltip({
+  children,
+  ...tooltipProps
+}: Pick<
+  TooltipBaseProps,
+  "children" | "className" | "content" | "side" | "sideOffset" | "maxWidth" | "delayDuration" | "showArrow"
+>) {
+  const [open, setOpen] = useState(false);
+  const dismissedRef = useRef(false);
+  const onOpenChange = useCallback((next: boolean) => {
+    if (next && dismissedRef.current) return;
+    setOpen(next);
+  }, []);
+  return (
+    <li
+      onClickCapture={() => {
+        dismissedRef.current = true;
+        setOpen(false);
+      }}
+      onPointerLeave={(e) => {
+        // A touch pointer "leaves" as the finger lifts, before the click.
+        if (e.pointerType === "mouse") dismissedRef.current = false;
+      }}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) dismissedRef.current = false;
+      }}
+    >
+      <Tooltip {...tooltipProps} open={open} onOpenChange={onOpenChange}>
+        {children}
+      </Tooltip>
+    </li>
+  );
+}
+
+CrumbTooltip.displayName = "CrumbTooltip";
+
 function CollapsedDropdownItem({
   item,
+  pointerOpen,
   itemClassName,
   itemDisabledClassName,
   iconClassName,
@@ -40,6 +129,7 @@ function CollapsedDropdownItem({
   index,
 }: {
   item: BreadcrumbItem;
+  pointerOpen: boolean;
   itemClassName?: string;
   itemDisabledClassName?: string;
   iconClassName?: string;
@@ -62,7 +152,7 @@ function CollapsedDropdownItem({
       href={item.href}
       role="menuitem"
       tabIndex={-1}
-      className={itemClassName || undefined}
+      className={cn(itemClassName, pointerOpen && POINTER_OPEN_ITEM) || undefined}
       onClick={handleClick}
       onKeyDown={(e) => onKeyDown(e, index)}
     >
@@ -74,7 +164,7 @@ function CollapsedDropdownItem({
       type="button"
       role="menuitem"
       tabIndex={-1}
-      className={cn(itemClassName, isDisabled && itemDisabledClassName) || undefined}
+      className={cn(itemClassName, isDisabled && itemDisabledClassName, pointerOpen && POINTER_OPEN_ITEM) || undefined}
       onClick={handleClick}
       onKeyDown={(e) => onKeyDown(e, index)}
       disabled={isDisabled}
@@ -118,8 +208,11 @@ function DropdownPortal({
   portalContainer,
   keepMounted,
   isOpen,
+  pointerOpen,
   ellipsisAriaLabel,
 }: {
+  /** Opened by a pointer, and no key pressed in it since. */
+  pointerOpen: boolean;
   buttonRef: React.RefObject<HTMLButtonElement | null>;
   /** Mounted while closed only under `keepMounted`, hidden. */
   isOpen: boolean;
@@ -176,6 +269,7 @@ function DropdownPortal({
         <CollapsedDropdownItem
           key={item.id}
           item={item}
+          pointerOpen={pointerOpen}
           index={idx}
           itemClassName={dropdownItemClassName}
           itemDisabledClassName={dropdownItemDisabledClassName}
@@ -249,13 +343,18 @@ const Breadcrumb = forwardRef<HTMLElement, BreadcrumbProps>(
     const dropdownId = `breadcrumb-dropdown-${generatedId}`;
 
     const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+    // Opened by a pointer and no key pressed since: see POINTER_OPEN_ITEM.
+    // Read from `pointerdown`, not from the click's `detail`, because a
+    // synthetic click is not a pointer and keeps the keyboard's ring.
+    const [pointerOpen, setPointerOpen] = useState(false);
+    const pointerDownRef = useRef(false);
     const shouldRestoreFocusRef = useRef(false);
     const ellipsisButtonRef = useRef<HTMLButtonElement>(null);
     const menuItemRefs = useRef<(HTMLElement | null)[]>([]);
-    // Tight gap so the dropdown reads as anchored to the ellipsis trigger
-    // rather than floating away from it. 4 px felt visually closer to 20 px
-    // once the dropdown's own py-1 padding stacked on top.
-    const dropdownOffset = 0;
+    // The same 4px every other menu in the library leaves between trigger and
+    // surface. At 0 the menu's edge met the ellipsis's and crossed the border
+    // of whatever the trail sat in, so it read as glued on rather than opened.
+    const dropdownOffset = 4;
 
     /**
      * Every path that changes the dropdown's state reports it, rather than an
@@ -301,7 +400,10 @@ const Breadcrumb = forwardRef<HTMLElement, BreadcrumbProps>(
         // many slots land on one element.
         linkAndItem: mergeSlot(
           cn(baseClasses.link, baseClasses.item),
-          cn(classesProp?.link, classesProp?.item),
+          // `link` after `item`: it is the anchor's own slot, so on the anchor
+          // it wins. The other way round, a consumer's `item` colour painted
+          // every link, and a `link: "text-cl-accent"` showed nothing.
+          cn(classesProp?.item, classesProp?.link),
         ),
         separator: mergeSlot(baseClasses.separator, classesProp?.separator),
         itemIcon: mergeSlot(baseClasses.itemIcon, classesProp?.itemIcon),
@@ -343,7 +445,15 @@ const Breadcrumb = forwardRef<HTMLElement, BreadcrumbProps>(
 
     useEffect(() => {
       if (!isDropdownOpen || !isBrowser) return;
-      const handleScroll = () => setDropdownOpen(false);
+      const handleScroll = () => {
+        // The focused item is about to unmount. Without the flag focus fell to
+        // `<body>` and the next Tab started again from the top of the page.
+        const active = document.activeElement;
+        if (active && menuItemRefs.current.some((el) => el?.contains(active))) {
+          shouldRestoreFocusRef.current = true;
+        }
+        setDropdownOpen(false);
+      };
       window.addEventListener("scroll", handleScroll, true);
       return () => window.removeEventListener("scroll", handleScroll, true);
     }, [isDropdownOpen, setDropdownOpen]);
@@ -383,6 +493,8 @@ const Breadcrumb = forwardRef<HTMLElement, BreadcrumbProps>(
     const handleItemClick = useCallback(
       (item: BreadcrumbItem, event?: React.MouseEvent) => {
         if (item.disabled) return;
+        // A modified click on a link is the browser's: new tab, new window.
+        if (isModifiedClick(event) && (event?.currentTarget as Element | undefined)?.hasAttribute("href")) return;
         if (item.onClick || onItemClick) event?.preventDefault();
         item.onClick?.();
         onItemClick?.(item);
@@ -392,8 +504,15 @@ const Breadcrumb = forwardRef<HTMLElement, BreadcrumbProps>(
       [onItemClick, setDropdownOpen],
     );
 
+    const handleEllipsisPointerDown = useCallback(() => {
+      pointerDownRef.current = true;
+    }, []);
+
     const handleEllipsisClick = useCallback(() => {
-      setDropdownOpen(!openRef.current);
+      const next = !openRef.current;
+      if (next) setPointerOpen(pointerDownRef.current);
+      pointerDownRef.current = false;
+      setDropdownOpen(next);
     }, [setDropdownOpen]);
 
     const handleEllipsisKeyDown = useCallback(
@@ -401,6 +520,7 @@ const Breadcrumb = forwardRef<HTMLElement, BreadcrumbProps>(
         // Enter/Space handled natively by <button> — only add non-native keys
         if (e.key === "ArrowDown" && !isDropdownOpen) {
           e.preventDefault();
+          setPointerOpen(false);
           setDropdownOpen(true);
         }
       },
@@ -455,6 +575,7 @@ const Breadcrumb = forwardRef<HTMLElement, BreadcrumbProps>(
       isOpen: isDropdownOpen,
       isDisabled: (item) => !!item.disabled,
       onSelect: (item) => handleItemClick(item),
+      typeahead: { getLabel: (item) => item.label },
       onClose: (reason) => {
         setDropdownOpen(false);
         // Escape returns to the trigger; Tab is already leaving.
@@ -485,6 +606,21 @@ const Breadcrumb = forwardRef<HTMLElement, BreadcrumbProps>(
       (e: React.KeyboardEvent, index: number) => {
         // The item under the pointer is the one the keys act from.
         if (activeItemIndex !== index) setActiveItemIndex(index);
+        // A key is the keyboard taking over: the ring comes back.
+        setPointerOpen(false);
+        if (e.key === "Tab") {
+          // Moved by hand: natively, Tab continued from the portal at the end
+          // of <body>. Shift+Tab returns to the trigger, Tab goes on to the tab
+          // stop after it; with nothing after it, the trigger again.
+          e.preventDefault();
+          const trigger = ellipsisButtonRef.current;
+          const menu = (e.currentTarget as HTMLElement).closest(`[data-breadcrumb-dropdown-id="${dropdownId}"]`);
+          const next = !e.shiftKey && trigger ? nextTabStopAfter(trigger, menu) : null;
+          setDropdownOpen(false);
+          if (next) next.focus();
+          else shouldRestoreFocusRef.current = true;
+          return;
+        }
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
           (e.currentTarget as HTMLElement).click();
@@ -492,7 +628,7 @@ const Breadcrumb = forwardRef<HTMLElement, BreadcrumbProps>(
         }
         onMenuKeyDown(e);
       },
-      [activeItemIndex, setActiveItemIndex, onMenuKeyDown],
+      [activeItemIndex, setActiveItemIndex, onMenuKeyDown, dropdownId, setDropdownOpen],
     );
 
 
@@ -527,18 +663,18 @@ const Breadcrumb = forwardRef<HTMLElement, BreadcrumbProps>(
         const wrapWithTooltip = (el: React.ReactElement, key: string) => {
           if (mergedTooltipProps) {
             return (
-              <li key={key}>
-                <Tooltip
-                  content={item.tooltip}
-                  side={mergedTooltipProps.side ?? tooltipSide}
-                  sideOffset={mergedTooltipProps.sideOffset ?? tooltipOffset}
-                  maxWidth={mergedTooltipProps.maxWidth}
-                  delayDuration={mergedTooltipProps.delayDuration}
-                  showArrow={mergedTooltipProps.showArrow}
-                >
-                  {el}
-                </Tooltip>
-              </li>
+              <CrumbTooltip
+                key={key}
+                className={unstyled ? undefined : BREADCRUMB_TOOLTIP_WRAPPER}
+                content={item.tooltip}
+                side={mergedTooltipProps.side ?? tooltipSide}
+                sideOffset={mergedTooltipProps.sideOffset ?? tooltipOffset}
+                maxWidth={mergedTooltipProps.maxWidth}
+                delayDuration={mergedTooltipProps.delayDuration}
+                showArrow={mergedTooltipProps.showArrow}
+              >
+                {el}
+              </CrumbTooltip>
             );
           }
           return <li key={key}>{el}</li>;
@@ -550,10 +686,7 @@ const Breadcrumb = forwardRef<HTMLElement, BreadcrumbProps>(
               href={item.href}
               className={mergedClasses.linkAndItem || undefined}
               onClick={(e) => {
-                if (item.onClick || onItemClick) {
-                  e.preventDefault();
-                  handleItemClick(item);
-                }
+                if (item.onClick || onItemClick) handleItemClick(item, e);
               }}
               aria-current={isActive ? "page" : undefined}
               data-state={isActive ? "active" : "inactive"}
@@ -597,6 +730,7 @@ const Breadcrumb = forwardRef<HTMLElement, BreadcrumbProps>(
       },
       [
         mergedClasses,
+        unstyled,
         onItemClick,
         handleItemClick,
         showTooltips,
@@ -613,6 +747,7 @@ const Breadcrumb = forwardRef<HTMLElement, BreadcrumbProps>(
         <button
           ref={ellipsisButtonRef}
           type="button"
+          onPointerDown={handleEllipsisPointerDown}
           onClick={handleEllipsisClick}
           onKeyDown={handleEllipsisKeyDown}
           className={mergedClasses.ellipsisTrigger || undefined}
@@ -628,6 +763,7 @@ const Breadcrumb = forwardRef<HTMLElement, BreadcrumbProps>(
       const wrappedEllipsisButton =
         showTooltips && ellipsisTooltip && !isDropdownOpen ? (
           <Tooltip
+            className={unstyled ? undefined : BREADCRUMB_TOOLTIP_WRAPPER}
             content={ellipsisTooltip}
             side={mergedEllipsisTp.side ?? tooltipSide}
             sideOffset={mergedEllipsisTp.sideOffset ?? tooltipOffset}
@@ -648,6 +784,7 @@ const Breadcrumb = forwardRef<HTMLElement, BreadcrumbProps>(
           {(isDropdownOpen || keepMounted) && (
             <DropdownPortal
               isOpen={isDropdownOpen}
+              pointerOpen={pointerOpen}
               buttonRef={ellipsisButtonRef}
               dropdownId={dropdownId}
               dropdownClassName={mergedClasses.content}
@@ -670,8 +807,11 @@ const Breadcrumb = forwardRef<HTMLElement, BreadcrumbProps>(
       );
     }, [
       mergedClasses,
+      unstyled,
       isDropdownOpen,
+      pointerOpen,
       collapsedItems,
+      handleEllipsisPointerDown,
       handleEllipsisClick,
       handleEllipsisKeyDown,
       handleItemClick,

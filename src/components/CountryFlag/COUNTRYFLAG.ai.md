@@ -9,7 +9,7 @@
 
 ## Quick Answer
 
-Use `<CountryFlag code="us" />` to render a flag. Pass `size` for preset or pixel size. Use `<CountryFlagGroup maxVisible={5}>` to show a row of flags with overflow count. Flags load from `/flags/{code}.svg` by default.
+Use `<CountryFlag code="us" />` to render a flag. Pass `size` for preset or pixel size. Use `<CountryFlagGroup maxVisible={5}>` to show a row of flags with overflow count. Flags ship inside the package as SVGs and make no network request by default; pass `basePath` (for example `CHUMLAB_FLAG_CDN`) to fetch `{basePath}/{code}.svg` instead.
 
 ---
 
@@ -61,6 +61,7 @@ export default function Example() {
 - `data-loading="true"` on root — while the image has not resolved and no
   fallback is showing. It is absent once the flag has loaded.
 - `data-error="true"` on root — when the image failed to load
+- `data-state="open" | "closed"` and `data-side` — on the tooltip trigger and content, when `tooltip` is set: it is wrapped in the library's `Tooltip` (see TOOLTIP.ai.md), whose trigger carries `data-state` and whose content carries `data-state="open"` and `data-side`, the side it opened on after any flip
 - `role="img"` on root — with `aria-label` set to alt or code
 
 DOM nesting: `root(span) > img + fallback`
@@ -97,18 +98,18 @@ The flag renders as an `<img>` in every mode, so `classes.image`, `onLoad`,
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
 | `code` **(required)** | string | — | ISO 3166-1 alpha-2 country code (e.g. 'US', 'GB'). |
-| `size` | `"xs"` \| `"sm"` \| `"md"` \| `"lg"` \| `"xl"` \| `"2xl"` \| number | — | Flag size as a preset or numeric pixel value. |
-| `aspectRatio` | number | `0.75` | Aspect ratio for the flag image. |
+| `size` | `"xs"` \| `"sm"` \| `"md"` \| `"lg"` \| `"xl"` \| `"2xl"` \| number | `"md"` | Flag size as a preset or numeric pixel value. |
+| `aspectRatio` | number | `0.75` | Height-to-width ratio (height = size × aspectRatio). |
 | `alt` | string | — | Alt text for the flag image. |
-| `fallback` | object | — | React.ReactNode — Custom fallback content when the flag image fails to load. |
+| `fallback` | `ReactNode` | — | Custom content shown when the code has no flag or the image fails to load. |
 | `loading` | boolean | `false` | Shows a loading shimmer placeholder. |
-| `tooltip` | object | — | Tooltip shown on hover. Pass a ReactNode or a config object. |
+| `tooltip` | `ReactNode \| CountryFlagTooltipConfig` | — | Tooltip shown on hover, keyboard focus and tap; the flag becomes a Tab stop. Pass a ReactNode or a config object. |
 | `basePath` | string | — | Where to load the flag SVG from. Omit to use the flags packaged with the library (no network request). Set it to fetch `${basePath}/${code}.svg` from a CDN or self-hosted directory instead. |
-| `classes` | object | — | CSS class overrides for flag sub-elements. |
+| `classes` | `CountryFlagClasses` | — | CSS class overrides for flag sub-elements. |
 | `unstyled` | boolean | `false` | Removes all default styling. |
 | `reduceMotion` | boolean \| `"auto"` | `"auto"` | Controls motion preferences. 'auto' respects OS setting. |
-| `onLoad` | object | — | (event: SyntheticEvent<HTMLImageElement>) => void — Fires when the flag image loads. |
-| `onError` | object | — | (event: SyntheticEvent<HTMLImageElement>) => void — Fires when the flag image fails to load. |
+| `onLoad` | `(event: SyntheticEvent<HTMLImageElement, Event>) => void` | — | Fires when the flag image loads. |
+| `onError` | `(event: SyntheticEvent<HTMLImageElement, Event>) => void` | — | Fires when the flag image fails to load. |
 
 ## Sub-component Props
 
@@ -135,7 +136,7 @@ Generated from the types by `scripts/build-subcomponent-schemas.mjs`.
 | `classes` | `CountryFlagShimmerClasses \| undefined` | Class overrides for this component's slots. |
 | `unstyled` | `boolean \| undefined` | Drops the decorative default classes and keeps the structural ones, along with focus, keyboard and ARIA wiring. |
 | `size` | `number \| CountryFlagSize \| undefined` | Matches the flag size the placeholder stands in for. |
-| `aspectRatio` | `number \| undefined` | Width-to-height ratio of the placeholder, matching the flag it stands in for. |
+| `aspectRatio` | `number \| undefined` | Height-to-width ratio of the placeholder, matching the flag it stands in for: height is `size` times this, so 0.75 draws a 4:3 flag. |
 | `animate` | `boolean \| undefined` | Whether the placeholder pulses. Set false for a still skeleton. |
 | `reduceMotion` | `boolean \| "auto" \| undefined` | Whether to stop the shimmer animation. `"auto"` follows the OS reduced-motion setting. |
 
@@ -145,7 +146,7 @@ Generated from the types by `scripts/build-subcomponent-schemas.mjs`.
 | --- | --- | --- |
 | `count` | `number \| undefined` | How many placeholder flags to draw. |
 | `size` | `number \| CountryFlagSize \| undefined` | Matches the flag size the placeholder stands in for. |
-| `aspectRatio` | `number \| undefined` | Width-to-height ratio of each placeholder. |
+| `aspectRatio` | `number \| undefined` | Height-to-width ratio of each placeholder: height is `size` times this, so 0.75 draws a 4:3 flag. |
 | `animate` | `boolean \| undefined` | Whether the placeholders pulse. Set false for a still skeleton. |
 | `reduceMotion` | `boolean \| "auto" \| undefined` | Whether to stop the shimmer animation. `"auto"` follows the OS reduced-motion setting. |
 | `showCount` | `boolean \| undefined` | Also draws a placeholder for the surplus count. |
@@ -164,7 +165,7 @@ Generated from the types by `scripts/build-subcomponent-schemas.mjs`.
 | `loading` | The skeleton's bag — `CountryFlagShimmer` is a component, and this is what it paints. |
 
 `CountryFlagGroup` has its own map: `root` (the overlapping row), `item` (each
-flag, where the stack margin lives) and `count` (the `+N` disc closing the row).
+flag, where the stack margin lives) and `count` (the `+N` tile closing the row, the same 4:3 shape as the flags).
 `CountryFlagShimmer` has `root`.
 
 ---
@@ -235,7 +236,7 @@ CountryFlag is image-based — no dark mode classes needed. Group count uses `bg
 
 ## Keyboard Interactions
 
-Presentational: it renders an image and takes no keyboard input.
+A plain flag is presentational: it renders an image and takes no keyboard input. A flag with `tooltip`, and the surplus count with `showCountTooltip` or `surplusTooltipContent`, is a `Tab` stop. Focusing it opens its tooltip, and `Escape` or moving focus away closes it. These keys belong to Tooltip; see its Keyboard Interactions.
 
 ---
 

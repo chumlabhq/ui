@@ -6,7 +6,7 @@
   "properties": {
     "value": {
       "type": "object",
-      "description": "PhoneNumberValue - Controlled phone value with countryCode and phoneNumber fields.",
+      "description": "Controlled phone value with countryCode and phoneNumber fields.",
       "properties": {
         "countryCode": {
           "type": "string"
@@ -19,7 +19,7 @@
     },
     "defaultValue": {
       "type": "object",
-      "description": "PhoneNumberValue - Default phone value for uncontrolled usage.",
+      "description": "Default phone value for uncontrolled usage.",
       "properties": {
         "countryCode": {
           "type": "string"
@@ -32,12 +32,12 @@
     },
     "onValueChange": {
       "type": "object",
-      "description": "(data: PhoneNumberData) => void - Fires when the phone number changes, providing full validation data.",
+      "description": "Fires when the phone number changes, providing full validation data.",
       "x-tsType": "((data: PhoneNumberData) => void) | undefined"
     },
     "onCountryChange": {
       "type": "object",
-      "description": "(country: CountryOption) => void - Fires when the selected country changes.",
+      "description": "Fires when the selected country changes.",
       "x-tsType": "((country: CountryOption) => void) | undefined"
     },
     "defaultCountry": {
@@ -75,15 +75,17 @@
           "name"
         ]
       },
-      "x-defaultSource": "DEFAULT_COUNTRIES"
+      "x-defaultSource": "DEFAULT_COUNTRIES",
+      "x-tsType": "CountryOption[] | undefined"
     },
     "preferredCountries": {
       "type": "array",
-      "description": "ISO country codes to show at the top of the country list.",
+      "description": "ISO country codes to show at the top of the country list, set apart from the rest by a dividing line while no search is typed.",
       "items": {
         "type": "string"
       },
-      "x-defaultSource": "DEFAULT_PREFERRED_COUNTRIES"
+      "x-defaultSource": "DEFAULT_PREFERRED_COUNTRIES",
+      "x-tsType": "string[] | undefined"
     },
     "id": {
       "type": "string",
@@ -95,12 +97,12 @@
     },
     "label": {
       "type": "object",
-      "description": "React.ReactNode - Label rendered above the input.",
+      "description": "Label rendered above the input.",
       "x-tsType": "ReactNode"
     },
     "description": {
       "type": "object",
-      "description": "React.ReactNode - Helper text displayed below the label.",
+      "description": "Helper text displayed below the label.",
       "x-tsType": "ReactNode"
     },
     "loading": {
@@ -115,7 +117,7 @@
     },
     "onClear": {
       "type": "object",
-      "description": "() => void - Called when the clear button is clicked.",
+      "description": "Called when the clear button is clicked.",
       "x-tsType": "(() => void) | undefined"
     },
     "required": {
@@ -140,7 +142,7 @@
     },
     "errorMessage": {
       "type": "object",
-      "description": "React.ReactNode - Error message displayed below the input.",
+      "description": "Error message displayed below the input.",
       "x-tsType": "ReactNode"
     },
     "success": {
@@ -150,7 +152,7 @@
     },
     "successMessage": {
       "type": "object",
-      "description": "React.ReactNode - Success message displayed below the input.",
+      "description": "Success message displayed below the input.",
       "x-tsType": "ReactNode"
     },
     "placeholder": {
@@ -170,12 +172,12 @@
     },
     "validationMessage": {
       "type": "object",
-      "description": "React.ReactNode - Custom validation message shown on blur validation.",
+      "description": "Custom validation message shown on blur validation.",
       "x-tsType": "ReactNode"
     },
     "validate": {
       "type": "object",
-      "description": "(data: PhoneNumberData) => boolean | { valid: boolean; message?: string } - Authoritative custom validator. Overrides the built-in length check for both the emitted isValid and the blur error. For real number validation, use createLibphonenumberValidator() from @chumlab/ui/phone-validators.",
+      "description": "Authoritative custom validator. Overrides the built-in length check for both the emitted isValid and the blur error. For real number validation, use createLibphonenumberValidator() from @chumlab/ui/phone-validators.",
       "x-tsType": "((data: PhoneNumberData) => boolean | { valid: boolean; message?: string | undefined; }) | undefined"
     },
     "autoComplete": {
@@ -199,7 +201,7 @@
     },
     "onPasteDetect": {
       "type": "object",
-      "description": "(data: PasteDetectedData) => void - Fires when a pasted number is recognised, with what it was understood to be.",
+      "description": "Fires when a pasted number is recognised, with what it was understood to be.",
       "x-tsType": "((data: PasteDetectedData) => void) | undefined"
     },
     "countryDropdownPlaceholder": {
@@ -224,7 +226,7 @@
     },
     "selectedIcon": {
       "type": "object",
-      "description": "React.ReactNode - Custom icon for the selected country indicator.",
+      "description": "Custom icon for the selected country indicator.",
       "x-tsType": "ReactNode"
     },
     "flagSize": {
@@ -234,22 +236,22 @@
     },
     "renderCountryOption": {
       "type": "object",
-      "description": "(props: CountryOptionRenderProps) => ReactNode - Custom render function for country options.",
+      "description": "Custom render function for country options.",
       "x-tsType": "((props: CountryOptionRenderProps) => ReactNode) | undefined"
     },
     "renderSelectedCountry": {
       "type": "object",
-      "description": "(country: CountryOption) => ReactNode - Custom render function for the selected country display.",
+      "description": "Custom render function for the selected country display.",
       "x-tsType": "((country: CountryOption) => ReactNode) | undefined"
     },
     "formatPatterns": {
       "type": "object",
-      "description": "Record<string, PhoneFormatPattern> - Custom phone number formatting patterns by country.",
+      "description": "Custom phone number formatting patterns by country.",
       "x-tsType": "Record<string, PhoneFormatPattern> | undefined"
     },
     "lengthRules": {
       "type": "object",
-      "description": "Record<string, PhoneLengthRule> - Custom phone number length validation rules by country.",
+      "description": "Custom phone number length validation rules by country.",
       "x-tsType": "Record<string, PhoneLengthRule> | undefined"
     },
     "className": {
@@ -336,7 +338,7 @@
     },
     "forceDropdownSide": {
       "type": "boolean",
-      "description": "Locks the country dropdown to the specified position without auto-flipping."
+      "description": "Holds the country dropdown on dropdownSide instead of auto-flipping; it opens on the other side only when the forced side cannot fit the search row and two options."
     },
     "dropdownZIndex": {
       "type": "number",
@@ -348,7 +350,7 @@
     },
     "portalContainer": {
       "type": "object",
-      "description": "HTMLElement | null - Portal target for the country dropdown.",
+      "description": "Portal target for the country dropdown.",
       "x-tsType": "HTMLElement | null | undefined"
     },
     "lockScroll": {

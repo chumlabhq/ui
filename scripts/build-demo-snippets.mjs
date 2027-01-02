@@ -121,7 +121,7 @@ const GLOBALS = new Set([
   "String", "Number", "Boolean", "Set", "Map", "WeakMap", "Promise", "Error", "RegExp",
   "setTimeout", "clearTimeout", "setInterval", "clearInterval", "requestAnimationFrame",
   "undefined", "NaN", "Infinity", "Fragment", "isNaN", "parseInt", "parseFloat", "alert", "prompt", "confirm",
-  "FormData",
+  "FormData", "Symbol", "ResizeObserver", "getComputedStyle",
 ]);
 
 /** React hooks a snippet can carry itself. Anything else is page machinery. */
@@ -227,6 +227,7 @@ function freeIdentifiers(nodes, sf, usedTypes = new Set()) {
 function pageSymbols(sf) {
   const imports = new Map();   // name → module specifier, already public
   const defaultImports = new Set(); // which of those names came in as a default import
+  const typeOnlyImports = new Set(); // names imported with `import type` or `type X`
   const localImports = new Map(); // name → { raw, file, exported } from a page-local module
   const decls = new Map();     // name → { kind, node, text }
   const stateOf = new Map();   // value or setter name → the whole declaration
@@ -262,7 +263,12 @@ function pageSymbols(sf) {
     }
     if (!spec) continue;
     const nb = st.importClause.namedBindings;
-    if (nb && ts.isNamedImports(nb)) nb.elements.forEach((e) => imports.set(e.name.text, spec));
+    if (nb && ts.isNamedImports(nb)) {
+      nb.elements.forEach((e) => {
+        imports.set(e.name.text, spec);
+        if (st.importClause.isTypeOnly || e.isTypeOnly) typeOnlyImports.add(e.name.text);
+      });
+    }
     if (st.importClause.name) {
       imports.set(st.importClause.name.text, spec);
       defaultImports.add(st.importClause.name.text);
@@ -321,7 +327,7 @@ function pageSymbols(sf) {
     }
   }
 
-  return { imports, defaultImports, decls, stateOf, localImports };
+  return { imports, defaultImports, typeOnlyImports, decls, stateOf, localImports };
 }
 
 /** A page-local import's source file: `./lib/countryCatalog.js` is `lib/countryCatalog.ts`. */
@@ -372,6 +378,7 @@ function localExport(name, info) {
    * this site's and the helper cannot travel.
    */
   const portable = new Map(); // name → public specifier
+  const portableTypes = new Set(); // of those, the ones imported as types
   for (const st of msf.statements) {
     if (!ts.isImportDeclaration(st) || !st.importClause) continue;
     const from = st.moduleSpecifier.getText(msf).slice(1, -1);
@@ -379,7 +386,12 @@ function localExport(name, info) {
     const spec = from === "react" ? "react" : lib ? subpathOf(lib[1]) : null;
     if (!spec) continue;
     const nb = st.importClause.namedBindings;
-    if (nb && ts.isNamedImports(nb)) nb.elements.forEach((e) => portable.set(e.name.text, spec));
+    if (nb && ts.isNamedImports(nb)) {
+      nb.elements.forEach((e) => {
+        portable.set(e.name.text, spec);
+        if (st.importClause.isTypeOnly || e.isTypeOnly) portableTypes.add(e.name.text);
+      });
+    }
   }
   const carried = new Map(); // specifier → names
   const needed = new Set();
@@ -418,7 +430,7 @@ function localExport(name, info) {
   const text = msf.statements
     .filter((st) => needed.has(st))
     .map((st) => st.getText(msf).replace(/^export\s+/, ""));
-  return { inline: text, imports: carried };
+  return { inline: text, imports: carried, typeOnly: portableTypes };
 }
 
 /**
@@ -614,6 +626,21 @@ function foldConstantConditionals(text) {
  * it, which is worse to read than the backticks.
  */
 function foldConstantTemplates(text) {
+  // To a fixpoint: folding an inner template can make the one around it
+  // constant. `${(`${("a")} b`)} c` — a class string that went through two
+  // substitutions — needs two passes to become "a b c".
+  for (let pass = 0; pass < 6; pass += 1) {
+    const before = text;
+    text = foldTemplatesOnce(text);
+    if (text === before) break;
+  }
+  return text;
+}
+
+/** A cooked string, written back as template-literal source. */
+const templateRaw = (s) => s.replace(/\\/g, "\\\\").replace(/`/g, "\\`").replace(/\$\{/g, "\\${");
+
+function foldTemplatesOnce(text) {
   const sf = ts.createSourceFile("tpl.tsx", text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const cuts = [];
   const walk = (n) => {
@@ -624,6 +651,32 @@ function foldConstantTemplates(text) {
     ) {
       cuts.push({ start: n.getStart(sf), end: n.getEnd(), text: JSON.stringify(n.text) });
       return;
+    }
+    // A template whose substitutions are all constant is a string; one with
+    // some constant substitutions has those merged into its text, so
+    // `${"rounded-md border"} ${extra}` reads `rounded-md border ${extra}`.
+    if (ts.isTemplateExpression(n) && !ts.isTaggedTemplateExpression(n.parent)) {
+      const whole = foldConstantTemplate(n);
+      if (whole !== null && !whole.includes("\n")) {
+        cuts.push({ start: n.getStart(sf), end: n.getEnd(), text: JSON.stringify(whole) });
+        return;
+      }
+      const spans = n.templateSpans.map((span) => {
+        let inner = span.expression;
+        while (ts.isParenthesizedExpression(inner)) inner = inner.expression;
+        return { span, constant: foldConstantTemplate(inner) };
+      });
+      if (spans.some((x) => x.constant !== null && !x.constant.includes("\n"))) {
+        let out = "`" + n.head.rawText;
+        for (const { span, constant } of spans) {
+          out += constant !== null && !constant.includes("\n")
+            ? templateRaw(constant)
+            : "${" + span.expression.getText(sf) + "}";
+          out += span.literal.rawText;
+        }
+        cuts.push({ start: n.getStart(sf), end: n.getEnd(), text: out + "`" });
+        return;
+      }
     }
     ts.forEachChild(n, walk);
   };
@@ -800,6 +853,15 @@ function printAttribute(attr, sfx, depth) {
   const folded = foldConstantTemplate(inner);
   if (folded !== null) return [`${P}${name}=${JSON.stringify(folded)}`];
 
+  // A multi-line object literal is printed member by member at the
+  // attribute's depth: `classes={{`, one slot per line, `}}`. Re-based as one
+  // block it came out as `classes={` over a lone `{`, and any member that had
+  // been substituted in from the page's styling object kept that object's
+  // indent rather than this one's.
+  if (ts.isObjectLiteralExpression(inner) && !containsJsx(inner) && inner.getText(sfx).includes("\n")) {
+    return [`${P}${name}={{`, ...printObjectMembers(inner, sfx, depth + 1), `${P}}}`];
+  }
+
   if (containsJsx(inner)) {
     const lines = printExpression(inner, sfx, depth + 1);
     if (lines.length === 1) return [`${P}${name}={${lines[0].trim()}}`];
@@ -807,7 +869,29 @@ function printAttribute(attr, sfx, depth) {
   }
   const text = inner.getText(sfx);
   if (!text.includes("\n")) return [`${P}${name}={${text}}`];
-  return [`${P}${name}={`, ...reindentBlock(text, depth + 1), `${P}}`];
+  return [`${P}${name}={`, ...reindentBlock(text, depth + 1, columnOf(inner, sfx)), `${P}}`];
+}
+
+/** An object literal's members, one per line at `depth`, comments kept. */
+function printObjectMembers(obj, sfx, depth) {
+  const out = [];
+  for (const p of obj.properties) {
+    for (const r of ts.getLeadingCommentRanges(sfx.text, p.pos) ?? []) {
+      const comment = sfx.text.slice(r.pos, r.end);
+      const col = r.pos - (sfx.text.lastIndexOf("\n", r.pos - 1) + 1);
+      out.push(...reindentBlock(comment, depth, col));
+    }
+    const lines = reindentBlock(p.getText(sfx), depth, columnOf(p, sfx));
+    lines[lines.length - 1] += ",";
+    out.push(...lines);
+  }
+  return out;
+}
+
+/** The column a node's first token sits at in its own file. */
+function columnOf(node, sfx) {
+  const start = node.getStart(sfx);
+  return start - (sfx.text.lastIndexOf("\n", start - 1) + 1);
 }
 
 /** True when a node has JSX anywhere inside it. */
@@ -827,16 +911,25 @@ function containsJsx(node) {
  * shape. Its relative indentation is its own and is already consistent — it
  * came from one contiguous region of one file — so only the base moves.
  */
-function reindentBlock(text, depth) {
+function reindentBlock(text, depth, firstCol = Infinity) {
   const lines = text.replace(/\t/g, "  ").split("\n");
   const rest = lines.slice(1).filter((l) => l.trim());
-  const base = rest.length ? Math.min(...rest.map((l) => l.match(/^ */)[0].length)) : 0;
+  // Measured against the column the block's first line opens at, when that is
+  // known. Taking only the later lines' smallest indent put a ternary's `?`
+  // and `:` level with its own condition, and a call's arguments level with
+  // its callee, whenever nothing after the first line came back out to it.
+  const base = rest.length ? Math.min(firstCol, ...rest.map((l) => l.match(/^ */)[0].length)) : 0;
   return lines.map((l, i) => (i === 0 ? pad(depth) + l.trim() : l.trim() ? pad(depth) + l.slice(base) : ""));
 }
 
 function printOpening(el, sfx, depth, selfClosing) {
   const tag = el.tagName.getText(sfx);
-  const attrs = el.attributes.properties.map((a) => printAttribute(a, sfx, depth + 1));
+  // `data-demo-*` marks a control for the site's own contracts (which demo
+  // button fires which callback); it means nothing in a reader's app, and 136
+  // pasted examples carried it.
+  const attrs = el.attributes.properties
+    .filter((a) => !(ts.isJsxAttribute(a) && a.name.getText(sfx).startsWith("data-demo-")))
+    .map((a) => printAttribute(a, sfx, depth + 1));
   const flat = attrs.map((a) => a.map((l) => l.trim()).join(" "));
   const oneLine = `<${tag}${flat.length ? " " + flat.join(" ") : ""}${selfClosing ? " />" : ">"}`;
   if (!attrs.some((a) => a.length > 1) && pad(depth).length + oneLine.length <= PRINT_WIDTH) {
@@ -860,12 +953,15 @@ function printExpression(expr, sfx, depth) {
   // depth matters, so it is printed rather than carried as text.
   if (ts.isCallExpression(e) && e.arguments.length === 1) {
     const [arg] = e.arguments;
-    if (ts.isArrowFunction(arg) && containsJsx(arg.body)) {
+    // An expression body only: a block body (`=> { const v = …; return <X/>; }`)
+    // printed inside `=> (` … `)` is a syntax error, so it falls through and is
+    // carried as text like any other JS block.
+    if (ts.isArrowFunction(arg) && !ts.isBlock(arg.body) && containsJsx(arg.body)) {
       // The callee can be an inline array literal spanning lines, and its own
       // indentation is the demo page's. Re-based like any other JS block.
       const calleeText = e.expression.getText(sfx);
       const head = calleeText.includes("\n")
-        ? reindentBlock(calleeText, depth)
+        ? reindentBlock(calleeText, depth, columnOf(e.expression, sfx))
         : [pad(depth) + calleeText];
       const params = arg.parameters.map((p) => p.getText(sfx)).join(", ");
       const inner = printExpression(unwrap(arg.body), sfx, depth + 1);
@@ -894,7 +990,91 @@ function printExpression(expr, sfx, depth) {
   }
 
   const text = e.getText(sfx);
-  return text.includes("\n") ? reindentBlock(text, depth) : [pad(depth) + text];
+  return text.includes("\n") ? reindentBlock(text, depth, columnOf(e, sfx)) : [pad(depth) + text];
+}
+
+/**
+ * A JSX child list, with the spaces JSX keeps kept.
+ *
+ * Printing every child on a line of its own reads well and is wrong: JSX drops
+ * whitespace that contains a line break, so `Open: {x}` printed as `Open:` over
+ * `{x}` renders "Open:false", and `Press <kbd>Tab</kbd> to move` came out as
+ * "Press" / `<kbd>Tab</kbd>` / "to move", pasting as "PressTabto move". 246
+ * seams across the pages had that shape, and the live page showed the space
+ * the copied code did not.
+ *
+ * So the seams are read the way JSX reads them. A space that sits on one source
+ * line with its neighbours (or an explicit `{" "}`) is significant; whitespace
+ * holding a line break is not. Children joined by a significant space stay on
+ * one line while it fits; past the print width the space becomes an explicit
+ * `{" "}` at the end of the line, as Prettier writes it. Children that touch
+ * with no whitespace at all stay touching when they fit. Whatever broke onto
+ * its own line in the source still does, so a list of elements keeps its shape.
+ *
+ * Idempotent by construction: a `{" "}` this emits is read back as the same
+ * significant space, and every decision is made against the same widths.
+ */
+function printChildren(children, sfx, depth) {
+  const items = [];
+  // "glue" (touching), "space" (a significant space) or "break" (whitespace
+  // with a line break in it, which JSX discards).
+  let pending = "glue";
+  const seam = (kind) => {
+    if (kind === "space") pending = "space";
+    else if (kind === "break" && pending !== "space") pending = "break";
+  };
+  for (const c of children) {
+    if (ts.isJsxText(c)) {
+      const raw = c.text;
+      if (!raw.trim()) { seam(raw.includes("\n") ? "break" : "space"); continue; }
+      const lead = raw.match(/^\s*/)[0];
+      const trail = raw.match(/\s*$/)[0];
+      if (lead) seam(lead.includes("\n") ? "break" : "space");
+      const text = raw.split("\n").map((l) => l.trim()).filter(Boolean).join(" ").replace(/\s+/g, " ");
+      items.push({ lines: [pad(depth) + text], sep: pending });
+      pending = "glue";
+      if (trail) seam(trail.includes("\n") ? "break" : "space");
+      continue;
+    }
+    if (ts.isJsxExpression(c) && c.expression && ts.isStringLiteral(c.expression) && c.expression.text === " ") {
+      seam("space");
+      continue;
+    }
+    const lines = printJsxNode(c, sfx, depth);
+    // `{/* comment */}` prints nothing, and is not a seam of its own.
+    if (!lines.length) { seam("break"); continue; }
+    items.push({ lines, sep: pending });
+    pending = "glue";
+  }
+
+  const SPACE = '{" "}';
+  const out = [];
+  let lastSingle = false;
+  for (const it of items) {
+    const single = it.lines.length === 1;
+    if (!out.length) {
+      if (it.sep === "space") out.push(pad(depth) + SPACE);
+      out.push(...it.lines);
+      lastSingle = single;
+      continue;
+    }
+    if (it.sep === "break") {
+      out.push(...it.lines);
+      lastSingle = single;
+      continue;
+    }
+    const joiner = it.sep === "space" ? " " : "";
+    const prev = out[out.length - 1];
+    if (lastSingle && single && prev.length + joiner.length + it.lines[0].trim().length <= PRINT_WIDTH) {
+      out[out.length - 1] = prev + joiner + it.lines[0].trim();
+      continue;
+    }
+    if (it.sep === "space") out[out.length - 1] = prev + SPACE;
+    out.push(...it.lines);
+    lastSingle = single;
+  }
+  if (pending === "space" && out.length) out[out.length - 1] += SPACE;
+  return out;
 }
 
 function printJsxNode(node, sfx, depth) {
@@ -915,7 +1095,7 @@ function printJsxNode(node, sfx, depth) {
   // Anything that is not JSX is carried as its own text rather than guessed at.
   if (!ts.isJsxElement(node) && !ts.isJsxFragment(node)) {
     const text = node.getText(sfx);
-    return text.includes("\n") ? reindentBlock(text, depth) : [pad(depth) + text];
+    return text.includes("\n") ? reindentBlock(text, depth, columnOf(node, sfx)) : [pad(depth) + text];
   }
 
   const isFragment = ts.isJsxFragment(node);
@@ -926,7 +1106,7 @@ function printJsxNode(node, sfx, depth) {
     ? pad(depth) + "</>"
     : pad(depth) + `</${node.closingElement.tagName.getText(sfx)}>`;
 
-  const children = node.children.flatMap((c) => printJsxNode(c, sfx, depth + 1));
+  const children = printChildren(node.children, sfx, depth + 1);
 
   // `<Tag>text</Tag>` stays on one line when it all fits and holds one string.
   if (
@@ -961,7 +1141,7 @@ function printBody(code, baseDepth) {
   };
   find(wrapped);
   if (!fragment) return code;
-  const lines = fragment.children.flatMap((c) => printJsxNode(c, wrapped, baseDepth));
+  const lines = printChildren(fragment.children, wrapped, baseDepth);
   return lines.join("\n").replace(/\n{3,}/g, "\n\n").replace(/\s+$/, "");
 }
 
@@ -1021,6 +1201,114 @@ function stripUnknownClassesKeys(code, componentName) {
   }
   // Whatever the cuts left behind: empty lines and a dangling comma.
   return out.replace(/,(\s*[}\]])/g, "$1").replace(/\n[ \t]*\n[ \t]*\n/g, "\n\n");
+}
+
+/**
+ * `{ ...({ a: "x", b: "y" }), b: "z" }` is `{ a: "x", b: "z" }`.
+ *
+ * A page writes `classes={{ ...c.input, input: c.disabledInput }}`; once `c.input`
+ * is substituted that is a spread of an object literal, which printed as
+ * `...({` with its members at the styling object's own indent and a stray `}`
+ * — 224 of them across the snippets. The members are spliced in instead, the
+ * later of two same-named keys winning (as the spread did) in the earlier one's
+ * place, so the slot order the reader sees is the component's.
+ *
+ * Done on the text, before the dead-key pass, so a key that arrived through a
+ * spread is checked against the component's slots like any other.
+ */
+function flattenObjectSpreads(code, { jsx = true } = {}) {
+  for (let pass = 0; pass < 5; pass += 1) {
+    // A JSX body is parsed inside a fragment; a declaration as it is, since
+    // wrapping one in `<>…</>` does not parse as anything useful.
+    const sf = ts.createSourceFile("spread.tsx", jsx ? `<>${code}</>` : code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    const offset = jsx ? 2 : 0;
+    let target = null;
+    const spreadOf = (p) => {
+      if (!ts.isSpreadAssignment(p)) return null;
+      let e = p.expression;
+      while (ts.isParenthesizedExpression(e)) e = e.expression;
+      return ts.isObjectLiteralExpression(e) ? e : null;
+    };
+    const find = (n) => {
+      if (target) return;
+      if (ts.isObjectLiteralExpression(n) && n.properties.some(spreadOf)) { target = n; return; }
+      ts.forEachChild(n, find);
+    };
+    find(sf);
+    if (!target) return code;
+
+    /** A member as text whose later lines are relative to its first. */
+    const rel = (text, col) => {
+      const lines = text.split("\n");
+      return [lines[0], ...lines.slice(1).map((l) => l.slice(Math.min(col, l.match(/^ */)[0].length)))].join("\n");
+    };
+    // The member and the comments written above it, which explain it.
+    const memberText = (p) => {
+      const comments = (ts.getLeadingCommentRanges(sf.text, p.pos) ?? []).map((r) =>
+        rel(sf.text.slice(r.pos, r.end), r.pos - (sf.text.lastIndexOf("\n", r.pos - 1) + 1)));
+      return [...comments, rel(p.getText(sf), columnOf(p, sf))].join("\n");
+    };
+    const keyOf = (p) =>
+      (ts.isPropertyAssignment(p) || ts.isShorthandPropertyAssignment(p)) && !ts.isComputedPropertyName(p.name)
+        ? p.name.getText(sf).replace(/["']/g, "")
+        : null;
+    const members = [];
+    const collect = (obj) => {
+      for (const p of obj.properties) {
+        const inner = spreadOf(p);
+        if (inner) { collect(inner); continue; }
+        const key = keyOf(p);
+        const text = memberText(p);
+        const at = key === null ? -1 : members.findIndex((m) => m.key === key);
+        if (at >= 0) members[at] = { key, text };
+        else members.push({ key, text });
+      }
+    };
+    collect(target);
+    const oneLine = !target.getText(sf).includes("\n") && members.every((m) => !m.text.includes("\n"));
+    // Laid out from the indent of the line the object opens on: members one
+    // level in, the brace back at it.
+    const start = target.getStart(sf);
+    const lineStart = sf.text.lastIndexOf("\n", start - 1) + 1;
+    const base = sf.text.slice(lineStart, start).match(/^ */)[0];
+    const inner = (m) => m.text.split("\n").map((l) => (l.trim() ? `${base}  ${l}` : l)).join("\n");
+    const multi = `{\n${members.map((m) => `${inner(m)},`).join("\n")}\n${base}}`;
+    const single = `{ ${members.map((m) => m.text).join(", ")} }`;
+    const text = oneLine && single.length <= 80 ? single : multi;
+    code = code.slice(0, target.getStart(sf) - offset) + text + code.slice(target.getEnd() - offset);
+  }
+  return code;
+}
+
+/**
+ * `data-demo-*` attributes removed from code the printer does not re-print: an
+ * inlined helper such as FormDemo carries its own markup as text. Same reason
+ * as `printOpening`'s filter — the marker is for this site's contracts.
+ */
+function stripDemoAttributes(code, { jsx = true } = {}) {
+  const sf = ts.createSourceFile("demo-attr.tsx", jsx ? `<>${code}</>` : code, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const offset = jsx ? 2 : 0;
+  const cuts = [];
+  const walk = (n) => {
+    if (ts.isJsxAttribute(n) && n.name.getText(sf).startsWith("data-demo-")) {
+      // With the whitespace before it, so the tag does not keep a gap or an
+      // empty line where the attribute was.
+      let start = n.getStart(sf);
+      while (start > 0 && /[ \t]/.test(sf.text[start - 1])) start -= 1;
+      if (sf.text[start - 1] === "\n") {
+        start -= 1;
+        while (start > 0 && /[ \t]/.test(sf.text[start - 1])) start -= 1;
+      }
+      cuts.push({ start, end: n.getEnd() });
+      return;
+    }
+    ts.forEachChild(n, walk);
+  };
+  walk(sf);
+  for (const c of cuts.sort((a, b) => b.start - a.start)) {
+    code = code.slice(0, c.start - offset) + code.slice(c.end - offset);
+  }
+  return code;
 }
 
 /** ── extraction ───────────────────────────────────────────────────────── */
@@ -1285,6 +1573,24 @@ function build(section, sf, symbols, classes, componentName) {
       : section.body;
   const analysedSf = analysedBody === section.body ? sf : analysed;
 
+  /**
+   * A declaration's later lines, moved from the page's indent to the one it
+   * will have in the snippet. Only its first line was placed: an array
+   * declared inside the page component kept the component body's four or six
+   * spaces on every line after the first, under a first line at zero.
+   */
+  const rebase = (text, node, toCol) => {
+    const start = node.getStart(sf);
+    const lineStart = sf.text.lastIndexOf("\n", start - 1) + 1;
+    const from = sf.text.slice(lineStart, start).match(/^ */)[0].length;
+    const lines = text.split("\n");
+    return [
+      lines[0],
+      ...lines.slice(1).map((l) =>
+        l.trim() ? " ".repeat(toCol) + l.slice(Math.min(from, l.match(/^ */)[0].length)) : l),
+    ].join("\n");
+  };
+
   const typeNames = new Set();
   const needed = freeIdentifiers(analysedBody, analysedSf, typeNames);
   // Types are resolved after the value queue, since inlined declarations add
@@ -1295,6 +1601,7 @@ function build(section, sf, symbols, classes, componentName) {
   const hoistedStateAt = [];         // where the page declares each, for ordering
   const hoistedHooks = [];           // in-component declarations that call a hook
   const seen = new Set();
+  const localTypeImports = new Set();  // types a carried helper imports
   const queue = [...needed];
 
   while (queue.length) {
@@ -1314,8 +1621,9 @@ function build(section, sf, symbols, classes, componentName) {
 
     if (stateOf.has(id)) {
       const st = stateOf.get(id);
-      if (!hoistedState.includes(st.text)) {
-        hoistedState.push(st.text);
+      const stText = rebase(st.text, st.node, 2);
+      if (!hoistedState.includes(stText)) {
+        hoistedState.push(stText);
         hoistedStateAt.push(st.node.getStart(sf));
         // The annotation counts too: `useState<CascadingValue[]>([])` names a
         // library type the snippet has to import.
@@ -1357,13 +1665,13 @@ function build(section, sf, symbols, classes, componentName) {
       const closesOverState = deps.some((x) => stateOf.has(x));
       deps.forEach((x) => queue.push(x));
       if (callsHook || closesOverState) {
-        const text = d.whole ? d.text : `const ${d.text};`;
+        const text = rebase(d.whole ? d.text : `const ${d.text};`, d.node, 2);
         if (!hoistedHooks.some((h) => h.text === text)) {
           hoistedHooks.push({ text, at: d.node.getStart(sf) });
         }
         continue;
       }
-      const text = d.whole ? d.text : `const ${d.text};`;
+      const text = rebase(d.whole ? d.text : `const ${d.text};`, d.node, 0);
       if (!inlined.includes(text)) inlined.unshift(text);
       continue;
     }
@@ -1381,7 +1689,10 @@ function build(section, sf, symbols, classes, componentName) {
       for (const text of local.inline) if (!inlined.includes(text)) inlined.push(text);
       for (const [spec, names] of local.imports ?? []) {
         if (!importsUsed.has(spec)) importsUsed.set(spec, new Set());
-        for (const n of names) importsUsed.get(spec).add(n);
+        for (const n of names) {
+          importsUsed.get(spec).add(n);
+          if (local.typeOnly?.has(n)) localTypeImports.add(n);
+        }
       }
       continue;
     }
@@ -1458,30 +1769,40 @@ function build(section, sf, symbols, classes, componentName) {
      * `prev.filter((c) => c !== col)` binds a `c` — shipped `dark` undeclared.
      */
     const bindsC = /(?:\(|,\s*)c\s*(?:[,:)]|=>)|\bconst\s+c\b/.test(text);
-    let out = bindsC ? text : text.replace(/\bc\.([A-Za-z0-9_]+)(?:\.([A-Za-z0-9_]+))?/g, (_m, key, subKey) => {
+    // Any depth: `c.tabs.icon.item` is a string two objects down, and reading
+    // one level pasted the whole `icon` object into a template with `.item`
+    // hanging off it.
+    let out = bindsC ? text : text.replace(/\bc\.([A-Za-z0-9_]+)((?:\.[A-Za-z0-9_]+)*)/g, (_m, key, path) => {
       const entry = classes.get(key);
       if (!entry) { missingKey = key; return _m; }
       const whole = "literal" in entry ? JSON.stringify(entry.literal) : `(${entry.expression})`;
-      if (!subKey) return whole;
-      if ("expression" in entry) {
-        const picked = pickProperty(entry.expression, subKey);
-        if (picked !== null) return picked;
+      const keys = path ? path.slice(1).split(".") : [];
+      if (!keys.length) return whole;
+      if (!("expression" in entry)) return `${whole}.${keys.join(".")}`;
+      let current = entry.expression;
+      let i = 0;
+      for (; i < keys.length; i += 1) {
+        const picked = pickProperty(current, keys[i]);
+        if (picked === null) break;
+        current = picked;
       }
-      return `${whole}.${subKey}`;
+      if (i === 0) return `${whole}.${keys.join(".")}`;
+      return i === keys.length ? current : `(${current}).${keys.slice(i).join(".")}`;
     });
     return foldConstantTemplates(foldConstantConditionals(replaceDarkIdentifier(out)));
   };
 
-  let code = resolvePageScope(dedent(bodyText));
-  for (let i = 0; i < inlined.length; i += 1) inlined[i] = resolvePageScope(inlined[i]);
-  for (let i = 0; i < hoistedState.length; i += 1) hoistedState[i] = resolvePageScope(hoistedState[i]);
+  let code = stripDemoAttributes(resolvePageScope(dedent(bodyText)));
+  const declText = (t) => stripDemoAttributes(flattenObjectSpreads(resolvePageScope(t), { jsx: false }), { jsx: false });
+  for (let i = 0; i < inlined.length; i += 1) inlined[i] = declText(inlined[i]);
+  for (let i = 0; i < hoistedState.length; i += 1) hoistedState[i] = declText(hoistedState[i]);
   hoistedHooks.sort((a, b) => a.at - b.at);
   for (let i = 0; i < hoistedHooks.length; i += 1) {
-    hoistedHooks[i] = { ...hoistedHooks[i], text: resolvePageScope(hoistedHooks[i].text) };
+    hoistedHooks[i] = { ...hoistedHooks[i], text: declText(hoistedHooks[i].text) };
   }
   if (missingKey) return { reason: `page styling \`c.${missingKey}\` could not be resolved` };
 
-  code = stripUnknownClassesKeys(code, componentName);
+  code = stripUnknownClassesKeys(flattenObjectSpreads(code), componentName);
 
   // Last: re-read what every earlier pass produced and print it from its own
   // tree. Everything above edits text — label cuts by offset, `c.foo`
@@ -1511,7 +1832,13 @@ function build(section, sf, symbols, classes, componentName) {
       const fallback = [...names].find((n) => symbols.defaultImports?.has(n));
       const named = [...names].filter((n) => n !== fallback).sort();
       if (fallback && !named.length) return `import ${fallback} from "${spec}";`;
-      return `import ${fallback ? `${fallback}, ` : ""}{ ${named.join(", ")} } from "${spec}";`;
+      // A type stays a type import. Emitted as a value import, `ToastPosition`
+      // fails a consumer's build under `verbatimModuleSyntax` — the default in
+      // Vite's react-ts template — though it compiled here.
+      const isType = (n) => symbols.typeOnlyImports?.has(n) || localTypeImports.has(n);
+      if (!fallback && named.every(isType)) return `import type { ${named.join(", ")} } from "${spec}";`;
+      const listed = named.map((n) => (isType(n) ? `type ${n}` : n));
+      return `import ${fallback ? `${fallback}, ` : ""}{ ${listed.join(", ")} } from "${spec}";`;
     });
 
   // A snippet needs a client boundary in Next when it holds state or wires a
@@ -1527,9 +1854,22 @@ function build(section, sf, symbols, classes, componentName) {
   if (inlined.length) parts.push(inlined.join("\n\n"));
   // A fragment unless the body is a single element. A lone `{items.map(…)}` is
   // a JSX child, not an expression, so returning it bare is a syntax error.
-  const single =
-    section.body.length === 1 &&
-    (ts.isJsxElement(section.body[0]) || ts.isJsxSelfClosingElement(section.body[0]));
+  //
+  // Counted on the body as it will be printed, not on the section's nodes: a
+  // stripped `<DemoLabel>` or a `{/* comment */}` (which the printer drops)
+  // left one element wrapped in `<>…</>` for no reason.
+  const printedRoots = (() => {
+    const wrapped = ts.createSourceFile("roots.tsx", `<>\n${rawBody}\n</>`, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    const stmt = wrapped.statements[0];
+    const frag = stmt && ts.isExpressionStatement(stmt) && ts.isJsxFragment(stmt.expression) ? stmt.expression : null;
+    if (!frag) return null;
+    return frag.children.filter((c) =>
+      ts.isJsxText(c) ? c.text.trim() !== "" : !(ts.isJsxExpression(c) && !c.expression));
+  })();
+  const single = printedRoots
+    ? printedRoots.length === 1 && (ts.isJsxElement(printedRoots[0]) || ts.isJsxSelfClosingElement(printedRoots[0]))
+    : section.body.length === 1 &&
+      (ts.isJsxElement(section.body[0]) || ts.isJsxSelfClosingElement(section.body[0]));
   // Printed straight into its final column: the root sits at depth 2, and a
   // fragment puts its children at depth 3.
   const inner = single
@@ -1540,6 +1880,24 @@ function build(section, sf, symbols, classes, componentName) {
   // page declares `allInfiniteData = useMemo(…)` above the `useState` whose
   // initializer reads it, and state-first put the read before the declaration,
   // a ReferenceError on the first render.
+  /**
+   * A state pair the snippet only half uses loses the other half. The page
+   * reads `keyDownMessage` in a readout outside the demo wrapper, so the
+   * snippet set it and never read it — an unused local, which fails the
+   * `noUnusedLocals` build of Vite's react-ts template on paste.
+   */
+  const everythingElse = (self) =>
+    [code, ...inlined, ...hoistedState.filter((h) => h !== self), ...hoistedHooks.map((h) => h.text)].join("\n");
+  for (let i = 0; i < hoistedState.length; i += 1) {
+    const h = hoistedState[i];
+    const m = /^\[\s*(\w+)\s*,\s*(\w+)\s*\]/.exec(h);
+    if (!m) continue;
+    const others = everythingElse(h);
+    const uses = (name) => new RegExp(`(?<![\\w$.])${name}(?![\\w$])`).test(others);
+    const [, value, setter] = m;
+    if (uses(value) && !uses(setter)) hoistedState[i] = h.replace(m[0], `[${value}]`);
+    else if (!uses(value) && uses(setter)) hoistedState[i] = h.replace(m[0], `[, ${setter}]`);
+  }
   const declared = [
     ...hoistedState.map((h, i) => ({ line: `  const ${h};`, at: hoistedStateAt[i] })),
     ...hoistedHooks.map((h) => ({ line: `  ${h.text.startsWith("const ") ? h.text : `const ${h.text}`}`, at: h.at })),
@@ -1745,6 +2103,9 @@ function failingSnippets(entries) {
       target: "ES2022", lib: ["ES2022", "DOM", "DOM.Iterable"], jsx: "react-jsx",
       module: "ESNext", moduleResolution: "bundler", strict: true, noEmit: true,
       skipLibCheck: true, esModuleInterop: true, baseUrl: root, paths,
+      // What Vite's react-ts template turns on, so a snippet that compiles
+      // here compiles in the app a reader pastes it into.
+      verbatimModuleSyntax: true, noUnusedLocals: true,
       typeRoots: [join(root, "node_modules/@types")],
     },
     files: entries.map(([rel]) => join(OUT_SNIPPETS, rel)),
@@ -1796,7 +2157,68 @@ if (SELF_CHECK) {
     process.stdout.write(`      on disk: ${JSON.stringify(plantedDrift.onDisk.split("\n")[1] ?? "")}\n`);
     process.stdout.write(`      printed: ${JSON.stringify(plantedDrift.printed.split("\n")[1] ?? "")}\n`);
   }
-  const ok = !goodDrift && Boolean(plantedDrift);
+  /**
+   * The printer keeps what JSX renders. Each case is a body as a page writes
+   * it; its rendered text (JSX's whitespace rules applied to text and
+   * expression children) must be the same after printing. The old printer put
+   * every child on its own line and failed the first four: JSX drops
+   * whitespace that holds a line break, so `Open: {x}` became "Open:{x}".
+   */
+  const rendered = (code) => {
+    const sf = ts.createSourceFile("r.tsx", `<>\n${code}\n</>`, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+    const parts = [];
+    const text = (raw) => {
+      const lines = raw.split("\n");
+      return lines
+        .map((l, i) => {
+          let t = l;
+          if (i > 0) t = t.replace(/^\s+/, "");
+          if (i < lines.length - 1) t = t.replace(/\s+$/, "");
+          return t;
+        })
+        .filter((l, i, all) => l !== "" || (all.length === 1))
+        .join(" ");
+    };
+    const walk = (n) => {
+      if (ts.isJsxText(n)) { parts.push(text(n.text)); return; }
+      if (ts.isJsxExpression(n)) {
+        if (n.expression && ts.isStringLiteral(n.expression)) parts.push(n.expression.text);
+        else if (n.expression) parts.push(`{${n.expression.getText(sf)}}`);
+        return;
+      }
+      if (ts.isJsxElement(n)) { parts.push(`<${n.openingElement.tagName.getText(sf)}>`); n.children.forEach(walk); parts.push("</>"); return; }
+      if (ts.isJsxSelfClosingElement(n)) { parts.push(`<${n.tagName.getText(sf)}/>`); return; }
+      ts.forEachChild(n, walk);
+    };
+    walk(sf);
+    return parts.join("").replace(/ +/g, " ");
+  };
+  const seams = [
+    ["text then expression", '<p className="x">\n  Open: {open ? "yes" : "no"}\n</p>'],
+    ["inline element in prose", "<p>\n  Press <kbd>Tab</kbd> to move, then <kbd>Enter</kbd>.\n</p>"],
+    ["expression then text", "<span>{count} items selected</span>"],
+    ["a seam past the print width", `<p>\n  ${"word ".repeat(18)}then {someLongIdentifierName} and {anotherLongIdentifier} end\n</p>`],
+    ["explicit space kept", '<p>\n  Selected:{" "}\n  {value}\n</p>'],
+    ["children on their own lines", "<div>\n  <A />\n  <B />\n</div>"],
+  ];
+  const seamFailures = [];
+  for (const [label, code] of seams) {
+    const printed = printBody(code, 2);
+    const again = printBody(printed, 2);
+    if (rendered(printed) !== rendered(code)) seamFailures.push(`${label}: renders ${JSON.stringify(rendered(printed))}, source ${JSON.stringify(rendered(code))}`);
+    else if (again !== printed) seamFailures.push(`${label}: printing the printed body changes it`);
+  }
+  process.stdout.write(`  JSX text seams:      ${seamFailures.length ? "BROKEN" : `${seams.length} cases render as written and print idempotently`}\n`);
+  for (const f of seamFailures) process.stdout.write(`      ${f}\n`);
+
+  const flat = flattenObjectSpreads('<X classes={{ ...({ a: "x", b: "y" }), b: "z" }} />');
+  const flatOk = !flat.includes("...") && /a: "x"/.test(flat) && /b: "z"/.test(flat) && !/b: "y"/.test(flat);
+  process.stdout.write(`  spread of a literal: ${flatOk ? "flattened, later key wins" : `NOT FLATTENED: ${flat}`}\n`);
+  const demoAttr = printBody('<button data-demo-action="save" onClick={save}>Save</button>', 2);
+  const demoOk = !demoAttr.includes("data-demo-");
+  process.stdout.write(`  data-demo-* marker: ${demoOk ? "stripped" : `KEPT: ${demoAttr}`}\n`);
+
+  const ok = !goodDrift && Boolean(plantedDrift) && !seamFailures.length && flatOk && demoOk;
   process.stdout.write(
     ok
       ? "  RESULT: the check accepts a tree-indented snippet and refuses a mis-indented one\n"

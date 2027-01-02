@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import { SortingState, Table } from "@chumlab/ui/table";
-import { ColumnDef } from "@tanstack/react-table";
+import { type SortingState, Table } from "@chumlab/ui/table";
+import type { ColumnDef } from "@tanstack/react-table";
 
 interface User {
   id: string;
@@ -16,35 +16,15 @@ interface User {
 
 function getTableClasses() {
   return {
-    container: "w-full border rounded-cl-md overflow-hidden border-cl-border",
-    table: "w-full border-collapse",
     headerRow: "",
     headerCell: "px-4 py-3 h-[52px] text-start text-sm font-medium whitespace-nowrap border-b text-cl-text-chrome-quiet bg-cl-bg-elevated border-cl-border",
     body: "",
-    row: "border-b transition-colors data-[clickable]:cursor-pointer border-cl-border hover:bg-cl-bg-hover",
-    selectedRow: "border-b transition-colors data-[clickable]:cursor-pointer border-cl-border bg-cl-accent-bg hover:bg-cl-accent-bg-hover",
     cell: "px-4 py-3 h-[52px] text-sm whitespace-nowrap text-cl-text",
     empty: "flex items-center justify-center py-12 text-cl-text-secondary",
-    pinnedContainer: "shrink-0 sticky start-0 z-30 bg-cl-bg-elevated [box-shadow:2px_0_0_0_var(--cl-border-input-focus)] transition-shadow duration-200",
-    pinnedTable: "border-collapse",
-    unpinnedContainer: "min-w-0 flex-1 overflow-x-auto",
-    unpinnedTable: "w-full border-collapse",
-    // Layer the hover tint via inset box-shadow so the opaque
-    // `bg-cl-bg-elevated` underneath stays in place. A bare
-    // `bg-cl-bg-hover` would REPLACE the base bg on hover, dropping it
-    // to 4% opacity and letting rows behind the sticky header show
-    // through. Inset box-shadow paints on top of the bg without
-    // touching it.
-    headerCellHover:
-      "[box-shadow:inset_0_0_0_9999px_var(--cl-bg-hover)]",
     pinTrigger: "ms-2 p-1 rounded transition-colors hover:bg-cl-bg-hover",
-    pinnedPinButton: "ms-2 p-1 rounded transition-colors hover:bg-cl-accent/10",
-    pinIcon: "text-cl-text-tertiary",
-    pinnedPinIcon: "text-cl-accent",
-    shimmer: "w-full border rounded-cl-md overflow-hidden border-cl-border",
-    shimmerRow: "border-b border-cl-border",
-    shimmerCell: "px-4 py-2 h-14",
-    shimmerBar: "h-full w-full bg-linear-to-r rounded animate-pulse from-cl-bg-hover via-cl-bg-skeleton to-cl-bg-hover",
+    // A plain colour here replaces the default's pinned colour too, so the
+    // pinned state has to be restated or pinned and unpinned look the same.
+    pinIcon: "text-cl-text-tertiary data-[pinned]:text-cl-accent",
   };
 }
 
@@ -123,6 +103,14 @@ const sampleData: User[] = [
   },
 ];
 
+const formatDate = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+
 const StatusBadge = ({
   status,
 }: {
@@ -185,7 +173,11 @@ export default function TableExample() {
         ),
       },
       { accessorKey: "department", header: "Department" },
-      { accessorKey: "joinDate", header: "Join Date" },
+      {
+        accessorKey: "joinDate",
+        header: "Join Date",
+        cell: ({ row }) => formatDate(row.getValue("joinDate")),
+      },
     ],
     [],
   );
@@ -204,14 +196,13 @@ export default function TableExample() {
           getRowId={(row) => row.id}
           classes={s}
         />
-        <p className="text-sm text-cl-text-secondary">
-          Sorting:
-          {" "}
-          <code className="px-1 rounded bg-cl-bg-elevated">
+        <p dir="auto" className="text-sm text-cl-text-secondary rtl:text-right">
+          Sorting:{" "}
+          <code className="px-1 rounded bg-cl-bg-hover">
             {
               serverSorting.length > 0
-              ? `${serverSorting[0].id} (${serverSorting[0].desc ? "desc" : "asc"})`
-              : "none"
+               ? `${serverSorting[0].id} (${serverSorting[0].desc ? "desc" : "asc"})`
+               : "none"
             }
           </code>
           {
@@ -221,21 +212,12 @@ export default function TableExample() {
           }
         </p>
       </div>
-      <p className="mt-3 text-sm text-cl-text-secondary">
-        With
-        {" "}
-        <code className="px-1 rounded bg-cl-bg-elevated">
-          manualSorting=
-          {"{true}"}
-        </code>
-        , the table does not sort data locally. Instead, sorting state changes trigger a server request (simulated with 800ms delay). Also supports
-        {" "}
-        <code className="px-1 rounded bg-cl-bg-elevated">manualPagination</code>
-        {" "}
-        and
-        {" "}
-        <code className="px-1 rounded bg-cl-bg-elevated">manualFiltering</code>
-        .
+      <p dir="auto" className="mt-3 text-sm text-cl-text-secondary rtl:text-right">
+        With <code className="px-1 rounded bg-cl-bg-hover">manualSorting={"{true}"}</code>
+        , the table does not sort data locally. Instead, sorting state changes trigger a server request (simulated with 800ms delay).{" "}
+        <code className="px-1 rounded bg-cl-bg-hover">manualFiltering</code>{" "}
+        does the same for column filters. Table never paginates, so for server pages pass one page of rows as{" "}
+        <code className="px-1 rounded bg-cl-bg-hover">data</code> and drive it with Pagination.
       </p>
     </>
   );

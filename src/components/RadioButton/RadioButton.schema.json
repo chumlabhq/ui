@@ -20,27 +20,27 @@
         },
         "onValueChange": {
           "type": "object",
-          "description": "(value: string) => void - Fires when the selected value changes.",
+          "description": "Fires when the selected value changes.",
           "x-tsType": "((value: string) => void) | undefined"
         },
         "onFocus": {
           "type": "object",
-          "description": "(event: FocusEvent<HTMLInputElement>) => void - Fires when a radio receives focus.",
+          "description": "Fires when a radio receives focus.",
           "x-tsType": "((event: FocusEvent<HTMLInputElement, Element>) => void) | undefined"
         },
         "onBlur": {
           "type": "object",
-          "description": "(event: FocusEvent<HTMLInputElement>) => void - Fires when a radio loses focus.",
+          "description": "Fires when a radio loses focus.",
           "x-tsType": "((event: FocusEvent<HTMLInputElement, Element>) => void) | undefined"
         },
         "label": {
           "type": "object",
-          "description": "React.ReactNode - Text label for the group.",
+          "description": "Text label for the group.",
           "x-tsType": "ReactNode"
         },
         "description": {
           "type": "object",
-          "description": "React.ReactNode - Helper text for the group.",
+          "description": "Helper text for the group.",
           "x-tsType": "ReactNode"
         },
         "name": {
@@ -64,7 +64,7 @@
         },
         "errorMessage": {
           "type": "object",
-          "description": "React.ReactNode - Error message displayed below the group.",
+          "description": "Error message displayed below the group.",
           "x-tsType": "ReactNode"
         },
         "success": {
@@ -74,7 +74,7 @@
         },
         "successMessage": {
           "type": "object",
-          "description": "React.ReactNode - Success message displayed below the group.",
+          "description": "Success message displayed below the group.",
           "x-tsType": "ReactNode"
         },
         "loading": {
@@ -149,7 +149,7 @@
         },
         "children": {
           "type": "object",
-          "description": "React.ReactNode - RadioButton children.",
+          "description": "Radio button children.",
           "x-tsType": "ReactNode"
         },
         "className": {
@@ -172,12 +172,12 @@
         },
         "label": {
           "type": "object",
-          "description": "React.ReactNode - Text label rendered beside the radio.",
+          "description": "Text label rendered beside the radio.",
           "x-tsType": "ReactNode"
         },
         "description": {
           "type": "object",
-          "description": "React.ReactNode - Helper text rendered below the label.",
+          "description": "Helper text rendered below the label.",
           "x-tsType": "ReactNode"
         },
         "disabled": {
@@ -205,12 +205,12 @@
         },
         "checkedIcon": {
           "type": "object",
-          "description": "React.ReactNode - Custom icon for the checked state.",
+          "description": "Custom icon for the checked state.",
           "x-tsType": "ReactNode"
         },
         "uncheckedIcon": {
           "type": "object",
-          "description": "React.ReactNode - Custom icon for the unchecked state.",
+          "description": "Custom icon for the unchecked state.",
           "x-tsType": "ReactNode"
         },
         "classes": {
@@ -230,9 +230,6 @@
               "type": "string"
             },
             "itemIndicator": {
-              "type": "string"
-            },
-            "message": {
               "type": "string"
             }
           },

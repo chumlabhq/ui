@@ -20,17 +20,16 @@ export default function SwitchExample() {
       <Switch
         id="notifications-switch"
         name="notifications"
+        value="yes"
         label="Enable notifications"
         checked={formSwitch}
         onCheckedChange={setFormSwitch}
-        classes={
-          {
-            label: "text-sm font-medium text-cl-text cursor-pointer data-[disabled]:cursor-not-allowed",
-            description: "text-xs text-cl-text-secondary",
-            thumb:
-              "inline-flex items-center justify-center transform h-4 w-4 rounded-full bg-white shadow-md transition-transform duration-200 motion-reduce:transition-none"
-          }
-        }
+        classes={{
+          label: "text-sm font-medium text-cl-text cursor-pointer data-[disabled]:cursor-not-allowed",
+          description: "text-xs text-cl-text-secondary",
+          thumb:
+            "inline-flex items-center justify-center transform h-4 w-4 rounded-full bg-white shadow-md transition-transform duration-200 motion-reduce:transition-none",
+        }}
       />
       <Button
         type="submit"
@@ -39,11 +38,9 @@ export default function SwitchExample() {
         Submit Form
       </Button>
       <div
-        className="rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary"
-        data-demo-action
+        className="block whitespace-pre-wrap break-all rounded-cl-md border border-cl-border bg-cl-bg-elevated p-3 font-mono text-xs text-cl-text"
       >
-        onSubmit:
-        {formSubmit}
+        {`onSubmit: ${formSubmit}`}
       </div>
     </form>
   );

@@ -1,56 +1,61 @@
+"use client";
+
+import { Button } from "@chumlab/ui/button";
 import { ToastProvider, useToast } from "@chumlab/ui/toast";
 
-const LocalProviderTrigger = ({
+const ToastButton = ({
   className,
-  label,
   message,
+  description,
   duration,
+  children,
 }: {
-  className: string;
-  label: string;
+  className?: string;
   message: string;
+  description?: string;
   duration?: number;
+  children: React.ReactNode;
 }) => {
-  const { info } = useToast();
+  const toast = useToast();
   return (
-    <button className={className} onClick={() => info(message, { duration })}>
-      {label}
-    </button>
+    <Button className={className} onClick={() => toast.info(message, { description, duration })}>
+      {children}
+    </Button>
   );
 };
 
-const LocalProviderDemo = ({
-  buttonClassName,
-  label,
-  message,
-  duration,
-  ...providerProps
-}: Omit<React.ComponentProps<typeof ToastProvider>, "children"> & {
-  buttonClassName: string;
-  label: string;
-  message: string;
-  duration?: number;
-}) => (
-  <ToastProvider {...providerProps}>
-    <LocalProviderTrigger className={buttonClassName} label={label} message={message} duration={duration} />
-  </ToastProvider>
-);
+const CLEAR_APP_HEADER = "top-20";
+
+function ToastTrigger() {
+  const toast = useToast();
+  return (
+    <>
+      <ToastProvider
+        containerAriaLabel="Order updates"
+        position="top-end"
+        containerClassName={CLEAR_APP_HEADER}
+      >
+        <ToastButton
+          className="px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors cursor-pointer bg-cl-bg-panel border border-cl-border-input text-cl-text hover:bg-cl-bg-hover"
+          message="This one lands in a region named Order updates"
+        >
+          {'containerAriaLabel="Order updates"'}
+        </ToastButton>
+      </ToastProvider>
+      <Button
+        className="px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors cursor-pointer bg-cl-accent text-cl-on-accent hover:bg-cl-accent/90"
+        onClick={() => toast.info("This one lands in the default region")}
+      >
+        {'Default ("Notifications")'}
+      </Button>
+    </>
+  );
+}
 
 export default function ToastExample() {
   return (
-    <>
-      <LocalProviderDemo
-        containerAriaLabel="Order updates"
-        buttonClassName="px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors cursor-pointer bg-cl-bg-panel border border-cl-border-input text-cl-text hover:bg-cl-bg-hover"
-        label='containerAriaLabel="Order updates"'
-        message="This one lands in a region named Order updates"
-      />
-      <LocalProviderDemo
-        containerAriaLabel="Notifications (default)"
-        buttonClassName="px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors cursor-pointer bg-cl-accent text-cl-on-accent hover:bg-cl-accent/90"
-        label='Default ("Notifications")'
-        message="This one lands in the default region"
-      />
-    </>
+    <ToastProvider>
+      <ToastTrigger />
+    </ToastProvider>
   );
 }

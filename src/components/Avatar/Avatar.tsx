@@ -14,6 +14,7 @@ import {
   DEFAULT_AVATAR_CLASSES,
   UNSTYLED_AVATAR_CLASSES,
   AVATAR_ACTION,
+  AVATAR_TOOLTIP_TRIGGER,
 } from "./utils/constants.js";
 import {
   parseBorder,
@@ -32,7 +33,14 @@ import { cn, composeClasses } from "../../utils/scopedCn.js";
 import { injectStyles } from "../../utils/injectStyles.js";
 import { isTooltipConfig } from "../../utils/isTooltipConfig.js";
 
-const AVATAR_DARK_CSS = `.dark [style*="--avatar-dark-bg"]{background-color:var(--avatar-dark-bg)!important;color:var(--avatar-dark-text)!important;border-color:var(--avatar-dark-border)!important}`;
+// One rule per property, each keyed on its own variable. A single rule keyed on
+// `--avatar-dark-bg` also forced `border-color`, so `bordered="2px solid …"`
+// lost its colour in dark to whatever the hash picked.
+const AVATAR_DARK_CSS = [
+  `.dark [style*="--avatar-dark-bg"]{background-color:var(--avatar-dark-bg)!important}`,
+  `.dark [style*="--avatar-dark-text"]{color:var(--avatar-dark-text)!important}`,
+  `.dark [style*="--avatar-dark-border"]{border-color:var(--avatar-dark-border)!important}`,
+].join("");
 import { useReducedMotion } from "../../utils/useReducedMotion.js";
 
 import { motionSafeClasses } from "../../utils/classLayers.js";
@@ -98,7 +106,7 @@ export const Avatar = forwardRef<HTMLDivElement, AvatarProps>(
     ref,
   ) => {
     useEffect(() => {
-      injectStyles("avatar-dark", AVATAR_DARK_CSS);
+      injectStyles("avatar-dark-v2", AVATAR_DARK_CSS);
     }, []);
 
     const groupCtx = useAvatarGroupContext();
@@ -206,6 +214,7 @@ export const Avatar = forwardRef<HTMLDivElement, AvatarProps>(
     const showInitials = (!showImage || imagePending) && initials;
 
     const isAction = !!rest.onClick && !asChild;
+    const accessibleName = alt || name || rest["aria-label"] || undefined;
 
     const containerStyle: React.CSSProperties = {
       width: numericSize,
@@ -222,7 +231,11 @@ export const Avatar = forwardRef<HTMLDivElement, AvatarProps>(
         "--avatar-border": generatedColors.border,
         "--avatar-dark-bg": generatedColors.darkBackground,
         "--avatar-dark-text": generatedColors.darkText,
-        "--avatar-dark-border": generatedColors.darkBorder,
+        // Only for the border this component generated. A border string the
+        // caller wrote is theirs in both themes.
+        ...(effectiveBordered === true
+          ? { "--avatar-dark-border": generatedColors.darkBorder }
+          : {}),
       } as React.CSSProperties : {}),
       ...(groupCtx ? { boxShadow: `0 0 0 2px ${groupCtx.ringColor}` } : {}),
       ...style,
@@ -235,9 +248,12 @@ export const Avatar = forwardRef<HTMLDivElement, AvatarProps>(
         ref={ref}
         className={cn(mergedClasses.root, isAction && AVATAR_ACTION, className) || undefined}
         style={containerStyle}
-        role={isAction ? "button" : !showImage ? "img" : undefined}
+        // `role="img"` only with a name to give it: an avatar with nothing but
+        // a fallback glyph was an unnamed image (axe `role-img-alt`), and
+        // `aria-label` is prohibited without a role, so both go together.
+        role={isAction ? "button" : !showImage && accessibleName ? "img" : undefined}
         tabIndex={isAction ? 0 : undefined}
-        aria-label={showImage && !isAction ? undefined : alt || name || rest["aria-label"]}
+        aria-label={showImage && !isAction ? undefined : accessibleName}
         data-has-image={showImage || undefined}
         data-shape={effectiveShape}
         {...rest}
@@ -339,6 +355,12 @@ export const Avatar = forwardRef<HTMLDivElement, AvatarProps>(
           delayDuration={tooltipConfig.delayDuration ?? 200}
           classes={tooltipConfig.className ? { content: tooltipConfig.className } : undefined}
           showArrow={tooltipConfig.showArrow ?? true}
+          // A plain avatar is not focusable, so the tooltip makes its own
+          // trigger the Tab stop. Left to the browser that drew a square
+          // outline around a round avatar; this is the library's ring, cut to
+          // the avatar's shape.
+          className={unstyled ? undefined : AVATAR_TOOLTIP_TRIGGER}
+          style={{ borderRadius }}
         >
           {avatarElement}
         </Tooltip>

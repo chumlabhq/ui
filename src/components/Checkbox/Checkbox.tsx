@@ -8,6 +8,8 @@ import {
   DEFAULT_CHECKBOX_CLASSES,
   UNSTYLED_CHECKBOX_CLASSES,
   CHECKBOX_STATE_CLASSES,
+  CHECKBOX_SPINNER_CLASS,
+  CHECKBOX_TOUCH_ROW_CLASS,
 } from "./utils/constants.js";
 import { CheckIcon as CheckIconDefault, IndeterminateIcon } from "./utils/icons.js";
 import { useControllableState } from "../../utils/useControllableState.js";
@@ -17,8 +19,13 @@ import { mergeSlot } from "../../utils/mergeSlot.js";
 import { useAccessibleNameWarning } from "../../utils/useAccessibleNameWarning.js";
 import { mergeRefs } from "../../utils/mergeRefs.js";
 
-import { motionSafeClasses } from "../../utils/classLayers.js";
+import { motionSafe, motionSafeClasses } from "../../utils/classLayers.js";
 import { SR_ONLY_STYLE } from "../../utils/srOnlyStyle.js";
+
+/** WCAG 2.5.8's minimum target. The input's hit area is grown to it. */
+const MIN_TARGET = 24;
+/** The label's `gap-2`, between the box and the text. */
+const LABEL_GAP = 8;
 /**
  * Component: Checkbox
  *
@@ -118,11 +125,22 @@ const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
      */
     const isFilled = isChecked || indeterminate;
     const isValid = !error && success;
-    const stateClassName = cn(
-      isFilled && (isValid ? CHECKBOX_STATE_CLASSES.filledSuccess : CHECKBOX_STATE_CLASSES.filled),
+    // ADR 001: `unstyled` is "no palette", and every state class is colour.
+    // The check mark stays (it draws in `currentColor`), as do the `data-state`
+    // hooks a consumer's own classes target.
+    const stateClassName = unstyled ? "" : cn(
+      isFilled && (error
+        ? CHECKBOX_STATE_CLASSES.filledError
+        : isValid ? CHECKBOX_STATE_CLASSES.filledSuccess : CHECKBOX_STATE_CLASSES.filled),
       !isFilled && isValid && CHECKBOX_STATE_CLASSES.success,
-      error && CHECKBOX_STATE_CLASSES.error,
+      !isFilled && error && CHECKBOX_STATE_CLASSES.error,
+      !isFilled && !error && !isValid && !disabled && !readOnly && !loading && CHECKBOX_STATE_CLASSES.idle,
     );
+
+    // A radius is decoration too. Merged ahead of `classes.control`, like the
+    // state paint: joined after it, the default `rounded` dropped a consumer's
+    // `rounded-[3px]` in the merge.
+    const shapeClass = shape && !unstyled ? SHAPE_CLASS_MAP[shape] : "";
 
     const baseClassesRaw = unstyled ? UNSTYLED_CHECKBOX_CLASSES : DEFAULT_CHECKBOX_CLASSES;
     const baseClasses = motionSafeClasses(baseClassesRaw, prefersReducedMotion);
@@ -132,11 +150,11 @@ const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
         group: mergeSlot(baseClasses.group, classesProp?.group),
         label: mergeSlot(baseClasses.label, classesProp?.label),
         description: mergeSlot(baseClasses.description, classesProp?.description),
-        control: mergeSlot(cn(baseClasses.control, stateClassName), classesProp?.control),
+        control: mergeSlot(cn(baseClasses.control, stateClassName, shapeClass), classesProp?.control),
         itemIndicator: mergeSlot(baseClasses.itemIndicator, classesProp?.itemIndicator),
         message: mergeSlot(baseClasses.message, classesProp?.message),
       }),
-      [classesProp, baseClasses, stateClassName],
+      [classesProp, baseClasses, stateClassName, shapeClass],
     );
 
     const { boxSize, iconSize } = useMemo(() => {
@@ -146,24 +164,69 @@ const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
       return { boxSize: SIZE_MAP[size], iconSize: ICON_SIZE_MAP[size] };
     }, [size]);
 
-    const shapeClass = shape ? SHAPE_CLASS_MAP[shape] : "";
-
     const sizeStyle = useMemo(() => {
       if (!boxSize) return undefined;
       return { width: boxSize, height: boxSize };
     }, [boxSize]);
 
+    // A box under 24px (xs 14, sm 16, md 20) gets its invisible input grown
+    // past the box edges to 24x24, so the tap target meets WCAG 2.5.8 without
+    // changing what is drawn or the row's layout. The border is 2px and the
+    // input sits inside it, hence the `- 2`.
+    const hitInset = boxSize ? -(Math.max(0, (MIN_TARGET - boxSize) / 2) + 2) : 0;
+
+    const hasText = Boolean(label || description);
+    // 44px touch row, labelled and styled only (CHECKBOX_TOUCH_ROW_CLASS).
+    const touchRowClass = hasText && !unstyled ? CHECKBOX_TOUCH_ROW_CLASS : undefined;
+    const rootStyle = useMemo(
+      () =>
+        hasText && boxSize
+          ? ({ "--cl-checkbox-indent": `${boxSize + LABEL_GAP}px`, ...style } as React.CSSProperties)
+          : style,
+      [hasText, boxSize, style],
+    );
+
 
     const handleChange = useCallback(
       (event: React.ChangeEvent<HTMLInputElement>) => {
-        if (!disabled && !readOnly) {
+        if (!disabled && !readOnly && !loading) {
           setIsChecked(event.target.checked);
         }
       },
-      [disabled, readOnly, setIsChecked],
+      [disabled, readOnly, loading, setIsChecked],
     );
 
+    // Motion is decorative (ADR 001): `unstyled` drops the spin, and so does
+    // reduced motion. The arc stays, still marking the box as busy.
+    const spinnerClass = unstyled ? "" : motionSafe(CHECKBOX_SPINNER_CLASS, prefersReducedMotion);
+
     const renderedIcon = useMemo(() => {
+      if (loading) {
+        return (
+          <svg
+            aria-hidden="true"
+            // Written as a condition, although this branch only runs while
+            // `loading`: the docs generator reads the attribute's own
+            // expression, and a bare `""` was documented as always present.
+            // `|| undefined`, like every other flag here: `loading ? "" :
+            // undefined` documented the empty string as its one value, a blank
+            // VALUES cell where every other value-less row shows "—".
+            data-checkbox-spinner={loading || undefined}
+            className={cn(spinnerClass, mergedClasses.itemIndicator) || undefined}
+            // `animate-spin`'s transform makes the svg a stacking context that
+            // paints above the absolutely positioned input, so without this it
+            // was the hit target over the box centre and showed the control's
+            // `cursor: pointer` in place of the input's `cursor: progress`.
+            // Inline, so `unstyled` and consumer classes cannot drop it.
+            style={{ width: iconSize, height: iconSize, pointerEvents: "none" }}
+            viewBox="0 0 24 24"
+            fill="none"
+          >
+            <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="3" opacity="0.25" />
+            <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+          </svg>
+        );
+      }
       if (indeterminate) {
         return indeterminateIcon || <IndeterminateIcon className={mergedClasses.itemIndicator || undefined} size={iconSize} />;
       }
@@ -171,7 +234,7 @@ const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
         return checkedIcon || <CheckIconDefault className={mergedClasses.itemIndicator || undefined} size={iconSize} />;
       }
       return uncheckedIcon || null;
-    }, [indeterminate, isChecked, indeterminateIcon, checkedIcon, uncheckedIcon, mergedClasses.itemIndicator, iconSize]);
+    }, [loading, indeterminate, isChecked, indeterminateIcon, checkedIcon, uncheckedIcon, mergedClasses.itemIndicator, iconSize, spinnerClass]);
 
     const describedBy = [
       ariaDescribedBy,
@@ -185,7 +248,7 @@ const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
     return (
       <div
         className={cn(mergedClasses.root, className) || undefined}
-        style={style}
+        style={rootStyle}
         data-disabled={disabled || undefined}
         data-readonly={readOnly || undefined}
         data-error={error || undefined}
@@ -201,9 +264,15 @@ const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
         data-loading={loading || undefined}
         data-valid={(!error && success) || undefined}
       >
-        <label className="flex items-start gap-2" style={{ cursor: disabled ? "not-allowed" : "pointer" }}>
+        {/* `w-fit`: a block-level flex label stretched across its container,
+            so a click in the empty space right of the text toggled the box.
+            `group/checkbox` lets hovering the text light the box's border. */}
+        <label
+          className={cn("group/checkbox flex w-fit max-w-full items-start gap-2", touchRowClass)}
+          style={{ cursor: disabled ? "not-allowed" : loading ? "progress" : "pointer" }}
+        >
           <span
-            className={cn(mergedClasses.control, shapeClass) || undefined}
+            className={cn(mergedClasses.control) || undefined}
             style={{ ...sizeStyle, position: "relative" }}
             data-checked={isChecked || undefined}
             data-indeterminate={indeterminate || undefined}
@@ -212,6 +281,7 @@ const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
             data-readonly={readOnly || undefined}
             data-error={error || undefined}
             data-valid={isValid || undefined}
+            data-loading={loading || undefined}
           >
             <input
               ref={mergedRef}
@@ -219,7 +289,10 @@ const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
               id={checkboxId}
               name={name}
               checked={isChecked}
-              disabled={disabled || loading}
+              // Loading keeps the input focusable (so Tab does not skip it and
+              // aria-busy is reachable) and blocks the change in handleChange.
+              disabled={disabled}
+              aria-disabled={(loading && !disabled) || undefined}
               aria-busy={loading || undefined}
               readOnly={readOnly}
               aria-readonly={readOnly || undefined}
@@ -233,13 +306,16 @@ const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
               aria-required={required || undefined}
               style={{
                 position: "absolute",
-                inset: 0,
-                width: "100%",
-                height: "100%",
+                inset: hitInset,
+                // Explicit, not `auto`: an absolutely positioned checkbox is a
+                // replaced element, and WebKit sizes it at its intrinsic 12px
+                // from `auto` however far the insets reach.
+                width: `calc(100% + ${-2 * hitInset}px)`,
+                height: `calc(100% + ${-2 * hitInset}px)`,
                 opacity: 0,
                 margin: 0,
                 padding: 0,
-                cursor: disabled ? "not-allowed" : "pointer",
+                cursor: disabled ? "not-allowed" : loading ? "progress" : "pointer",
               }}
               {...rest}
             />
@@ -247,9 +323,9 @@ const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(
           </span>
 
           {(label || description) && (
-            <span className={mergedClasses.group || undefined}>
+            <span className={mergedClasses.group || undefined} data-loading={loading || undefined}>
               {label && (
-                <span className={mergedClasses.label || undefined}>
+                <span className={mergedClasses.label || undefined} data-loading={loading || undefined}>
                   {label}
                   {required && <span aria-hidden="true"> *</span>}
                 </span>

@@ -74,6 +74,11 @@ writeFileSync(
         skipLibCheck: true,
         esModuleInterop: true,
         allowSyntheticDefaultImports: true,
+        // Vite's react-ts template has both. Without them a snippet importing
+        // a type as a value, or leaving a local unused, passed here and failed
+        // the reader's own build.
+        verbatimModuleSyntax: true,
+        noUnusedLocals: true,
         baseUrl: root,
         paths,
         typeRoots: [join(root, "node_modules/@types")],

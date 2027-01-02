@@ -94,10 +94,11 @@ This renders correctly with built-in styles, dark mode, and keyboard navigation.
 - `data-selected` — a selected option; a selected single-select option shows the selected icon (`showSelectedIcon`)
 - `data-disabled` — a disabled option; it takes no focus or highlight, a click or a key does not select it, and a disabled parent does not open its submenu
 - `data-has-submenu` — on a top-level item that opens a submenu
+- `data-has-selection` — on a top-level item whose submenu holds the current value, so a reopened menu shows which category it came from
 
 **Multi-select checkbox** (inside a `menuitemcheckbox`): `data-state="checked" | "unchecked"`, and `data-checked` while checked
 
-**Surfaces:** `data-cascading-submenu` marks the submenu's surface; `data-side` on each surface is the side it was placed on after any flip
+**Surfaces:** `data-cascading-menu` marks the top-level menu's group and `data-cascading-submenu` the submenu's surface; `data-side` on each surface is the side it was placed on after any flip
 
 **Messages:** `data-invalid` on the error message, `data-valid` on the success message
 
@@ -118,61 +119,61 @@ DOM nesting: `root > control > trigger + portal(menu > menuItem* + submenu > sub
 
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
-| `options` **(required)** | array | `[]` | Top-level options for the dropdown. |
-| `value` | object | — | Controlled selection value as { [parentValue]: string \| string[] }. |
-| `defaultValue` | object | — | Initial selection value for uncontrolled usage. |
-| `onValueChange` | object | — | (value: CascadingValue, path: CascadingOption[]) => void |
-| `loadChildren` | object | — | (parent: CascadingOption) => Promise<CascadingOption[]> — Async child loader. |
-| `onLoadError` | object | — | (error: unknown) => void — Called when async child loading fails. |
+| `options` **(required)** | `CascadingOption[]` | `[]` | Top-level options for the dropdown. |
+| `value` | `CascadingValue` | — | Controlled selection value, as `{ [parentValue]: string \| string[] }`. |
+| `defaultValue` | `CascadingValue` | — | Initial selection value for uncontrolled usage. |
+| `onValueChange` | `(value: CascadingValue, path: CascadingOption[]) => void` | — | Called with the new value and the path of options from the root to the chosen one. |
+| `loadChildren` | `(parent: CascadingOption) => Promise<CascadingOption[]>` | — | Async child loader. |
+| `onLoadError` | `(error: unknown) => void` | — | Called when async child loading fails. |
 | `open` | boolean | — | Controlled open state. |
 | `defaultOpen` | boolean | `false` | Initial open state for uncontrolled usage. |
-| `onOpenChange` | object | — | (open: boolean) => void |
-| `onBlur` | object | — | (event: FocusEvent<HTMLElement>) => void — Fires when the trigger loses focus, with the native focus event. |
-| `onFocus` | object | — | (event: FocusEvent<HTMLElement>) => void — Fires when the trigger takes focus, with the native focus event. |
-| `onKeyDown` | object | — | (event: React.KeyboardEvent) => void |
+| `onOpenChange` | `(open: boolean) => void` | — | Called when the menu opens or closes. |
+| `onBlur` | `(event: FocusEvent<HTMLElement, Element>) => void` | — | Fires when the trigger loses focus, with the native focus event. |
+| `onFocus` | `(event: FocusEvent<HTMLElement, Element>) => void` | — | Fires when the trigger takes focus, with the native focus event. |
+| `onKeyDown` | `(event: KeyboardEvent<Element>) => void` | — | Called for key presses on the trigger and menu, before the built-in handling. |
 | `id` | string | — | HTML id attribute. |
 | `name` | string | — | Form field name. |
-| `placeholder` | object | `"Select an option"` | React.ReactNode — Placeholder content when no value is selected. |
+| `placeholder` | `ReactNode` | `"Select an option"` | Placeholder content when no value is selected. |
 | `disabled` | boolean | `false` | Disables the dropdown. |
 | `error` | boolean | `false` | Displays error state. |
-| `errorMessage` | object | — | React.ReactNode — Error message. |
-| `label` | object | — | React.ReactNode — Label above the trigger. |
-| `description` | object | — | React.ReactNode — Description text. |
+| `errorMessage` | `ReactNode` | — | Error message. |
+| `label` | `ReactNode` | — | Label above the trigger. |
+| `description` | `ReactNode` | — | Description text. |
 | `success` | boolean | `false` | Displays success state. |
-| `successMessage` | object | — | React.ReactNode — Success message. |
+| `successMessage` | `ReactNode` | — | Success message. |
 | `required` | boolean | `false` | Marks the field as required. |
-| `emptyContent` | object | `"No options found"` | React.ReactNode — Content shown when no results match. |
-| `loadingContent` | object | `"Loading..."` | React.ReactNode — Text shown during async loading. |
+| `emptyContent` | `ReactNode` | `"No options found"` | Content shown when no results match. |
+| `loadingContent` | `ReactNode` | `"Loading..."` | Text shown during async loading. |
 | `shimmerCount` | number | — | Number of shimmer placeholders during loading. |
 | `loading` | boolean | — | Shows loading state. |
 | `clearable` | boolean | `false` | Shows a clear button to reset the selection. |
 | `showChevron` | boolean | `true` | Shows a chevron indicator on the trigger. |
 | `showSelectedIcon` | boolean | `true` | Shows an icon on selected items. |
-| `selectedIcon` | object | — | React.ReactNode — Custom icon for selected items. |
-| `checkboxIcon` | object | — | React.ReactNode — Custom checkbox icon for multi-select. |
+| `selectedIcon` | `ReactNode` | — | Custom icon for selected items. |
+| `checkboxIcon` | `ReactNode` | — | Custom checkbox icon for multi-select. |
 | `fullWidth` | boolean | `false` | Stretches the dropdown to fill its container width. |
 | `submenuSide` | `"start"` \| `"end"` | `"end"` | The side submenus open on, logical: `"end"` is the right in a left-to-right page and the left in a right-to-left one, read from the closest `dir` attribute when the submenu opens, else the document's. The chevron on an item with a submenu points to the same side. |
 | `dropdownSide` | `"top"` \| `"bottom"` | `"bottom"` | Vertical position of the dropdown. |
 | `closeOnSelect` | boolean | `true` | Closes the dropdown after an item is selected. |
-| `classes` | object | — | CSS class overrides for dropdown sub-elements. |
+| `classes` | `CascadingDropdownClasses` | — | CSS class overrides for dropdown sub-elements. |
 | `unstyled` | boolean | `false` | Removes all default styling. |
 | `lockScroll` | boolean | `false` | Locks body scroll when the dropdown is open. |
-| `portalContainer` | object | — | HTMLElement \| null — Portal container for the dropdown. |
+| `portalContainer` | `HTMLElement \| null` | — | Element the menu and submenus portal into; defaults to document.body. |
 | `dropdownZIndex` | number | `50` | Z-index of the dropdown. |
 | `dropdownOffset` | number | `4` | Gap in pixels between trigger and dropdown. |
 | `keepMounted` | boolean | `false` | Keep the dropdown DOM mounted when closed. |
 | `className` | string | — | CSS class for the root element. |
-| `style` | object | — | CSSProperties — Inline styles. |
-| `clearIcon` | object | — | ReactNode — Replaces the clear button's glyph. Rendered as given. |
-| `renderTrigger` | object | — | (triggerProps: CascadingDropdownTriggerRenderProps, state: CascadingDropdownTriggerState) => ReactNode - Custom render function for the trigger element. Spread triggerProps onto a <button>; draw from state (isOpen, displayValue, placeholder). |
+| `style` | `CSSProperties` | — | Inline styles on the root. |
+| `clearIcon` | `ReactNode` | — | Replaces the clear button's glyph. Rendered as given. |
+| `renderTrigger` | `(triggerProps: CascadingDropdownTriggerRenderProps, state: CascadingDropdownTriggerState) => ReactNode` | — | Custom render function for the trigger element. Spread triggerProps onto a <button>; draw from state (isOpen, displayValue, placeholder). |
 | `showMenuSearch` | boolean | `false` | Show a search input inside the main menu. |
 | `showSubmenuSearch` | boolean | `false` | Show a search input inside submenus. |
 | `menuSearchPlaceholder` | string | `"Search..."` | Placeholder text for the main menu search input. |
 | `submenuSearchPlaceholder` | string | `"Search..."` | Placeholder text for the submenu search input. |
-| `searchMenu` | object | — | (query: string) => Promise<CascadingOption[]> — Async search for main menu. |
-| `searchSubmenu` | object | — | (query: string, parent: CascadingOption) => Promise<CascadingOption[]> — Async search for submenu. |
+| `searchMenu` | `(query: string) => Promise<CascadingOption[]>` | — | Async search for main menu. |
+| `searchSubmenu` | `(query: string, parent: CascadingOption) => Promise<CascadingOption[]>` | — | Async search for submenu. |
 | `searchDebounce` | number | `300` | Debounce delay in ms for async search callbacks. |
-| `searchIcon` | object | — | ReactNode — Replaces the search field's magnifier. Rendered as given; `classes.searchIcon` styles the default one. |
+| `searchIcon` | `ReactNode` | — | Replaces the search field's magnifier. Rendered as given unless `classes.searchIcon` (menu) or `classes.subSearchIcon` (submenu) is set, whose classes are then merged onto it in that panel; either way those slots style the default one. |
 | `menuSearchAriaLabel` | string | `"Search menu"` | Accessible label for the menu search input. |
 | `submenuSearchAriaLabel` | string | `"Search submenu"` | Accessible label for the submenu search input. |
 | `aria-label` | string | — | Accessible label for the dropdown. |
@@ -252,6 +253,11 @@ default value (`z-[9999]`) is unchanged. Use `submenuSide` to choose a side:
 left-to-right page and left in a right-to-left one, read from the closest `dir`
 attribute when the submenu opens; its chevron points to the same side. The
 physical side actually used, after any flip, is on the element as `data-side`.
+A submenu with no room beside its row stacks under or over the row instead,
+stopping short of the trigger and of the menu's search field so the field you
+are choosing for stays visible. When neither side holds it that way, it runs
+over the trigger as far as its natural height needs (never past the search
+field or the viewport's margin), rather than shrinking to a row-high list.
 
 | "I want to change..." | Slot to use | Notes |
 |------------------------|-------------|-------|

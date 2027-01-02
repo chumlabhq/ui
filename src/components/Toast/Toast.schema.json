@@ -21,17 +21,17 @@
     },
     "message": {
       "type": "object",
-      "description": "React.ReactNode — Primary message content.",
+      "description": "The main line, and the toast's accessible name.",
       "x-tsType": "ReactNode"
     },
     "description": {
       "type": "object",
-      "description": "React.ReactNode — Secondary description text.",
+      "description": "A second line under the message.",
       "x-tsType": "ReactNode"
     },
     "content": {
       "type": "object",
-      "description": "React.ReactNode — Custom content that replaces message and description.",
+      "description": "Custom content that replaces message and description.",
       "x-tsType": "ReactNode"
     },
     "duration": {
@@ -50,7 +50,7 @@
     },
     "icon": {
       "type": "object",
-      "description": "React.ReactNode — Custom icon replacing the variant's default icon.",
+      "description": "Replaces the variant's default status glyph. Pass `null` to render no icon.",
       "x-tsType": "ReactNode"
     },
     "showCloseButton": {
@@ -60,7 +60,7 @@
     },
     "onDismiss": {
       "type": "object",
-      "description": "(id: string) => void — Fires with the toast's `id` when it is dismissed: its close button, Escape, or its duration running out.",
+      "description": "Fires with the toast's `id` when it is dismissed: its close button, Escape, its duration running out, or `maxToasts` pushing it out.",
       "x-tsType": "((id: string) => void) | undefined"
     },
     "role": {

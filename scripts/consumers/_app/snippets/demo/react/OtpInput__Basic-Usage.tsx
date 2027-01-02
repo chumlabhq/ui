@@ -6,7 +6,7 @@ export default function OtpInputExample() {
   return (
     <div className="flex flex-col gap-4">
       <OtpInput
-        label="Verification Code"
+        label="Verification code"
         description="Enter the 6-digit code sent to your phone"
         value={basic}
         onValueChange={setBasic}

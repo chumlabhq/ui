@@ -20,11 +20,11 @@
           },
           "content": {
             "type": "object",
-            "description": "React.ReactNode - Custom content rendered in the option list."
+            "description": "Custom content rendered in the option list."
           },
           "selectedContent": {
             "type": "object",
-            "description": "React.ReactNode - Content shown when this option is selected."
+            "description": "Content shown when this option is selected."
           },
           "disabled": {
             "type": "boolean",
@@ -36,25 +36,28 @@
           "label"
         ]
       },
-      "default": []
+      "default": [],
+      "x-tsType": "MultiSelectOption[] | undefined"
     },
     "value": {
       "type": "array",
       "description": "Controlled selected values.",
       "items": {
         "type": "string"
-      }
+      },
+      "x-tsType": "string[] | undefined"
     },
     "defaultValue": {
       "type": "array",
       "description": "Initial selected values for uncontrolled usage.",
       "items": {
         "type": "string"
-      }
+      },
+      "x-tsType": "string[] | undefined"
     },
     "onValueChange": {
       "type": "object",
-      "description": "(values: string[], options: MultiSelectOption[]) => void - Fires when the selected values change.",
+      "description": "Fires when the selected values change.",
       "x-tsType": "((values: string[], options: MultiSelectOption[]) => void) | undefined"
     },
     "id": {
@@ -68,7 +71,7 @@
     },
     "placeholder": {
       "type": "object",
-      "description": "React.ReactNode - Placeholder when nothing is selected.",
+      "description": "Placeholder when nothing is selected.",
       "default": "Select options...",
       "x-tsType": "ReactNode"
     },
@@ -84,17 +87,17 @@
     },
     "errorMessage": {
       "type": "object",
-      "description": "React.ReactNode - Error message displayed below the dropdown.",
+      "description": "Error message displayed below the dropdown.",
       "x-tsType": "ReactNode"
     },
     "label": {
       "type": "object",
-      "description": "React.ReactNode - Label rendered above the dropdown.",
+      "description": "Label rendered above the dropdown.",
       "x-tsType": "ReactNode"
     },
     "description": {
       "type": "object",
-      "description": "React.ReactNode - Description text rendered below the label.",
+      "description": "Description text rendered below the label.",
       "x-tsType": "ReactNode"
     },
     "success": {
@@ -104,7 +107,7 @@
     },
     "successMessage": {
       "type": "object",
-      "description": "React.ReactNode - Success message displayed below the dropdown.",
+      "description": "Success message displayed below the dropdown.",
       "x-tsType": "ReactNode"
     },
     "required": {
@@ -124,13 +127,13 @@
     },
     "emptyContent": {
       "type": "object",
-      "description": "React.ReactNode - Content shown when no options match the search.",
+      "description": "Content shown when no options match the search.",
       "default": "No options found",
       "x-tsType": "ReactNode"
     },
     "loadingContent": {
       "type": "object",
-      "description": "React.ReactNode - Text shown during async loading.",
+      "description": "Text shown during async loading.",
       "default": "Loading...",
       "x-tsType": "ReactNode"
     },
@@ -160,8 +163,8 @@
     },
     "searchOptions": {
       "type": "object",
-      "description": "(query: string) => Promise<MultiSelectOption[]> - Async search callback for server-side filtering. Mutually exclusive with `options`.",
-      "x-tsType": "(query: string) => Promise<MultiSelectOption[]>"
+      "description": "Async search callback for server-side filtering. Mutually exclusive with `options`.",
+      "x-tsType": "((query: string) => Promise<MultiSelectOption[]>) | undefined"
     },
     "searchDebounce": {
       "type": "number",
@@ -182,26 +185,27 @@
           }
         }
       },
-      "default": []
+      "default": [],
+      "x-tsType": "MultiSelectOption[] | undefined"
     },
     "loadInitialOptions": {
       "type": "object",
-      "description": "() => Promise<MultiSelectOption[]> - Async function to load initial options. Async branch only, and requires `loadInitialOnOpen`.",
-      "x-tsType": "() => Promise<MultiSelectOption[]>"
+      "description": "Async function to load initial options. Async branch only, and requires `loadInitialOnOpen`.",
+      "x-tsType": "(() => Promise<MultiSelectOption[]>) | undefined"
     },
     "loadInitialOnOpen": {
       "type": "boolean",
-      "description": "When true, calls loadInitialOptions each time the dropdown opens. Requires `loadInitialOptions`; alone it has nothing to load.",
+      "description": "When true, calls loadInitialOptions the first time the dropdown opens; later opens reuse the results. Requires `loadInitialOptions`; alone it has nothing to load.",
       "default": false
     },
     "onLoadError": {
       "type": "object",
-      "description": "(error: unknown) => void - Called when async loading or search fails.",
+      "description": "Called when async loading or search fails.",
       "x-tsType": "((error: unknown) => void) | undefined"
     },
     "maxVisible": {
       "type": "number",
-      "description": "Maximum number of selected chips displayed before showing a count. The chip strip WRAPS and does not clip: with this cap the strip cannot overflow, so clipping it bought nothing and cost hit area — a 24px remove target inside a 20px clipped row is only 24x20 to a pointer. Decided 2026-09-11; the two components diverged silently before that.",
+      "description": "Maximum number of selected chips shown before the rest collapse into a +N count. The chip row wraps rather than clipping.",
       "default": 3
     },
     "showSelectedChips": {
@@ -211,7 +215,7 @@
     },
     "checkboxIcon": {
       "type": "object",
-      "description": "React.ReactNode - Custom checkbox icon for options.",
+      "description": "Custom checkbox icon for options.",
       "x-tsType": "ReactNode"
     },
     "unstyled": {
@@ -317,12 +321,12 @@
     },
     "onOpenChange": {
       "type": "object",
-      "description": "(open: boolean) => void - Fires when the open state changes.",
+      "description": "Fires when the open state changes.",
       "x-tsType": "((open: boolean) => void) | undefined"
     },
     "portalContainer": {
       "type": "object",
-      "description": "HTMLElement | null - Portal target for the dropdown popup.",
+      "description": "Portal target for the dropdown popup.",
       "x-tsType": "HTMLElement | null | undefined"
     },
     "dropdownSide": {
@@ -373,27 +377,27 @@
     },
     "onBlur": {
       "type": "object",
-      "description": "(event: FocusEvent<HTMLElement>) => void - Fires when the trigger loses focus, with the native focus event.",
+      "description": "Fires once when focus leaves the whole field: the trigger, the search field, the chips' remove buttons and the clear button count as one. Moving between them does not fire it, nor does a press on an unfocusable spot outside, which closes the menu and leaves focus on the trigger.",
       "x-tsType": "((event: FocusEvent<HTMLElement, Element>) => void) | undefined"
     },
     "onFocus": {
       "type": "object",
-      "description": "(event: FocusEvent<HTMLElement>) => void - Fires when the trigger takes focus, with the native focus event.",
+      "description": "Fires once when focus enters the field from outside it: the trigger, the search field, the chips' remove buttons and the clear button count as one.",
       "x-tsType": "((event: FocusEvent<HTMLElement, Element>) => void) | undefined"
     },
     "onKeyDown": {
       "type": "object",
-      "description": "(event: React.KeyboardEvent) => void - Fires on keydown events.",
+      "description": "Sees keys pressed on the trigger or in the search field, before the component handles them.",
       "x-tsType": "((event: KeyboardEvent<Element>) => void) | undefined"
     },
     "clearIcon": {
       "type": "object",
-      "description": "ReactNode — Replaces the clear button's glyph. Rendered as given.",
+      "description": "Replaces the clear button's glyph. Rendered as given.",
       "x-tsType": "ReactNode"
     },
     "renderTrigger": {
       "type": "object",
-      "description": "(triggerProps: MultiSelectSearchableDropdownTriggerRenderProps, state: MultiSelectSearchableDropdownTriggerState) => ReactNode - Custom render function for the trigger element. Spread triggerProps onto a <button>; draw from state (isOpen, selectedOptions, placeholder).",
+      "description": "Custom render function for the trigger element. Spread triggerProps onto a <button>; draw from state (isOpen, selectedOptions, placeholder).",
       "x-tsType": "((triggerProps: MultiSelectSearchableDropdownTriggerRenderProps, state: MultiSelectSearchableDropdownTriggerState) => ReactNode) | undefined"
     },
     "searchInputAriaLabel": {

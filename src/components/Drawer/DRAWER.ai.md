@@ -23,25 +23,32 @@ import { Drawer, DrawerHeader, DrawerBody, DrawerFooter, DrawerCloseButton } fro
 
 ## Basic Usage (copy-paste ready)
 
+Drawer draws no panel surface by default; `classes.content` gives it one.
+
 ```tsx
 import { Drawer, DrawerHeader, DrawerBody, DrawerFooter, DrawerCloseButton } from "@chumlab/ui/drawer";
+import { Button } from "@chumlab/ui/button";
 import { useState } from "react";
 
 export default function Example() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button onClick={() => setOpen(true)}>Open Drawer</button>
-      <Drawer open={open} onOpenChange={setOpen}>
-        <DrawerHeader>
+      <Button onClick={() => setOpen(true)}>Open Drawer</Button>
+      <Drawer
+        open={open}
+        onOpenChange={setOpen}
+        classes={{ content: "flex flex-col bg-cl-bg text-cl-text border-e border-cl-border-input" }}
+      >
+        <DrawerHeader className="flex items-center justify-between gap-3 px-6 py-4 border-b border-cl-border">
           <h2>Settings</h2>
-          <DrawerCloseButton />
+          <DrawerCloseButton className="inline-flex items-center justify-center w-9 h-9 pointer-coarse:w-11 pointer-coarse:h-11 rounded-cl-md hover:bg-cl-bg-hover" />
         </DrawerHeader>
-        <DrawerBody>
+        <DrawerBody className="flex-1 px-6 py-5 text-sm text-cl-text-secondary">
           <p>Drawer content goes here.</p>
         </DrawerBody>
-        <DrawerFooter>
-          <button onClick={() => setOpen(false)}>Close</button>
+        <DrawerFooter className="flex justify-end gap-3 px-6 py-4 border-t border-cl-border">
+          <Button onClick={() => setOpen(false)}>Close</Button>
         </DrawerFooter>
       </Drawer>
     </>
@@ -86,9 +93,9 @@ export default function Example() {
 |------|------|---------|-------------|
 | `open` | boolean | — | Controlled open state. |
 | `defaultOpen` | boolean | `false` | Initial open state for uncontrolled usage. |
-| `onOpenChange` | object | — | (open: boolean) => void — Callback when the drawer's open state changes. |
+| `onOpenChange` | `(open: boolean) => void` | — | Callback when the drawer's open state changes. |
 | `zIndex` | number | `9999` | Z-index of the drawer overlay and panel. |
-| `children` | object | — | React.ReactNode — Drawer content (DrawerHeader, DrawerBody, DrawerFooter). |
+| `children` | `ReactNode` | — | Drawer content (DrawerHeader, DrawerBody, DrawerFooter). |
 | `side` | `"start"` \| `"end"` \| `"top"` \| `"bottom"` | `"start"` | The edge the drawer slides in from. |
 | `size` | string | `"300px"` | CSS size value for the drawer panel (width for start/end, height for top/bottom). |
 | `overlayColor` | string | `"black"` | Background color of the overlay. |
@@ -98,22 +105,22 @@ export default function Example() {
 | `lockScroll` | boolean | `true` | Locks body scroll when the drawer is open. |
 | `closeOnOverlayClick` | boolean | `true` | Closes the drawer when the overlay is clicked. |
 | `closeOnEscape` | boolean | `true` | Enables closing via the Escape key. |
-| `classes` | object | — | CSS class overrides for drawer sub-elements. |
+| `classes` | `DrawerClasses` | — | CSS class overrides for drawer sub-elements. |
 | `unstyled` | boolean | `false` | Removes all default styling. |
 | `reduceMotion` | boolean \| `"auto"` | `"auto"` | Controls motion preferences. 'auto' respects OS setting. |
 | `trapFocus` | boolean | `true` | Traps keyboard focus within the drawer. |
 | `restoreFocus` | boolean | `true` | Restores focus to the previously focused element when the drawer closes. |
-| `portalContainer` | object | — | HTMLElement \| null — Portal container for the drawer. |
-| `initialFocus` | object | — | RefObject<HTMLElement> — Element to receive focus when the drawer opens. |
-| `onTransitionEnd` | object | — | (open: boolean) => void — Called when the open/close transition completes. |
+| `portalContainer` | `HTMLElement \| null` | — | Portal container for the drawer. |
+| `initialFocus` | `RefObject<HTMLElement \| null>` | — | Element to receive focus when the drawer opens. |
+| `onTransitionEnd` | `(open: boolean) => void` | — | Called when the open/close transition completes. |
 | `keepMounted` | boolean | `false` | Keep the drawer DOM mounted when closed. |
 | `modal` | boolean | `true` | Whether the drawer behaves as a modal dialog. |
 | `swipeable` | boolean | `false` | Enables swipe-to-close gesture. |
 | `swipeThreshold` | number | `0.4` | How far a swipe has to travel to close the drawer, as a fraction of the panel's size along the swipe (0.4 is 40% of its height for a top or bottom sheet, of its width for a side drawer). A fast enough fling closes it at any distance. |
-| `snapPoints` | array | — | Array of snap point positions (0-1) for the drawer panel. |
+| `snapPoints` | `number[]` | — | Array of snap point positions (0-1) for the drawer panel. |
 | `snapPointIndex` | number | — | Controlled index into `snapPoints`. Pairs with `defaultSnapPointIndex` and `onSnapPointIndexChange`. |
 | `defaultSnapPointIndex` | number | `0` | Initial snap point index for uncontrolled usage. |
-| `onSnapPointIndexChange` | object | — | (index: number) => void — Called when the active snap point changes. |
+| `onSnapPointIndexChange` | `(index: number) => void` | — | Called when the active snap point changes. |
 
 ## Keyboard Interactions
 
@@ -127,7 +134,7 @@ export default function Example() {
 ## Accessibility
 
 - `role="dialog"` with `aria-modal` when modal
-- Default `aria-label="Dialog"` when no label/labelledby provided
+- Named by the `DrawerHeader` heading (via `aria-labelledby`) when there is one; otherwise pass `aria-label` or `aria-labelledby`. There is no fallback name, and a drawer without one warns in development.
 - Focus trapped inside drawer when open (configurable)
 - Focus restored to trigger on close
 - Escape key closes drawer

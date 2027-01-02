@@ -2,7 +2,7 @@ import { CascadingDropdown } from "@chumlab/ui/cascading-dropdown";
 
 export default function CascadingDropdownExample() {
   return (
-    <div className="w-full sm:max-w-xs">
+    <div className="w-full sm:max-w-xs pb-28">
       <CascadingDropdown
         label="Category"
         options={

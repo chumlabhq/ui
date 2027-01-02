@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CascadingDropdown, CascadingOption, CascadingValue } from "@chumlab/ui/cascading-dropdown";
+import { CascadingDropdown, type CascadingOption, type CascadingValue } from "@chumlab/ui/cascading-dropdown";
 
 const categoryOptions: CascadingOption[] = [
   {

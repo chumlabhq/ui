@@ -16,35 +16,29 @@ export default function RadioButtonExample() {
           defaultValue="option-a"
           disabled
           size="md"
-          classes={
-            {
-              root: "",
-              label: "text-sm font-medium text-cl-text",
-              description: "text-xs text-cl-text-secondary"
-            }
-          }
+          classes={{
+            root: "",
+            label: "text-sm font-medium text-cl-text",
+            description: "text-xs text-cl-text-secondary",
+          }}
         >
           <RadioButton
             value="option-a"
             label="Option A"
-            classes={
-              {
-                root: "flex items-center gap-2",
-                label: "text-sm font-medium text-cl-text",
-                description: "text-xs text-cl-text-secondary"
-              }
-            }
+            classes={{
+              root: "flex items-center gap-2",
+              label: "text-sm font-medium text-cl-text",
+              description: "text-xs text-cl-text-secondary",
+            }}
           />
           <RadioButton
             value="option-b"
             label="Option B"
-            classes={
-              {
-                root: "flex items-center gap-2",
-                label: "text-sm font-medium text-cl-text",
-                description: "text-xs text-cl-text-secondary"
-              }
-            }
+            classes={{
+              root: "flex items-center gap-2",
+              label: "text-sm font-medium text-cl-text",
+              description: "text-xs text-cl-text-secondary",
+            }}
           />
         </RadioGroup>
       </div>
@@ -60,36 +54,30 @@ export default function RadioButtonExample() {
           aria-labelledby="individual-disabled-label"
           defaultValue="standard"
           size="md"
-          classes={
-            {
-              root: "",
-              label: "text-sm font-medium text-cl-text",
-              description: "text-xs text-cl-text-secondary"
-            }
-          }
+          classes={{
+            root: "",
+            label: "text-sm font-medium text-cl-text",
+            description: "text-xs text-cl-text-secondary",
+          }}
         >
           <RadioButton
             value="standard"
             label="Standard delivery"
-            classes={
-              {
-                root: "flex items-center gap-2",
-                label: "text-sm font-medium text-cl-text",
-                description: "text-xs text-cl-text-secondary"
-              }
-            }
+            classes={{
+              root: "flex items-center gap-2",
+              label: "text-sm font-medium text-cl-text",
+              description: "text-xs text-cl-text-secondary",
+            }}
           />
           <RadioButton
             value="express"
             label="Express delivery"
             disabled
-            classes={
-              {
-                root: "flex items-center gap-2",
-                label: "text-sm font-medium text-cl-text",
-                description: "text-xs text-cl-text-secondary"
-              }
-            }
+            classes={{
+              root: "flex items-center gap-2",
+              label: "text-sm font-medium text-cl-text",
+              description: "text-xs text-cl-text-secondary",
+            }}
           />
         </RadioGroup>
       </div>

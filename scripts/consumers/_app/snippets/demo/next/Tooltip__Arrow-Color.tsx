@@ -5,41 +5,41 @@ export default function TooltipExample() {
   return (
     <>
       <Tooltip
-        content="Indigo arrow"
+        content="Accent arrow"
         arrowColor="var(--cl-accent)"
-        classes={{ content: "rounded-cl-md px-3 py-2 text-sm text-cl-on-accent bg-cl-accent" }}
+        classes={{ content: "rounded-cl-md border-transparent px-3 py-2 text-sm text-cl-on-accent bg-cl-accent", arrow: "stroke-transparent" }}
       >
         <Button
-          className="cursor-pointer px-4 py-2 rounded-cl-md font-medium text-sm transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 bg-cl-bg-hover text-cl-text hover:bg-cl-text/[0.14] border border-cl-border focus-visible:ring-border-active focus-visible:ring-offset-cl-bg"
+          className="cursor-pointer px-4 py-2 rounded-cl-md font-medium text-sm transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 bg-cl-bg-hover text-cl-text hover:bg-cl-text/[0.14] border border-cl-border focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg"
         >
-          Indigo
+          Accent
         </Button>
       </Tooltip>
       <Tooltip
-        content="Emerald arrow"
+        content="Success arrow"
         arrowColor="var(--cl-success)"
-        classes={{ content: "rounded-cl-md px-3 py-2 text-sm text-cl-bg bg-cl-success" }}
+        classes={{ content: "rounded-cl-md border-transparent px-3 py-2 text-sm text-cl-bg bg-cl-success", arrow: "stroke-transparent" }}
       >
         <Button
-          className="cursor-pointer px-4 py-2 rounded-cl-md font-medium text-sm transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 bg-cl-bg-hover text-cl-text hover:bg-cl-text/[0.14] border border-cl-border focus-visible:ring-border-active focus-visible:ring-offset-cl-bg"
+          className="cursor-pointer px-4 py-2 rounded-cl-md font-medium text-sm transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 bg-cl-bg-hover text-cl-text hover:bg-cl-text/[0.14] border border-cl-border focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg"
         >
-          Emerald
+          Success
         </Button>
       </Tooltip>
       <Tooltip
-        content="Rose arrow"
+        content="Error arrow"
         arrowColor="var(--cl-error)"
-        classes={{ content: "rounded-cl-md px-3 py-2 text-sm text-cl-on-accent bg-cl-accent" }}
+        classes={{ content: "rounded-cl-md border-transparent px-3 py-2 text-sm text-cl-on-accent bg-cl-error", arrow: "stroke-transparent" }}
       >
         <Button
-          className="cursor-pointer px-4 py-2 rounded-cl-md font-medium text-sm transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 bg-cl-bg-hover text-cl-text hover:bg-cl-text/[0.14] border border-cl-border focus-visible:ring-border-active focus-visible:ring-offset-cl-bg"
+          className="cursor-pointer px-4 py-2 rounded-cl-md font-medium text-sm transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 bg-cl-bg-hover text-cl-text hover:bg-cl-text/[0.14] border border-cl-border focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg"
         >
-          Rose
+          Error
         </Button>
       </Tooltip>
       <Tooltip content="Default content, colored arrow only" arrowColor="var(--cl-accent)">
         <Button
-          className="cursor-pointer px-4 py-2 rounded-cl-md font-medium text-sm transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 bg-cl-bg-hover text-cl-text hover:bg-cl-text/[0.14] border border-cl-border focus-visible:ring-border-active focus-visible:ring-offset-cl-bg"
+          className="cursor-pointer px-4 py-2 rounded-cl-md font-medium text-sm transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 bg-cl-bg-hover text-cl-text hover:bg-cl-text/[0.14] border border-cl-border focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg"
         >
           Arrow Only
         </Button>

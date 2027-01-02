@@ -3,15 +3,15 @@ import { Button } from "@chumlab/ui/button";
 const ArrowRightIcon = ({ className = "" }: { className?: string }) => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
-    width="16"
-    height="16"
+    width="100%"
+    height="100%"
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
     strokeWidth="2"
     strokeLinecap="round"
     strokeLinejoin="round"
-    className={className}
+    className={`rtl:-scale-x-100 ${className}`}
   >
     <path d="M5 12h14" />
     <path d="m12 5 7 7-7 7" />
@@ -29,9 +29,7 @@ export default function ButtonExample() {
         >
           Default (auto)
         </Button>
-        <p className="text-xs mt-2 text-xs font-medium text-cl-text-tertiary">
-          respects OS setting
-        </p>
+        <p className="mt-2 text-xs font-medium text-cl-text-tertiary">respects OS setting</p>
       </div>
       <div className="text-center">
         <Button
@@ -42,9 +40,7 @@ export default function ButtonExample() {
         >
           No Animation
         </Button>
-        <p className="text-xs mt-2 text-xs font-medium text-cl-text-tertiary">
-          reduceMotion=true
-        </p>
+        <p className="mt-2 text-xs font-medium text-cl-text-tertiary">reduceMotion=true</p>
       </div>
     </>
   );

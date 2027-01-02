@@ -149,7 +149,7 @@ export const FAQ_DATA: FaqEntry[] = [
 
   {
     category: "Theming",
-    question: "How do I customise component styles?",
+    question: "How do I customize component styles?",
     answer:
       "Every component accepts `className` on its root and a `classes` prop — an object mapping its slots (root, trigger, content, icon, and so on) to class strings, which compose with the slot's defaults. For global changes, override the `--cl-*` design tokens in `:root`. For zero defaults, pass `unstyled` and build from scratch.",
   },
@@ -163,13 +163,13 @@ export const FAQ_DATA: FaqEntry[] = [
     category: "Theming",
     question: "What does unstyled mode do?",
     answer:
-      "Passing `unstyled={true}` strips all default Tailwind classes from a component while leaving behaviour intact (ARIA, keyboard handling, focus management, portal logic). Use it when you want to layer your own design system on top of Chumlab UI's behavioural primitives.",
+      "Passing `unstyled={true}` strips all default Tailwind classes from a component while leaving behavior intact (ARIA, keyboard handling, focus management, portal logic). Use it when you want to layer your own design system on top of Chumlab UI's behavioral primitives.",
   },
   {
     category: "Theming",
     question: "Can I use my own design tokens?",
     answer:
-      "Yes. Components paint from `--cl-*` CSS custom properties for colours, radii and shadows. Override them in `:root` (for example `:root { --cl-accent: #7c3aed; }`) and every component picks them up — change a token once and the entire library updates.",
+      "Yes. Components paint from `--cl-*` CSS custom properties for colors, radii and shadows. Override them in `:root` (for example `:root { --cl-accent: #7c3aed; }`) and every component picks them up — change a token once and the entire library updates.",
   },
   {
     category: "Theming",
@@ -179,7 +179,7 @@ export const FAQ_DATA: FaqEntry[] = [
   },
   {
     category: "Theming",
-    question: "How do I override the primary brand colour globally?",
+    question: "How do I override the primary brand color globally?",
     answer:
       "Override `--cl-accent` (and, if you need them, `--cl-accent-hover`, `--cl-accent-bg` and `--cl-on-accent`) in `:root`. Each token has a light and a dark value; components adopt the change at runtime without a rebuild.",
   },
@@ -193,7 +193,7 @@ export const FAQ_DATA: FaqEntry[] = [
     category: "Theming",
     question: "Can I use CSS variables for runtime theming?",
     answer:
-      "Yes. Because Chumlab UI references CSS variables rather than hard-coded colours, you can change tokens at runtime (per page, per tenant, per theme) by updating variables on any parent element. Theme switches are instant and cacheable at the CDN.",
+      "Yes. Because Chumlab UI references CSS variables rather than hard-coded colors, you can change tokens at runtime (per page, per tenant, per theme) by updating variables on any parent element. Theme switches are instant and cacheable at the CDN.",
   },
 
   {
@@ -391,7 +391,7 @@ export const FAQ_DATA: FaqEntry[] = [
     category: "Licensing",
     question: "How do I report a bug?",
     answer:
-      "Open an issue at github.com/chumlabhq/ui with a minimal reproduction (CodeSandbox, StackBlitz, or a Git repo), your environment (React, React DOM, Tailwind, browser, OS), and the expected versus actual behaviour. Most bugs are triaged within 48 hours.",
+      "Open an issue at github.com/chumlabhq/ui with a minimal reproduction (CodeSandbox, StackBlitz, or a Git repo), your environment (React, React DOM, Tailwind, browser, OS), and the expected versus actual behavior. Most bugs are triaged within 48 hours.",
   },
   {
     category: "Licensing",

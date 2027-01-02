@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { Table } from "@chumlab/ui/table";
-import { ColumnDef } from "@tanstack/react-table";
+import type { ColumnDef } from "@tanstack/react-table";
 
 interface User {
   id: string;
@@ -27,35 +27,15 @@ interface ExtendedUser extends User {
 
 function getTableClasses() {
   return {
-    container: "w-full border rounded-cl-md overflow-hidden border-cl-border",
-    table: "w-full border-collapse",
     headerRow: "",
     headerCell: "px-4 py-3 h-[52px] text-start text-sm font-medium whitespace-nowrap border-b text-cl-text-chrome-quiet bg-cl-bg-elevated border-cl-border",
     body: "",
-    row: "border-b transition-colors data-[clickable]:cursor-pointer border-cl-border hover:bg-cl-bg-hover",
-    selectedRow: "border-b transition-colors data-[clickable]:cursor-pointer border-cl-border bg-cl-accent-bg hover:bg-cl-accent-bg-hover",
     cell: "px-4 py-3 h-[52px] text-sm whitespace-nowrap text-cl-text",
     empty: "flex items-center justify-center py-12 text-cl-text-secondary",
-    pinnedContainer: "shrink-0 sticky start-0 z-30 bg-cl-bg-elevated [box-shadow:2px_0_0_0_var(--cl-border-input-focus)] transition-shadow duration-200",
-    pinnedTable: "border-collapse",
-    unpinnedContainer: "min-w-0 flex-1 overflow-x-auto",
-    unpinnedTable: "w-full border-collapse",
-    // Layer the hover tint via inset box-shadow so the opaque
-    // `bg-cl-bg-elevated` underneath stays in place. A bare
-    // `bg-cl-bg-hover` would REPLACE the base bg on hover, dropping it
-    // to 4% opacity and letting rows behind the sticky header show
-    // through. Inset box-shadow paints on top of the bg without
-    // touching it.
-    headerCellHover:
-      "[box-shadow:inset_0_0_0_9999px_var(--cl-bg-hover)]",
     pinTrigger: "ms-2 p-1 rounded transition-colors hover:bg-cl-bg-hover",
-    pinnedPinButton: "ms-2 p-1 rounded transition-colors hover:bg-cl-accent/10",
-    pinIcon: "text-cl-text-tertiary",
-    pinnedPinIcon: "text-cl-accent",
-    shimmer: "w-full border rounded-cl-md overflow-hidden border-cl-border",
-    shimmerRow: "border-b border-cl-border",
-    shimmerCell: "px-4 py-2 h-14",
-    shimmerBar: "h-full w-full bg-linear-to-r rounded animate-pulse from-cl-bg-hover via-cl-bg-skeleton to-cl-bg-hover",
+    // A plain colour here replaces the default's pinned colour too, so the
+    // pinned state has to be restated or pinned and unpinned look the same.
+    pinIcon: "text-cl-text-tertiary data-[pinned]:text-cl-accent",
   };
 }
 
@@ -283,7 +263,7 @@ export default function TableExample() {
         accessorKey: "salary",
         header: "Salary",
         cell: ({ row }) =>
-          `$${(row.getValue("salary") as number).toLocaleString()}`,
+          `$${(row.getValue("salary") as number).toLocaleString("en-US")}`,
       },
       { accessorKey: "projects", header: "Projects" },
     ],
@@ -297,58 +277,54 @@ export default function TableExample() {
         showFooter
         footerContent={
           <tr className="border-t-2 border-cl-border-input bg-cl-bg-hover">
-            <td colSpan={100} className="px-4 py-3 text-cl-text-secondary">
-              <div className="flex items-center gap-6 text-sm">
-                <span className="font-semibold">
-                  Total:
-                  {extendedSampleData.slice(0, 6).length}
-                  employees
-                </span>
-                <span>
-                  {
-                    new Set(
-                      extendedSampleData
-                        .slice(0, 6)
-                        .map((d) => d.department),
-                    ).size
-                  }
-                  {" "}
-                  departments
-                </span>
-                <span className="font-semibold">
-                  $
-                  {
+            <td
+              className="px-4 py-3 text-sm font-semibold whitespace-nowrap text-cl-text-secondary"
+            >
+              Total: {extendedSampleData.slice(0, 6).length} employees
+            </td>
+            <td className="px-4 py-3 text-sm whitespace-nowrap text-cl-text-secondary">
+              <bdi>
+                {
+                  new Set(
                     extendedSampleData
-                    .slice(0, 6)
-                    .reduce((sum, d) => sum + d.salary, 0)
-                    .toLocaleString()
-                  }
-                </span>
-                <span className="font-semibold">
-                  {
-                    extendedSampleData
-                    .slice(0, 6)
-                    .reduce((sum, d) => sum + d.projects, 0)
-                  }
-                  {" "}
-                  projects
-                </span>
-              </div>
+                      .slice(0, 6)
+                      .map((d) => d.department),
+                  ).size
+                }{" "}
+                departments
+              </bdi>
+            </td>
+            <td
+              className="px-4 py-3 text-sm font-semibold whitespace-nowrap text-cl-text-secondary"
+            >
+              $
+              {
+                extendedSampleData
+                 .slice(0, 6)
+                 .reduce((sum, d) => sum + d.salary, 0)
+                 .toLocaleString("en-US")
+              }
+            </td>
+            <td
+              className="px-4 py-3 text-sm font-semibold whitespace-nowrap text-cl-text-secondary"
+            >
+              <bdi>
+                {
+                  extendedSampleData
+                   .slice(0, 6)
+                   .reduce((sum, d) => sum + d.projects, 0)
+                }{" "}
+                projects
+              </bdi>
             </td>
           </tr>
         }
         getRowId={(row) => row.id}
         classes={s}
       />
-      <p className="mt-3 text-sm text-cl-text-secondary">
-        Set
-        {" "}
-        <code className="px-1 rounded bg-cl-bg-elevated">showFooter</code>
-        {" "}
-        and provide
-        {" "}
-        <code className="px-1 rounded bg-cl-bg-elevated">footerContent</code>
-        {" "}
+      <p dir="auto" className="mt-3 text-sm text-cl-text-secondary rtl:text-right">
+        Set <code className="px-1 rounded bg-cl-bg-hover">showFooter</code> and provide{" "}
+        <code className="px-1 rounded bg-cl-bg-hover">footerContent</code>{" "}
         with summary rows showing totals and counts.
       </p>
     </>

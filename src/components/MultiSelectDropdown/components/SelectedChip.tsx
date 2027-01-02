@@ -14,10 +14,18 @@ export const SelectedChip = memo(function SelectedChip({
   onRemove: (value: string) => void;
   disabled?: boolean;
 }) {
+  const content = option.selectedContent || option.content || option.label;
   return (
     <span className={classes?.chip || undefined}>
-      <span className="truncate" aria-hidden="true">
-        {option.selectedContent || option.content || option.label}
+      {/* Text takes its direction from itself, so a Latin label truncated in a
+          right-to-left page loses its end ("Unite…"), not its start. Nodes
+          are left as given; their author decides their direction. */}
+      <span
+        className="truncate"
+        aria-hidden="true"
+        dir={typeof content === "string" ? "auto" : undefined}
+      >
+        {content}
       </span>
       <button
         type="button"

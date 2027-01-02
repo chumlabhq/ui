@@ -18,6 +18,11 @@ import {
   UNSTYLED_RADIO_CLASSES,
   DEFAULT_RADIO_GROUP_CLASSES,
   UNSTYLED_RADIO_GROUP_CLASSES,
+  RADIO_IDLE_CLASS,
+  RADIO_BARE_TOUCH_CLASS,
+  RADIO_GROUP_LOADING_ROW_CLASS,
+  UNSTYLED_RADIO_GROUP_LOADING_ROW_CLASS,
+  RADIO_GROUP_LOADER_CLASS,
 } from "./utils/constants.js";
 import { useControllableState } from "../../utils/useControllableState.js";
 import { useFormReset, SuccessStatus, ErrorAlert } from "../../utils/FormValue.js";
@@ -152,7 +157,11 @@ const RadioGroup = forwardRef<HTMLDivElement, RadioGroupProps>(
 
     const baseClassesRaw = unstyled ? UNSTYLED_RADIO_GROUP_CLASSES : DEFAULT_RADIO_GROUP_CLASSES;
     const baseClasses = motionSafeClasses(baseClassesRaw, prefersReducedMotion);
-    const mergedClasses: Required<RadioGroupClasses> = useMemo(
+    // `groupClasses`, not `mergedClasses`: RadioButton below has its own
+    // `mergedClasses`, and the docs generator follows a slot by the variable's
+    // name across the file, so one name credited the group's root with the
+    // item's <label> and the item's root with the group's <div>.
+    const groupClasses: Required<RadioGroupClasses> = useMemo(
       () => ({
         root: mergeSlot(baseClasses.root, classesProp?.root),
         label: mergeSlot(baseClasses.label, classesProp?.label),
@@ -192,6 +201,22 @@ const RadioGroup = forwardRef<HTMLDivElement, RadioGroupProps>(
       [name, generatedId, required, selectedValue, handleSelect, disabled, loading, error, success, size, unstyled, prefersReducedMotion, onFocus, onBlur],
     );
 
+    const groupLabel = (
+      <span id={labelId} className={groupClasses.label || undefined}>
+        {label}
+        {required && <span aria-hidden="true"> *</span>}
+      </span>
+    );
+    const groupLoader = (
+      <CircularLoader
+        size={16}
+        thickness={2}
+        reduceMotion={reduceMotion}
+        unstyled={unstyled}
+        className={unstyled ? undefined : RADIO_GROUP_LOADER_CLASS}
+      />
+    );
+
     return (
       <RadioGroupContext.Provider value={ctxValue}>
         <div
@@ -202,7 +227,7 @@ const RadioGroup = forwardRef<HTMLDivElement, RadioGroupProps>(
           aria-required={required || undefined}
           aria-invalid={error || undefined}
           aria-busy={loading || undefined}
-          className={cn(mergedClasses.root, className) || undefined}
+          className={cn(groupClasses.root, className) || undefined}
           data-disabled={disabled || undefined}
           data-error={error || undefined}
           data-orientation={orientation}
@@ -212,15 +237,21 @@ const RadioGroup = forwardRef<HTMLDivElement, RadioGroupProps>(
           onKeyDown={handleKeyDown}
           {...rest}
         >
-          {label && (
-            <span id={labelId} className={mergedClasses.label || undefined}>
-              {label}
-              {required && <span aria-hidden="true"> *</span>}
-            </span>
+          {label && !loading && groupLabel}
+          {/* Loading puts the spinner beside the group's label, not as a row
+              under the options: a bare 16px ring left-aligned under the
+              circles read as one more, broken radio rather than the group
+              being busy. Outside the label span, so the group's name stays
+              the label and does not gain the loader's "Loading". */}
+          {label && loading && (
+            <div className={unstyled ? UNSTYLED_RADIO_GROUP_LOADING_ROW_CLASS : RADIO_GROUP_LOADING_ROW_CLASS}>
+              {groupLabel}
+              {groupLoader}
+            </div>
           )}
 
           {description && (
-            <span id={descriptionId} className={mergedClasses.description || undefined}>
+            <span id={descriptionId} className={groupClasses.description || undefined}>
               {description}
             </span>
           )}
@@ -230,12 +261,12 @@ const RadioGroup = forwardRef<HTMLDivElement, RadioGroupProps>(
             orientation === "horizontal" ? "flex-row flex-wrap gap-4" : "flex-col gap-2",
           ) || undefined}>
             {children}
-            {loading && <CircularLoader size={16} thickness={2} reduceMotion={reduceMotion} unstyled={unstyled} />}
+            {loading && !label && groupLoader}
           </div>
 
-          <ErrorAlert id={errorId} className={mergedClasses.message || undefined} message={error && errorMessage} />
+          <ErrorAlert id={errorId} className={groupClasses.message || undefined} message={error && errorMessage} />
 
-          <SuccessStatus id={successId} className={mergedClasses.message || undefined} message={success && !error && successMessage} />
+          <SuccessStatus id={successId} className={groupClasses.message || undefined} message={success && !error && successMessage} />
         </div>
       </RadioGroupContext.Provider>
     );
@@ -281,15 +312,20 @@ const RadioButton = forwardRef<HTMLInputElement, RadioButtonProps>(
       // classes read that rather than the query on its own.
       ctx.reduceMotion === true,
     );
+    // Hover lights only an empty, neutral, operable circle. Folded in before
+    // the consumer's `control` so their own border classes still win.
+    const isIdle = !unstyled && !isChecked && !isDisabled && !ctx.error && !ctx.valid;
+    // No visible text: the circle alone is the touch target (RADIO_BARE_TOUCH_CLASS).
+    const isBare = !unstyled && !label && !description;
     const mergedClasses: Required<RadioButtonClasses> = useMemo(
       () => ({
-        root: mergeSlot(baseClasses.root, classesProp?.root),
+        root: mergeSlot(cn(baseClasses.root, isBare && RADIO_BARE_TOUCH_CLASS), classesProp?.root),
         label: mergeSlot(baseClasses.label, classesProp?.label),
         description: mergeSlot(baseClasses.description, classesProp?.description),
-        control: mergeSlot(baseClasses.control, classesProp?.control),
+        control: mergeSlot(cn(baseClasses.control, isIdle && RADIO_IDLE_CLASS), classesProp?.control),
         itemIndicator: mergeSlot(baseClasses.itemIndicator, classesProp?.itemIndicator),
       }),
-      [classesProp, baseClasses],
+      [classesProp, baseClasses, isIdle, isBare],
     );
 
     const { boxSize, iconSize } = useMemo(() => {
@@ -307,8 +343,6 @@ const RadioButton = forwardRef<HTMLInputElement, RadioButtonProps>(
       return { width: boxSize, height: boxSize };
     }, [boxSize]);
 
-    const stateClassName = undefined;
-
     const handleChange = useCallback(() => {
       if (!isDisabled) {
         ctx.onSelect(value);
@@ -325,12 +359,13 @@ const RadioButton = forwardRef<HTMLInputElement, RadioButtonProps>(
                 width: iconSize ?? 10,
                 height: iconSize ?? 10,
                 borderRadius: "50%",
-                // `--cl-text`, not `white`. The dot is white in both themes and
-                // the control it sits in is transparent, so a selected radio
-                // showed an empty ring on a light background — invisible, and
-                // written as an inline style where no class-based gate could
-                // see it. The token matches the ring the checked control draws.
-                backgroundColor: "var(--cl-text)",
+                // `currentColor`: the checked control sets `text-cl-on-accent`,
+                // the token made for marks on an accent fill. `--cl-text` (the
+                // previous value) is its inverse — 2.41:1 on the dark accent,
+                // under the 3:1 a graphic needs — and painted a white dot in
+                // dark but a black one in light. A consumer who recolours the
+                // fill sets the dot with `text-*` on `control`.
+                backgroundColor: "currentColor",
                 display: "block",
               }}
             />
@@ -344,7 +379,7 @@ const RadioButton = forwardRef<HTMLInputElement, RadioButtonProps>(
       <label
         htmlFor={radioId}
         className={cn(mergedClasses.root, className) || undefined}
-        style={{ cursor: isDisabled ? "not-allowed" : "pointer" }}
+        style={{ cursor: ctx.loading ? "progress" : isDisabled ? "not-allowed" : "pointer" }}
         data-checked={isChecked || undefined}
         data-state={isChecked ? "checked" : "unchecked"}
         data-disabled={isDisabled || undefined}
@@ -353,7 +388,7 @@ const RadioButton = forwardRef<HTMLInputElement, RadioButtonProps>(
         {...rest}
       >
         <span
-          className={cn(mergedClasses.control, stateClassName) || undefined}
+          className={mergedClasses.control || undefined}
           style={{ ...sizeStyle, position: "relative" }}
           data-checked={isChecked || undefined}
           data-state={isChecked ? "checked" : "unchecked"}
@@ -384,7 +419,7 @@ const RadioButton = forwardRef<HTMLInputElement, RadioButtonProps>(
               opacity: 0,
               margin: 0,
               padding: 0,
-              cursor: isDisabled ? "not-allowed" : "pointer",
+              cursor: ctx.loading ? "progress" : isDisabled ? "not-allowed" : "pointer",
             }}
           />
           {renderedIcon}

@@ -15,6 +15,7 @@ import {
   } from "../../components/Accordion/index.js";
 import type { AccordionRef } from "../../components/Accordion/index.js";
 import { Switch } from "../../components/Switch/index.js";
+import { Button } from "../../components/Button/index.js";
 import { useTheme } from "./ThemeContext.js";
 import {
   DocsHero,
@@ -114,14 +115,20 @@ const getClasses = () => ({
     trigger: `flex w-full items-center justify-between px-4 py-4 text-start text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 text-cl-text hover:text-cl-accent focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg`,
   },
   sectionLabel: `text-[11px] font-semibold uppercase tracking-wider text-cl-text-tertiary`,
+  /* The one label style for a sub-demo, above its accordion. Sentence case, so
+     a prop such as loop={false} reads as written. */
+  demoLabel: `text-xs font-medium mb-2 text-cl-text-tertiary`,
  card: `rounded-cl-lg p-5 bg-cl-bg-elevated`,
  cardDense: `rounded-cl-lg p-4 bg-cl-bg-elevated`,
   code: `px-1.5 py-0.5 rounded-cl-md text-[11px] font-mono font-medium bg-cl-bg-elevated text-cl-text-secondary`,
  kbd: `px-2 py-1 rounded-cl-md text-[11px] font-mono min-w-[2.5rem] text-center font-medium bg-cl-bg-elevated border border-cl-border text-cl-text-secondary`,
   badge: `inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-cl-md text-[11px] font-semibold uppercase tracking-wider bg-cl-accent-bg text-cl-accent-hover ring-1 ring-inset ring-cl-accent/10`,
-  btn: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover cursor-pointer`,
-  btnPrimary: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-accent text-cl-on-accent hover:bg-cl-accent/90 cursor-pointer`,
+  btn: `pointer-coarse:min-h-11 px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover cursor-pointer`,
+  btnPrimary: `pointer-coarse:min-h-11 px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-accent text-cl-on-accent hover:bg-cl-accent/90 cursor-pointer`,
   stateDisplay: `text-sm font-mono text-cl-text-secondary`,
+  /* The one readout style for a demo's event log, inside its DemoWrapper. px-4
+     puts the text on the trigger labels' column. */
+  log: `mt-3 rounded-cl-md px-4 py-2 text-xs font-mono space-y-1 bg-cl-bg-hover text-cl-text-tertiary`,
   divider: `border-t border-cl-border`,
 });
 
@@ -170,12 +177,35 @@ const AccordionDemo = () => {
     setNextId((prev) => prev + 1);
   };
 
+  // Removing a row unmounts the button that had focus, and the browser drops
+  // focus to <body>: a keyboard or screen-reader user was sent back to the top
+  // of the page. Focus moves first — to the next row's trigger, else the
+  // previous row's, else Add Item once the list is empty — while every one of
+  // those is still mounted. A trigger, not the neighbour's Remove: Remove
+  // lives in the panel, and a closed neighbour's panel is hidden. No effect is
+  // involved, so the section's copy-paste snippet, which is built from what
+  // the JSX references, carries all of it.
+  const rowTriggers = useRef(new Map<string, HTMLElement>());
+  const addItemButton = useRef<HTMLButtonElement>(null);
+
   const removeItem = (id: string) => {
+    const index = dynamicItems.findIndex((item) => item.id === id);
+    const neighbour = dynamicItems[index + 1] ?? dynamicItems[index - 1];
+    (neighbour ? rowTriggers.current.get(neighbour.id) : addItemButton.current)?.focus();
     setDynamicItems((prev) => prev.filter((item) => item.id !== id));
   };
 
   return (
-    <div className="space-y-10">
+    // The page's example copy is English, and the docs can be switched to
+    // right to left. There, a label or panel ending in punctuation drew it at
+    // the wrong end (".Dispatched within two working days", "?warehouse").
+    // Each trigger label and panel paragraph takes its direction from its own
+    // text instead — what `dir="auto"` does for the section descriptions — so
+    // the Arabic in RTL Support still reads right to left. `rtl:text-right`
+    // keeps a panel aligned to the page's side, as it does for the
+    // descriptions. Page-only: it is the sample text that is English, not
+    // the consumer's.
+    <div className="space-y-10 [&_button[data-orientation]>span>span:first-child]:[unicode-bidi:plaintext] [&_div[aria-hidden][data-orientation]_*]:[unicode-bidi:plaintext] [&_div[aria-hidden][data-orientation]_*]:rtl:text-right">
       <DocsHero
         title="Accordion"
         description="A composable, accessible accordion component following WAI-ARIA patterns. Supports keyboard navigation, single/multiple modes, controlled/uncontrolled state, RTL support, and fully customizable styling."
@@ -196,7 +226,7 @@ const AccordionDemo = () => {
           <div className="flex flex-col gap-8">
             {(["default", "bordered", "separated", "flush"] as const).map((variant) => (
               <div key={variant}>
-                <div className="eyebrow mb-2">{variant}</div>
+                <p className={c.demoLabel}>{variant}</p>
                 <Accordion selectionMode="single" collapsible variant={variant} defaultValue={`v-${variant}`}>
                   <AccordionItem value={`v-${variant}`}>
                     <AccordionTrigger>Shipping</AccordionTrigger>
@@ -215,14 +245,14 @@ const AccordionDemo = () => {
 
       <Section
         title="Horizontal orientation"
-        description="Horizontal orientation lays the items along the inline axis and swaps the arrow keys that move between them — Left and Right rather than Up and Down."
+        description='`orientation="horizontal"` swaps the arrow keys that move between triggers — Left and Right rather than Up and Down, reversed in right-to-left. It does not change the layout: the items still stack, so arrange them yourself if your design lays them side by side.'
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
           <Accordion selectionMode="single" collapsible orientation="horizontal" defaultValue="h-1">
             <AccordionItem value="h-1">
               <AccordionTrigger>Overview</AccordionTrigger>
-              <AccordionContent>The first panel, opened along the inline axis.</AccordionContent>
+              <AccordionContent>Only the arrow keys change; the panel still opens below its trigger.</AccordionContent>
             </AccordionItem>
             <AccordionItem value="h-2">
               <AccordionTrigger>Details</AccordionTrigger>
@@ -234,13 +264,13 @@ const AccordionDemo = () => {
 
       <Section
         title="Focus wrapping"
-        description="`loop` decides what ArrowDown does on the last trigger: wrap to the first, or stop. Tab to a trigger and hold ArrowDown on each to feel the difference."
+        description="`loop` decides what ArrowDown does on the last trigger: wrap to the first (the default), or stop. Tab to a trigger and hold ArrowDown on each to feel the difference."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
           <div className="grid gap-8 md:grid-cols-2">
             <div>
-              <div className="eyebrow mb-2">loop</div>
+              <p className={c.demoLabel}>loop (default)</p>
               <Accordion selectionMode="single" collapsible loop>
                 <AccordionItem value="loop-1">
                   <AccordionTrigger>First</AccordionTrigger>
@@ -253,7 +283,7 @@ const AccordionDemo = () => {
               </Accordion>
             </div>
             <div>
-              <div className="eyebrow mb-2">loop={"{false}"} (default)</div>
+              <p className={c.demoLabel}>loop={"{false}"}</p>
               <Accordion selectionMode="single" collapsible loop={false}>
                 <AccordionItem value="noloop-1">
                   <AccordionTrigger>First</AccordionTrigger>
@@ -340,7 +370,7 @@ const AccordionDemo = () => {
       {/* ─── Multiple Mode ──────────────────────────────────────────────── */}
       <Section
         title="Multiple Expanded Items"
-        description='Multiple items can be expanded simultaneously using type="multiple".'
+        description='Multiple items can be expanded simultaneously using `selectionMode="multiple"`.'
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
@@ -374,7 +404,7 @@ const AccordionDemo = () => {
       {/* ─── Max Expanded ──────────────────────────────────────────────── */}
       <Section
         title="Max Expanded (Multiple Mode)"
-        description="Limit how many items can be open simultaneously with maxExpanded."
+        description="Limit how many items can be open simultaneously with `maxExpanded`."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
@@ -404,7 +434,7 @@ const AccordionDemo = () => {
       {/* ─── Default Expand All ────────────────────────────────────────── */}
       <Section
         title="Default Expand All"
-        description="Use defaultExpandAll to open every item on mount (multiple mode only)."
+        description="Use `defaultExpandAll` to open every item on mount (multiple mode only)."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
@@ -424,14 +454,14 @@ const AccordionDemo = () => {
       {/* ─── Heading Level ─────────────────────────────────────────────── */}
       <Section
         title="Heading Level"
-        description="Set the semantic heading level for triggers (h1-h6). Defaults to h3."
+        description="Set the semantic heading level for triggers with `headingLevel` (1–6). Defaults to 3, an `h3`."
         isDarkMode={dark}
       >
         <div className="space-y-4">
           {([2, 3, 4] as const).map((level) => (
             <div key={level}>
               <p
-                className={`text-xs font-medium mb-2 text-cl-text-tertiary`}
+                className={c.demoLabel}
               >
                 headingLevel={level}
               </p>
@@ -444,10 +474,10 @@ const AccordionDemo = () => {
                 >
                   <AccordionItem value={`hl-${level}`}>
                     <AccordionTrigger>
-                      Trigger wrapped in h{level}
+                      {`Trigger wrapped in h${level}`}
                     </AccordionTrigger>
                     <AccordionContent>
-                      Content under an h{level} heading.
+                      {`Content under an h${level} heading.`}
                     </AccordionContent>
                   </AccordionItem>
                 </Accordion>
@@ -460,7 +490,7 @@ const AccordionDemo = () => {
       {/* ─── Controlled (Single) ────────────────────────────────────────── */}
       <Section
         title="Controlled Mode (Single)"
-        description="The expanded state is controlled externally via value and onValueChange."
+        description="The expanded state is controlled externally via `value` and `onValueChange`."
         isDarkMode={dark}
       >
         <div
@@ -567,14 +597,14 @@ const AccordionDemo = () => {
       {/* ─── Sizes ──────────────────────────────────────────────────────── */}
       <Section
         title="Sizes"
-        description="Three built-in sizes: sm, md (default), and lg."
+        description="Three built-in sizes through `size`: `sm`, `md` (default), and `lg`."
         isDarkMode={dark}
       >
         <div className="space-y-4">
           {(["sm", "md", "lg"] as const).map((size) => (
             <div key={size}>
               <p
-                className={`text-xs font-medium mb-2 text-cl-text-tertiary`}
+                className={c.demoLabel}
               >
                 size=&quot;{size}&quot;
               </p>
@@ -595,12 +625,12 @@ const AccordionDemo = () => {
                 >
                   <AccordionItem value={`${size}-1`}>
                     <AccordionTrigger>First Item</AccordionTrigger>
-                    <AccordionContent>Content in {size} size.</AccordionContent>
+                    <AccordionContent>{`Content in ${size} size.`}</AccordionContent>
                   </AccordionItem>
                   <AccordionItem value={`${size}-2`}>
                     <AccordionTrigger>Second Item</AccordionTrigger>
                     <AccordionContent>
-                      More content in {size} size.
+                      {`More content in ${size} size.`}
                     </AccordionContent>
                   </AccordionItem>
                 </Accordion>
@@ -621,7 +651,7 @@ const AccordionDemo = () => {
         <div className="space-y-4">
           <div>
             <p
-              className={`text-xs font-medium mb-2 text-cl-text-tertiary`}
+              className={c.demoLabel}
             >
               Entire accordion disabled
             </p>
@@ -645,7 +675,7 @@ const AccordionDemo = () => {
           </div>
           <div>
             <p
-              className={`text-xs font-medium mb-2 text-cl-text-tertiary`}
+              className={c.demoLabel}
             >
               Individual item disabled
             </p>
@@ -672,13 +702,13 @@ const AccordionDemo = () => {
       {/* ─── Custom Icons ───────────────────────────────────────────────── */}
       <Section
         title="Custom Icons"
-        description="Use expandedIcon/collapsedIcon props, iconPosition, and iconAnimation to customize indicators."
+        description="Use the `expandedIcon` and `collapsedIcon` props, `iconPosition`, and `iconAnimation` to customize indicators."
         isDarkMode={dark}
       >
         <div className="space-y-4">
           <div>
             <p
-              className={`text-xs font-medium mb-2 text-cl-text-tertiary`}
+              className={c.demoLabel}
             >
               Plus/Minus icons
             </p>
@@ -725,7 +755,7 @@ const AccordionDemo = () => {
           </div>
           <div>
             <p
-              className={`text-xs font-medium mb-2 text-cl-text-tertiary`}
+              className={c.demoLabel}
             >
               Icon at the start (iconPosition=&quot;start&quot;)
             </p>
@@ -752,7 +782,7 @@ const AccordionDemo = () => {
           </div>
           <div>
             <p
-              className={`text-xs font-medium mb-2 text-cl-text-tertiary`}
+              className={c.demoLabel}
             >
               No icon (iconPosition=&quot;none&quot;)
             </p>
@@ -775,13 +805,13 @@ const AccordionDemo = () => {
       {/* ─── Icon Animation ───────────────────────────────────────────── */}
       <Section
         title="Icon Animation"
-        description='iconAnimation controls how the indicator animates: "rotate" (default), "switch", or "none".'
+        description='`iconAnimation` controls how the indicator animates: `"rotate"` (default), `"switch"`, or `"none"`.'
         isDarkMode={dark}
       >
         <div className="space-y-4">
           <div>
             <p
-              className={`text-xs font-medium mb-2 text-cl-text-tertiary`}
+              className={c.demoLabel}
             >
               iconAnimation=&quot;rotate&quot; (default)
             </p>
@@ -800,7 +830,7 @@ const AccordionDemo = () => {
           </div>
           <div>
             <p
-              className={`text-xs font-medium mb-2 text-cl-text-tertiary`}
+              className={c.demoLabel}
             >
               iconAnimation=&quot;switch&quot;
             </p>
@@ -831,7 +861,7 @@ const AccordionDemo = () => {
           </div>
           <div>
             <p
-              className={`text-xs font-medium mb-2 text-cl-text-tertiary`}
+              className={c.demoLabel}
             >
               iconAnimation=&quot;none&quot;
             </p>
@@ -851,7 +881,7 @@ const AccordionDemo = () => {
 
       <Section
         title="Subtitles & Slots"
-        description="Add subtitles and custom left/right slot content to triggers."
+        description="Add a `subtitle`, and decorative `leftSlot` / `rightSlot` content, to triggers. Slots are inert and hidden from assistive technology, so put nothing interactive in them."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
@@ -915,7 +945,7 @@ const AccordionDemo = () => {
       {/* ─── RTL ────────────────────────────────────────────────────────── */}
       <Section
         title="RTL Support"
-        description='Set dir="rtl" for right-to-left layouts. Keyboard navigation is automatically reversed.'
+        description='Set `dir="rtl"` for right-to-left layouts: the chevron moves to the left edge and text aligns right. In a vertical accordion Up and Down are unchanged; with `orientation="horizontal"`, Left and Right are reversed.'
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
@@ -937,7 +967,7 @@ const AccordionDemo = () => {
       {/* ─── Keyboard Navigation ────────────────────────────────────────── */}
       <Section
         title="Try it: Keyboard Navigation"
-        description="Full WAI-ARIA keyboard support. Focus a trigger and try the keys below."
+        description="Full WAI-ARIA keyboard support. Tab to a trigger and try the keys below."
         isDarkMode={dark}
       >
         <div
@@ -950,7 +980,7 @@ const AccordionDemo = () => {
               ["→ / ←", "Next / previous item (horizontal)"],
               ["Home", "Jump to first item"],
               ["End", "Jump to last item"],
-              ["Tab", "Move focus out of accordion"],
+              ["Tab", "Next trigger, then out of the accordion"],
             ].map(([key, action]) => (
               <div key={key} className="flex items-center gap-3 py-1">
                 <kbd className={c.kbd}>{key}</kbd>
@@ -967,7 +997,7 @@ const AccordionDemo = () => {
           <Accordion selectionMode="single" collapsible classes={c.accordion}>
             <AccordionItem value="kb-1">
               <AccordionTrigger>
-                Click here to focus, then use arrow keys
+                Tab here, then use the arrow keys
               </AccordionTrigger>
               <AccordionContent>
                 Press Space or Enter to toggle.
@@ -997,38 +1027,40 @@ const AccordionDemo = () => {
       {/* ─── Imperative Ref ─────────────────────────────────────────────── */}
       <Section
         title="Imperative Ref API"
-        description="Control the accordion programmatically via ref methods."
+        description="Control the accordion programmatically via `ref` methods: `expandAll`, `collapseAll`, `toggle` and `focusItem`."
         isDarkMode={dark}
       >
-        <div
-          className={`mb-3 p-3 rounded-cl-md flex flex-wrap gap-2 bg-cl-bg-elevated`}
-        >
-          <button
-            className={c.btnPrimary}
-            onClick={() => accordionRef.current?.expandAll()}
-          >
-            Expand All
-          </button>
-          <button
-            className={c.btn}
-            onClick={() => accordionRef.current?.collapseAll()}
-          >
-            Collapse All
-          </button>
-          <button
-            className={c.btn}
-            onClick={() => accordionRef.current?.toggle("ref-2")}
-          >
-            Toggle Item 2
-          </button>
-          <button
-            className={c.btn}
-            onClick={() => accordionRef.current?.focusItem("ref-1")}
-          >
-            Focus Item 1
-          </button>
-        </div>
         <DemoWrapper isDarkMode={dark} layout="block">
+          <div className="px-4 pb-3 flex flex-wrap gap-2">
+            <Button
+              className={c.btnPrimary}
+              onClick={() => accordionRef.current?.expandAll()}
+            >
+              Expand All
+            </Button>
+            <Button
+              className={c.btn}
+              onClick={() => accordionRef.current?.collapseAll()}
+            >
+              Collapse All
+            </Button>
+            <Button
+              className={c.btn}
+              onClick={() => accordionRef.current?.toggle("ref-2")}
+            >
+              Toggle Item 2
+            </Button>
+            <Button
+              className={c.btn}
+              onClick={() => {
+                accordionRef.current?.focusItem("ref-1");
+                // A mouse click does not show the focus ring, so say what happened.
+                setToggleLog((prev) => ["focused: First Item", ...prev.slice(0, 4)]);
+              }}
+            >
+              Focus Item 1
+            </Button>
+          </div>
           <Accordion
             selectionMode="multiple"
             ref={accordionRef}
@@ -1055,68 +1087,73 @@ const AccordionDemo = () => {
               <AccordionContent>Expand all to see me.</AccordionContent>
             </AccordionItem>
           </Accordion>
+          {toggleLog.length > 0 && (
+            <div className={c.log} data-demo-action>
+              {toggleLog.map((log, i) => (
+                <div key={i}>{log}</div>
+              ))}
+            </div>
+          )}
         </DemoWrapper>
-        {toggleLog.length > 0 && (
-          <div
-            className={`mt-3 p-3 rounded-cl-md text-xs font-mono space-y-1 bg-cl-bg-hover text-cl-text-tertiary`}
-          >
-            {toggleLog.map((log, i) => (
-              <div key={i}>{log}</div>
-            ))}
-          </div>
-        )}
       </Section>
 
       {/* ─── Dynamic Items ──────────────────────────────────────────────── */}
       <Section
         title="Dynamic Items"
-        description="Add and remove items dynamically."
+        description="Add and remove items dynamically. Each item's Remove button is in its panel. Removing a row moves focus to the next row's trigger, so keyboard users keep their place."
         isDarkMode={dark}
       >
-        <div className={`mb-3 flex gap-2`}>
-          <button className={c.btnPrimary} onClick={addItem}>
-            Add Item
-          </button>
-        </div>
         <DemoWrapper isDarkMode={dark} layout="block">
-          <Accordion selectionMode="multiple" classes={c.accordion}>
-            {dynamicItems.map((item) => (
-              <AccordionItem key={item.id} value={item.id}>
-                <AccordionTrigger
-                  rightSlot={
-                    <span
-                      role="button"
-                      tabIndex={0}
-                      className={`text-xs px-2 py-0.5 rounded cursor-pointer text-cl-error hover:bg-cl-bg-elevated`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        removeItem(item.id);
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          removeItem(item.id);
-                        }
-                      }}
-                    >
-                      Remove
-                    </span>
-                  }
-                >
-                  {item.title}
-                </AccordionTrigger>
-                <AccordionContent>{item.content}</AccordionContent>
-              </AccordionItem>
-            ))}
-          </Accordion>
+          <div className="px-4 pb-3">
+            <Button ref={addItemButton} className={c.btnPrimary} onClick={addItem}>
+              Add Item
+            </Button>
+          </div>
+          {dynamicItems.length === 0 ? (
+            <p className="px-4 py-3 text-sm text-cl-text-tertiary">
+              No items. Use Add Item to create one.
+            </p>
+          ) : (
+            <Accordion selectionMode="multiple" classes={c.accordion}>
+              {dynamicItems.map((item) => (
+                <AccordionItem key={item.id} value={item.id}>
+                  <AccordionTrigger
+                    ref={(el) => {
+                      if (el) rowTriggers.current.set(item.id, el);
+                      else rowTriggers.current.delete(item.id);
+                    }}
+                  >
+                    {item.title}
+                  </AccordionTrigger>
+                  {/* Remove sits in the panel, not in the trigger's rightSlot: a
+                      slot is inside the trigger's <button>, rendered inert and
+                      aria-hidden, so a control there can be neither clicked nor
+                      reached. In the panel the row keeps the standard shape —
+                      a full-width trigger ending in its chevron. */}
+                  <AccordionContent>
+                    <div className="flex items-center justify-between gap-3">
+                      <p>{item.content}</p>
+                      <Button
+                        size="sm"
+                        aria-label={`Remove ${item.title}`}
+                        className="-me-2 shrink-0 px-2 pointer-coarse:min-h-11 rounded-cl-md text-cl-error hover:bg-cl-bg-hover"
+                        onClick={() => removeItem(item.id)}
+                      >
+                        Remove
+                      </Button>
+                    </div>
+                  </AccordionContent>
+                </AccordionItem>
+              ))}
+            </Accordion>
+          )}
         </DemoWrapper>
       </Section>
 
       {/* ─── Storage Persistence ──────────────────────────────────────── */}
       <Section
         title="Storage Persistence"
-        description="Use storageKey to persist expanded state across page reloads via localStorage."
+        description="Use `storageKey` to persist expanded state across page reloads via `localStorage`."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
@@ -1151,22 +1188,22 @@ const AccordionDemo = () => {
       {/* ─── Lazy Loading & Unmount ─────────────────────────────────────── */}
       <Section
         title="Lazy Loading & Unmount on Close"
-        description="Use lazyLoad to defer rendering until first open, or keepMounted={false} to remove from DOM when closed."
+        description={"A panel's content renders on its first open and then stays, by default (`keepMounted=\"visited\"`), so `lazyLoad` adds nothing and is kept only for compatibility. `keepMounted={false}` removes the content from the DOM each time the panel closes."}
         isDarkMode={dark}
       >
         <div className="space-y-4">
           <div>
             <p
-              className={`text-xs font-medium mb-2 text-cl-text-tertiary`}
+              className={c.demoLabel}
             >
-              lazyLoad (renders only after first open)
+              Default, shown with lazyLoad (which has no effect): renders on first open, then stays
             </p>
             <DemoWrapper isDarkMode={dark} layout="block">
               <Accordion selectionMode="single" collapsible classes={c.accordion}>
                 <AccordionItem value="lazy-1">
                   <AccordionTrigger>Lazy Loaded Content</AccordionTrigger>
                   <AccordionContent lazyLoad>
-                    This content was not in the DOM until you opened it.
+                    This content was not in the DOM until you opened it, and it stays after you close it.
                   </AccordionContent>
                 </AccordionItem>
               </Accordion>
@@ -1174,9 +1211,9 @@ const AccordionDemo = () => {
           </div>
           <div>
             <p
-              className={`text-xs font-medium mb-2 text-cl-text-tertiary`}
+              className={c.demoLabel}
             >
-              keepMounted={false} (removed from DOM when closed)
+              keepMounted={"{false}"} (removed from DOM when closed)
             </p>
             <DemoWrapper isDarkMode={dark} layout="block">
               <Accordion selectionMode="single" collapsible classes={c.accordion}>
@@ -1195,7 +1232,7 @@ const AccordionDemo = () => {
       {/* ─── Animation ──────────────────────────────────────────────────── */}
       <Section
         title="Composition with asChild"
-        description="Render your own element for a part, keeping its behaviour, ARIA and keyboard handling."
+        description="Render your own element for a part with `asChild`, keeping its behaviour, ARIA and keyboard handling."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
@@ -1207,8 +1244,13 @@ const AccordionDemo = () => {
                 </button>
               </AccordionTrigger>
               <AccordionContent>
-                `asChild` hands the trigger&rsquo;s props to the element you pass, so this is your
-                markup with the accordion&rsquo;s keyboard handling and `aria-expanded` on it.
+                {/* Every space beside a <code> is an explicit {" "}: the snippet
+                    printer puts each child on its own line, and JSX drops the
+                    whitespace at a line break. */}
+                <code className="font-mono text-[12px] text-cl-accent">asChild</code>
+                {" "}hands the trigger&rsquo;s props to the element you pass, so this is your markup with the accordion&rsquo;s keyboard handling and{" "}
+                <code className="font-mono text-[12px] text-cl-accent">aria-expanded</code>
+                {" "}on it.
               </AccordionContent>
             </AccordionItem>
             <AccordionItem value="ac-2">
@@ -1219,11 +1261,12 @@ const AccordionDemo = () => {
             </AccordionItem>
           </Accordion>
         </DemoWrapper>
-        <p className="text-[13px] text-fg-tertiary leading-[1.6] max-w-2xl mt-3">
-          The child replaces the part&rsquo;s own element. `AccordionTrigger` still renders its
-          heading around it (`headingLevel`), so pass an interactive element such as a
-          `button`, not a heading. `AccordionItem`, `AccordionTrigger` and `AccordionContent`
-          all take it.
+        <p dir="auto" className="text-[13px] text-fg-tertiary leading-[1.6] max-w-2xl mt-3 rtl:text-right">
+          The child replaces the part&rsquo;s own element.{" "}
+          <code className="font-mono text-[12px] text-accent">AccordionTrigger</code> still renders its heading around it
+          (<code className="font-mono text-[12px] text-accent">headingLevel</code>), so pass an interactive element such as a{" "}
+          <code className="font-mono text-[12px] text-accent">button</code>, not a heading. <code className="font-mono text-[12px] text-accent">AccordionItem</code>,{" "}
+          <code className="font-mono text-[12px] text-accent">AccordionTrigger</code> and <code className="font-mono text-[12px] text-accent">AccordionContent</code> all take it.
         </p>
       </Section>
 
@@ -1232,11 +1275,13 @@ const AccordionDemo = () => {
         description="The panel's height is a CSS custom property, so the animation is yours to replace."
         isDarkMode={dark}
       >
-        <p className="text-[14px] text-fg-secondary leading-[1.6] max-w-2xl mb-4">
+        <p dir="auto" className="text-[14px] text-fg-secondary leading-[1.6] max-w-2xl mb-4 rtl:text-right">
           <code className="font-mono text-[12px] text-accent">AccordionContent</code>{" "}
-          measures its content once each time it opens and writes the result to{" "}
+          measures its content each time it opens, and again whenever the open content changes size,
+          and writes the result to{" "}
           <code className="font-mono text-[12px] text-accent">--cl-accordion-content-height</code>{" "}
-          on the panel. The shipped keyframes animate <code className="font-mono text-[12px] text-accent">height</code>{" "}
+          on the panel. It measures the content itself, so animating the inner element, as below,
+          does not disturb the value. The shipped keyframes animate <code className="font-mono text-[12px] text-accent">height</code>{" "}
           between <code className="font-mono text-[12px] text-accent">0</code> and that value. Write your own against
           the same variable and point the panel at them — the measurement keeps working, because it is
           the component that does it.
@@ -1255,19 +1300,26 @@ const AccordionDemo = () => {
 
 /* the panel carries data-state, so you can select on it */
 [data-state="open"]  > .my-panel { animation: my-accordion-open  240ms ease-out forwards; }
-[data-state="closed"] > .my-panel { animation: my-accordion-close 240ms ease-in  forwards; }`}
+[data-state="closed"] > .my-panel { animation: my-accordion-close 240ms ease-in  forwards; }
+
+/* .my-panel is the panel's inner element, which the content slot styles:
+   <Accordion classes={{ content: "my-panel" }}> */`}
         />
-        <p className="text-[13px] text-fg-tertiary leading-[1.6] max-w-2xl mt-3">
-          The animating element is a bare clipper — no padding, margin or border. Keep it that way:
-          padding on the element whose height is animating stops it collapsing cleanly, which reads as
-          a stutter and then a snap. Put your padding on the inner element, which is what{" "}
-          <code className="font-mono text-[12px] text-accent">classes.body</code> styles.
+        <p dir="auto" className="text-[13px] text-fg-tertiary leading-[1.6] max-w-2xl mt-3 rtl:text-right">
+          The animating element must be a bare clipper — no padding, margin or border — and in this
+          recipe that element is <code className="font-mono text-[12px] text-accent">.my-panel</code>,
+          so keep the <code className="font-mono text-[12px] text-accent">content</code> slot unpadded.
+          Padding on the element whose height is animating stops it collapsing cleanly, which reads as
+          a stutter and then a snap. Put your padding on the innermost element, inside{" "}
+          <code className="font-mono text-[12px] text-accent">.my-panel</code>, which is what{" "}
+          <code className="font-mono text-[12px] text-accent">classes.body</code> styles — it already
+          carries the size's padding.
         </p>
       </Section>
 
       <Section
         title="Animation Customization"
-        description="Adjust animation duration, easing, and reduce motion support."
+        description="Adjust `animationDuration`, `animationEasing`, and `reduceMotion`."
         isDarkMode={dark}
       >
         <div className="space-y-4">
@@ -1276,16 +1328,19 @@ const AccordionDemo = () => {
               label: "Fast (100ms)",
               duration: 100,
               easing: "ease-out" as const,
+              reduceMotion: "auto" as const,
             },
             {
               label: "Default (300ms)",
               duration: 300,
               easing: "ease-in-out" as const,
+              reduceMotion: "auto" as const,
             },
             {
               label: "Slow (800ms)",
               duration: 800,
               easing: "ease-in-out" as const,
+              reduceMotion: "auto" as const,
             },
             {
               label: "No animation (reduceMotion)",
@@ -1296,7 +1351,7 @@ const AccordionDemo = () => {
           ].map(({ label, duration, easing, reduceMotion }) => (
             <div key={label}>
               <p
-                className={`text-xs font-medium mb-2 text-cl-text-tertiary`}
+                className={c.demoLabel}
               >
                 {label}
               </p>
@@ -1306,12 +1361,12 @@ const AccordionDemo = () => {
                   collapsible
                   animationDuration={duration}
                   animationEasing={easing}
-                  reduceMotion={reduceMotion ?? "auto"}
+                  reduceMotion={reduceMotion}
                   classes={c.accordion}
                 >
                   <AccordionItem value={`anim-${label}`}>
                     <AccordionTrigger>Toggle me</AccordionTrigger>
-                    <AccordionContent>Animation: {label}</AccordionContent>
+                    <AccordionContent>{`Animation: ${label}`}</AccordionContent>
                   </AccordionItem>
                 </Accordion>
               </DemoWrapper>
@@ -1323,7 +1378,7 @@ const AccordionDemo = () => {
       {/* ─── Print Mode ─────────────────────────────────────────────────── */}
       <Section
         title="Expand on Print"
-        description="Set expandOnPrint to automatically show all content when printing."
+        description="Set `expandOnPrint` to automatically show all content when printing."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
@@ -1353,15 +1408,24 @@ const AccordionDemo = () => {
       {/* ─── Prevent Close ──────────────────────────────────────────────── */}
       <Section
         title="Prevent Close Guard"
-        description="Use preventClose to guard collapsing: return true to keep the item open. Supports sync and async (Promise) guards."
+        description="Use `preventClose` to guard collapsing: return `true` to keep the item open. Supports sync and async (Promise) guards."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
-          <Switch
-            label="Unsaved changes"
-            checked={guardUnsaved}
-            onCheckedChange={setGuardUnsaved}
-          />
+          <div className="px-4 pb-3">
+            <Switch
+              label="Unsaved changes"
+              // A 44px touch target on a phone: the track's hit area grows
+              // from 36px to 44px tall, and the label, which toggles the
+              // switch through htmlFor, becomes a 44px row of its own.
+              classes={{
+                label: "pointer-coarse:min-h-11 inline-flex items-center",
+                control: "pointer-coarse:before:-inset-y-3",
+              }}
+              checked={guardUnsaved}
+              onCheckedChange={setGuardUnsaved}
+            />
+          </div>
           <Accordion
             selectionMode="single"
             collapsible
@@ -1375,7 +1439,7 @@ const AccordionDemo = () => {
             <AccordionItem value="pc-1">
               <AccordionTrigger>Try closing me</AccordionTrigger>
               <AccordionContent>
-                While "Unsaved changes" is on, the guard keeps this open.
+                While &quot;Unsaved changes&quot; is on, the guard keeps this open, whether you click it or open the other item.
               </AccordionContent>
             </AccordionItem>
             <AccordionItem value="pc-2">
@@ -1385,8 +1449,8 @@ const AccordionDemo = () => {
               </AccordionContent>
             </AccordionItem>
           </Accordion>
-          <div className="mt-3 rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary" data-demo-action>
-            preventClose: {guardDecision}
+          <div className={c.log} data-demo-action>
+            {`preventClose: ${guardDecision}`}
           </div>
         </DemoWrapper>
       </Section>
@@ -1394,7 +1458,7 @@ const AccordionDemo = () => {
       {/* ─── Announce Expanded ─────────────────────────────────────────── */}
       <Section
         title="Screen Reader Announcements"
-        description="Set announceExpanded to announce expand/collapse changes via a live region."
+        description="Set `announceExpanded` to announce expand/collapse changes via a live region."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
@@ -1420,7 +1484,7 @@ const AccordionDemo = () => {
       {/* ─── Force Mount ──────────────────────────────────────────────── */}
       <Section
         title="Keep Mounted Content"
-        description="Use keepMounted to always render content in the DOM, even when collapsed (useful for SEO or form fields)."
+        description="Use `keepMounted` to always render content in the DOM, even when collapsed (useful for SEO or form fields)."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
@@ -1439,7 +1503,7 @@ const AccordionDemo = () => {
       {/* ─── Animation Callbacks ──────────────────────────────────────── */}
       <Section
         title="Animation Callbacks"
-        description="Hook into animation lifecycle with onOpenStart, onOpenEnd, onCloseStart, onCloseEnd per content panel."
+        description="Hook into the animation lifecycle with `onOpenStart`, `onOpenEnd`, `onCloseStart` and `onCloseEnd` on each content panel."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
@@ -1456,14 +1520,11 @@ const AccordionDemo = () => {
               </AccordionContent>
             </AccordionItem>
           </Accordion>
-          <div
-            className="rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary"
-            data-demo-action
-          >
-            <div>onOpenStart: {openStartCount ? `fired ${openStartCount}×` : "not fired yet"}</div>
-            <div>onOpenEnd: {openEndCount ? `fired ${openEndCount}×` : "not fired yet"}</div>
-            <div>onCloseStart: {closeStartCount ? `fired ${closeStartCount}×` : "not fired yet"}</div>
-            <div>onCloseEnd: {closeEndCount ? `fired ${closeEndCount}×` : "not fired yet"}</div>
+          <div className={c.log} data-demo-action>
+            <div>{`onOpenStart: ${openStartCount ? `fired ${openStartCount}×` : "not fired yet"}`}</div>
+            <div>{`onOpenEnd: ${openEndCount ? `fired ${openEndCount}×` : "not fired yet"}`}</div>
+            <div>{`onCloseStart: ${closeStartCount ? `fired ${closeStartCount}×` : "not fired yet"}`}</div>
+            <div>{`onCloseEnd: ${closeEndCount ? `fired ${closeEndCount}×` : "not fired yet"}`}</div>
           </div>
         </DemoWrapper>
       </Section>
@@ -1471,7 +1532,7 @@ const AccordionDemo = () => {
       {/* ─── Item onExpandedChange ──────────────────────────────────── */}
       <Section
         title="Per-Item Expanded Callback"
-        description="Use onExpandedChange on AccordionItem to react to individual item state changes."
+        description="Use `onExpandedChange` on `AccordionItem` to react to individual item state changes."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
@@ -1499,12 +1560,9 @@ const AccordionDemo = () => {
               </AccordionContent>
             </AccordionItem>
           </Accordion>
-          <div
-            className="rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary"
-            data-demo-action
-          >
-            <div>Item 1 onExpandedChange: {itemOneExpanded}</div>
-            <div>Item 2 onExpandedChange: {itemTwoExpanded}</div>
+          <div className={c.log} data-demo-action>
+            <div>{`Item 1 onExpandedChange: ${itemOneExpanded}`}</div>
+            <div>{`Item 2 onExpandedChange: ${itemTwoExpanded}`}</div>
           </div>
         </DemoWrapper>
       </Section>
@@ -1512,15 +1570,15 @@ const AccordionDemo = () => {
       {/* ─── Shimmer Variants ─────────────────────────────────────────── */}
       <Section
         title="Shimmer Options"
-        description="AccordionShimmer supports count, size, variant, animate, and showContent."
+        description="`AccordionShimmer` supports `count`, `size`, `variant`, `animate`, and `showContent`."
         isDarkMode={dark}
       >
         <div className="space-y-4">
           <div>
             <p
-              className={`text-xs font-medium mb-2 text-cl-text-tertiary`}
+              className={c.demoLabel}
             >
-              With subtitle preview (showContent)
+              With content lines (showContent)
             </p>
             <DemoWrapper isDarkMode={dark} layout="block">
               <AccordionShimmer count={3} showContent />
@@ -1528,7 +1586,7 @@ const AccordionDemo = () => {
           </div>
           <div>
             <p
-              className={`text-xs font-medium mb-2 text-cl-text-tertiary`}
+              className={c.demoLabel}
             >
               No animation
             </p>
@@ -1538,12 +1596,18 @@ const AccordionDemo = () => {
           </div>
           <div>
             <p
-              className={`text-xs font-medium mb-2 text-cl-text-tertiary`}
+              className={c.demoLabel}
             >
               Small size
             </p>
             <DemoWrapper isDarkMode={dark} layout="block">
               <AccordionShimmer count={2} size="sm" />
+            </DemoWrapper>
+          </div>
+          <div>
+            <p className={c.demoLabel}>Separated variant (variant=&quot;separated&quot;)</p>
+            <DemoWrapper isDarkMode={dark} layout="block">
+              <AccordionShimmer count={2} variant="separated" />
             </DemoWrapper>
           </div>
         </div>
@@ -1552,12 +1616,12 @@ const AccordionDemo = () => {
       {/* ─── Long labels ─────────────────────────────────────────────────── */}
       <Section
         title="Long labels"
-        description="Each trigger and its content wrap onto as many lines as they need; the chevron keeps its place at the right edge."
+        description="Each trigger and its content wrap onto as many lines as they need; the chevron keeps its place at the end of the row (the right edge, or the left in right-to-left)."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
           <div className="w-full max-w-md">
-            <Accordion selectionMode="single" defaultValue="address">
+            <Accordion selectionMode="single" collapsible defaultValue="address">
               <AccordionItem value="address">
                 <AccordionTrigger>Can I change the delivery address after the order has left the warehouse?</AccordionTrigger>
                 <AccordionContent>
@@ -1594,8 +1658,8 @@ const AccordionDemo = () => {
         isDarkMode={dark}
         dos={[
           "Provide a visible label or `aria-label` / `aria-labelledby` on the root when there is no page heading.",
-          "Use `type=\"single\"` or `multiple` consistently with your product navigation model.",
-          "Test keyboard and screen reader behavior when nesting links or buttons inside triggers.",
+          "Use `selectionMode=\"single\"` or `\"multiple\"` consistently with your product navigation model.",
+          "Put links and buttons beside a trigger or inside its panel, never inside the trigger: it is a `<button>`, and its slots are inert.",
         ]}
         donts={[
           "Do not put essential page navigation only inside collapsed regions without an alternate path.",

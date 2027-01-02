@@ -55,8 +55,15 @@ const DIRECTION_LITERAL = /^(rtl|ltr)$/i;
  * phone input's number field needs no entry: every engine already lays out
  * type="tel" left to right, which rtl-keys pins.
  */
-const DECIDED: Array<{ file: string; finding: string; reason: string }> = [
+const DECIDED: Array<{ file: string; finding: string; reason: string; count?: number }> = [
   { file: "components/OtpInput/OtpInput.tsx", finding: 'renders a hard-coded dir="ltr"', reason: "D3: the code's boxes are one digit row, entered and read left to right in every script." },
+  // Added in the component review round, each on D3's ground: a number or a
+  // time is one left-to-right run in every script, isolated so the surrounding
+  // row keeps the page's direction.
+  { file: "components/CountryFlag/components/CountryFlagGroup.tsx", finding: 'renders a hard-coded dir="ltr"', reason: "The surplus count \"+N\": `+` is bidi-neutral and painted after the digits (\"2+\") in a right-to-left row. A number, so it is laid out left to right wherever it sits." },
+  { file: "components/MultiSelectDropdown/MultiSelectDropdown.tsx", finding: 'renders a hard-coded dir="ltr"', reason: "The hidden-chips count \"+N\", for the same reason as CountryFlagGroup's: a number with a bidi-neutral sign, one left-to-right run in any page." },
+  { file: "components/MultiSelectSearchableDropdown/MultiSelectSearchableDropdown.tsx", finding: 'renders a hard-coded dir="ltr"', reason: "The hidden-chips count \"+N\", as in MultiSelectDropdown: a number with a bidi-neutral sign, one left-to-right run in any page (unpinned it read \"1+\")." },
+  { file: "components/TimePicker/TimePicker.tsx", finding: 'renders a hard-coded dir="ltr"', count: 2, reason: "A time reads left to right in a right-to-left page as well: the option's <bdi> (the bidi algorithm painted \"01:30 PM\" as \"PM 01:30\") and the typed input. Both sit at the start of their row; the input's rtl:text-right is in physical-direction's list." },
 ];
 
 const decided = (finding: string) =>
@@ -123,7 +130,9 @@ describe("direction-reads contract", () => {
 
   it("lists no decided direction the source no longer writes, and each says why", () => {
     const all = files.flatMap(({ path, rel }) => directionReads(rel, readFileSync(path, "utf8")));
-    const stale = DECIDED.filter((d) => all.filter((f) => decided(f) === d).length !== 1).map((d) => `${d.file} ${d.finding}`);
+    // Exactly `count` sites (default one): a file can hold the same decision
+    // twice (TimePicker's option and input), and the count is exact both ways.
+    const stale = DECIDED.filter((d) => all.filter((f) => decided(f) === d).length !== (d.count ?? 1)).map((d) => `${d.file} ${d.finding}`);
     expect(stale, "a decided direction that is gone, or written more than once").toEqual([]);
     expect(DECIDED.filter((d) => d.reason.length < 20)).toEqual([]);
   });

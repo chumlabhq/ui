@@ -226,24 +226,32 @@ describe("formatPhoneNumber", () => {
     );
   });
 
-  it("formats a UK number with 5-digit prefix correctly", () => {
-    // 5 digits → raw; 8 digits → 'XXXXX XXX'; 11 digits → 'XXXXX XXX XX'
+  it("formats a UK number with its trunk 0 as the international form groups it (V-18)", () => {
+    // London 020 7123 4567, mobile 07911 123456, as +44 20 7123 4567 and
+    // +44 7911 123456 read, with the 0 joining the first group.
     expect(formatPhoneNumber("02071234567", GB, undefined)).toBe(
-      "02071 234 567"
+      "020 7123 4567"
     );
+    expect(formatPhoneNumber("07911123456", GB, undefined)).toBe("07911 123456");
+    expect(formatPhoneNumber("01214960000", GB, undefined)).toBe("0121 496 0000");
+    expect(formatPhoneNumber("01632960123", GB, undefined)).toBe("01632 960123");
   });
 
-  it("formats a short UK partial (<=5 digits) without spaces", () => {
-    expect(formatPhoneNumber("02071", GB, undefined)).toBe("02071");
+  it("formats a short UK partial with the trunk 0", () => {
+    expect(formatPhoneNumber("0", GB, undefined)).toBe("0");
+    expect(formatPhoneNumber("020", GB, undefined)).toBe("020");
+    expect(formatPhoneNumber("02071", GB, undefined)).toBe("020 71");
   });
 
-  it("formats a medium UK partial (6-8 digits) with one space", () => {
-    expect(formatPhoneNumber("020712", GB, undefined)).toBe("02071 2");
+  it("formats a medium UK partial with the trunk 0", () => {
+    expect(formatPhoneNumber("020712", GB, undefined)).toBe("020 712");
   });
 
-  it("formats a France 9-digit number in two-digit groups", () => {
-    // FRANCE pattern: split digits into groups of 2.
-    expect(formatPhoneNumber("612345678", FR, undefined)).toBe("61 23 45 67 8");
+  it("formats a France 9-digit number as a lead digit then pairs", () => {
+    // FRANCE pattern: one leading digit, then pairs ("6 12 34 56 78"); with
+    // the trunk 0 typed, pairs from the start.
+    expect(formatPhoneNumber("612345678", FR, undefined)).toBe("6 12 34 56 78");
+    expect(formatPhoneNumber("0612345678", FR, undefined)).toBe("06 12 34 56 78");
   });
 
   it("falls back to DEFAULT pattern for an unknown country", () => {
@@ -400,7 +408,7 @@ describe("validatePhoneNumber", () => {
     expect(result.isValid).toBe(true);
   });
 
-  it("marks a 9-digit UK number as invalid when rule key matches (uppercase value)", () => {
+  it("marks an 8-digit UK number as invalid when rule key matches (uppercase value)", () => {
     // PHONE_LENGTH_RULES key is "GB" (uppercase). Must use matching country value.
     const GB_UPPER: CountryOption = {
       value: "GB",
@@ -409,8 +417,12 @@ describe("validatePhoneNumber", () => {
       dialCode: "+44",
       name: "United Kingdom",
     };
-    const result = validatePhoneNumber("207123456", GB_UPPER, undefined, undefined);
-    expect(result.isValid).toBe(false);
+    // GB counts significant digits, 9-10 (V-16): 8 is too short, 11 too long.
+    expect(validatePhoneNumber("20712345", GB_UPPER, undefined, undefined).isValid).toBe(false);
+    expect(validatePhoneNumber("20712345678", GB_UPPER, undefined, undefined).isValid).toBe(false);
+    expect(validatePhoneNumber("020712345678", GB_UPPER, undefined, undefined).isValid).toBe(false);
+    expect(validatePhoneNumber("016977123", GB_UPPER, undefined, undefined).isValid).toBe(false);
+    expect(validatePhoneNumber("0169771234", GB_UPPER, undefined, undefined).isValid).toBe(true);
   });
 
   it("lowercase country value falls through to DEFAULT rule (9-digit UK is valid under DEFAULT min:7)", () => {
@@ -501,13 +513,13 @@ describe("sortCountryOptions", () => {
     expect(frIdx).toBeLessThan(usIdx);
   });
 
-  it("sorts preferred countries alphabetically among themselves", () => {
-    const sorted = sortCountryOptions(unsorted, ["fr", "gb"]);
-    const names = sorted.map((c) => c.name);
-    const frIdx = names.indexOf("France");
-    const gbIdx = names.indexOf("United Kingdom");
-    // France before United Kingdom alphabetically.
-    expect(frIdx).toBeLessThan(gbIdx);
+  it("keeps preferred countries in the order they were listed, not alphabetical", () => {
+    // ["us","gb","ca"] rendered Canada, United Kingdom, United States: the
+    // default country came last of the block.
+    const sorted = sortCountryOptions(unsorted, ["us", "gb", "ca"]);
+    expect(sorted.slice(0, 3).map((c) => c.name)).toEqual(["United States", "United Kingdom", "Canada"]);
+    const reversed = sortCountryOptions(unsorted, ["gb", "fr"]);
+    expect(reversed.slice(0, 2).map((c) => c.name)).toEqual(["United Kingdom", "France"]);
   });
 
   it("sorts non-preferred countries alphabetically among themselves", () => {
@@ -681,18 +693,18 @@ describe("formatForCopy", () => {
     expect(result).toBe("(202) 555-1234");
   });
 
-  it("formats UK e164 correctly", () => {
-    expect(formatForCopy("02071234567", GB, "e164")).toBe("+4402071234567");
+  it("formats UK e164 correctly, without the typed trunk 0 (V-11)", () => {
+    expect(formatForCopy("02071234567", GB, "e164")).toBe("+442071234567");
   });
 
-  it("formats UK international correctly", () => {
+  it("formats UK international correctly, without the typed trunk 0 (V-11)", () => {
     expect(formatForCopy("02071234567", GB, "international")).toBe(
-      "+44 02071 234 567"
+      "+44 20 7123 4567"
     );
   });
 
   it("formats UK national correctly", () => {
-    expect(formatForCopy("02071234567", GB, "national")).toBe("02071 234 567");
+    expect(formatForCopy("02071234567", GB, "national")).toBe("020 7123 4567");
   });
 
   it("strips non-digit characters from phone before formatting", () => {
@@ -792,5 +804,36 @@ describe("computeCursorPosition", () => {
       5
     );
     expect(pos).toBe(4);
+  });
+});
+
+describe("round-1 parse and format fixes", () => {
+  it("strips a tel: scheme before detecting the country", () => {
+    const result = parseInternationalNumber("tel:+33612345678", DEFAULT_COUNTRIES);
+    expect(result.detectedCountry?.value).toBe("FR");
+    expect(result.phoneNumber).toBe("612345678");
+  });
+
+  it("flags an international number whose code matches no country", () => {
+    const result = parseInternationalNumber("+999 123", DEFAULT_COUNTRIES);
+    expect(result.detectedCountry).toBeNull();
+    expect(result.international).toBe(true);
+    expect(parseInternationalNumber("2025551234", DEFAULT_COUNTRIES).international).toBe(false);
+  });
+
+  const byCode = (code: string) => DEFAULT_COUNTRIES.find((c) => c.value === code) ?? null;
+
+  it("groups Russian numbers as 3 3-2-2", () => {
+    expect(formatPhoneNumber("9123456789", byCode("RU"))).toBe("912 345-67-89");
+  });
+
+  it("groups a Caribbean NANP local number as 3-4", () => {
+    expect(formatPhoneNumber("4641234", byCode("AG"))).toBe("464-1234");
+  });
+
+  it("groups UK numbers without the trunk 0 by their leading digit", () => {
+    expect(formatPhoneNumber("2071234567", byCode("GB"))).toBe("20 7123 4567");
+    expect(formatPhoneNumber("7911123456", byCode("GB"))).toBe("7911 123456");
+    expect(formatPhoneNumber("1214960000", byCode("GB"))).toBe("121 496 0000");
   });
 });

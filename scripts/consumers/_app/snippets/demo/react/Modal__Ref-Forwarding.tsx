@@ -10,7 +10,7 @@ export default function ModalExample() {
     <>
       <div className="flex flex-wrap gap-2">
         <Button
-          className="inline-flex items-center justify-center gap-2 h-10 px-5 text-sm font-medium rounded-cl-md transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer bg-cl-text text-cl-bg hover:opacity-90 cursor-pointer"
+          className="inline-flex items-center justify-center gap-2 h-10 pointer-coarse:min-h-11 px-5 text-sm font-medium rounded-cl-md transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer bg-cl-text text-cl-bg hover:opacity-90 cursor-pointer"
           onClick={() => setRefForwardOpen(true)}
         >
           Modal with Ref
@@ -19,31 +19,34 @@ export default function ModalExample() {
       <Modal
         ref={modalRef}
         open={refForwardOpen}
-        onOpenChange={setRefForwardOpen}
-        title="Ref Forwarding"
-        description="A ref is attached to this modal's content element."
-        classes={
-          {
-            content: "w-full max-w-lg m-4 rounded-cl-lg shadow-2xl overflow-hidden bg-cl-bg-elevated border border-cl-border",
-            header: "flex items-start gap-3 p-6 pb-4",
-            title: "font-semibold text-lg text-cl-text",
-            description: "mt-1 text-sm text-cl-text-secondary",
-            closeTrigger: "shrink-0 p-1 rounded-cl-md hover:bg-cl-bg-hover transition-colors ms-auto",
-            closeIcon: "w-5 h-5 text-cl-text-tertiary",
-            body: "px-6 pb-6"
+        onOpenChange={
+          (next) => {
+            setRefForwardOpen(next);
+            if (!next) setRefFocusReadout("nothing yet");
           }
         }
+        title="Ref Forwarding"
+        description="A ref is attached to this modal's content element."
+        classes={{
+          content: "w-full max-w-lg rounded-cl-lg shadow-2xl overflow-hidden bg-cl-bg-elevated border border-cl-border",
+          header: "flex items-start gap-3 p-6 pb-4",
+          title: "font-semibold text-lg text-cl-text",
+          description: "mt-1 text-sm text-cl-text-secondary",
+          closeTrigger: "shrink-0 inline-flex items-center justify-center p-1.5 rounded-cl-md hover:bg-cl-bg-hover transition-colors ms-auto cursor-pointer pointer-coarse:min-h-11 pointer-coarse:min-w-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent",
+          closeIcon: "w-5 h-5 text-cl-text-tertiary",
+          body: "px-6 pb-6",
+        }}
       >
-        <p className="text-cl-text-secondary">
-          The parent holds a ref to this modal. Use it for imperative actions like
-          <code className="px-1.5 py-0.5 bg-cl-bg-hover rounded text-sm font-mono">
+        <p className="text-sm text-cl-text-secondary">
+          The parent holds a ref to this modal. Use it for imperative actions like{" "}
+          <code dir="ltr" className="px-1.5 py-0.5 bg-cl-bg-hover rounded text-sm font-mono">
             ref.current?.focus()
           </code>
           .
         </p>
-        <div className="flex justify-end gap-2 mt-4">
+        <div className="flex flex-wrap justify-end gap-2 mt-4">
           <Button
-            className="inline-flex items-center justify-center gap-2 h-10 px-5 text-sm font-medium rounded-cl-md transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input hover:bg-cl-bg-elevated cursor-pointer"
+            className="whitespace-nowrap inline-flex items-center justify-center gap-2 h-10 pointer-coarse:min-h-11 px-5 text-sm font-medium rounded-cl-md transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input hover:bg-cl-bg-elevated cursor-pointer"
             onClick={
               () => {
                 modalRef.current?.focus();
@@ -55,22 +58,25 @@ export default function ModalExample() {
               }
             }
           >
-            Focus Modal via Ref
+            Focus via ref
           </Button>
           <Button
-            className="inline-flex items-center justify-center gap-2 h-10 px-5 text-sm font-medium rounded-cl-md transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer bg-cl-text text-cl-bg hover:opacity-90 cursor-pointer"
-            onClick={() => setRefForwardOpen(false)}
+            className="inline-flex items-center justify-center gap-2 h-10 pointer-coarse:min-h-11 px-5 text-sm font-medium rounded-cl-md transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer bg-cl-text text-cl-bg hover:opacity-90 cursor-pointer"
+            onClick={
+              () => {
+                setRefForwardOpen(false);
+                setRefFocusReadout("nothing yet");
+              }
+            }
           >
             Close
           </Button>
         </div>
         <div
           className="mt-3 rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary"
-          data-demo-action
           role="status"
         >
-          focused:
-          {refFocusReadout}
+          focused: {refFocusReadout}
         </div>
       </Modal>
     </>
