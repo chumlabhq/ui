@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { Stepper } from "../index.js";
 import type { Step, StepStatus } from "../utils/types.js";
 
@@ -758,5 +759,382 @@ describe("Stepper connectors and the vertical item (6dd19258)", () => {
     expect(container.querySelector<HTMLElement>("[data-next-status]")!.style.marginInlineStart).toBe(
       "calc(var(--cl-step) / 2 - 1px)",
     );
+  });
+});
+
+describe("Stepper docs QA fixes (round 1)", () => {
+  const tokensOf = (el: Element | null) => (el?.getAttribute("class") ?? "").split(/\s+/).filter(Boolean);
+
+  it("an error step's inactive colours are gated off, so data-[invalid] is the only one that applies", () => {
+    // `data-[state=inactive]:` and `data-[invalid]:` have the same specificity
+    // and the inactive rule sorts later, so an ungated one painted the error
+    // step grey. Every inactive token on the parts an error step carries must
+    // exclude an invalid step.
+    const { container } = render(
+      <Stepper
+        steps={basicSteps}
+        value={2}
+        showDescriptions
+        getStepStatus={(_id, index) => (index === 1 ? "error" : "pending")}
+      />,
+    );
+    const invalid = [...container.querySelectorAll("[data-invalid]")];
+    expect(invalid.length).toBeGreaterThan(0);
+    for (const el of invalid) {
+      for (const t of tokensOf(el)) {
+        if (t.includes("data-[state=inactive]:")) expect(t.startsWith("not-data-[invalid]:"), t).toBe(true);
+      }
+    }
+    const indicator = invalid.find((el) => el.getAttribute("aria-hidden") === "true")!;
+    expect(tokensOf(indicator)).toContain("data-[invalid]:bg-cl-error");
+    expect(tokensOf(indicator)).toContain("data-[invalid]:text-cl-on-accent");
+  });
+
+  it("keeps a tab stop when renderStep replaces the roving step with markup of its own", async () => {
+    const { container } = render(
+      <Stepper
+        steps={basicSteps}
+        value={2}
+        isStepClickable={() => true}
+        renderStep={(props, el) =>
+          props.status === "active" ? <li key={props.step.id}>custom</li> : el
+        }
+      />,
+    );
+    const tabbable = container.querySelectorAll("ol [tabindex='0']");
+    expect(tabbable).toHaveLength(1);
+    expect(tabbable[0].tagName).toBe("BUTTON");
+  });
+
+  it("does not wrap a step in the tooltip's truncating trigger, whose clip erased the focus ring", () => {
+    const { container } = render(
+      <Stepper steps={basicSteps.map((s) => ({ ...s, tooltip: "Tip" }))} value={2} showTooltips />,
+    );
+    const button = container.querySelector("ol button")!;
+    expect(tokensOf(button.parentElement)).not.toContain("truncate");
+  });
+
+  it("draws a completed dot solid and the active dot with its centre and halo", () => {
+    const { container } = render(<Stepper steps={basicSteps} value={2} variant="dot" showLabels={false} />);
+    const completed = container.querySelector("[aria-hidden='true'][data-status='completed']")!;
+    const active = container.querySelector("[aria-hidden='true'][data-status='active']")!;
+    expect(completed.querySelector("svg")).toBeNull();
+    expect(active.querySelector("svg")).not.toBeNull();
+    expect(tokensOf(active)).toContain("data-[state=active]:ring-[3px]");
+  });
+
+  it.each(["horizontal", "vertical"] as const)("%s: dims the connectors when the whole stepper is disabled", (orientation) => {
+    const { container } = render(<Stepper steps={basicSteps} value={2} disabled orientation={orientation} />);
+    const connectors = [...container.querySelectorAll("[data-next-status]")];
+    expect(connectors).toHaveLength(3);
+    for (const c of connectors) {
+      expect(c).toHaveAttribute("data-disabled");
+      expect(tokensOf(c)).toContain("data-[disabled]:opacity-50");
+    }
+  });
+
+  it("leaves a connector line once the padding is out of the connector item's minimum width", () => {
+    const { container } = render(<Stepper steps={basicSteps} value={2} />);
+    const item = container.querySelector("ol > li[role='presentation']")!;
+    const t = tokensOf(item);
+    // 12 px less 4 px on the label side and 2 px before the next circle: a
+    // 6 px line below `sm`, with the line clear of the label it follows.
+    expect(t).toContain("min-w-3");
+    expect(t).toContain("px-0.5");
+    expect(t).toContain("ps-1");
+    expect(t).toContain("sm:min-w-10");
+    expect(t).not.toContain("min-w-2");
+    expect(t).not.toContain("min-w-4");
+    expect(t).not.toContain("px-1");
+    expect(t).not.toContain("sm:min-w-4");
+  });
+
+  it("keeps the default trigger's ring 4 px clear of its content, and its step where it was", () => {
+    const { container } = render(<Stepper steps={basicSteps} value={2} />);
+    const t = tokensOf(container.querySelector("ol button"));
+    expect(t).toEqual(expect.arrayContaining(["p-1.5", "-m-1.5"]));
+    expect(t).not.toContain("p-1");
+    expect(t).not.toContain("-m-1");
+  });
+
+  it("gives the default trigger a hover surface and a focus ring", () => {
+    const { container } = render(<Stepper steps={basicSteps} value={2} />);
+    const t = tokensOf(container.querySelector("ol button"));
+    expect(t).toContain("focus-visible:ring-2");
+    expect(t).toContain("focus-visible:ring-inset");
+    expect(t).toContain("data-[clickable]:hover:bg-cl-bg-item-hover");
+    expect(t).toContain("text-start");
+  });
+
+  it("shows a pointer only on steps that can be clicked", () => {
+    const { container } = render(<Stepper steps={basicSteps} value={1} />);
+    const pending = container.querySelector("ol [role='group']");
+    const t = tokensOf(pending);
+    expect(pending).not.toHaveAttribute("data-clickable");
+    expect(t).not.toContain("cursor-pointer");
+    expect(t).toContain("data-[clickable]:cursor-pointer");
+  });
+
+  it("gives the list's focus-ring room back on every side, so the steps line up with the content around them", () => {
+    const { container } = render(<Stepper steps={basicSteps} value={1} />);
+    const t = tokensOf(container.querySelector("ol"));
+    // As wide as the trigger's overhang, or the first and last steps' rings clip.
+    expect(t).toContain("-m-1.5");
+    expect(t).toContain("p-1.5");
+    expect(t).not.toContain("-my-1.5");
+    // `w-full` would pin the list to the root's width and cancel the inline margins.
+    expect(t).toContain("w-auto");
+    expect(t).not.toContain("w-full");
+  });
+
+  it("never grows wider than its container", () => {
+    const { container } = render(<Stepper steps={basicSteps} value={1} />);
+    expect(container.firstChild).toHaveClass("max-w-full");
+  });
+
+  it("paints a pending dot on the track colour, which reads on a light surface", () => {
+    const { container } = render(<Stepper steps={basicSteps} value={1} variant="dot" showLabels={false} />);
+    const pending = container.querySelector("[data-variant='dot'][data-state='inactive']");
+    expect(pending).not.toBeNull();
+    expect(tokensOf(pending)).toContain("not-data-[invalid]:data-[variant=dot]:data-[state=inactive]:bg-cl-bg-track");
+  });
+
+  it("makes the label and description under an indicator part of its click target", () => {
+    const { container } = render(
+      <Stepper steps={basicSteps} value={2} labelPosition="bottom" isStepClickable={() => true} />,
+    );
+    const button = container.querySelector("ol button")!;
+    const li = button.closest("li")!;
+    // The button's `::after` fills the nearest positioned box, which must be the step.
+    expect(tokensOf(li)).toContain("relative");
+    expect(tokensOf(button)).toEqual(expect.arrayContaining(["after:absolute", "after:inset-0"]));
+    expect(li.querySelector("[data-align='bottom']")).not.toBeNull();
+  });
+
+  it("centres labels under the indicator when labelPosition is bottom", () => {
+    const { container } = render(<Stepper steps={basicSteps} value={2} labelPosition="bottom" />);
+    const row = container.querySelector("[data-align='bottom']")!;
+    expect(tokensOf(row)).toContain("data-[align=bottom]:items-center");
+    expect(tokensOf(row)).toContain("data-[align=bottom]:text-center");
+  });
+
+  it("draws the list's focus ring on the unmasked root, not under the list's edge fade", () => {
+    const { container } = render(<Stepper steps={basicSteps} value={1} />);
+    const root = container.firstChild as HTMLElement;
+    expect(tokensOf(root)).toEqual(
+      expect.arrayContaining(["has-[>ol:focus-visible]:ring-2", "has-[>ol:focus-visible]:ring-cl-accent"]),
+    );
+    const list = tokensOf(container.querySelector("ol"));
+    expect(list).toContain("focus-visible:outline-none");
+    expect(list.some((x) => x.includes("ring"))).toBe(false);
+  });
+
+  it("paints pending connectors in the strong border colour, which reads against the card", () => {
+    const { container } = render(<Stepper steps={basicSteps} value={1} />);
+    const t = tokensOf(container.querySelector("[data-next-status]"));
+    expect(t).toContain("bg-cl-border-strong");
+    expect(t).not.toContain("bg-cl-border");
+  });
+
+  describe("arrow keys across a step renderStep drew without a button", () => {
+    const renderActiveAsStatic = () =>
+      render(
+        <Stepper
+          steps={basicSteps}
+          value={3}
+          isStepClickable={() => true}
+          renderStep={(props, el) =>
+            props.status === "active" ? (
+              <li key={props.step.id} aria-current="step">
+                <span>{props.step.label}</span>
+              </li>
+            ) : (
+              el
+            )
+          }
+        />,
+      );
+
+    it("ArrowRight from the step before it lands on the step after it", async () => {
+      renderActiveAsStatic();
+      const user = userEvent.setup();
+      screen.getByRole("button", { name: /Step 2/ }).focus();
+      await user.keyboard("{ArrowRight}");
+      expect(screen.getByRole("button", { name: /Step 4/ })).toHaveFocus();
+    });
+
+    it("ArrowLeft from the step after it lands on the step before it", async () => {
+      renderActiveAsStatic();
+      const user = userEvent.setup();
+      screen.getByRole("button", { name: /Step 4/ }).focus();
+      await user.keyboard("{ArrowLeft}");
+      expect(screen.getByRole("button", { name: /Step 2/ })).toHaveFocus();
+      await user.keyboard("{ArrowLeft}");
+      expect(screen.getByRole("button", { name: /Step 1/ })).toHaveFocus();
+    });
+  });
+
+  describe("a horizontal list that overflows", () => {
+    const originals = {
+      scrollWidth: Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollWidth"),
+      clientWidth: Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientWidth"),
+    };
+    const stub = (scrollWidth: number, clientWidth: number) => {
+      Object.defineProperty(HTMLElement.prototype, "scrollWidth", { configurable: true, get: () => scrollWidth });
+      Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get: () => clientWidth });
+    };
+    const restore = () => {
+      for (const [k, d] of Object.entries(originals)) {
+        if (d) Object.defineProperty(HTMLElement.prototype, k, d);
+        else delete (HTMLElement.prototype as unknown as Record<string, unknown>)[k];
+      }
+    };
+
+    it("joins the tab order and fades its far edge", () => {
+      stub(800, 300);
+      try {
+        const { container } = render(<Stepper steps={basicSteps} value={1} />);
+        const ol = container.querySelector("ol")!;
+        expect(ol.tabIndex).toBe(0);
+        expect(ol.style.maskImage || ol.style.getPropertyValue("-webkit-mask-image")).toMatch(/linear-gradient/);
+      } finally {
+        restore();
+      }
+    });
+
+    it.each([
+      ["ltr", 500],
+      ["rtl", -500],
+    ] as const)("%s: Home and End on the focused list scroll it to its ends, not the page", async (dir, endLeft) => {
+      stub(800, 300);
+      try {
+        const { container } = render(
+          <div dir={dir}>
+            <Stepper steps={basicSteps} value={1} />
+          </div>,
+        );
+        const ol = container.querySelector("ol")!;
+        ol.focus();
+        const user = userEvent.setup();
+        await user.keyboard("{End}");
+        expect(ol.scrollLeft).toBe(endLeft);
+        await user.keyboard("{Home}");
+        expect(ol.scrollLeft).toBe(0);
+      } finally {
+        restore();
+      }
+    });
+
+    it("leaves Home and End pressed on a step to the step", async () => {
+      stub(800, 300);
+      try {
+        const { container } = render(<Stepper steps={basicSteps} value={1} isStepClickable={() => true} />);
+        const ol = container.querySelector("ol")!;
+        ol.scrollLeft = 120;
+        container.querySelector<HTMLButtonElement>("ol button")!.focus();
+        await userEvent.setup().keyboard("{End}");
+        expect(ol.scrollLeft).toBe(120);
+      } finally {
+        restore();
+      }
+    });
+
+    it("scrolls a focused step out from under the faded edge", () => {
+      stub(800, 300);
+      const rect = (left: number, width: number) =>
+        ({ left, right: left + width, width, top: 0, bottom: 40, height: 40, x: left, y: 0, toJSON: () => ({}) }) as DOMRect;
+      const original = HTMLElement.prototype.getBoundingClientRect;
+      try {
+        const { container } = render(<Stepper steps={basicSteps} value={1} isStepClickable={() => true} />);
+        const ol = container.querySelector("ol")!;
+        const first = container.querySelector<HTMLButtonElement>("ol button")!;
+        ol.scrollLeft = 40;
+        // The list spans 0-300; the first step starts 10 px in, under the 24 px fade.
+        HTMLElement.prototype.getBoundingClientRect = function (this: HTMLElement) {
+          if (this === ol) return rect(0, 300);
+          if (this === first) return rect(10, 60);
+          return original.call(this);
+        };
+        first.focus();
+        expect(ol.scrollLeft).toBe(26);
+      } finally {
+        HTMLElement.prototype.getBoundingClientRect = original;
+        restore();
+      }
+    });
+
+    it("stays out of the tab order when it fits", () => {
+      stub(300, 300);
+      try {
+        const { container } = render(<Stepper steps={basicSteps} value={1} />);
+        const ol = container.querySelector("ol")!;
+        expect(ol.hasAttribute("tabindex")).toBe(false);
+        expect(ol.style.maskImage).toBe("");
+      } finally {
+        restore();
+      }
+    });
+  });
+});
+
+describe("Stepper focus when the focused step unmounts", () => {
+  /** The docs' Custom Step Rendering example: the active step is markup of its own. */
+  function CustomActive({ onOutside }: { onOutside?: boolean }) {
+    const [value, setValue] = useState<string | number>(3);
+    return (
+      <>
+        <Stepper
+          steps={basicSteps}
+          value={value}
+          onValueChange={setValue}
+          isStepClickable={() => true}
+          renderStep={(props, el) =>
+            props.status === "active" ? (
+              <li key={props.step.id} aria-current="step">
+                custom {props.step.label}
+              </li>
+            ) : (
+              el
+            )
+          }
+        />
+        {onOutside && (
+          <button type="button" onClick={() => setValue(1)}>
+            Jump to first
+          </button>
+        )}
+      </>
+    );
+  }
+
+  it("moves focus to the nearest rendered step when Enter swaps the focused step for custom markup", async () => {
+    const user = userEvent.setup();
+    render(<CustomActive />);
+    const step1 = screen.getByRole("button", { name: /Step 1/ });
+    step1.focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("listitem", { current: "step" })).toHaveTextContent("custom Step 1");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: /Step 2/ }));
+    // And the arrows still work from there.
+    await user.keyboard("{ArrowRight}");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: /Step 3/ }));
+  });
+
+  it("does the same for a mouse click that focused the step", async () => {
+    const user = userEvent.setup();
+    render(<CustomActive />);
+    await user.click(screen.getByRole("button", { name: /Step 4/ }));
+    expect(screen.getByRole("listitem", { current: "step" })).toHaveTextContent("custom Step 4");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: /Step 3/ }));
+  });
+
+  it("leaves focus alone when it had already moved elsewhere", async () => {
+    const user = userEvent.setup();
+    render(<CustomActive onOutside />);
+    screen.getByRole("button", { name: /Step 1/ }).focus();
+    const outside = screen.getByRole("button", { name: "Jump to first" });
+    await user.click(outside);
+    expect(screen.getByRole("listitem", { current: "step" })).toHaveTextContent("custom Step 1");
+    expect(document.activeElement).toBe(outside);
   });
 });

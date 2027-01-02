@@ -38,6 +38,7 @@ export default function Example() {
   const [selected, setSelected] = useState<string[]>([]);
   return (
     <MultiSelectDropdown
+      label="Fruits"
       options={options}
       value={selected}
       onValueChange={(values) => setSelected(values)}
@@ -106,43 +107,43 @@ DOM nesting: `root > label + description + wrapper > trigger(combobox) + content
 
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
-| `options` | array | `[]` | List of selectable options. |
-| `value` | array | — | Controlled selected values. |
-| `defaultValue` | array | — | Initial selected values for uncontrolled usage. |
-| `onValueChange` | object | — | (values: string[], options: MultiSelectOption[]) => void - Fires when the selected values change. |
+| `options` | `DropdownOption[]` | `[]` | List of selectable options. |
+| `value` | `string[]` | — | Controlled selected values. |
+| `defaultValue` | `string[]` | — | Initial selected values for uncontrolled usage. |
+| `onValueChange` | `(values: string[], options: DropdownOption[]) => void` | — | Fires when the selected values change. |
 | `id` | string | — | HTML id attribute for the trigger element. |
 | `name` | string | — | Form field name. |
-| `placeholder` | object | `"Select options..."` | React.ReactNode - Placeholder when nothing is selected. |
+| `placeholder` | `ReactNode` | `"Select options..."` | Placeholder when nothing is selected. |
 | `disabled` | boolean | `false` | Disables the dropdown. |
 | `error` | boolean | `false` | Displays the dropdown in an error state. |
-| `errorMessage` | object | — | React.ReactNode - Error message displayed below the dropdown. |
-| `label` | object | — | React.ReactNode - Label rendered above the dropdown. |
-| `description` | object | — | React.ReactNode - Description text rendered below the label. |
+| `errorMessage` | `ReactNode` | — | Error message displayed below the dropdown. |
+| `label` | `ReactNode` | — | Label rendered above the dropdown. |
+| `description` | `ReactNode` | — | Description text rendered below the label. |
 | `success` | boolean | `false` | Displays the dropdown in a success state. |
-| `successMessage` | object | — | React.ReactNode - Success message displayed below the dropdown. |
+| `successMessage` | `ReactNode` | — | Success message displayed below the dropdown. |
 | `required` | boolean | `false` | Marks the field as required. |
-| `emptyContent` | object | `"No options found"` | React.ReactNode - Content shown when no options are available. |
+| `emptyContent` | `ReactNode` | `"No options found"` | Content shown when no options are available. |
 | `clearable` | boolean | `false` | Shows a clear button to deselect all values. |
 | `showChevron` | boolean | `true` | Whether to show the chevron icon in the trigger. |
 | `fullWidth` | boolean | `false` | Makes the dropdown span the full width of its container. |
 | `loading` | boolean | — | Shows a loading/shimmer state. |
-| `loadOptions` | object | — | () => Promise<MultiSelectOption[]> - Async function to load options. Requires `loadOnOpen`; alone it never fires. |
+| `loadOptions` | `() => Promise<DropdownOption[]>` | — | Async function to load options. Requires `loadOnOpen`; alone it never fires. |
 | `loadOnOpen` | boolean | `false` | When true, calls loadOptions each time the dropdown opens. Requires `loadOptions`; alone it has nothing to load. |
-| `onLoadError` | object | — | (error: unknown) => void - Called when async option loading fails. |
+| `onLoadError` | `(error: unknown) => void` | — | Called when async option loading fails. |
 | `shimmerCount` | number | `5` | Number of shimmer placeholder items shown during loading. |
-| `maxVisible` | number | `3` | Maximum number of selected chips displayed before showing a count. The chip strip WRAPS and does not clip: with this cap the strip cannot overflow, so clipping it bought nothing and cost hit area — a 24px remove target inside a 20px clipped row is only 24x20 to a pointer. Decided 2026-09-11; the two components diverged silently before that. |
+| `maxVisible` | number | `3` | Maximum number of selected chips shown before the rest are summarised as +N. The chips wrap onto a new row rather than being clipped. |
 | `showSelectedChips` | boolean | `true` | Whether to show selected values as chips in the trigger. |
-| `checkboxIcon` | object | — | React.ReactNode - Custom checkbox icon for options. |
+| `checkboxIcon` | `ReactNode` | — | Custom checkbox icon for options. |
 | `unstyled` | boolean | `false` | Removes all default styling. |
 | `lockScroll` | boolean | `false` | Locks body scroll while the dropdown is open. |
-| `classes` | object | — | CSS class overrides for dropdown sub-elements. |
+| `classes` | `MultiSelectDropdownClasses` | — | CSS class overrides for dropdown sub-elements. |
 | `className` | string | — | Additional CSS class for the root element. |
-| `style` | object | — | Inline styles for the root element. |
+| `style` | `CSSProperties` | — | Inline styles for the root element. |
 | `open` | boolean | — | Controlled open state. |
 | `defaultOpen` | boolean | `false` | Whether the dropdown is initially open (uncontrolled). |
-| `onOpenChange` | object | — | (open: boolean) => void - Fires when the open state changes. |
+| `onOpenChange` | `(open: boolean) => void` | — | Fires when the open state changes. |
 | `keepMounted` | boolean | `false` | Keeps the dropdown DOM mounted when closed. |
-| `portalContainer` | object | — | HTMLElement \| null - Portal target for the dropdown popup. |
+| `portalContainer` | `HTMLElement \| null` | — | Portal target for the dropdown popup. |
 | `dropdownSide` | `"top"` \| `"bottom"` | `"bottom"` | Vertical placement of the dropdown relative to the trigger. |
 | `forceDropdownSide` | boolean | `false` | Locks the dropdown to the specified position without auto-flipping. |
 | `dropdownZIndex` | number | `50` | Z-index of the dropdown popup. |
@@ -151,13 +152,13 @@ DOM nesting: `root > label + description + wrapper > trigger(combobox) + content
 | `aria-label` | string | — | Accessible label for the dropdown. |
 | `aria-labelledby` | string | — | Names the field by another element, and wins over `label` and `aria-label`. Lands on the trigger. |
 | `aria-describedby` | string | — | Lands on the trigger, joined with the component's own error message. |
-| `onBlur` | object | — | (event: FocusEvent<HTMLElement>) => void - Fires when the trigger loses focus, with the native focus event. |
-| `onFocus` | object | — | (event: FocusEvent<HTMLElement>) => void - Fires when the trigger takes focus, with the native focus event. |
-| `onKeyDown` | object | — | (event: React.KeyboardEvent) => void - Fires on keydown events. |
-| `chevronIcon` | object | — | ReactNode — Replaces the trigger's chevron. Rendered inside a box carrying `classes.icon`, which turns it over while the menu is open. |
-| `loadingContent` | object | `"Loading..."` | React.ReactNode - Text shown during async loading. |
-| `clearIcon` | object | — | ReactNode — Replaces the clear button's glyph. Rendered as given. |
-| `renderTrigger` | object | — | (triggerProps: MultiSelectDropdownTriggerRenderProps, state: MultiSelectDropdownTriggerState) => ReactNode - Custom render function for the trigger element. Spread triggerProps onto a <button>; draw from state (isOpen, selectedOptions, placeholder). |
+| `onBlur` | `(event: FocusEvent<HTMLElement, Element>) => void` | — | Fires when the trigger loses focus, with the native focus event. |
+| `onFocus` | `(event: FocusEvent<HTMLElement, Element>) => void` | — | Fires when the trigger takes focus, with the native focus event. |
+| `onKeyDown` | `(event: KeyboardEvent<Element>) => void` | — | Fires on keydown events. |
+| `chevronIcon` | `ReactNode` | — | Replaces the trigger's chevron. Rendered inside a box carrying `classes.icon`, which turns it over while the menu is open. |
+| `loadingContent` | `ReactNode` | `"Loading..."` | Text shown during async loading. |
+| `clearIcon` | `ReactNode` | — | Replaces the clear button's glyph. Rendered as given. |
+| `renderTrigger` | `(triggerProps: MultiSelectDropdownTriggerRenderProps, state: MultiSelectDropdownTriggerState) => ReactNode` | — | Custom render function for the trigger element. Spread triggerProps onto a <button>; draw from state (isOpen, selectedOptions, placeholder). |
 
 ## Styling Guide
 

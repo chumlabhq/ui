@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { InternationalPhoneInput, PhoneNumberData } from "@chumlab/ui/international-phone-input";
+import { InternationalPhoneInput, type PhoneNumberData } from "@chumlab/ui/international-phone-input";
 
 export default function InternationalPhoneInputExample() {
   const [basicValue, setBasicValue] = useState<PhoneNumberData | undefined>();
@@ -9,14 +9,12 @@ export default function InternationalPhoneInputExample() {
         aria-label="Phone number"
         value={basicValue}
         onValueChange={setBasicValue}
-        placeholder="Enter phone number"
+        placeholder="Phone number"
       />
       <div
-        className="mt-3 rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary"
-        data-demo-action
+        className="mt-3 rounded-cl-md px-3 py-2 text-xs font-mono break-all bg-cl-bg-elevated text-cl-text-tertiary"
       >
-        onValueChange:
-        {basicValue ? JSON.stringify(basicValue) : "not fired yet"}
+        {`onValueChange: ${basicValue ? JSON.stringify(basicValue) : "not fired yet"}`}
       </div>
     </div>
   );

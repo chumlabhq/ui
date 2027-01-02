@@ -90,11 +90,9 @@ const findSharing = (): Sharing[] => {
 const SHARED_ACROSS_SECTIONS = new Set([
   "ButtonDemo.tsx:loading",
   "DrawerDemo.tsx:open",
-  "InputDemo.tsx:showPw",
   "PaginationDemo.tsx:value",
   "PaginationDemo.tsx:rowsPerPage",
   "SliderDemo.tsx:range",
-  "SliderDemo.tsx:price",
   "TableDemo.tsx:selectedRowId",
   "TableDemo.tsx:floatingActionsHovered",
   "TableDemo.tsx:rowsPerPage",

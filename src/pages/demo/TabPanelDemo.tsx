@@ -232,7 +232,7 @@ const getClasses = () => ({
     underline: {
       root: "w-full",
       list: `flex items-center gap-6 border-b border-cl-border`,
-      item: `relative px-1 py-3 text-sm font-medium transition-colors duration-200 cursor-pointer bg-transparent border-none outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg data-[state=active]:text-cl-accent data-[state=inactive]:text-cl-text-secondary data-[state=inactive]:hover:text-cl-text`,
+      item: `relative px-1 py-3 text-sm font-medium transition-colors duration-200 cursor-pointer bg-transparent border-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cl-accent data-[state=active]:text-cl-accent data-[state=inactive]:text-cl-text-secondary data-[state=inactive]:hover:text-cl-text`,
       indicator: `absolute bottom-0 start-0 end-0 h-0.5 bg-cl-accent`,
       content: "p-4",
     },
@@ -241,14 +241,19 @@ const getClasses = () => ({
       // Track uses a subtle wash (instead of bg-cl-bg-elevated) so the
       // active pill — which now uses bg-cl-bg-elevated in the dark theme —
       // has a distinct surface to stand out against.
-      list: `inline-flex items-center gap-1 p-1 rounded-cl-md bg-cl-bg-hover`,
-      item: `px-4 py-2 text-sm font-medium transition-all duration-200 cursor-pointer bg-transparent border-none rounded-cl-md outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg data-[state=active]:bg-cl-bg-panel data-[state=active]:text-cl-text data-[state=active]:shadow-sm data-[state=inactive]:text-cl-text-secondary data-[state=inactive]:hover:text-cl-text`,
+      // `max-w-full overflow-x-auto`: an inline-flex track has no width limit,
+      // so on a phone it ran through the card border. `p-1` leaves room for
+      // the 3px focus ring inside the scroll clip.
+      list: `inline-flex max-w-full overflow-x-auto items-center gap-1 p-1 rounded-cl-md bg-cl-bg-hover`,
+      item: `min-h-11 sm:min-h-0 px-3 sm:px-4 py-2 text-sm font-medium transition-all duration-200 cursor-pointer bg-transparent border-none rounded-cl-md outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg data-[state=active]:bg-cl-bg-panel data-[state=active]:text-cl-text data-[state=active]:shadow-sm data-[state=inactive]:text-cl-text-secondary data-[state=inactive]:hover:text-cl-text`,
+      // The pill is the active marker; the default underline bar is not.
+      indicator: "hidden",
       content: "p-4 mt-2",
     },
     icon: {
       root: "w-full",
       list: `flex items-center gap-1 border-b border-cl-border`,
-      item: `relative flex items-center gap-2 px-4 py-3 text-sm font-medium transition-colors duration-200 cursor-pointer bg-transparent border-none outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg data-[state=active]:text-cl-accent data-[state=inactive]:text-cl-text-secondary data-[state=inactive]:hover:text-cl-text data-[disabled]:opacity-40 data-[disabled]:cursor-not-allowed`,
+      item: `relative flex items-center gap-2 px-3 sm:px-4 py-3 text-sm font-medium transition-colors duration-200 cursor-pointer bg-transparent border-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cl-accent data-[state=active]:text-cl-accent data-[state=inactive]:text-cl-text-secondary data-[state=inactive]:hover:text-cl-text data-[disabled]:opacity-40 data-[disabled]:cursor-not-allowed`,
       itemIcon: `data-[state=active]:text-cl-accent data-[state=inactive]:text-cl-text-secondary`,
       /* The inactive fill is a wash, not a surface token: in the dark theme
          `--cl-bg-elevated` and `--cl-bg-hover` are both #0a0d12, the same
@@ -258,11 +263,59 @@ const getClasses = () => ({
       indicator: `absolute bottom-0 start-0 end-0 h-0.5 bg-cl-accent`,
       content: "p-4",
     },
+    /* Written out in full rather than as `{ ...c.tabs.pill, item: … }`: the
+       copy-paste snippets inline a referenced object, so a spread or a
+       `${c.tabs.icon.item}` inside a template printed the whole object
+       twice, once inside a template string. */
+    pillIcon: {
+      root: "w-full",
+      list: "inline-flex max-w-full overflow-x-auto items-center gap-1 p-1 rounded-cl-md bg-cl-bg-hover",
+      item: "flex items-center gap-2 min-h-11 sm:min-h-0 px-3 sm:px-4 py-2 text-sm font-medium transition-all duration-200 cursor-pointer bg-transparent border-none rounded-cl-md outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg data-[state=active]:bg-cl-bg-panel data-[state=active]:text-cl-text data-[state=active]:shadow-sm data-[state=inactive]:text-cl-text-secondary data-[state=inactive]:hover:text-cl-text",
+      indicator: "hidden",
+      content: "p-4 mt-2",
+    },
+    pillCorner: {
+      root: "w-full",
+      list: "inline-flex max-w-full overflow-x-auto items-center gap-1 p-1 rounded-cl-md bg-cl-bg-hover",
+      item: "relative flex items-center gap-2 min-h-11 sm:min-h-0 px-3 sm:px-4 py-2 text-sm font-medium transition-all duration-200 cursor-pointer bg-transparent border-none rounded-cl-md outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg data-[state=active]:bg-cl-bg-panel data-[state=active]:text-cl-text data-[state=active]:shadow-sm data-[state=inactive]:text-cl-text-secondary data-[state=inactive]:hover:text-cl-text",
+      // The wrapper in renderTab draws the count as a corner badge, so the
+      // built-in one stays for screen readers only.
+      count: "sr-only",
+      indicator: "hidden",
+      content: "p-4 mt-2",
+    },
+    dashedFocus: {
+      root: "w-full",
+      list: "flex items-center gap-1 border-b border-cl-border",
+      item: "relative flex items-center gap-2 px-3 sm:px-4 py-3 text-sm font-medium transition-colors duration-200 cursor-pointer bg-transparent border-none outline-none focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-cl-success focus-visible:-outline-offset-4 data-[state=active]:text-cl-accent data-[state=inactive]:text-cl-text-secondary data-[state=inactive]:hover:text-cl-text data-[disabled]:opacity-40 data-[disabled]:cursor-not-allowed",
+      itemIcon: "data-[state=active]:text-cl-accent data-[state=inactive]:text-cl-text-secondary",
+      indicator: "absolute bottom-0 start-0 end-0 h-0.5 bg-cl-success",
+      content: "p-4",
+    },
+    // A tinted active tab and a struck-through disabled label, styled from the
+    // data attributes alone. The active label is `accent-hover`: plain accent
+    // on the tint measured 4.28:1 in the light theme, under AA's 4.5:1.
+    dataAttributes: {
+      root: "w-full",
+      list: "flex items-center gap-1 border-b border-cl-border",
+      item: "relative flex items-center gap-2 px-3 sm:px-4 py-3 text-sm font-medium transition-colors duration-200 cursor-pointer bg-transparent border-none outline-none rounded-t-cl-md focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cl-accent data-[state=active]:bg-cl-accent-bg data-[state=active]:text-cl-accent-hover data-[state=inactive]:text-cl-text-secondary data-[state=inactive]:hover:text-cl-text data-[disabled]:opacity-40 data-[disabled]:cursor-not-allowed",
+      itemText: "data-[state=inactive]:in-data-[disabled]:line-through",
+      itemIcon: "data-[state=active]:text-cl-accent data-[state=inactive]:text-cl-text-secondary",
+      indicator: "absolute bottom-0 start-0 end-0 h-0.5 bg-cl-accent",
+      content: "p-4",
+    },
   },
-  content: `text-sm leading-relaxed text-cl-text-secondary`,
+  // `rtl:text-right`: panel copy carries `dir="auto"` so English keeps its
+  // punctuation on the right end in a right-to-left page, but that also made
+  // it a left-to-right block, and `start` then aligned it left — away from
+  // the right-aligned tabs above it. The variant matches under any
+  // right-to-left ancestor, so the block follows the page's side.
+  content: `text-sm leading-relaxed text-cl-text-secondary rtl:text-right`,
   contentStrong: `font-medium text-cl-text`,
   contentTitle: `text-base font-semibold mb-1 text-cl-text`,
-  contentCard: `rounded-cl-md p-4 bg-cl-bg-hover border border-cl-border`,
+  // `bg-cl-bg-panel`, not the hover wash: the stat cards' green change label
+  // measured 4.39:1 on `bg-cl-bg-hover` in the light theme, under AA's 4.5:1.
+  contentCard: `rounded-cl-md p-4 bg-cl-bg-panel border border-cl-border`,
   stat: `text-2xl font-bold text-cl-text`,
   statLabel: `text-xs text-cl-text-secondary`,
  card: `rounded-cl-lg p-5 bg-cl-bg-elevated`,
@@ -270,7 +323,8 @@ const getClasses = () => ({
   label: `text-xs font-medium text-cl-text-secondary`,
  note: `mt-3 p-3 rounded-cl-md text-xs bg-cl-bg-elevated border border-cl-border text-cl-accent`,
   btn: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover cursor-pointer`,
-  btnPrimary: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-text text-cl-bg hover:opacity-90 cursor-pointer`,
+  // `min-h-11` below `sm`: 44px touch target, like the tabs it adds to.
+  btnPrimary: `min-h-11 sm:min-h-0 px-4 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-text text-cl-bg hover:opacity-90 cursor-pointer`,
 });
 
 const TabPanelDemo = () => {
@@ -300,8 +354,8 @@ const TabPanelDemo = () => {
   const [iconOnlyTab, setIconOnlyTab] = useState("home");
   const [customIdTab, setCustomIdTab] = useState("home");
   const [renderFnTab, setRenderFnTab] = useState("home");
-  const [renderTabTab, setRenderTabTab] = useState("home");
-  const [classesTab, setClassNamesTab] = useState("home");
+  const [renderTabTab, setRenderTabTab] = useState("inbox");
+  const [classesTab, setClassNamesTab] = useState("inbox");
   const [rtlTab, setRtlTab] = useState("home");
 
   const [dynamicTabs, setDynamicTabs] = useState<Tab[]>([
@@ -315,17 +369,35 @@ const TabPanelDemo = () => {
   ]);
   const [dynamicTab, setDynamicTab] = useState("tab-1");
   const nextDynamicId = useRef(4);
+  const dynamicRef = useRef<HTMLDivElement>(null);
+  const dynamicIcons = [HomeIcon, UsersIcon, SettingsIcon, InboxIcon];
 
   const addDynamicTab = () => {
     const num = nextDynamicId.current++;
+    const Icon = dynamicIcons[(num - 1) % dynamicIcons.length];
     setDynamicTabs((prev) => [
       ...prev,
-      { id: `tab-${num}`, label: `Tab ${num}` },
+      { id: `tab-${num}`, label: `Tab ${num}`, icon: <Icon className="w-5 h-5" /> },
     ]);
   };
 
+  // "Remove this tab" lives in the panel it removes, so removing it took the
+  // focused button with it and focus fell to <body>. Select the neighbour
+  // (the next tab, or the previous one at the end) and move focus to it; with
+  // no tabs left, to "Add Tab".
   const removeDynamicTab = (tabId: string) => {
-    setDynamicTabs((prev) => prev.filter((t) => t.id !== tabId));
+    const index = dynamicTabs.findIndex((t) => t.id === tabId);
+    const remaining = dynamicTabs.filter((t) => t.id !== tabId);
+    const neighbour = remaining[Math.min(index, remaining.length - 1)];
+    setDynamicTabs(remaining);
+    if (neighbour) setDynamicTab(neighbour.id);
+    requestAnimationFrame(() => {
+      const root = dynamicRef.current;
+      const target = neighbour
+        ? root?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+        : root?.querySelector<HTMLElement>("button");
+      target?.focus();
+    });
   };
 
   return (
@@ -348,7 +420,13 @@ const TabPanelDemo = () => {
       >
         <DemoWrapper isDarkMode={dark}>
           {/* Basic usage — works out-of-the-box with built-in styles */}
-          <TabPanel tabs={basicTabs} defaultValue="home" />
+          <TabPanel tabs={basicTabs} defaultValue="home">
+            {(tab) => (
+              <p className={c.content} dir="auto">
+                Content for the <strong className={c.contentStrong}>{tab.label}</strong> tab.
+              </p>
+            )}
+          </TabPanel>
         </DemoWrapper>
       </Section>
 
@@ -367,8 +445,8 @@ const TabPanelDemo = () => {
           >
             {underlinedTab === "home" && (
               <div className="space-y-3">
-                <p className={c.contentTitle}>Welcome back</p>
-                <p className={c.content}>
+                <p className={`${c.contentTitle} rtl:text-right`} dir="auto">Welcome back</p>
+                <p className={c.content} dir="auto">
                   Here's what's happening with your projects today. You have 3
                   tasks due and 2 messages waiting.
                 </p>
@@ -388,8 +466,8 @@ const TabPanelDemo = () => {
             )}
             {underlinedTab === "profile" && (
               <div className="space-y-2">
-                <p className={c.contentTitle}>Profile settings</p>
-                <p className={c.content}>
+                <p className={`${c.contentTitle} rtl:text-right`} dir="auto">Profile settings</p>
+                <p className={c.content} dir="auto">
                   Manage your account details, notification preferences, and
                   connected integrations.
                 </p>
@@ -397,8 +475,8 @@ const TabPanelDemo = () => {
             )}
             {underlinedTab === "settings" && (
               <div className="space-y-2">
-                <p className={c.contentTitle}>General settings</p>
-                <p className={c.content}>
+                <p className={`${c.contentTitle} rtl:text-right`} dir="auto">General settings</p>
+                <p className={c.content} dir="auto">
                   Configure language, timezone, theme, and default workspace
                   options.
                 </p>
@@ -421,7 +499,7 @@ const TabPanelDemo = () => {
             onValueChange={setPillTab}
             classes={c.tabs.pill}
           >
-            <div className={c.content}>
+            <div className={c.content} dir="auto">
               {pillTab === "home" &&
                 "Your dashboard overview with key metrics, recent activity, and quick actions."}
               {pillTab === "profile" &&
@@ -446,12 +524,19 @@ const TabPanelDemo = () => {
             onValueChange={setBoxedTab}
             classes={{
               root: "w-full",
-              list: `flex items-center border-b border-cl-border`,
-              item: "relative px-4 py-3 text-sm font-medium transition-colors duration-200 cursor-pointer bg-transparent border border-transparent border-b-0 -mb-px",
- content: `p-4 border-t-0 rounded-b-lg border border-cl-border bg-cl-bg-panel`,
+              // The baseline is an inset shadow, not a border, so the active
+              // tab's own background paints over it and opens the tab into
+              // the panel while the row still scrolls.
+              list: `flex items-center gap-1 border-b-0 shadow-[inset_0_-1px_0_var(--cl-border)]`,
+              item: "relative px-4 py-3 text-sm font-medium transition-colors duration-200 cursor-pointer bg-transparent border border-transparent border-b-0 rounded-t-cl-md data-[state=active]:border-cl-border data-[state=active]:bg-cl-bg-panel data-[state=active]:text-cl-text",
+              indicator: "hidden",
+              // `border-t-0` after `border`: merged the other way round,
+              // `border` won and drew the panel's top edge under the active
+              // tab, which then never opened into the panel.
+              content: `p-4 rounded-b-lg border border-t-0 border-cl-border bg-cl-bg-panel`,
             }}
           >
-            <div className={c.content}>
+            <div className={c.content} dir="auto">
               {boxedTab === "home" &&
                 "Boxed tabs work well for document-style interfaces where the active panel needs a clear visual boundary."}
               {boxedTab === "profile" &&
@@ -488,9 +573,9 @@ const TabPanelDemo = () => {
                     <div key={label} className={c.contentCard}>
                       <div className={c.statLabel}>{label}</div>
                       <div className={c.stat}>{value}</div>
-                      <div
-                        className={`text-xs font-medium text-cl-success`}
-                      >
+                      {/* `dir="ltr"`: a leading "+" has no direction of its own,
+                          so a right-to-left page moved it after the number. */}
+                      <div className="text-xs font-medium text-cl-success rtl:text-right" dir="ltr">
                         {change}
                       </div>
                     </div>
@@ -499,12 +584,12 @@ const TabPanelDemo = () => {
               </div>
             )}
             {iconLeftTab === "users" && (
-              <div className={c.content}>
+              <div className={c.content} dir="auto">
                 Team members, roles, and invitation management.
               </div>
             )}
             {iconLeftTab === "settings" && (
-              <div className={c.content}>
+              <div className={c.content} dir="auto">
                 Workspace preferences, integrations, and security.
               </div>
             )}
@@ -524,12 +609,9 @@ const TabPanelDemo = () => {
             value={iconRightTab}
             onValueChange={setIconRightTab}
             iconPosition="end"
-            classes={{
-              ...c.tabs.pill,
-              item: "flex items-center gap-2 px-4 py-2 text-sm font-medium transition-all duration-200 cursor-pointer bg-transparent border-none rounded-cl-md data-[state=active]:bg-cl-bg-panel data-[state=active]:text-cl-text data-[state=active]:shadow-sm data-[state=inactive]:text-cl-text-secondary data-[state=inactive]:hover:text-cl-text",
-            }}
+            classes={c.tabs.pillIcon}
           >
-            <div className={c.content}>
+            <div className={c.content} dir="auto">
               {iconRightTab === "home" &&
                 "Overview dashboard with key performance indicators and recent activity."}
               {iconRightTab === "users" &&
@@ -555,7 +637,7 @@ const TabPanelDemo = () => {
             alwaysShowLabels={false}
             classes={c.tabs.icon}
           >
-            <div className={c.content}>
+            <div className={c.content} dir="auto">
               Only the active tab shows its label. Icons always visible.
             </div>
           </TabPanel>
@@ -576,7 +658,7 @@ const TabPanelDemo = () => {
             showZeroCount={false}
             classes={c.tabs.icon}
           >
-            <div className={c.content}>
+            <div className={c.content} dir="auto">
               {countTab === "inbox" &&
                 "12 unread messages — 3 flagged as urgent. Settings badge is hidden since its count is 0."}
               {countTab === "users" &&
@@ -601,7 +683,7 @@ const TabPanelDemo = () => {
             showZeroCount={true}
             classes={c.tabs.icon}
           >
-            <div className={c.content}>
+            <div className={c.content} dir="auto">
               {zeroCountTab === "inbox" &&
                 "All messages displayed. Badge counts remain visible even at zero."}
               {zeroCountTab === "users" &&
@@ -616,7 +698,7 @@ const TabPanelDemo = () => {
       {/* ─── 9. With Tooltips (Bottom) ───────────────────────────────────── */}
       <Section
         title="With Tooltips (Bottom)"
-        description="Hover over inactive tabs to see tooltips below. Active tab tooltip is hidden."
+        description="Hover or keyboard-focus a tab to see its tooltip below. Give a tab a tooltip through the tab object's tooltip property."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
@@ -629,7 +711,7 @@ const TabPanelDemo = () => {
             tooltipOffset={4}
             classes={c.tabs.icon}
           >
-            <div className={c.content}>
+            <div className={c.content} dir="auto">
               Currently viewing:{" "}
               <strong className={c.contentStrong}>{tooltipTab}</strong>
             </div>
@@ -640,7 +722,7 @@ const TabPanelDemo = () => {
       {/* ─── 10. With Tooltips (Top) ─────────────────────────────────────── */}
       <Section
         title="With Tooltips (Top)"
-        description="Hover over inactive tabs to see tooltips above."
+        description="Hover or keyboard-focus a tab to see its tooltip above, with tooltipSide='top'."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
@@ -653,7 +735,7 @@ const TabPanelDemo = () => {
             tooltipOffset={4}
             classes={c.tabs.icon}
           >
-            <div className={c.content}>
+            <div className={c.content} dir="auto">
               Currently viewing:{" "}
               <strong className={c.contentStrong}>{tooltipTopTab}</strong>
             </div>
@@ -674,7 +756,7 @@ const TabPanelDemo = () => {
             onValueChange={setDisabledTab}
             classes={c.tabs.icon}
           >
-            <div className={c.content}>
+            <div className={c.content} dir="auto">
               The &quot;Users&quot; tab is disabled and cannot be selected
             </div>
           </TabPanel>
@@ -695,7 +777,7 @@ const TabPanelDemo = () => {
             disabled={true}
             classes={c.tabs.icon}
           >
-            <div className={c.content}>
+            <div className={c.content} dir="auto">
               All tabs are disabled via the top-level{" "}
               <code
                 className={`px-1 rounded text-xs font-mono bg-cl-bg-elevated text-cl-text-secondary`}
@@ -720,15 +802,16 @@ const TabPanelDemo = () => {
             value={gradientTab}
             onValueChange={setGradientTab}
             classes={{
-              root: `w-full rounded-cl-lg p-3 bg-linear-to-r from-cl-accent-surface to-cl-accent-surface`,
-              list: `inline-flex items-center gap-2 p-1.5 backdrop-blur rounded-cl-lg bg-cl-bg-elevated/60`,
-              item: "flex items-center gap-2 px-4 py-2.5 text-sm font-medium transition-all duration-200 cursor-pointer bg-transparent border-none rounded-cl-md data-[state=active]:bg-cl-bg-panel data-[state=active]:text-cl-text data-[state=active]:shadow-sm data-[state=inactive]:text-cl-text-secondary data-[state=inactive]:hover:text-cl-text",
+              root: `w-full rounded-cl-lg p-3 bg-linear-to-r from-cl-accent-surface to-cl-success-bg`,
+              list: `inline-flex max-w-full overflow-x-auto items-center gap-1 sm:gap-2 p-1 sm:p-1.5 backdrop-blur rounded-cl-lg bg-cl-bg-elevated/60`,
+              indicator: "hidden",
+              item: "flex items-center gap-2 min-h-11 sm:min-h-0 px-2.5 sm:px-4 py-2.5 text-sm font-medium transition-all duration-200 cursor-pointer bg-transparent border-none rounded-cl-md outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg data-[state=active]:bg-cl-bg-panel data-[state=active]:text-cl-text data-[state=active]:shadow-sm data-[state=inactive]:text-cl-text-secondary data-[state=inactive]:hover:text-cl-text",
               content: `p-4 mt-3 rounded-cl-lg shadow-sm bg-cl-bg-elevated`,
             }}
           >
-            <div className={c.content}>
-              Custom styled tabs with gradient background (notice the purple
-              focus ring)
+            <div className={c.content} dir="auto">
+              Custom styled tabs on a gradient background. Use the arrow keys
+              to see the focus ring.
             </div>
           </TabPanel>
         </DemoWrapper>
@@ -737,25 +820,22 @@ const TabPanelDemo = () => {
       {/* ─── 14. Custom Focus Styles ─────────────────────────────────────── */}
       <Section
         title="Custom Focus Styles"
-        description="Use classes.tabFocus to customize the keyboard focus ring. Click a tab then use arrow keys to see the focus ring."
+        description="Put focus-visible: utilities in classes.item to customize the keyboard focus ring. Click a tab, then use the arrow keys to see it."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="flex-col">
           <div className="w-full space-y-6">
             <div>
-              <p className={`text-xs mb-2 ${c.label}`}>
+              <p className={`mb-2 rtl:text-right ${c.label}`} dir="auto">
                 Green dashed focus ring:
               </p>
               <TabPanel
                 tabs={tabsWithIcons}
                 value={customFocusTab}
                 onValueChange={setCustomFocusTab}
-                classes={{
-                  ...c.tabs.icon,
-                  indicator: `absolute bottom-0 start-0 end-0 h-0.5 bg-cl-success`,
-                }}
+                classes={c.tabs.dashedFocus}
               >
-                <div className={c.content}>Custom green dashed focus ring</div>
+                <div className={c.content} dir="auto">Custom green dashed focus ring</div>
               </TabPanel>
             </div>
           </div>
@@ -769,26 +849,28 @@ const TabPanelDemo = () => {
         isDarkMode={dark}
       >
         <div className={c.note}>
-          <p className="font-semibold mb-2">Keyboard shortcuts:</p>
+          <p className="font-semibold mb-2 rtl:text-right" dir="auto">Keyboard shortcuts:</p>
           <div className="space-y-1.5">
             <div className="flex items-center gap-2">
               <kbd className={c.kbd}>&rarr;</kbd>
-              <kbd className={c.kbd}>&darr;</kbd>
-              <span>Move to next tab (reversed in RTL)</span>
+              <span dir="auto">Move to next tab (reversed in RTL)</span>
             </div>
             <div className="flex items-center gap-2">
               <kbd className={c.kbd}>&larr;</kbd>
-              <kbd className={c.kbd}>&uarr;</kbd>
-              <span>Move to previous tab (reversed in RTL)</span>
+              <span dir="auto">Move to previous tab (reversed in RTL)</span>
             </div>
             <div className="flex items-center gap-2">
               <kbd className={c.kbd}>Home</kbd>
-              <span>Move to first tab</span>
+              <span dir="auto">Move to first tab</span>
             </div>
             <div className="flex items-center gap-2">
               <kbd className={c.kbd}>End</kbd>
-              <span>Move to last tab</span>
+              <span dir="auto">Move to last tab</span>
             </div>
+            <p className="pt-1 rtl:text-right" dir="auto">
+              With orientation=&quot;vertical&quot;, &darr; and &uarr; take
+              the place of &rarr; and &larr;.
+            </p>
           </div>
         </div>
         <DemoWrapper isDarkMode={dark}>
@@ -798,7 +880,7 @@ const TabPanelDemo = () => {
             onValueChange={setKeyboardTab}
             classes={c.tabs.icon}
           >
-            <div className={c.content}>
+            <div className={c.content} dir="auto">
               Click on a tab and use keyboard to navigate
             </div>
           </TabPanel>
@@ -814,6 +896,7 @@ const TabPanelDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <div dir="rtl" className="w-full">
             <div
+              dir="ltr"
               className={`mb-3 text-sm text-cl-text-secondary`}
             >
               This section has{" "}
@@ -831,7 +914,7 @@ const TabPanelDemo = () => {
               classes={c.tabs.icon}
             >
               {(tab) => (
-                <div className={c.content}>
+                <div className={c.content} dir="auto">
                   <strong className={c.contentStrong}>{tab.label}</strong>{" "}
                   &mdash; {tab.id}
                 </div>
@@ -844,12 +927,12 @@ const TabPanelDemo = () => {
       {/* ─── 17. Dynamic Tabs (Add / Remove) ─────────────────────────────── */}
       <Section
         title="Dynamic Tabs (Add / Remove)"
-        description="Tabs can be dynamically added and removed. When the active tab is removed, the component automatically falls back to the first available tab."
+        description="Tabs can be dynamically added and removed. Removing a tab here selects its neighbour and moves focus to it. If value names a tab that no longer exists, the component falls back to the first available tab."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
-          <div className="w-full space-y-4">
-            <div className="flex items-center gap-2">
+          <div ref={dynamicRef} className="w-full space-y-4">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <Button
                 type="button"
                 onClick={addDynamicTab}
@@ -860,10 +943,8 @@ const TabPanelDemo = () => {
                   Add Tab
                 </span>
               </Button>
-              <span
-                className={`text-sm text-cl-text-secondary`}
-              >
-                {dynamicTabs.length} tab{dynamicTabs.length !== 1 && "s"}
+              <span className="text-sm text-cl-text-secondary" dir="auto">
+                {`${dynamicTabs.length} ${dynamicTabs.length === 1 ? "tab" : "tabs"}`}
               </span>
             </div>
             {dynamicTabs.length > 0 ? (
@@ -874,8 +955,8 @@ const TabPanelDemo = () => {
                 classes={c.tabs.icon}
               >
                 {(tab) => (
-                  <div className="flex items-center justify-between">
-                    <span className={c.content}>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <span className={`${c.content} min-w-0`} dir="auto">
                       Active:{" "}
                       <strong className={c.contentStrong}>{tab.label}</strong>
                     </span>
@@ -883,7 +964,7 @@ const TabPanelDemo = () => {
                       size="md"
                       onClick={() => removeDynamicTab(tab.id)}
                       startIcon={<TrashIcon className="w-4 h-4" />}
-                      className="rounded-cl-md bg-cl-error/15 hover:bg-cl-error/25 text-cl-text border border-cl-error/30"
+                      className="shrink-0 whitespace-nowrap min-h-11 rounded-cl-md bg-cl-error/15 hover:bg-cl-error/25 text-cl-text border border-cl-error/30"
                     >
                       Remove this tab
                     </Button>
@@ -914,7 +995,7 @@ const TabPanelDemo = () => {
             classes={c.tabs.underline}
           >
             {(tab) => (
-              <div className={c.content}>
+              <div className={c.content} dir="auto">
                 Uncontrolled tab:{" "}
                 <strong className={c.contentStrong}>{tab.label}</strong>{" "}
                 (started at Profile)
@@ -937,13 +1018,28 @@ const TabPanelDemo = () => {
             onValueChange={setVerticalTab}
             orientation="vertical"
             classes={{
-              root: "flex gap-0 w-full",
-              list: `flex flex-col gap-1 pe-0 min-w-[160px] border-e border-cl-border`,
-              item: "relative flex items-center gap-2 px-4 py-3 text-sm font-medium transition-colors duration-200 cursor-pointer bg-transparent border-none text-start w-full",
+              // Stacked on a phone, side by side from `sm`. The 160px column
+              // left the panel ~140px at 390px wide.
+              root: "flex flex-col sm:flex-row gap-0 w-full",
+              // From `sm`, `border-b-0` drops the default list's bottom
+              // border, which drew an L with the column's `border-e`.
+              // `sm:overflow-visible` lifts the default list's scroll clip,
+              // which would cut the indicator off where it overlaps the border.
+              list: `flex flex-col gap-1 pe-0 sm:min-w-[160px] sm:overflow-visible sm:border-b-0 sm:border-e border-cl-border`,
+              // The focus ring is an outline pulled 4px inside the tab, not
+              // the default inset `ring-2`: that ring sat on the tab's edge
+              // and hid the accent edge bar under its own accent line.
+              item: "relative flex items-center gap-2 px-4 py-3 text-sm font-medium transition-colors duration-200 cursor-pointer bg-transparent border-none text-start w-full focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-cl-accent focus-visible:-outline-offset-4",
+              // An edge bar, not the default underline across the bottom of
+              // the tab: on the start edge when stacked, on the column's inner
+              // edge from `sm`.
+              // `sm:-end-px` lays it over the column's 1px `border-e` instead of
+              // beside it, which showed a 2px accent next to a 1px grey line.
+              indicator: "absolute inset-y-0 start-0 end-auto sm:start-auto sm:-end-px h-auto w-0.5 bg-cl-accent",
               content: "flex-1 p-4",
             }}
           >
-            <div className={c.content}>
+            <div className={c.content} dir="auto">
               Vertical tab content for{" "}
               <strong className={c.contentStrong}>{verticalTab}</strong>
             </div>
@@ -965,7 +1061,7 @@ const TabPanelDemo = () => {
             activationMode="manual"
             classes={c.tabs.icon}
           >
-            <div className={c.content}>
+            <div className={c.content} dir="auto">
               Active tab:{" "}
               <strong className={c.contentStrong}>{manualTab}</strong> (focus
               may differ from active)
@@ -988,7 +1084,7 @@ const TabPanelDemo = () => {
             loop={false}
             classes={c.tabs.icon}
           >
-            <div className={c.content}>
+            <div className={c.content} dir="auto">
               Arrow keys stop at first/last tab instead of wrapping
             </div>
           </TabPanel>
@@ -1006,13 +1102,10 @@ const TabPanelDemo = () => {
             tabs={tabsWithIcons}
             value={renderFnTab}
             onValueChange={setRenderFnTab}
-            classes={{
-              ...c.tabs.pill,
-              item: "flex items-center gap-2 px-4 py-2 text-sm font-medium transition-all duration-200 cursor-pointer bg-transparent border-none rounded-cl-md data-[state=active]:bg-cl-bg-panel data-[state=active]:text-cl-text data-[state=active]:shadow-sm data-[state=inactive]:text-cl-text-secondary data-[state=inactive]:hover:text-cl-text",
-            }}
+            classes={c.tabs.pillIcon}
           >
             {(tab) => (
-              <div className={c.content}>
+              <div className={c.content} dir="auto">
                 <strong className={c.contentStrong}>{tab.label}</strong> &mdash;
                 rendered via{" "}
                 <code
@@ -1029,24 +1122,22 @@ const TabPanelDemo = () => {
       {/* ─── 23. Custom Tab Rendering (renderTab) ────────────────────────── */}
       <Section
         title="Custom Tab Rendering (renderTab)"
-        description="Use the renderTab prop to wrap or customize tab triggers. Receives render props and the default element."
+        description="Use the renderTab prop to wrap or customize tab triggers. Receives render props and the default element — here it wraps each tab to draw its count as a corner badge."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
           <TabPanel
-            tabs={tabsWithIcons}
+            tabs={tabsWithCounts}
             value={renderTabTab}
             onValueChange={setRenderTabTab}
-            classes={{
-              ...c.tabs.pill,
-              item: "relative flex items-center gap-2 px-4 py-2 text-sm font-medium transition-all duration-200 cursor-pointer bg-transparent border-none rounded-cl-md data-[state=active]:bg-cl-bg-panel data-[state=active]:text-cl-text data-[state=active]:shadow-sm data-[state=inactive]:text-cl-text-secondary data-[state=inactive]:hover:text-cl-text",
-            }}
+            classes={c.tabs.pillCorner}
             renderTab={(props, defaultElement) => (
-              <div key={props.tab.id} className="relative">
+              <div key={props.tab.id} className="relative shrink-0">
                 {defaultElement}
                 {props.tab.count != null && props.tab.count > 0 && (
                   <span
-                    className={`absolute -top-1 -end-1 w-4 h-4 rounded-full text-cl-bg text-[10px] flex items-center justify-center bg-cl-error`}
+                    aria-hidden="true"
+                    className={`absolute -top-1 -end-1 min-w-4 h-4 px-1 rounded-full text-cl-on-error text-[10px] font-semibold flex items-center justify-center bg-cl-error`}
                   >
                     {props.tab.count}
                   </span>
@@ -1054,7 +1145,7 @@ const TabPanelDemo = () => {
               </div>
             )}
           >
-            <div className={c.content}>
+            <div className={c.content} dir="auto">
               Tab content for{" "}
               <strong className={c.contentStrong}>{renderTabTab}</strong>
             </div>
@@ -1065,17 +1156,27 @@ const TabPanelDemo = () => {
       {/* ─── 24. classes Record ───────────────────────────────────────────── */}
       <Section
         title="classes Record"
-        description="All styling is done via the classes record for a clean, consolidated API."
+        description="Every slot — root, list, item, itemText, itemIcon, count, indicator and content — takes classes from one record. Each value merges over the default for that slot."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
           <TabPanel
-            tabs={basicTabs}
+            tabs={tabsWithCounts}
             value={classesTab}
             onValueChange={setClassNamesTab}
-            classes={c.tabs.underline}
+            showZeroCount
+            classes={{
+              root: "w-full rounded-cl-lg border border-cl-border",
+              list: "gap-2 sm:gap-2 px-2 border-cl-border",
+              item: "px-3 sm:px-3 data-[state=active]:text-cl-text",
+              itemText: "data-[state=active]:font-semibold",
+              itemIcon: "data-[state=active]:text-cl-accent",
+              count: "data-[state=active]:bg-cl-accent data-[state=active]:text-cl-on-accent",
+              indicator: "h-1 rounded-t-full",
+              content: "p-4 bg-cl-bg-hover rounded-b-cl-lg",
+            }}
           >
-            <div className={c.content}>
+            <div className={c.content} dir="auto">
               All styles via{" "}
               <strong className={c.contentStrong}>classes</strong> record for{" "}
               <strong className={c.contentStrong}>{classesTab}</strong>
@@ -1098,7 +1199,7 @@ const TabPanelDemo = () => {
             onValueChange={setCustomIdTab}
             classes={c.tabs.underline}
           >
-            <div className={c.content}>
+            <div className={c.content} dir="auto">
               Tab IDs are{" "}
               <code
                 className={`px-1 rounded text-xs font-mono bg-cl-bg-elevated text-cl-text-secondary`}
@@ -1115,16 +1216,16 @@ const TabPanelDemo = () => {
             </div>
           </TabPanel>
         </DemoWrapper>
-        <div className={c.note}>
+        <div className={`${c.note} leading-6 rtl:text-right`} dir="auto">
           <strong>Note:</strong> The ID is auto-generated via{" "}
           <code
-            className={`px-1 py-0.5 border rounded text-xs font-mono bg-cl-bg-panel border-cl-border-input text-cl-text-chrome`}
+            className={`px-1 border rounded text-xs font-mono bg-cl-bg-panel border-cl-border-input text-cl-text-chrome`}
           >
             useId()
           </code>{" "}
           if not provided. Use the{" "}
           <code
-            className={`px-1 py-0.5 border rounded text-xs font-mono bg-cl-bg-panel border-cl-border-input text-cl-text-chrome`}
+            className={`px-1 border rounded text-xs font-mono bg-cl-bg-panel border-cl-border-input text-cl-text-chrome`}
           >
             id
           </code>{" "}
@@ -1146,7 +1247,7 @@ const TabPanelDemo = () => {
             classes={c.tabs.underline}
           >
             {(tab) => (
-              <div className={c.content}>
+              <div className={c.content} dir="auto">
                 The tablist has{" "}
                 <code
                   className={`px-1 rounded text-xs font-mono bg-cl-bg-elevated text-cl-text-secondary`}
@@ -1175,7 +1276,7 @@ const TabPanelDemo = () => {
             classes={c.tabs.underline}
           >
             {(tab: Tab) => (
-              <div className={c.content}>
+              <div className={c.content} dir="auto">
                 Panel for{" "}
                 <strong className={c.contentStrong}>{tab.label}</strong> —
                 always mounted in DOM
@@ -1199,7 +1300,7 @@ const TabPanelDemo = () => {
             classes={c.tabs.pill}
           >
             {(tab: Tab) => (
-              <div className={c.content}>
+              <div className={c.content} dir="auto">
                 Panel for{" "}
                 <strong className={c.contentStrong}>{tab.label}</strong> — stays
                 mounted after first visit
@@ -1218,12 +1319,25 @@ const TabPanelDemo = () => {
           <TabPanel
             tabs={tabsWithDisabled}
             defaultValue="home"
-            classes={c.tabs.icon}
+            classes={c.tabs.dataAttributes}
           >
             {(tab) => (
-              <div className={c.content}>
-                Data attributes on tab buttons and panels for{" "}
-                <strong className={c.contentStrong}>{tab.label}</strong>
+              <div className={c.content} dir="auto">
+                The{" "}
+                <strong className={c.contentStrong}>{tab.label}</strong> tab
+                has{" "}
+                <code
+                  className={`px-1 rounded text-xs font-mono bg-cl-bg-elevated text-cl-text-secondary`}
+                >
+                  data-state=&quot;active&quot;
+                </code>{" "}
+                (tinted background); Users has{" "}
+                <code
+                  className={`px-1 rounded text-xs font-mono bg-cl-bg-elevated text-cl-text-secondary`}
+                >
+                  data-disabled
+                </code>{" "}
+                (struck through).
               </div>
             )}
           </TabPanel>
@@ -1246,7 +1360,7 @@ const TabPanelDemo = () => {
                 { id: "security", label: "Security and signed-in devices" },
               ]}
             >
-              {(tab) => <p className="pt-4 text-sm text-cl-text-secondary">{tab.label}</p>}
+              {(tab) => <p dir="auto" className="pt-4 text-sm text-cl-text-secondary rtl:text-right">{tab.label}</p>}
             </TabPanel>
           </div>
         </DemoWrapper>
@@ -1259,7 +1373,7 @@ const TabPanelDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
-          <div data-demo-recipe="tabs-forms" className="w-full sm:max-w-md space-y-4">
+          <div className="w-full sm:max-w-md space-y-4">
             <TabPanel
               tabs={[
                 { id: "profile", label: "Profile" },
@@ -1274,7 +1388,7 @@ const TabPanelDemo = () => {
                 )
               }
             </TabPanel>
-            <p data-demo-tabs-readout="" className="text-sm text-cl-text-secondary">
+            <p data-demo-tabs-readout="" dir="auto" className="text-sm text-cl-text-secondary rtl:text-right">
               {`Name: ${profileName || "—"} · Email: ${profileEmail || "—"}`}
             </p>
           </div>
@@ -1306,7 +1420,7 @@ const TabPanelDemo = () => {
       <DocEdgeCases
         isDarkMode={dark}
         items={[
-          "Removing a tab while it is active requires moving `value` to a valid id.",
+          "Removing the active tab falls back to the first tab. To select a neighbour instead, set `value` yourself when you remove it, as Dynamic Tabs does.",
           "Dynamic tab counts affect roving tabindex—retest after async loads.",
           "Nested tab sets should have distinct labels and DOM structure.",
         ]}

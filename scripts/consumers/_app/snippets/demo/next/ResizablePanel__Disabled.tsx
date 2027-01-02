@@ -1,43 +1,32 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@chumlab/ui/button";
 import { ResizablePanel } from "@chumlab/ui/resizable-panel";
+import { Switch } from "@chumlab/ui/switch";
 
-const handleClass = (_color: string) => {
-    void _color;
-    return "bg-cl-border hover:bg-cl-text/20 transition-colors motion-reduce:transition-none";
-  };
+const handleClass = (_color: string, vertical = false) => {
+  void _color;
+  return `${vertical ? "start-2 end-2 w-auto" : "inset-y-2 h-auto"} rounded-full bg-cl-border-input hover:bg-cl-border-input-hover data-[resizing]:bg-cl-accent transition-colors motion-reduce:transition-none`;
+};
 
 export default function ResizablePanelExample() {
   const [disabledToggle, setDisabledToggle] = useState(true);
   return (
     <div className="w-full space-y-4">
-      <div className="flex items-center gap-3">
-        <Button
-          size="sm"
-          onClick={() => setDisabledToggle((p) => !p)}
-          className={
-            disabledToggle
-            ? "rounded-cl-md bg-cl-error hover:bg-cl-error text-cl-bg"
-            : "rounded-cl-md bg-cl-success hover:bg-cl-success text-cl-bg"
-          }
-        >
-          {disabledToggle ? "Disabled" : "Enabled"}
-          — Click to toggle
-        </Button>
-      </div>
+      <Switch
+        label="Lock resizing"
+        checked={disabledToggle}
+        onCheckedChange={setDisabledToggle}
+      />
       <ResizablePanel
         defaultValue={280}
+        minValue={150}
+        maxValue={450}
         disabled={disabledToggle}
-        classes={
-          {
-            root: `h-40 rounded-cl-md bg-cl-bg-elevated border border-cl-border transition-opacity ${
-              disabledToggle ? "opacity-60" : ""
-            }`,
-            handle: disabledToggle ? "" : handleClass("blue")
-          }
-        }
+        classes={{
+          root: "h-40 max-w-full rounded-cl-md bg-cl-bg-elevated border border-cl-border",
+          handle: disabledToggle ? "" : handleClass("blue"),
+        }}
       >
         <div className="p-4">
           <p

@@ -13,7 +13,7 @@ export const FieldLabel = ({
   return (
     <label {...rest}>
       {label}
-      {required && <span aria-hidden="true">*</span>}
+      {required && <span aria-hidden="true"> *</span>}
     </label>
   );
 };

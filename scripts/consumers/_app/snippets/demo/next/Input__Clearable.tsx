@@ -33,34 +33,30 @@ export default function InputExample() {
         clearable
         onClear={() => setSearch2("")}
         startIcon={<SearchIcon className="text-cl-text-tertiary" />}
-        classes={
-          {
-            root: "flex flex-col data-[size=sm]:[&_[data-slot=wrapper]]:px-3 data-[size=sm]:[&_input]:text-xs data-[size=lg]:[&_[data-slot=wrapper]]:px-4 data-[size=lg]:[&_input]:text-base",
-            input: "w-full bg-transparent outline-none text-sm text-cl-text placeholder:text-cl-text-tertiary dark:[color-scheme:dark]",
-            label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
-            description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
-            prefix: "text-sm select-none text-cl-text-tertiary",
-            suffix: "text-sm select-none text-cl-text-tertiary",
-            count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary"
-          }
-        }
+        classes={{
+          root: "flex flex-col",
+          input: "w-full bg-transparent outline-none text-cl-text placeholder:text-cl-text-tertiary dark:[color-scheme:dark]",
+          label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
+          description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
+          prefix: "select-none text-cl-text-tertiary",
+          suffix: "select-none text-cl-text-tertiary",
+          count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary data-[at-limit]:text-cl-error",
+        }}
       />
       <Input
         label="Note"
         placeholder="Type and clear..."
         clearable
         defaultValue=""
-        classes={
-          {
-            root: "flex flex-col data-[size=sm]:[&_[data-slot=wrapper]]:px-3 data-[size=sm]:[&_input]:text-xs data-[size=lg]:[&_[data-slot=wrapper]]:px-4 data-[size=lg]:[&_input]:text-base",
-            input: "w-full bg-transparent outline-none text-sm text-cl-text placeholder:text-cl-text-tertiary dark:[color-scheme:dark]",
-            label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
-            description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
-            prefix: "text-sm select-none text-cl-text-tertiary",
-            suffix: "text-sm select-none text-cl-text-tertiary",
-            count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary"
-          }
-        }
+        classes={{
+          root: "flex flex-col",
+          input: "w-full bg-transparent outline-none text-cl-text placeholder:text-cl-text-tertiary dark:[color-scheme:dark]",
+          label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
+          description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
+          prefix: "select-none text-cl-text-tertiary",
+          suffix: "select-none text-cl-text-tertiary",
+          count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary data-[at-limit]:text-cl-error",
+        }}
       />
     </div>
   );

@@ -1,8 +1,9 @@
-import type { CheckboxClasses } from "../../components/Checkbox/index.js";
 import {
+  useEffect,
   useState,
   useRef } from "react";
 import { Checkbox } from "../../components/Checkbox/index.js";
+import { Button } from "../../components/Button/index.js";
 import {
   DocsHero,
   Section,
@@ -38,29 +39,37 @@ const StarIcon = ({ className }: { className?: string }) => (
     <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
   </svg>
 );
-const EmptyHeartIcon = ({ className }: { className?: string }) => (
+const BookmarkIcon = ({ className }: { className?: string }) => (
+  <svg className={className} fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1z" />
+  </svg>
+);
+const EmptyBookmarkIcon = ({ className }: { className?: string }) => (
   <svg
     className={className}
     fill="none"
     stroke="currentColor"
     strokeWidth={2}
+    strokeLinejoin="round"
     viewBox="0 0 24 24"
     aria-hidden="true"
   >
-    <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+    <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1z" />
   </svg>
 );
 
+const INDETERMINATE_ITEMS = ["Invoices", "Receipts", "Statements"] as const;
+
+// No `checkbox` entry: it was `{ root: "", label: <the library default> }`,
+// which changed nothing and put a seven-line `classes={{…}}` into every
+// snippet. The examples use the library defaults; Classes System shows the prop.
+// The comment sits out here because the snippet builder inlines the object.
 const getClasses = () => ({
-  checkbox: {
-    root: "",
-    label: `text-sm font-medium text-cl-text`,
-    description: `text-xs text-cl-text-secondary`,
-  } satisfies CheckboxClasses,
- card: `rounded-cl-lg p-5 bg-cl-bg-elevated`,
- kbd: `px-2 py-1 rounded-cl-md text-[11px] font-mono min-w-[2.5rem] text-center font-medium bg-cl-bg-elevated border border-cl-border text-cl-text-secondary`,
   label: `text-xs font-medium text-cl-text-tertiary`,
- note: `mt-3 p-3 rounded-cl-md text-xs bg-cl-bg-elevated border border-cl-border text-cl-accent`,
+  /** The one readout style for every example that shows a value it received. */
+  readout: `text-xs font-mono text-cl-text-secondary`,
+  /** Secondary look for the library Button, as SwitchDemo's. */
+  button: `rounded-cl-md bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover`,
 });
 
 const CheckboxDemo = () => {
@@ -71,7 +80,11 @@ const CheckboxDemo = () => {
   const [basic, setBasic] = useState(false);
   const [withLabel, setWithLabel] = useState(true);
   const [withDesc, setWithDesc] = useState(false);
-  const [indeterminate, setIndeterminate] = useState(true);
+  const [selectedItems, setSelectedItems] = useState<string[]>(["Invoices"]);
+  const [agreed, setAgreed] = useState(false);
+  const [refFocused, setRefFocused] = useState(false);
+  const allSelected = selectedItems.length === INDETERMINATE_ITEMS.length;
+  const someSelected = selectedItems.length > 0 && !allSelected;
   const [customHeart, setCustomHeart] = useState(false);
   const [customStar, setCustomStar] = useState(true);
   const [customBookmark, setCustomBookmark] = useState(false);
@@ -85,12 +98,17 @@ const CheckboxDemo = () => {
   const [sizeMd, setSizeMd] = useState(true);
   const [sizeLg, setSizeLg] = useState(true);
   const [sizeXl, setSizeXl] = useState(true);
+  const [size28, setSize28] = useState(true);
 
   const [shapeSquare, setShapeSquare] = useState(true);
   const [shapeRounded, setShapeRounded] = useState(true);
   const [shapeCircle, setShapeCircle] = useState(true);
 
   const [focusLog, setFocusLog] = useState<string[]>([]);
+  const [sms, setSms] = useState(true);
+  const [smsSaving, setSmsSaving] = useState(false);
+  const smsTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(smsTimer.current), []);
 
   return (
     <div className="space-y-10">
@@ -110,7 +128,6 @@ const CheckboxDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
-          {}
           <div className="flex flex-col gap-3">
             <Checkbox
               label="Accept terms and conditions"
@@ -141,7 +158,6 @@ const CheckboxDemo = () => {
             onCheckedChange={setWithLabel}
             size="md"
             shape="rounded"
-            classes={c.checkbox}
           />
         </DemoWrapper>
       </Section>
@@ -159,7 +175,6 @@ const CheckboxDemo = () => {
             onCheckedChange={setWithDesc}
             size="md"
             shape="rounded"
-            classes={c.checkbox}
           />
         </DemoWrapper>
       </Section>
@@ -173,10 +188,10 @@ const CheckboxDemo = () => {
           <Checkbox
             label="I agree to the privacy policy"
             required
-            checked={false}
+            checked={agreed}
+            onCheckedChange={setAgreed}
             size="md"
             shape="rounded"
-            classes={c.checkbox}
           />
         </DemoWrapper>
       </Section>
@@ -187,15 +202,36 @@ const CheckboxDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
-          <Checkbox
-            label="Select all items"
-            indeterminate={indeterminate}
-            checked={false}
-            onCheckedChange={() => setIndeterminate(!indeterminate)}
-            size="md"
-            shape="rounded"
-            classes={c.checkbox}
-          />
+          <div className="flex flex-col gap-3">
+            {/* Mixed while some items are selected; clicking it selects all,
+                clicking again clears all. The children drive it back. */}
+            <Checkbox
+              label="Select all documents"
+              indeterminate={someSelected}
+              checked={allSelected}
+              onCheckedChange={() =>
+                setSelectedItems(allSelected ? [] : [...INDETERMINATE_ITEMS])
+              }
+              size="md"
+              shape="rounded"
+            />
+            <div className="flex flex-col gap-2 ps-7">
+              {INDETERMINATE_ITEMS.map((item) => (
+                <Checkbox
+                  key={item}
+                  label={item}
+                  checked={selectedItems.includes(item)}
+                  onCheckedChange={(on) =>
+                    setSelectedItems((prev) =>
+                      on ? [...prev, item] : prev.filter((x) => x !== item),
+                    )
+                  }
+                  size="md"
+                  shape="rounded"
+                />
+              ))}
+            </div>
+          </div>
         </DemoWrapper>
       </Section>
 
@@ -204,35 +240,41 @@ const CheckboxDemo = () => {
         description="Presets: xs, sm, md, lg, xl, or any custom number."
         isDarkMode={dark}
       >
-        <DemoWrapper isDarkMode={dark} layout="inline">
-          {[
-            { s: "xs" as const, val: sizeXs, set: setSizeXs },
-            { s: "sm" as const, val: sizeSm, set: setSizeSm },
-            { s: "md" as const, val: sizeMd, set: setSizeMd },
-            { s: "lg" as const, val: sizeLg, set: setSizeLg },
-            { s: "xl" as const, val: sizeXl, set: setSizeXl },
-          ].map(({ s, val, set }) => (
-            <div key={s} className="text-center">
+        {/* The row is the example's own markup, not DemoWrapper's layout, so a
+            pasted snippet keeps the boxes side by side on one baseline. The
+            same holds for Shapes, Custom Icons, Disabled and Classes System. */}
+        <DemoWrapper isDarkMode={dark} layout="block">
+          <div className="flex flex-wrap items-end gap-4">
+            {[
+              { s: "xs" as const, val: sizeXs, set: setSizeXs },
+              { s: "sm" as const, val: sizeSm, set: setSizeSm },
+              { s: "md" as const, val: sizeMd, set: setSizeMd },
+              { s: "lg" as const, val: sizeLg, set: setSizeLg },
+              { s: "xl" as const, val: sizeXl, set: setSizeXl },
+            ].map(({ s, val, set }) => (
+              <div key={s} className="flex flex-col items-center">
+                <Checkbox
+                  id={`checkbox-size-${s}`}
+                  aria-label={s}
+                  checked={val}
+                  onCheckedChange={set}
+                  size={s}
+                  shape="rounded"
+                />
+                <label htmlFor={`checkbox-size-${s}`} className={`mt-2 cursor-pointer ${c.label}`}>{s}</label>
+              </div>
+            ))}
+            <div className="flex flex-col items-center">
               <Checkbox
-                aria-label={s}
-                checked={val}
-                onCheckedChange={set}
-                size={s}
+                id="checkbox-size-28"
+                aria-labelledby="checkbox-size-custom"
+                checked={size28}
+                onCheckedChange={setSize28}
+                size={28}
                 shape="rounded"
-                classes={c.checkbox}
               />
-              <p className={`text-xs mt-2 ${c.label}`}>{s}</p>
+              <label id="checkbox-size-custom" htmlFor="checkbox-size-28" className={`mt-2 cursor-pointer ${c.label}`}>28px</label>
             </div>
-          ))}
-          <div className="text-center">
-            <Checkbox
-              aria-labelledby="checkbox-size-custom"
-              checked={true}
-              size={28}
-              shape="rounded"
-              classes={c.checkbox}
-            />
-            <p id="checkbox-size-custom" className={`text-xs mt-2 ${c.label}`}>28px</p>
           </div>
         </DemoWrapper>
       </Section>
@@ -240,27 +282,29 @@ const CheckboxDemo = () => {
       {/* ─── Shapes ─────────────────────────────────────────────────────── */}
       <Section
         title="Shapes"
-        description="square, rounded (default), and circle."
+        description="Square, rounded (default), and circle."
         isDarkMode={dark}
       >
-        <DemoWrapper isDarkMode={dark} layout="inline">
-          {[
-            { sh: "square" as const, val: shapeSquare, set: setShapeSquare },
-            { sh: "rounded" as const, val: shapeRounded, set: setShapeRounded },
-            { sh: "circle" as const, val: shapeCircle, set: setShapeCircle },
-          ].map(({ sh, val, set }) => (
-            <div key={sh} className="text-center">
-              <Checkbox
-                aria-label={sh}
-                checked={val}
-                onCheckedChange={set}
-                size="lg"
-                shape={sh}
-                classes={c.checkbox}
-              />
-              <p className={`text-xs mt-2 ${c.label}`}>{sh}</p>
-            </div>
-          ))}
+        <DemoWrapper isDarkMode={dark} layout="block">
+          <div className="flex flex-wrap items-center gap-4">
+            {[
+              { sh: "square" as const, val: shapeSquare, set: setShapeSquare },
+              { sh: "rounded" as const, val: shapeRounded, set: setShapeRounded },
+              { sh: "circle" as const, val: shapeCircle, set: setShapeCircle },
+            ].map(({ sh, val, set }) => (
+              <div key={sh} className="flex flex-col items-center">
+                <Checkbox
+                  id={`checkbox-shape-${sh}`}
+                  aria-label={sh}
+                  checked={val}
+                  onCheckedChange={set}
+                  size="lg"
+                  shape={sh}
+                />
+                <label htmlFor={`checkbox-shape-${sh}`} className={`mt-2 cursor-pointer ${c.label}`}>{sh}</label>
+              </div>
+            ))}
+          </div>
         </DemoWrapper>
       </Section>
 
@@ -270,45 +314,47 @@ const CheckboxDemo = () => {
         description="Replace default checkmark with custom icons."
         isDarkMode={dark}
       >
-        <DemoWrapper isDarkMode={dark} layout="inline">
-          <Checkbox
-            label="Add to favorites"
-            checked={customHeart}
-            onCheckedChange={setCustomHeart}
-            checkedIcon={<HeartIcon className="w-3 h-3 text-white" />}
-            size="md"
-            shape="rounded"
-            classes={{
-              ...c.checkbox,
-            }}
-          />
-          <Checkbox
-            label="Star this item"
-            checked={customStar}
-            onCheckedChange={setCustomStar}
-            checkedIcon={<StarIcon className="w-3 h-3 text-white" />}
-            size="md"
-            shape="rounded"
-            classes={{
-              ...c.checkbox,
-            }}
-          />
-          {/* `uncheckedIcon` is the odd one out — an icon in the EMPTY box — so
-              it says so in its label. Unlabelled beside two that paint only
-              when checked, it reads as one of them being broken. */}
-          <Checkbox
-            label="Bookmark (outline when off)"
-            checked={customBookmark}
-            onCheckedChange={setCustomBookmark}
-            checkedIcon={<HeartIcon className="w-3 h-3 text-white" />}
-            uncheckedIcon={<EmptyHeartIcon className="w-3 h-3 text-cl-text-tertiary" />}
-            size="md"
-            shape="rounded"
-            classes={{
-              ...c.checkbox,
-            }}
-          />
-        </DemoWrapper>
+        {/* RTL isolation for the labels lives on this wrapper, outside the
+            DemoWrapper, so it stays out of the copyable snippet (which is built
+            from the wrapper's contents and keeps JSX elements). In an RTL page
+            the closing parenthesis of "Bookmark (outline when off)" would
+            otherwise jump to the front. `plaintext` on the label text is what
+            `<bdi>` does: isolate the run and take its direction from its first
+            strong character, so a Hebrew or Arabic label still reads RTL. */}
+        <div className="[&_label>span>span]:[unicode-bidi:plaintext]">
+          <DemoWrapper isDarkMode={dark} layout="block">
+            <div className="flex flex-wrap items-center gap-4">
+              <Checkbox
+                label="Add to favorites"
+                checked={customHeart}
+                onCheckedChange={setCustomHeart}
+                checkedIcon={<HeartIcon className="w-3 h-3 text-cl-on-accent" />}
+                size="md"
+                shape="rounded"
+              />
+              <Checkbox
+                label="Star this item"
+                checked={customStar}
+                onCheckedChange={setCustomStar}
+                checkedIcon={<StarIcon className="w-3 h-3 text-cl-on-accent" />}
+                size="md"
+                shape="rounded"
+              />
+              {/* `uncheckedIcon` is the odd one out — an icon in the EMPTY box — so
+                  it says so in its label. Unlabelled beside two that paint only
+                  when checked, it reads as one of them being broken. */}
+              <Checkbox
+                label="Bookmark (outline when off)"
+                checked={customBookmark}
+                onCheckedChange={setCustomBookmark}
+                checkedIcon={<BookmarkIcon className="w-3 h-3 text-cl-on-accent" />}
+                uncheckedIcon={<EmptyBookmarkIcon className="w-3 h-3 text-cl-text-tertiary" />}
+                size="md"
+                shape="rounded"
+              />
+            </div>
+          </DemoWrapper>
+        </div>
       </Section>
 
       {/* ─── Disabled ───────────────────────────────────────────────────── */}
@@ -317,22 +363,49 @@ const CheckboxDemo = () => {
         description="Use disabled to prevent interaction."
         isDarkMode={dark}
       >
-        <DemoWrapper isDarkMode={dark} layout="inline">
-          <Checkbox
-            label="Email notifications"
-            disabled
-            size="md"
-            shape="rounded"
-            classes={c.checkbox}
-          />
-          <Checkbox
-            label="SMS notifications"
-            disabled
-            checked
-            size="md"
-            shape="rounded"
-            classes={c.checkbox}
-          />
+        <DemoWrapper isDarkMode={dark} layout="block">
+          <div className="flex flex-wrap items-center gap-4">
+            <Checkbox
+              label="Email notifications"
+              disabled
+              size="md"
+              shape="rounded"
+            />
+            <Checkbox
+              label="SMS notifications"
+              disabled
+              checked
+              size="md"
+              shape="rounded"
+            />
+          </div>
+        </DemoWrapper>
+      </Section>
+
+      {/* ─── Read-only ──────────────────────────────────────────────────── */}
+      <Section
+        title="Read-only"
+        description="Use readOnly to show a value the user cannot change here. Unlike disabled, the box keeps full contrast and stays in the Tab order, is announced as read-only, and is drawn with a dashed border. Clicking it does nothing."
+        isDarkMode={dark}
+      >
+        <DemoWrapper isDarkMode={dark} layout="block">
+          <div className="flex flex-wrap items-start gap-4">
+            <Checkbox
+              label="Two-factor authentication"
+              description="Required by your organization"
+              readOnly
+              checked
+              size="md"
+              shape="rounded"
+            />
+            <Checkbox
+              label="Marketing emails"
+              description="Managed in your account settings"
+              readOnly
+              size="md"
+              shape="rounded"
+            />
+          </div>
         </DemoWrapper>
       </Section>
 
@@ -353,7 +426,6 @@ const CheckboxDemo = () => {
             }
             size="md"
             shape="rounded"
-            classes={c.checkbox}
           />
         </DemoWrapper>
       </Section>
@@ -373,7 +445,6 @@ const CheckboxDemo = () => {
             successMessage="Terms accepted"
             size="md"
             shape="rounded"
-            classes={c.checkbox}
           />
         </DemoWrapper>
       </Section>
@@ -381,25 +452,32 @@ const CheckboxDemo = () => {
       {/* ─── Loading State ───────────────────────────────────────────────── */}
       <Section
         title="Loading State"
-        description="Display a loading state while processing."
+        description="Display a loading state while processing. Toggle a box: it shows a spinner and ignores input until the (simulated) save finishes. It stays in the Tab order, with aria-busy."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
           <div className="flex flex-col gap-4">
             <Checkbox
               label="Email notifications"
+              description="Always loading, for reference"
               loading
               checked
               size="md"
               shape="rounded"
-              classes={c.checkbox}
             />
             <Checkbox
               label="SMS notifications"
-              checked
+              description={smsSaving ? "Saving…" : "Click to save a change"}
+              loading={smsSaving}
+              checked={sms}
+              onCheckedChange={(next) => {
+                setSms(next);
+                setSmsSaving(true);
+                window.clearTimeout(smsTimer.current);
+                smsTimer.current = window.setTimeout(() => setSmsSaving(false), 1500);
+              }}
               size="md"
               shape="rounded"
-              classes={c.checkbox}
             />
           </div>
         </DemoWrapper>
@@ -411,24 +489,29 @@ const CheckboxDemo = () => {
         description="Primary event handler for checked state changes."
         isDarkMode={dark}
       >
-        <DemoWrapper isDarkMode={dark} layout="block">
-          <div className="flex flex-col gap-2">
-            <Checkbox
-              label="Subscribe to newsletter"
-              onCheckedChange={setOnCheckedChangeDemo}
-              checked={onCheckedChangeDemo}
-              size="md"
-              shape="rounded"
-              classes={c.checkbox}
-            />
-            <p
-              className={`text-sm text-cl-text-secondary`}
-              data-demo-action
-            >
-              Checked: {String(onCheckedChangeDemo)}
-            </p>
-          </div>
-        </DemoWrapper>
+        {/* `data-demo-action` (demo-callbacks.contract: the readout is on the
+            page) goes on this wrapper, outside the DemoWrapper, so the
+            demo-only marker stays out of the copyable snippet. */}
+        <div data-demo-action>
+          <DemoWrapper isDarkMode={dark} layout="block">
+            <div className="flex flex-col gap-2">
+              <Checkbox
+                label="Subscribe to newsletter"
+                onCheckedChange={setOnCheckedChangeDemo}
+                checked={onCheckedChangeDemo}
+                size="md"
+                shape="rounded"
+              />
+              {/* One template literal, not `Checked: {value}`: the snippet
+                  formatter breaks that across two lines, and JSX drops a
+                  whitespace run holding a newline, so pasted code read
+                  "Checked:false". */}
+              <p className={c.readout}>
+                {`Checked: ${String(onCheckedChangeDemo)}`}
+              </p>
+            </div>
+          </DemoWrapper>
+        </div>
       </Section>
 
       {/* ─── Controlled ─────────────────────────────────────────────────── */}
@@ -437,35 +520,29 @@ const CheckboxDemo = () => {
         description="External state control via checked + onCheckedChange."
         isDarkMode={dark}
       >
-        <div
-          className={`mb-3 p-3 rounded-cl-md flex items-center gap-3 bg-cl-bg-elevated`}
-        >
-          <span
-            className={`text-xs font-medium text-cl-text-secondary`}
-          >
-            State:
-          </span>
-          <span
-            className={`text-sm font-mono text-cl-text-secondary`}
-          >
-            {String(controlled)}
-          </span>
-          <button
-            className={`ms-auto px-3 py-1 text-xs font-medium rounded-cl-md bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover cursor-pointer`}
-            onClick={() => setControlled(!controlled)}
-          >
-            Toggle Externally
-          </button>
-        </div>
+        {/* The readout and the external button are inside the DemoWrapper:
+            they are what makes this "external state control", and the snippet
+            is built from the wrapper's contents. */}
         <DemoWrapper isDarkMode={dark} layout="block">
-          <Checkbox
-            label="Remember me"
-            checked={controlled}
-            onCheckedChange={setControlled}
-            size="md"
-            shape="rounded"
-            classes={c.checkbox}
-          />
+          <div className="flex flex-col gap-3">
+            <Checkbox
+              label="Remember me"
+              checked={controlled}
+              onCheckedChange={setControlled}
+              size="md"
+              shape="rounded"
+            />
+            <div className="flex flex-wrap items-center gap-3">
+              <p className={c.readout}>{`State: ${String(controlled)}`}</p>
+              <Button
+                size="sm"
+                className={c.button}
+                onClick={() => setControlled((prev) => !prev)}
+              >
+                Toggle Externally
+              </Button>
+            </div>
+          </div>
         </DemoWrapper>
       </Section>
 
@@ -475,24 +552,26 @@ const CheckboxDemo = () => {
         description="Tab to focus, Space to toggle. Native <input> provides full keyboard support out-of-the-box."
         isDarkMode={dark}
       >
+        {/* The hint is an instruction to the reader, not part of the example,
+            so it sits outside the DemoWrapper and out of the copyable snippet.
+            `<bdi>` inside, not `dir="auto"` on the <p>: the English text needs
+            its own direction so the full stop stays at its end in an RTL page,
+            while the line still aligns to the page's start. */}
+        <p className="text-xs text-cl-text-tertiary">
+          <bdi>Try: Tab into the checkboxes below, then press Space to toggle them.</bdi>
+        </p>
         <DemoWrapper isDarkMode={dark} layout="block">
           <div className="flex flex-col gap-3">
-            <p className={`text-xs mb-1 text-cl-text-tertiary`}>
-              Try: Tab into the checkboxes below, then press Space to toggle them.
-            </p>
             <Checkbox
               label="First option"
               defaultChecked
-              classes={c.checkbox}
             />
             <Checkbox
               label="Second option"
-              classes={c.checkbox}
             />
             <Checkbox
               label="Third option"
               disabled
-              classes={c.checkbox}
             />
           </div>
         </DemoWrapper>
@@ -501,32 +580,50 @@ const CheckboxDemo = () => {
       {/* ─── Ref ────────────────────────────────────────────────────────── */}
       <Section
         title="Ref Forwarding"
-        description="Access the native input element via ref."
+        description="Access the native input element via ref. A focus started from a mouse click does not draw the focus ring (it is for keyboard focus), so the readout below shows where focus went."
         isDarkMode={dark}
       >
-        <div className={`mb-3 flex gap-2`}>
-          <button
-            className={`px-3 py-1.5 text-xs font-medium rounded-cl-md bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover cursor-pointer`}
-            onClick={() => checkboxRef.current?.focus()}
-          >
-            Focus Checkbox
-          </button>
-          <button
-            className={`px-3 py-1.5 text-xs font-medium rounded-cl-md bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover cursor-pointer`}
-            onClick={() => checkboxRef.current?.click()}
-          >
-            Toggle via ref.click()
-          </button>
+        {/* The buttons are inside the DemoWrapper: they are the only code that
+            uses the ref, and the snippet is built from the wrapper's contents.
+            Their RTL fix is on this outer div for the same reason: it must stay
+            out of the copyable code. In an RTL page the trailing "()" of
+            "Toggle via ref.click()" would otherwise move to the front. The
+            label sits in the Button's inline-flex span as an anonymous flex
+            item, which `unicode-bidi` on the span does not reach, so the span
+            takes `direction: ltr` — both labels are English code text. */}
+        <div className="[&_button>span]:[direction:ltr]">
+          <DemoWrapper isDarkMode={dark} layout="block">
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  className={c.button}
+                  onClick={() => checkboxRef.current?.focus()}
+                >
+                  Focus Checkbox
+                </Button>
+                <Button
+                  size="sm"
+                  className={c.button}
+                  onClick={() => checkboxRef.current?.click()}
+                >
+                  Toggle via ref.click()
+                </Button>
+              </div>
+              <Checkbox
+                ref={checkboxRef}
+                label="Accept terms"
+                size="md"
+                shape="rounded"
+                onFocus={() => setRefFocused(true)}
+                onBlur={() => setRefFocused(false)}
+              />
+              <p className={c.readout} aria-live="polite">
+                {`Focused: ${String(refFocused)}`}
+              </p>
+            </div>
+          </DemoWrapper>
         </div>
-        <DemoWrapper isDarkMode={dark} layout="block">
-          <Checkbox
-            ref={checkboxRef}
-            label="Accept terms"
-            size="md"
-            shape="rounded"
-            classes={c.checkbox}
-          />
-        </DemoWrapper>
       </Section>
 
       {/* ─── Focus/Blur ─────────────────────────────────────────────────── */}
@@ -540,7 +637,6 @@ const CheckboxDemo = () => {
             label="Remember me"
             size="md"
             shape="rounded"
-            classes={c.checkbox}
             onFocus={() =>
               setFocusLog((prev) => ["Focused", ...prev.slice(0, 4)])
             }
@@ -549,9 +645,7 @@ const CheckboxDemo = () => {
             }
           />
           {focusLog.length > 0 && (
-            <div
-              className={`mt-3 text-xs font-mono space-y-1 text-cl-text-secondary`}
-            >
+            <div className={`mt-3 space-y-1 ${c.readout}`}>
               {focusLog.map((log, i) => (
                 <div key={i}>{log}</div>
               ))}
@@ -562,32 +656,32 @@ const CheckboxDemo = () => {
 
       <Section
         title="Classes System"
-        description="Override any internal element with the classes prop. 10 slots available."
+        description="Override any internal element with the classes prop. 7 slots available: root, group, label, description, control, itemIndicator, message."
         isDarkMode={dark}
       >
-        <DemoWrapper isDarkMode={dark} layout="inline">
-          <Checkbox
-            label="Mark as done"
-            checked
-            classes={{
-              ...c.checkbox,
-              control: `inline-flex items-center justify-center border-2 transition-colors cursor-pointer bg-cl-success border-cl-success text-cl-on-accent`,
-              label: `text-sm font-medium text-cl-success`,
-            }}
-            size="md"
-            shape="rounded"
-          />
-          <Checkbox
-            label="Pin to top"
-            checked
-            classes={{
-              ...c.checkbox,
-              control: `inline-flex items-center justify-center border-2 transition-colors cursor-pointer bg-cl-accent-bg border-cl-accent text-cl-accent`,
-              label: `text-sm font-medium text-cl-accent`,
-            }}
-            size="md"
-            shape="circle"
-          />
+        <DemoWrapper isDarkMode={dark} layout="block">
+          <div className="flex flex-wrap items-center gap-4">
+            <Checkbox
+              label="Mark as done"
+              checked
+              classes={{
+                control: `inline-flex items-center justify-center border-2 transition-colors cursor-pointer bg-cl-success border-cl-success text-cl-on-accent`,
+                label: `text-sm font-medium text-cl-success`,
+              }}
+              size="md"
+              shape="rounded"
+            />
+            <Checkbox
+              label="Pin to top"
+              checked
+              classes={{
+                control: `inline-flex items-center justify-center border-2 transition-colors cursor-pointer bg-cl-accent-bg border-cl-accent text-cl-accent`,
+                label: `text-sm font-medium text-cl-accent`,
+              }}
+              size="md"
+              shape="circle"
+            />
+          </div>
         </DemoWrapper>
       </Section>
 

@@ -8,7 +8,6 @@ function ToastTrigger() {
   const toast = useToast();
   return (
     <form
-      data-demo-recipe="toast-after-submit"
       className="w-full sm:max-w-sm space-y-4"
       onSubmit={
         (event) => {

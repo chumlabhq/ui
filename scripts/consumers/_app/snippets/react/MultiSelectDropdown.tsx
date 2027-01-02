@@ -11,6 +11,7 @@ export default function Example() {
   const [selected, setSelected] = useState<string[]>([]);
   return (
     <MultiSelectDropdown
+      label="Fruits"
       options={options}
       value={selected}
       onValueChange={(values) => setSelected(values)}

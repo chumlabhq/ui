@@ -1,35 +1,101 @@
 import { useState } from "react";
-import { Tab, TabPanel } from "@chumlab/ui/tab-panel";
+import { type Tab, TabPanel } from "@chumlab/ui/tab-panel";
 
-const basicTabs: Tab[] = [
-  { id: "home", label: "Home" },
-  { id: "profile", label: "Profile" },
-  { id: "settings", label: "Settings" },
+const SettingsIcon = (props: React.SVGProps<SVGSVGElement>) => (
+  <svg
+    {...props}
+    fill="none"
+    viewBox="0 0 24 24"
+    stroke="currentColor"
+    strokeWidth={2}
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"
+    />
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+    />
+  </svg>
+);
+
+const UsersIcon = (props: React.SVGProps<SVGSVGElement>) => (
+  <svg
+    {...props}
+    fill="none"
+    viewBox="0 0 24 24"
+    stroke="currentColor"
+    strokeWidth={2}
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"
+    />
+  </svg>
+);
+
+const InboxIcon = (props: React.SVGProps<SVGSVGElement>) => (
+  <svg
+    {...props}
+    fill="none"
+    viewBox="0 0 24 24"
+    stroke="currentColor"
+    strokeWidth={2}
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"
+    />
+  </svg>
+);
+
+const tabsWithCounts: Tab[] = [
+  {
+    id: "inbox",
+    label: "Inbox",
+    icon: <InboxIcon className="w-5 h-5" />,
+    count: 12,
+  },
+  {
+    id: "users",
+    label: "Users",
+    icon: <UsersIcon className="w-5 h-5" />,
+    count: 5,
+  },
+  {
+    id: "settings",
+    label: "Settings",
+    icon: <SettingsIcon className="w-5 h-5" />,
+    count: 0,
+  },
 ];
 
 export default function TabPanelExample() {
-  const [classesTab, setClassNamesTab] = useState("home");
+  const [classesTab, setClassNamesTab] = useState("inbox");
   return (
     <TabPanel
-      tabs={basicTabs}
+      tabs={tabsWithCounts}
       value={classesTab}
       onValueChange={setClassNamesTab}
-      classes={
-        {
-          root: "w-full",
-          list: "flex items-center gap-6 border-b border-cl-border",
-          item: "relative px-1 py-3 text-sm font-medium transition-colors duration-200 cursor-pointer bg-transparent border-none outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg data-[state=active]:text-cl-accent data-[state=inactive]:text-cl-text-secondary data-[state=inactive]:hover:text-cl-text",
-          indicator: "absolute bottom-0 start-0 end-0 h-0.5 bg-cl-accent",
-          content: "p-4"
-        }
-      }
+      showZeroCount
+      classes={{
+        root: "w-full rounded-cl-lg border border-cl-border",
+        list: "gap-2 sm:gap-2 px-2 border-cl-border",
+        item: "px-3 sm:px-3 data-[state=active]:text-cl-text",
+        itemText: "data-[state=active]:font-semibold",
+        itemIcon: "data-[state=active]:text-cl-accent",
+        count: "data-[state=active]:bg-cl-accent data-[state=active]:text-cl-on-accent",
+        indicator: "h-1 rounded-t-full",
+        content: "p-4 bg-cl-bg-hover rounded-b-cl-lg",
+      }}
     >
-      <div className="text-sm leading-relaxed text-cl-text-secondary">
-        All styles via
-        {" "}
-        <strong className="font-medium text-cl-text">classes</strong>
-        record for
-        {" "}
+      <div className="text-sm leading-relaxed text-cl-text-secondary rtl:text-right" dir="auto">
+        All styles via <strong className="font-medium text-cl-text">classes</strong> record for{" "}
         <strong className="font-medium text-cl-text">
           {classesTab}
         </strong>

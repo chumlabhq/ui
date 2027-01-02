@@ -14,25 +14,25 @@ export default function ModalExample() {
     <>
       <div className="flex flex-wrap gap-2">
         <Button
-          className="inline-flex items-center justify-center gap-2 h-10 px-5 text-sm font-medium rounded-cl-md transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer bg-cl-error text-cl-bg hover:bg-cl-error/90 cursor-pointer"
+          className="inline-flex items-center justify-center gap-2 h-10 pointer-coarse:min-h-11 px-5 text-sm font-medium rounded-cl-md transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer bg-cl-error text-cl-bg hover:bg-cl-error/90 cursor-pointer"
           onClick={() => setConfirmDeleteOpen(true)}
         >
           Confirm Delete
         </Button>
         <Button
-          className="inline-flex items-center justify-center gap-2 h-10 px-5 text-sm font-medium rounded-cl-md transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer bg-cl-success text-cl-bg hover:bg-cl-success/90 cursor-pointer"
+          className="inline-flex items-center justify-center gap-2 h-10 pointer-coarse:min-h-11 px-5 text-sm font-medium rounded-cl-md transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer bg-cl-success text-cl-bg hover:bg-cl-success/90 cursor-pointer"
           onClick={() => setSuccessOpen(true)}
         >
           Success State
         </Button>
         <Button
-          className="inline-flex items-center justify-center gap-2 h-10 px-5 text-sm font-medium rounded-cl-md transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer bg-cl-accent text-cl-on-accent hover:bg-cl-accent/90 cursor-pointer"
+          className="inline-flex items-center justify-center gap-2 h-10 pointer-coarse:min-h-11 px-5 text-sm font-medium rounded-cl-md transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer bg-cl-accent text-cl-on-accent hover:bg-cl-accent/90 cursor-pointer"
           onClick={() => setUpgradeOpen(true)}
         >
           Upgrade Plan
         </Button>
         <Button
-          className="inline-flex items-center justify-center gap-2 h-10 px-5 text-sm font-medium rounded-cl-md transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input hover:bg-cl-bg-elevated cursor-pointer"
+          className="inline-flex items-center justify-center gap-2 h-10 pointer-coarse:min-h-11 px-5 text-sm font-medium rounded-cl-md transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input hover:bg-cl-bg-elevated cursor-pointer"
           onClick={() => setImagePreviewOpen(true)}
         >
           Image Preview
@@ -70,8 +70,8 @@ export default function ModalExample() {
             Delete this project?
           </h3>
           <p className="text-sm text-center mb-5 max-w-xs text-cl-text-secondary">
-            This will permanently remove
-            <span className="font-semibold text-cl-error">"Marketing Website"</span>
+            This will permanently remove{" "}
+            <span className="font-semibold text-cl-error">"Marketing Website"</span>{" "}
             and all its data. This cannot be undone.
           </p>
           <div className="w-full rounded-cl-lg p-4 mb-6 border bg-cl-error-bg border-cl-error">
@@ -91,7 +91,7 @@ export default function ModalExample() {
               </svg>
               <div>
                 <p className="text-sm font-medium text-cl-error">What will be deleted:</p>
-                <ul className="text-xs mt-1.5 space-y-1 text-cl-error/80">
+                <ul className="text-xs mt-1.5 space-y-1 text-cl-error">
                   <li>12 pages and all content</li>
                   <li>3 team members will lose access</li>
                   <li>Connected analytics data</li>
@@ -101,13 +101,13 @@ export default function ModalExample() {
           </div>
           <div className="flex w-full gap-3">
             <Button
-              className="flex-1 inline-flex items-center justify-center gap-2 h-10 px-5 text-sm font-medium rounded-cl-md transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input hover:bg-cl-bg-elevated cursor-pointer cursor-pointer"
+              className="flex-1 inline-flex items-center justify-center gap-2 h-10 pointer-coarse:min-h-11 px-5 text-sm font-medium rounded-cl-md transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input hover:bg-cl-bg-elevated cursor-pointer cursor-pointer"
               onClick={() => setConfirmDeleteOpen(false)}
             >
               Keep Project
             </Button>
             <Button
-              className="flex-1 px-4 py-2.5 text-sm font-medium rounded-cl-lg transition-all text-cl-bg bg-cl-error hover:bg-cl-error/95 cursor-pointer"
+              className="flex-1 px-4 py-2.5 text-sm font-medium rounded-cl-md border border-transparent transition-all text-cl-bg bg-cl-error hover:bg-cl-error/95 cursor-pointer"
               onClick={() => setConfirmDeleteOpen(false)}
             >
               Yes, Delete
@@ -154,26 +154,30 @@ export default function ModalExample() {
           >
             <div className="flex items-center justify-between px-4 py-3">
               <span className="text-sm text-cl-text-secondary">Order</span>
-              <span className="text-sm font-mono font-medium text-cl-text">#ORD-2024-8847</span>
+              <span dir="ltr" className="text-sm font-mono font-medium text-cl-text">
+                #ORD-2024-8847
+              </span>
             </div>
             <div className="flex items-center justify-between px-4 py-3">
               <span className="text-sm text-cl-text-secondary">Amount</span>
-              <span className="text-sm font-bold text-cl-success">$149.00</span>
+              <span dir="ltr" className="text-sm font-bold text-cl-success">$149.00</span>
             </div>
-            <div className="flex items-center justify-between px-4 py-3">
-              <span className="text-sm text-cl-text-secondary">Confirmation</span>
-              <span className="text-sm text-cl-text-secondary">john.doe@example.com</span>
+            <div className="flex items-center justify-between gap-3 px-4 py-3">
+              <span className="shrink-0 text-sm text-cl-text-secondary">Confirmation</span>
+              <span className="min-w-0 break-all text-end text-sm text-cl-text-secondary">
+                john.doe@example.com
+              </span>
             </div>
           </div>
-          <div className="flex w-full gap-3">
+          <div className="flex w-full flex-col gap-3 sm:flex-row">
             <Button
-              className="flex-1 inline-flex items-center justify-center gap-2 h-10 px-5 text-sm font-medium rounded-cl-md transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input hover:bg-cl-bg-elevated cursor-pointer cursor-pointer"
+              className="flex-1 whitespace-nowrap inline-flex items-center justify-center gap-2 h-10 pointer-coarse:min-h-11 px-5 text-sm font-medium rounded-cl-md transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input hover:bg-cl-bg-elevated cursor-pointer cursor-pointer"
               onClick={() => setSuccessOpen(false)}
             >
               View Order
             </Button>
             <Button
-              className="flex-1 px-4 py-2.5 text-sm font-medium rounded-cl-lg transition-all text-cl-bg bg-cl-success hover:bg-cl-success/95 cursor-pointer"
+              className="flex-1 whitespace-nowrap px-4 py-2.5 text-sm font-medium rounded-cl-md border border-transparent transition-all text-cl-bg bg-cl-success hover:bg-cl-success/95 cursor-pointer"
               onClick={() => setSuccessOpen(false)}
             >
               Continue Shopping
@@ -190,7 +194,7 @@ export default function ModalExample() {
       >
         <div className="bg-cl-accent p-8 text-center text-cl-on-accent">
           <div
-            className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-cl-text/20 backdrop-blur-sm"
+            className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-cl-on-accent/15"
           >
             <svg className="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path
@@ -202,7 +206,7 @@ export default function ModalExample() {
             </svg>
           </div>
           <h3 id="upgrade-title" className="text-2xl font-bold mb-2">Upgrade to Pro</h3>
-          <p className="text-white/85">Unlock all features and boost your productivity.</p>
+          <p className="text-cl-on-accent">Unlock all features and boost your productivity.</p>
         </div>
         <div className="p-6">
           <ul className="space-y-3 mb-6">
@@ -233,7 +237,7 @@ export default function ModalExample() {
               ))
             }
           </ul>
-          <div className="flex items-baseline gap-1 justify-center mb-6">
+          <div dir="ltr" className="flex items-baseline gap-1 justify-center mb-6">
             <span className="text-3xl font-bold text-cl-text">$29</span>
             <span className="text-cl-text-tertiary">/month</span>
           </div>
@@ -246,7 +250,7 @@ export default function ModalExample() {
           </Button>
           <button
             onClick={() => setUpgradeOpen(false)}
-            className="w-full mt-3 text-sm text-cl-text-tertiary hover:text-cl-text cursor-pointer"
+            className="w-full mt-3 py-2 pointer-coarse:min-h-11 rounded-cl-md text-sm text-cl-text-tertiary hover:text-cl-text cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent"
           >
             Maybe later
           </button>
@@ -254,7 +258,12 @@ export default function ModalExample() {
       </Modal>
       <Modal
         open={imagePreviewOpen}
-        onOpenChange={setImagePreviewOpen}
+        onOpenChange={
+          (next) => {
+            setImagePreviewOpen(next);
+            if (!next) setImageAction(null);
+          }
+        }
         showHeader={false}
         aria-labelledby="image-preview-title"
         overlayOpacity={0.85}
@@ -263,8 +272,13 @@ export default function ModalExample() {
         <div className="relative">
           <button
             aria-label="Close"
-            onClick={() => setImagePreviewOpen(false)}
-            className="absolute top-4 end-4 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-[rgba(0,0,0,0.55)] text-white hover:bg-[rgba(0,0,0,0.75)] transition-colors cursor-pointer"
+            onClick={
+              () => {
+                setImagePreviewOpen(false);
+                setImageAction(null);
+              }
+            }
+            className="absolute top-4 end-4 z-10 flex h-10 w-10 pointer-coarse:h-11 pointer-coarse:w-11 items-center justify-center rounded-full bg-[rgba(0,0,0,0.55)] text-white hover:bg-[rgba(0,0,0,0.75)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-cl-accent"
           >
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path
@@ -278,7 +292,7 @@ export default function ModalExample() {
           <div
             className="aspect-video bg-linear-to-br from-cl-accent/40 via-cl-accent/30 to-cl-accent/60 flex items-center justify-center"
           >
-            <div className="text-center text-white">
+            <div className="text-center text-cl-text">
               <svg
                 className="h-16 w-16 mx-auto mb-4 opacity-80"
                 fill="none"
@@ -300,7 +314,9 @@ export default function ModalExample() {
               <p id="image-preview-title" className="font-medium truncate">
                 Sunset at Malibu Beach
               </p>
-              <p className="text-sm text-cl-text-tertiary truncate">4032 × 3024 • 3.2 MB</p>
+              <p className="text-sm text-cl-text-tertiary truncate">
+                <span dir="ltr">4032 × 3024 • 3.2 MB</span>
+              </p>
               {
                 imageAction && (
                   <p role="status" className="text-sm text-cl-text-secondary">
@@ -310,7 +326,7 @@ export default function ModalExample() {
               }
             </div>
             <Button
-              className="flex items-center gap-2 px-3 py-2 text-sm text-cl-text-secondary hover:text-cl-text hover:bg-cl-bg-elevated rounded-cl-md transition-colors cursor-pointer"
+              className="flex items-center gap-2 px-3 py-2 pointer-coarse:min-h-11 text-sm text-cl-text-secondary hover:text-cl-text hover:bg-cl-bg-elevated rounded-cl-md transition-colors cursor-pointer"
               onClick={() => setImageAction("Download started (demo): Sunset at Malibu Beach.jpg")}
             >
               <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">

@@ -6,6 +6,9 @@ import {
   parseTimeInput,
   formatTimeValue,
   clampMinuteStep,
+  isMinutesInRange,
+  timeValueToMinutes,
+  TIME_INPUT_DISALLOWED,
 } from "./utils.js";
 
 function computeInputValue(
@@ -40,6 +43,10 @@ export function useTimePickerState({
   const isTypingRef = useRef(false);
   const prevFormatRef = useRef(format);
   const [discards, setDiscards] = useState(0);
+  // Whether the list is filtered by the text in the field. Only an edit turns
+  // it on: a field that opens holding a committed time shows the whole list
+  // with that time selected, not a list of one.
+  const [filtering, setFiltering] = useState(false);
 
   const [lastValidValue, setLastValidValue] = useState(() => computeInputValue(value, format).lastValid);
 
@@ -80,15 +87,25 @@ export function useTimePickerState({
   /* eslint-enable react-hooks/set-state-in-effect */
 
   const displayOptions = useMemo(() => {
-    if (!inputValue.trim()) return timeOptions;
+    if (!filtering || !inputValue.trim()) return timeOptions;
 
     const searchLower = inputValue.toLowerCase().replace(/\s+/g, "");
 
-    const exactMatch: string[] = [];
+    // What Enter would commit comes first. The substring match alone listed
+    // nothing for "2p" or "930a" and then accepted them, and led "0" with
+    // 01:00 AM when Enter commits 12:00 AM.
+    const parsed = parseTimeInput(inputValue, format);
+    const candidate =
+      parsed && isMinutesInRange(timeValueToMinutes(parsed, format), format, minTime, maxTime)
+        ? formatTimeValue(parsed, format)
+        : null;
+
+    const exactMatch: string[] = candidate ? [candidate] : [];
     const startsWith: string[] = [];
     const contains: string[] = [];
 
     for (const option of timeOptions) {
+      if (option === candidate) continue;
       const optionLower = option.toLowerCase().replace(/\s+/g, "");
 
       if (optionLower === searchLower) {
@@ -101,11 +118,12 @@ export function useTimePickerState({
     }
 
     return [...exactMatch, ...startsWith, ...contains];
-  }, [inputValue, timeOptions]);
+  }, [filtering, inputValue, timeOptions, format, minTime, maxTime]);
 
   const commitValue = useCallback(() => {
     const currentInput = inputValueRef.current;
     const currentLastValid = lastValidRef.current;
+    setFiltering(false);
 
     if (!currentInput.trim()) {
       setLastValidValue("");
@@ -129,19 +147,26 @@ export function useTimePickerState({
   const handleToggle = useCallback(() => {
     if (disabled) return;
     setFocusedIndex(-1);
+    setFiltering(false);
   }, [disabled]);
 
   const handleClose = useCallback(() => {
     setFocusedIndex(-1);
+    setFiltering(false);
   }, []);
 
   const handleOpen = useCallback(() => {
     setFocusedIndex(-1);
+    setFiltering(false);
   }, []);
 
   const handleInputChange = useCallback((newValue: string) => {
-    const cleaned = newValue.replace(/[^0-9:aAmMpP\s]/g, "");
+    const cleaned = newValue.replace(TIME_INPUT_DISALLOWED, "");
     setInputValue(cleaned);
+    // The list it filters is a new list: an index into the old one would
+    // point Enter at a time the user never highlighted.
+    setFocusedIndex(-1);
+    setFiltering(true);
     isTypingRef.current = true;
   }, []);
 
@@ -150,6 +175,7 @@ export function useTimePickerState({
       const timeValue = parseTimeInput(time, format);
       setInputValue(time);
       setLastValidValue(time);
+      setFiltering(false);
       onValueChange(time, timeValue);
       isTypingRef.current = false;
     },
@@ -207,6 +233,7 @@ export function useTimePickerState({
 
   const discardTyped = useCallback(() => {
     isTypingRef.current = false;
+    setFiltering(false);
     setDiscards((n) => n + 1);
   }, []);
 

@@ -179,6 +179,32 @@ describe("Checkbox", () => {
       expect(container).toHaveAttribute("data-error", "true");
     });
 
+    // RB-CHECKBOX-ERR: a checked box in error painted the accent fill inside
+    // an error border; a checked RadioButton in error fills with the error colour.
+    it("fills a checked or indeterminate box in the error colour, and only borders an empty one", () => {
+      const control = () => screen.getByRole("checkbox").parentElement!.className.split(" ");
+      const { rerender } = render(<Checkbox label="A" error checked onCheckedChange={() => {}} />);
+      expect(control()).toEqual(expect.arrayContaining(["bg-cl-error", "border-cl-error", "text-cl-on-error"]));
+      expect(control()).not.toContain("bg-cl-accent");
+
+      rerender(<Checkbox label="A" error indeterminate />);
+      expect(control()).toEqual(expect.arrayContaining(["bg-cl-error", "border-cl-error"]));
+
+      // Error outranks success, as everywhere else in the component.
+      rerender(<Checkbox label="A" error success checked onCheckedChange={() => {}} />);
+      expect(control()).toContain("bg-cl-error");
+      expect(control()).not.toContain("bg-cl-success");
+
+      rerender(<Checkbox label="A" error checked={false} onCheckedChange={() => {}} />);
+      expect(control()).toContain("border-cl-error");
+      expect(control()).not.toContain("bg-cl-error");
+
+      // A consumer's own fill still replaces it.
+      rerender(<Checkbox label="A" error checked onCheckedChange={() => {}} classes={{ control: "bg-pink-500" }} />);
+      expect(control()).toContain("bg-pink-500");
+      expect(control()).not.toContain("bg-cl-error");
+    });
+
     it("applies classes.error to error message", () => {
       render(<Checkbox error errorMessage="Error" classes={{ message: "custom-error" }} />);
 
@@ -507,6 +533,72 @@ describe("Checkbox", () => {
     });
   });
 
+  describe("Touch row", () => {
+    const labelEl = () => screen.getByRole("checkbox").closest("label") as HTMLElement;
+
+    it("grows a labelled row to 44px on a coarse pointer, as RadioButton's does", () => {
+      render(<Checkbox label="Email" />);
+      expect(labelEl()).toHaveClass("pointer-coarse:py-3");
+    });
+
+    it("leaves a bare box and an unstyled one alone", () => {
+      // A bare box keeps its 24px input hit area; Table grows its own.
+      const { unmount } = render(<Checkbox aria-label="Select row" />);
+      expect(labelEl()).not.toHaveClass("pointer-coarse:py-3");
+      unmount();
+      render(<Checkbox label="Email" unstyled />);
+      expect(labelEl()).not.toHaveClass("pointer-coarse:py-3");
+    });
+  });
+
+  describe("unstyled", () => {
+    // ADR 001: `unstyled` is "no palette". The state fills and the shape's
+    // radius are colour and border utilities, so they go with it; the check
+    // itself stays, drawn in `currentColor`.
+    const control = () => screen.getByRole("checkbox").parentElement as HTMLElement;
+    const PAINT = /bg-cl-|border-cl-|text-cl-on-|rounded/;
+
+    it.each([
+      ["checked", { defaultChecked: true }],
+      ["checked + error", { defaultChecked: true, error: true }],
+      ["checked + success", { defaultChecked: true, success: true }],
+      ["indeterminate", { indeterminate: true }],
+      ["empty + error", { error: true }],
+      ["empty + success", { success: true }],
+      ["empty, idle", {}],
+    ])("drops the state paint and shape when %s", (_, props) => {
+      render(<Checkbox unstyled label="x" shape="circle" {...props} />);
+      expect(control().getAttribute("class") ?? "").not.toMatch(PAINT);
+      expect(control().getAttribute("class") ?? "").not.toMatch(/group-hover/);
+    });
+
+    it("keeps the check mark and the state attributes", () => {
+      render(<Checkbox unstyled defaultChecked label="x" />);
+      expect(control()).toHaveAttribute("data-state", "checked");
+      expect(control().querySelector("svg")).not.toBeNull();
+    });
+
+    it("keeps the consumer's own control classes", () => {
+      render(
+        <Checkbox
+          unstyled
+          defaultChecked
+          label="x"
+          classes={{ control: "bg-red-500 data-[state=checked]:bg-cl-text rounded-[3px]" }}
+        />,
+      );
+      expect(control()).toHaveClass("bg-red-500", "data-[state=checked]:bg-cl-text", "rounded-[3px]");
+    });
+
+    it("lets a consumer's radius beat the shape's, styled too", () => {
+      // The shape class was joined after `classes.control`, so tailwind-merge
+      // dropped the consumer's `rounded-[3px]` for the default `rounded`.
+      render(<Checkbox label="x" classes={{ control: "rounded-[3px]" }} />);
+      expect(control()).toHaveClass("rounded-[3px]");
+      expect(control()).not.toHaveClass("rounded");
+    });
+  });
+
   describe("Label Association", () => {
     it("clicking label toggles checkbox", async () => {
       const user = userEvent.setup();
@@ -546,6 +638,142 @@ describe("Checkbox", () => {
 
       const checkboxSpan = document.querySelector(".checkbox");
       expect(checkboxSpan).toHaveAttribute("data-error", "true");
+    });
+  });
+
+  describe("QA round 1 (docs page)", () => {
+    it("keeps a loading checkbox focusable, busy and unchangeable", async () => {
+      const user = userEvent.setup();
+      const onCheckedChange = vi.fn();
+      render(<Checkbox label="Email" loading defaultChecked onCheckedChange={onCheckedChange} />);
+
+      const box = screen.getByRole("checkbox");
+      expect(box).not.toBeDisabled();
+      expect(box).toHaveAttribute("aria-disabled", "true");
+      expect(box).toHaveAttribute("aria-busy", "true");
+
+      await user.tab();
+      expect(box).toHaveFocus();
+      await user.keyboard(" ");
+      expect(onCheckedChange).not.toHaveBeenCalled();
+      expect(box).toBeChecked();
+    });
+
+    it("draws a hidden spinner in the box while loading, in place of the check", () => {
+      const { rerender } = render(<Checkbox label="Email" loading defaultChecked />);
+      const spinner = document.querySelector("[data-checkbox-spinner]");
+      expect(spinner).not.toBeNull();
+      expect(spinner).toHaveAttribute("aria-hidden", "true");
+      // A flag like every other: `""` was documented as its one value, which
+      // left the Data attributes table a blank VALUES cell.
+      expect(spinner).toHaveAttribute("data-checkbox-spinner", "true");
+      // The spinning svg paints above the input; it must not take the pointer,
+      // or the box centre shows `cursor: pointer` instead of `progress`.
+      expect(spinner).toHaveStyle({ pointerEvents: "none" });
+
+      rerender(<Checkbox label="Email" defaultChecked />);
+      expect(document.querySelector("[data-checkbox-spinner]")).toBeNull();
+    });
+
+    it("stops the spinner under reduced motion and under unstyled, and keeps the arc", () => {
+      const spinner = () => document.querySelector("[data-checkbox-spinner]") as SVGElement;
+      const { rerender } = render(<Checkbox label="Email" loading />);
+      expect(spinner().getAttribute("class") ?? "").toContain("animate-spin");
+
+      rerender(<Checkbox label="Email" loading reduceMotion />);
+      expect(spinner()).not.toBeNull();
+      expect(spinner().getAttribute("class") ?? "").not.toContain("animate-spin");
+
+      setReducedMotion(true);
+      rerender(<Checkbox label="Email" loading />);
+      expect(spinner().getAttribute("class") ?? "").not.toContain("animate-spin");
+
+      setReducedMotion(false);
+      rerender(<Checkbox label="Email" loading unstyled />);
+      expect(spinner()).not.toBeNull();
+      expect(spinner().getAttribute("class") ?? "").not.toContain("animate-spin");
+    });
+
+    it("dims only the label while loading, so the focus ring, spinner, cursor and status text stay visible", () => {
+      const { container } = render(<Checkbox label="Email" description="Saving" loading />);
+      const root = container.firstElementChild as HTMLElement;
+      expect(root).toHaveAttribute("data-loading", "true");
+      // A dimmed root faded the now-reachable focus ring and the spinner, and
+      // `pointer-events-none` hid the label's `cursor: progress`.
+      expect(root.className).not.toMatch(/data-\[loading\]:opacity/);
+      expect(root.className).not.toMatch(/pointer-events-none/);
+
+      const label = screen.getByText("Email");
+      expect(label).toHaveAttribute("data-loading", "true");
+      expect(label.className).toMatch(/data-\[loading\]:opacity-70/);
+      expect(label.closest("label")).toHaveStyle({ cursor: "progress" });
+
+      // The description is where "Saving…" goes. Dimmed with the group, its
+      // 12px tertiary text fell to 2.86:1 (light) / 3.05:1 (dark), under 4.5:1.
+      const description = screen.getByText("Saving");
+      for (let el: HTMLElement | null = description; el && el !== root; el = el.parentElement) {
+        expect(el.className).not.toMatch(/opacity/);
+      }
+    });
+
+    it("a disabled loading checkbox stays disabled", () => {
+      render(<Checkbox label="Email" loading disabled />);
+      expect(screen.getByRole("checkbox")).toBeDisabled();
+      expect(screen.getByRole("checkbox")).not.toHaveAttribute("aria-disabled");
+    });
+
+    it("sizes the label to its content so empty space beside it is not a target", () => {
+      render(<Checkbox label="Accept" />);
+      const label = screen.getByText("Accept").closest("label")!;
+      expect(label.className).toMatch(/\bw-fit\b/);
+    });
+
+    it("grows the input's hit area to 24px around a smaller box", () => {
+      const { rerender } = render(<Checkbox aria-label="xs" size="xs" />);
+      // xs: 14px box, 2px border, 10px padding box; -7px each side is 24px.
+      expect(screen.getByRole("checkbox").style.inset).toBe("-7px");
+      // Sized explicitly: WebKit ignores insets on an `auto`-sized checkbox.
+      expect(screen.getByRole("checkbox").style.width).toBe("calc(100% + 14px)");
+      expect(screen.getByRole("checkbox").style.height).toBe("calc(100% + 14px)");
+
+      rerender(<Checkbox aria-label="md" size="md" />);
+      expect(screen.getByRole("checkbox").style.inset).toBe("-4px");
+
+      rerender(<Checkbox aria-label="xl" size="xl" />);
+      // Already over 24px: only covers the border.
+      expect(screen.getByRole("checkbox").style.inset).toBe("-2px");
+    });
+
+    it("indents the message under the label text only when there is a label", () => {
+      const { container, rerender } = render(
+        <Checkbox label="Terms" error errorMessage="Required" />,
+      );
+      const root = container.firstElementChild as HTMLElement;
+      expect(root.style.getPropertyValue("--cl-checkbox-indent")).toBe("28px");
+      expect(screen.getByRole("alert").className).toMatch(/ms-\[var\(--cl-checkbox-indent/);
+
+      rerender(<Checkbox aria-label="Terms" error errorMessage="Required" />);
+      expect(root.style.getPropertyValue("--cl-checkbox-indent")).toBe("");
+    });
+
+    it("keeps a consumer style on the root beside the indent variable", () => {
+      const { container } = render(<Checkbox label="Terms" style={{ marginTop: 4 }} />);
+      const root = container.firstElementChild as HTMLElement;
+      expect(root.style.marginTop).toBe("4px");
+      expect(root.style.getPropertyValue("--cl-checkbox-indent")).toBe("28px");
+    });
+
+    it("adds hover feedback only to an empty, neutral, interactive box", () => {
+      const hover = "group-hover/checkbox:border-cl-border-input-hover";
+      const control = () => screen.getByRole("checkbox").parentElement!.className;
+
+      const { rerender } = render(<Checkbox label="A" />);
+      expect(control()).toContain(hover);
+
+      for (const props of [{ checked: true }, { error: true }, { disabled: true }, { readOnly: true }, { loading: true }, { success: true }]) {
+        rerender(<Checkbox label="A" onCheckedChange={() => {}} {...props} />);
+        expect(control(), JSON.stringify(props)).not.toContain(hover);
+      }
     });
   });
 });

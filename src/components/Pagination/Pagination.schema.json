@@ -22,7 +22,8 @@
       "description": "Available row-per-page options for the selector.",
       "items": {
         "type": "number"
-      }
+      },
+      "x-tsType": "number[] | undefined"
     },
     "disabled": {
       "type": "boolean",
@@ -30,7 +31,7 @@
     },
     "onValueChange": {
       "type": "object",
-      "description": "(page: number) => void - Fires when the user changes the page. A page clamped because `totalPages` fell is shown, not reported: keep your own `value` in range.",
+      "description": "Fires when the user changes the page. A page clamped because `totalPages` fell is shown, not reported: keep your own `value` in range.",
       "x-tsType": "((page: number) => void) | undefined"
     },
     "value": {
@@ -44,7 +45,7 @@
     },
     "onRowsPerPageChange": {
       "type": "object",
-      "description": "(rows: number) => void - Fires when the rows-per-page value changes.",
+      "description": "Fires when the rows-per-page value changes.",
       "x-tsType": "((rows: number) => void) | undefined"
     },
     "showRowsPerPage": {
@@ -88,27 +89,27 @@
     },
     "dropdownIcon": {
       "type": "object",
-      "description": "ReactNode — Replaces the rows-per-page select's chevron. Rendered as given; `classes.rowsPerPage.icon` styles the default one.",
+      "description": "Replaces the rows-per-page select's chevron. Rendered as given; `classes.rowsPerPage.icon` styles the default one.",
       "x-tsType": "ReactNode"
     },
     "prevIcon": {
       "type": "object",
-      "description": "ReactNode — Replaces the previous-page arrow. Rendered as given; `classes.navIcon` styles the default one.",
+      "description": "Replaces the previous-page arrow. Rendered as given; `classes.navIcon` styles the default one.",
       "x-tsType": "ReactNode"
     },
     "nextIcon": {
       "type": "object",
-      "description": "ReactNode — Replaces the next-page arrow. Rendered as given; `classes.navIcon` styles the default one.",
+      "description": "Replaces the next-page arrow. Rendered as given; `classes.navIcon` styles the default one.",
       "x-tsType": "ReactNode"
     },
     "renderEllipsis": {
       "type": "object",
-      "description": "(props: EllipsisRenderProps) => ReactNode - Custom render function for the ellipsis element.",
+      "description": "Custom render function for the ellipsis element.",
       "x-tsType": "((props: EllipsisRenderProps) => ReactNode) | undefined"
     },
     "renderPageInfo": {
       "type": "object",
-      "description": "(props: PageInfoRenderProps) => ReactNode - Custom render function for the page info display.",
+      "description": "Custom render function for the page info display.",
       "x-tsType": "((props: PageInfoRenderProps) => ReactNode) | undefined"
     },
     "sectionOrder": {
@@ -122,7 +123,8 @@
           "nav"
         ]
       },
-      "x-defaultSource": "DEFAULT_SECTION_ORDER"
+      "x-defaultSource": "DEFAULT_SECTION_ORDER",
+      "x-tsType": "SectionName[] | undefined"
     },
     "reduceMotion": {
       "type": [
@@ -198,7 +200,7 @@
     },
     "portalContainer": {
       "type": "object",
-      "description": "HTMLElement | null - Portal target for the rows-per-page dropdown.",
+      "description": "Portal target for the rows-per-page dropdown.",
       "x-tsType": "HTMLElement | null | undefined"
     },
     "keepMounted": {
@@ -222,7 +224,7 @@
     },
     "pageAriaLabel": {
       "type": "object",
-      "description": "(page: number) => string - Function to generate aria-label for each page button.",
+      "description": "Function to generate aria-label for each page button.",
       "x-tsType": "((page: number) => string) | undefined"
     }
   },

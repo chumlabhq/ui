@@ -1,4 +1,4 @@
-import { Tab, TabPanel } from "@chumlab/ui/tab-panel";
+import { type Tab, TabPanel } from "@chumlab/ui/tab-panel";
 
 const SettingsIcon = (props: React.SVGProps<SVGSVGElement>) => (
   <svg
@@ -73,27 +73,34 @@ export default function TabPanelExample() {
     <TabPanel
       tabs={tabsWithDisabled}
       defaultValue="home"
-      classes={
-        {
-          root: "w-full",
-          list: "flex items-center gap-1 border-b border-cl-border",
-          item: "relative flex items-center gap-2 px-4 py-3 text-sm font-medium transition-colors duration-200 cursor-pointer bg-transparent border-none outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg data-[state=active]:text-cl-accent data-[state=inactive]:text-cl-text-secondary data-[state=inactive]:hover:text-cl-text data-[disabled]:opacity-40 data-[disabled]:cursor-not-allowed",
-          itemIcon: "data-[state=active]:text-cl-accent data-[state=inactive]:text-cl-text-secondary",
-          /* The inactive fill is a wash, not a surface token: in the dark theme
-             `--cl-bg-elevated` and `--cl-bg-hover` are both #0a0d12, the same
-             colour as the card these tabs sit on, so either one rendered the
-             badge as a bare number. Same idiom as the pill track above. */
-          count: "px-2 py-0.5 text-xs font-semibold rounded-full data-[state=active]:bg-cl-accent-surface data-[state=active]:text-cl-text data-[state=inactive]:bg-cl-bg-hover data-[state=inactive]:text-cl-text-secondary",
-          indicator: "absolute bottom-0 start-0 end-0 h-0.5 bg-cl-accent",
-          content: "p-4"
-        }
-      }
+      classes={{
+        root: "w-full",
+        list: "flex items-center gap-1 border-b border-cl-border",
+        item: "relative flex items-center gap-2 px-3 sm:px-4 py-3 text-sm font-medium transition-colors duration-200 cursor-pointer bg-transparent border-none outline-none rounded-t-cl-md focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cl-accent data-[state=active]:bg-cl-accent-bg data-[state=active]:text-cl-accent-hover data-[state=inactive]:text-cl-text-secondary data-[state=inactive]:hover:text-cl-text data-[disabled]:opacity-40 data-[disabled]:cursor-not-allowed",
+        itemText: "data-[state=inactive]:in-data-[disabled]:line-through",
+        itemIcon: "data-[state=active]:text-cl-accent data-[state=inactive]:text-cl-text-secondary",
+        indicator: "absolute bottom-0 start-0 end-0 h-0.5 bg-cl-accent",
+        content: "p-4",
+      }}
     >
       {
         (tab) => (
-          <div className={"text-sm leading-relaxed text-cl-text-secondary"}>
-            Data attributes on tab buttons and panels for{" "}
-            <strong className={"font-medium text-cl-text"}>{tab.label}</strong>
+          <div className={"text-sm leading-relaxed text-cl-text-secondary rtl:text-right"} dir="auto">
+            The{" "}
+            <strong className={"font-medium text-cl-text"}>{tab.label}</strong> tab
+            has{" "}
+            <code
+              className={"px-1 rounded text-xs font-mono bg-cl-bg-elevated text-cl-text-secondary"}
+            >
+              data-state=&quot;active&quot;
+            </code>{" "}
+            (tinted background); Users has{" "}
+            <code
+              className={"px-1 rounded text-xs font-mono bg-cl-bg-elevated text-cl-text-secondary"}
+            >
+              data-disabled
+            </code>{" "}
+            (struck through).
           </div>
         )
       }

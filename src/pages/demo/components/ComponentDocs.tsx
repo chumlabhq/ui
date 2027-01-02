@@ -1,5 +1,5 @@
-import { useState, type FC } from "react";
-import { Section, PropsTable, PropRow } from "./Section.js";
+import { useEffect, useRef, useState, type FC } from "react";
+import { Section, PropsTable, PropRow, TableScroller } from "./Section.js";
 import { preClass, scrollableCode } from "./codeBlock.js";
 import { Inline } from "./inlineMarkdown.js";
 import { NextIcon, ReactIcon } from "./Icons.js";
@@ -64,26 +64,31 @@ export const ComponentDocs: FC<{ name: string }> = ({ name }) => {
             gap rather than as a component that takes none. */}
         {doc.props.length > 0 && (
           <div className={cardClass}>
-            <PropsTable>{propRows(doc.props)}</PropsTable>
+            <PropsTable label={`${doc.name} props`}>{propRows(doc.props)}</PropsTable>
           </div>
         )}
         {doc.subComponents.map((sub) => (
           <div key={sub.name} className="mt-6 first:mt-0">
             <h3 className="font-mono text-[13px] text-fg mb-3">{sub.name}</h3>
             <div className={cardClass}>
-              <PropsTable>{propRows(sub.props)}</PropsTable>
+              <PropsTable label={`${sub.name} props`}>{propRows(sub.props)}</PropsTable>
             </div>
           </div>
         ))}
       </Section>
 
       {doc.dataAttributes.length > 0 && (
+        // Its own id: a page may have a "Data Attributes" demo section too.
         <Section
+          id="data-attributes-reference"
           title="Data attributes"
           description="What the component puts on the DOM, for your own CSS and your own tests. Read off the JSX, so it is what ships rather than what was written down."
         >
-          <div className="code-scroll overflow-x-auto w-full min-w-0">
-            <table className="w-full table-fixed text-start [&_th]:text-start min-w-[560px]">
+          {/* Auto layout: an attribute name never breaks mid-word
+              (`data-|highlighted`); its column grows to fit and the table
+              scrolls past its minimum instead. */}
+          <TableScroller label={`${doc.name} data attributes`}>
+            <table className="w-full table-auto text-start [&_th]:text-start min-w-[560px]">
               <colgroup>
                 <col className="w-[34%]" />
                 <col className="w-[30%]" />
@@ -99,7 +104,7 @@ export const ComponentDocs: FC<{ name: string }> = ({ name }) => {
               <tbody>
                 {doc.dataAttributes.map((attribute) => (
                   <tr key={attribute.name} className="rule rule-t">
-                    <td className="px-4 py-2 font-mono text-[13px] align-top break-words" style={{ color: "var(--accent)" }}>
+                    <td className="px-4 py-2 font-mono text-[13px] align-top whitespace-nowrap" style={{ color: "var(--accent)" }}>
                       {attribute.name}
                     </td>
                     <td className="px-4 py-2 font-mono text-xs align-top break-words text-fg-secondary">
@@ -112,7 +117,7 @@ export const ComponentDocs: FC<{ name: string }> = ({ name }) => {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableScroller>
         </Section>
       )}
 
@@ -125,10 +130,12 @@ export const ComponentDocs: FC<{ name: string }> = ({ name }) => {
             <div key={shape.name} className="mt-6 first:mt-0">
               <h3 className="font-mono text-[13px] text-fg mb-1">{shape.name}</h3>
               {shape.description && (
-                <p className="text-[13px] text-fg-secondary mb-3 max-w-[680px]">{shape.description}</p>
+                <p className="text-[13px] text-fg-secondary mb-3 max-w-[680px]">
+                  <Inline text={shape.description} />
+                </p>
               )}
               <div className={cardClass}>
-                <PropsTable>{memberRows(shape.members)}</PropsTable>
+                <PropsTable label={`${shape.name} members`}>{memberRows(shape.members)}</PropsTable>
               </div>
             </div>
           ))}
@@ -160,7 +167,7 @@ export const ComponentDocs: FC<{ name: string }> = ({ name }) => {
             </p>
           )}
           {doc.keyboard.rows.length > 0 && (
-            <div className="code-scroll overflow-x-auto w-full min-w-0">
+            <TableScroller label={`${doc.name} keyboard interactions`}>
               <table className="w-full table-fixed text-start [&_th]:text-start min-w-[520px]">
                 <colgroup>
                   <col className="w-[30%]" />
@@ -185,7 +192,7 @@ export const ComponentDocs: FC<{ name: string }> = ({ name }) => {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </TableScroller>
           )}
         </Section>
       )}
@@ -249,7 +256,11 @@ export const ComponentAnatomy: FC<{ name: string; doc?: ComponentDoc }> = ({ nam
       {parts.tree && (
         <div data-anatomy="tree" className="space-y-3">
           <h3 className="font-mono text-[13px] text-fg">Tag tree</h3>
-          {parts.why && <p className="text-[13px] text-fg-secondary max-w-[680px]">{parts.why}</p>}
+          {parts.why && (
+            <p className="text-[13px] text-fg-secondary max-w-[680px]">
+              <Inline text={parts.why} />
+            </p>
+          )}
           <pre className={preClass} {...scrollableCode}>
             <code>{partLines(parts.tree)}</code>
           </pre>
@@ -260,7 +271,7 @@ export const ComponentAnatomy: FC<{ name: string; doc?: ComponentDoc }> = ({ nam
         <div data-anatomy="usage" className="space-y-3">
           <h3 className="font-mono text-[13px] text-fg">Usage pattern</h3>
           <p className="text-[13px] text-fg-secondary max-w-[680px]">
-            {`${doc.name} works on its own. These parts are optional, for when you want its layout.`}
+            <bdi>{`${doc.name} works on its own. These parts are optional, for when you want its layout.`}</bdi>
           </p>
           <pre className={preClass} {...scrollableCode}>
             <code>{partLines(parts.usage)}</code>
@@ -271,8 +282,11 @@ export const ComponentAnatomy: FC<{ name: string; doc?: ComponentDoc }> = ({ nam
       {parts.slots.length > 0 && (
         <div data-anatomy="slots" className="space-y-3">
           <h3 className="font-mono text-[13px] text-fg">Parts and slots</h3>
-          <div className="code-scroll overflow-x-auto w-full min-w-0">
-            <table className="w-full table-fixed text-start [&_th]:text-start min-w-[600px]">
+          {/* Auto layout: a slot name breaks only after its dot
+              (`Tabs.<wbr>indicatorTrigger`), never mid-word; the column grows to
+              fit and the table scrolls past its minimum instead. */}
+          <TableScroller label={`${doc.name} parts and slots`}>
+            <table className="w-full table-auto text-start [&_th]:text-start min-w-[600px]">
               <colgroup>
                 <col className="w-[26%]" />
                 <col className="w-[20%]" />
@@ -288,10 +302,17 @@ export const ComponentAnatomy: FC<{ name: string; doc?: ComponentDoc }> = ({ nam
               <tbody>
                 {parts.slots.map((slot) => (
                   <tr key={`${slot.part}.${slot.slot}`} data-slot={`${slot.part}.${slot.slot}`} className="rule rule-t">
-                    <td className="px-4 py-2 font-mono text-[13px] align-top break-words" style={{ color: "var(--accent)" }}>
-                      {multipart ? `${slot.part}.${slot.slot}` : slot.slot}
+                    <td className="px-4 py-2 font-mono text-[13px] align-top break-normal" style={{ color: "var(--accent)" }}>
+                      {multipart ? (
+                        <>
+                          {slot.part}.<wbr />
+                          {slot.slot}
+                        </>
+                      ) : (
+                        slot.slot
+                      )}
                     </td>
-                    <td className="px-4 py-2 font-mono text-xs align-top break-words text-fg-secondary">{slot.element}</td>
+                    <td className="px-4 py-2 font-mono text-xs align-top whitespace-nowrap text-fg-secondary">{slot.element}</td>
                     <td className="px-4 py-2 text-[13px] align-top text-fg-secondary">
                       <Inline text={slot.description} />
                     </td>
@@ -299,7 +320,7 @@ export const ComponentAnatomy: FC<{ name: string; doc?: ComponentDoc }> = ({ nam
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableScroller>
         </div>
       )}
     </Section>
@@ -314,17 +335,31 @@ export const ComponentAnatomy: FC<{ name: string; doc?: ComponentDoc }> = ({ nam
  * consumer matrix typechecks and builds in five real applications. A copy
  * button that ships code nobody compiled is worse than no copy button.
  */
+/**
+ * The tabs and the Copy button are 29px tall, short of a 44px touch target. On
+ * a coarse pointer an `::after` reaches 44px vertically (the Button recipe:
+ * never smaller than the control), not sideways, where the 8px gap would put
+ * two tabs' areas over each other.
+ */
+const COPY_TOUCH_TARGET =
+  "relative pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:inset-y-[min(0px,calc(50%-1.375rem))]";
+
 export const CopyPasteBlock: FC<{ name: string }> = ({ name }) => {
   const doc = COMPONENT_DOCS[name];
   const [variant, setVariant] = useState<"react" | "next">("react");
   const [copied, setCopied] = useState(false);
+  // One timer, restarted by each copy and cleared on unmount: a timer per
+  // click let an earlier click's reset cut a later "Copied" short.
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
   if (!doc?.snippets) return null;
 
   const code = doc.snippets[variant];
   const copy = () => {
     void navigator.clipboard.writeText(code).then(() => {
+      window.clearTimeout(timer.current);
       setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
+      timer.current = window.setTimeout(() => setCopied(false), 1500);
     });
   };
 
@@ -334,7 +369,7 @@ export const CopyPasteBlock: FC<{ name: string }> = ({ name }) => {
       type="button"
       onClick={() => setVariant(key)}
       aria-pressed={variant === key}
-      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-[13px] transition-colors cursor-pointer ${
+      className={`${COPY_TOUCH_TARGET} inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-[13px] transition-colors cursor-pointer ${
         variant === key
           ? "bg-bg-elevated text-fg border border-border-soft"
           : "text-fg-tertiary border border-transparent hover:text-fg-secondary"
@@ -358,7 +393,7 @@ export const CopyPasteBlock: FC<{ name: string }> = ({ name }) => {
         <button
           type="button"
           onClick={copy}
-          className="px-3 py-1 rounded-md border border-border-soft text-[13px] text-fg-secondary hover:border-border-active transition-colors cursor-pointer"
+          className={`${COPY_TOUCH_TARGET} px-3 py-1 rounded-md border border-border-soft text-[13px] text-fg-secondary hover:border-border-active transition-colors cursor-pointer`}
         >
           {copied ? "Copied" : "Copy"}
         </button>
@@ -369,6 +404,7 @@ export const CopyPasteBlock: FC<{ name: string }> = ({ name }) => {
       </pre>
 
       <p className="text-sm leading-relaxed text-fg-secondary max-w-[680px]">
+        <bdi>
         {variant === "next" ? (
           doc.snippets.needsClientBoundary ? (
             <>
@@ -389,9 +425,14 @@ export const CopyPasteBlock: FC<{ name: string }> = ({ name }) => {
         ) : (
           <>
             Import <code className="font-mono text-[12px]">@chumlab/ui/styles.css</code> once, at
-            your app entry. There is no Tailwind config step — see below.
+            your app entry. There is no Tailwind config step — see{" "}
+            <a href="#setup" className="text-fg underline underline-offset-2 hover:text-accent">
+              Setup
+            </a>{" "}
+            above.
           </>
         )}
+        </bdi>
       </p>
     </Section>
   );
@@ -399,6 +440,9 @@ export const CopyPasteBlock: FC<{ name: string }> = ({ name }) => {
 
 /**
  * The setup answer, once per page, with the reason rather than a reassurance.
+ * Its section is `#setup`, which the copy-paste block links back to. Each
+ * bullet is a `<bdi>`: English in an RTL page, it kept its full stop at the
+ * end only once isolated, and `dir` on the `<li>` would move the bullet.
  *
  * Every claim here is a check in `verify-consumer-matrix.mjs`'s `vite-tailwind4`
  * target, which builds a consumer's own Tailwind v4 app — their preflight,
@@ -416,6 +460,7 @@ export const SetupNote: FC = () => (
       </pre>
       <ul className="list-disc ps-5 space-y-2 text-sm leading-relaxed text-fg-secondary mt-4">
         <li>
+          <bdi>
           <strong className="text-fg">Our utilities cannot reach your markup.</strong> Every one is
           emitted as <code className="font-mono text-[12px]">.flex:where(.cl-s)</code> — a marker
           class the components stamp on the elements they render themselves. Your own{" "}
@@ -424,8 +469,10 @@ export const SetupNote: FC = () => (
           <code className="font-mono text-[12px]">:where()</code> on purpose, so it adds no
           specificity: ours is (0,1,0), yours is (0,1,0), and where you do target one of our
           elements you are at parity rather than outranked.
+        </bdi>
         </li>
         <li>
+          <bdi>
           <strong className="text-fg">Your token overrides win, in either import order.</strong> The
           design tokens are declared inside{" "}
           <code className="font-mono text-[12px]">@layer chumlab.tokens</code>, which the stylesheet
@@ -434,11 +481,14 @@ export const SetupNote: FC = () => (
           <code className="font-mono text-[12px]">:root {'{'} --cl-accent: #ff00aa {'}'}</code> in
           your CSS takes effect without <code className="font-mono text-[12px]">!important</code>{" "}
           and regardless of which stylesheet you import first.
+        </bdi>
         </li>
         <li>
+          <bdi>
           <strong className="text-fg">No preflight ships.</strong> Only the theme and utility layers
           are emitted, so our reset and yours cannot collide — the matrix asserts a consumer
           button keeps the background their own preflight gave it.
+        </bdi>
         </li>
       </ul>
     </div>

@@ -86,6 +86,8 @@ export const PresetsPanel = memo(function PresetsPanel({
             className={cn(
               presetButtonClassName,
             )}
+            // The fill alone told only sighted readers which preset is in effect.
+            aria-pressed={!!isActive}
             data-active={isActive || undefined}
             data-state={isActive ? "active" : undefined}
             onClick={() => onPresetClick(preset)}

@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, fireEvent, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { FormEvent } from "react";
 import { TextArea, TextAreaLabel } from "../index.js";
@@ -103,6 +103,18 @@ describe("TextArea", () => {
     it("sets data-disabled attribute when disabled", () => {
       render(<TextArea aria-label="test" disabled className="test-container" />);
       expect(document.querySelector(".test-container")).toHaveAttribute("data-disabled", "true");
+    });
+
+    // The loader is the only busy cue: dimming the whole root drew its arc
+    // at half strength, 2.1-2.5:1 against the field.
+    it("dims the field's content while loading, but not the loader", () => {
+      render(<TextArea aria-label="test" loading className="test-container" />);
+      const root = document.querySelector(".test-container")!;
+      const tokens = (root.getAttribute("class") ?? "").split(/\s+/);
+      expect(tokens).not.toContain("data-[loading]:opacity-50");
+      expect(tokens).toContain("data-[loading]:[&_[data-slot=wrapper]>:not(:last-child)]:opacity-50");
+      const wrapper = root.querySelector('[data-slot="wrapper"]')!;
+      expect(wrapper.lastElementChild?.tagName).not.toBe("TEXTAREA");
     });
 
     it("sets data-loading attribute when loading", () => {
@@ -241,6 +253,257 @@ describe("TextArea", () => {
     });
   });
 
+  describe("Clear: focus and value tracking", () => {
+    it("returns focus to the textarea after the clear button empties it", async () => {
+      const user = userEvent.setup();
+      render(<TextArea aria-label="test" clearable defaultValue="hello" />);
+      await user.click(screen.getByRole("button", { name: "Clear textarea" }));
+      // The button unmounts with the value; without this focus fell to <body>.
+      expect(document.activeElement).toBe(screen.getByRole("textbox"));
+    });
+
+    it("returns focus when the clear button is pressed from the keyboard", async () => {
+      const user = userEvent.setup();
+      render(<TextArea aria-label="test" clearable defaultValue="hello" />);
+      screen.getByRole("button", { name: "Clear textarea" }).focus();
+      await user.keyboard("{Enter}");
+      expect(document.activeElement).toBe(screen.getByRole("textbox"));
+    });
+
+    it("raises a change when the same text comes back after a clear", async () => {
+      // A paste or autofill sets the whole value at once, past React's value
+      // tracker. If the clear wrote past it too, the tracker still held
+      // "hello" and the same text arriving again raised nothing.
+      const user = userEvent.setup();
+      const onValueChange = vi.fn();
+      render(<TextArea aria-label="test" clearable defaultValue="hello" onValueChange={onValueChange} />);
+      await user.click(screen.getByRole("button", { name: "Clear textarea" }));
+      onValueChange.mockClear();
+      fireEvent.change(screen.getByRole("textbox"), { target: { value: "hello" } });
+      expect(onValueChange).toHaveBeenCalledWith("hello");
+      expect(screen.getByRole("button", { name: "Clear textarea" })).toBeInTheDocument();
+    });
+  });
+
+  describe("Adornment layout", () => {
+    const controlOf = () => screen.getByRole("textbox").parentElement as HTMLElement;
+
+    it("takes trailing adornments out of flow so the textarea keeps the corner", () => {
+      render(<TextArea aria-label="test" clearable defaultValue="x" />);
+      const cls = controlOf().className;
+      expect(cls).toContain("relative");
+      expect(cls).toContain("[&>textarea~*]:absolute");
+      // the grip: no end padding on the control, the textarea reserves the slot
+      expect(cls).toContain("[&:has(>textarea)]:pe-0");
+      expect(screen.getByRole("textbox").className).toContain("[&:nth-last-child(2)]:pe-9.5");
+    });
+
+    it("reserves and offsets a third trailing slot at every size", () => {
+      // Three trailing siblings put the textarea at :nth-last-child(4). With
+      // rules for one and two only, it lost its end padding and the two
+      // non-last siblings shared the second slot, one on top of the other.
+      const third = {
+        sm: ["[&:nth-last-child(4)]:pe-[88px]", "[&>textarea~*:not(:last-child):nth-last-child(3)]:end-[60px]"],
+        md: ["[&:nth-last-child(4)]:pe-[90px]", "[&>textarea~*:not(:last-child):nth-last-child(3)]:end-[62px]"],
+        lg: ["[&:nth-last-child(4)]:pe-[98px]", "[&>textarea~*:not(:last-child):nth-last-child(3)]:end-[68px]"],
+      } as const;
+      for (const [size, [pad, offset]] of Object.entries(third)) {
+        const { unmount } = render(
+          <TextArea aria-label="test" size={size as keyof typeof third} clearable endIcon={<span>E</span>} defaultValue="x" />,
+        );
+        expect(screen.getByRole("textbox").className).toContain(pad);
+        expect(controlOf().className).toContain(offset);
+        unmount();
+      }
+    });
+
+    it("gives adornment buttons a 24px target and a focus ring", () => {
+      render(<TextArea aria-label="test" clearable defaultValue="x" />);
+      const cls = controlOf().className;
+      expect(cls).toContain("[&>button]:min-w-6");
+      expect(cls).toContain("[&>button]:min-h-6");
+      expect(cls).toContain("[&>button]:focus-visible:ring-2");
+    });
+
+    it("centres adornments on the first line of the size in use", () => {
+      const { rerender } = render(<TextArea aria-label="test" size="sm" clearable defaultValue="x" />);
+      expect(controlOf().className).toContain("[&>textarea~*]:top-3.5");
+      rerender(<TextArea aria-label="test" size="lg" clearable defaultValue="x" />);
+      expect(controlOf().className).toContain("[&>textarea~*]:top-6.5");
+      expect(controlOf().className).not.toContain("[&>textarea~*]:top-3.5");
+    });
+
+    it("leaves adornment placement out of unstyled", () => {
+      render(<TextArea aria-label="test" unstyled clearable defaultValue="x" />);
+      expect(controlOf().className).not.toContain("[&>textarea~*]:absolute");
+    });
+
+    it("drops the resize grip while disabled or loading", () => {
+      render(<TextArea aria-label="test" loading />);
+      expect(screen.getByRole("textbox").className).toContain("disabled:resize-none");
+    });
+  });
+
+  describe("autoResize cap", () => {
+    it("scrolls inside once the content passes a CSS max-height", () => {
+      const scroll = vi
+        .spyOn(HTMLTextAreaElement.prototype, "scrollHeight", "get")
+        .mockReturnValue(500);
+      const real = window.getComputedStyle;
+      const styles = vi.spyOn(window, "getComputedStyle").mockImplementation((el, pseudo) => {
+        const cs = real(el, pseudo);
+        return el instanceof HTMLTextAreaElement
+          ? ({ ...cs, maxHeight: "240px" } as CSSStyleDeclaration)
+          : cs;
+      });
+      try {
+        render(<TextArea aria-label="test" autoResize defaultValue="long" />);
+        const ta = screen.getByRole("textbox");
+        expect(ta.style.height).toBe("500px");
+        expect(ta.style.overflowY).toBe("auto");
+      } finally {
+        scroll.mockRestore();
+        styles.mockRestore();
+      }
+    });
+
+    it("keeps the overflow hidden under the cap or with no cap", () => {
+      const scroll = vi
+        .spyOn(HTMLTextAreaElement.prototype, "scrollHeight", "get")
+        .mockReturnValue(80);
+      try {
+        render(<TextArea aria-label="test" autoResize defaultValue="short" />);
+        expect(screen.getByRole("textbox").style.overflowY).toBe("hidden");
+      } finally {
+        scroll.mockRestore();
+      }
+    });
+  });
+
+  describe("autoResize follows the width", () => {
+    type Entry = { cb: () => void; targets: Element[]; disconnected: boolean };
+    const observers: Entry[] = [];
+    const Original = globalThis.ResizeObserver;
+    beforeEach(() => {
+      observers.length = 0;
+      globalThis.ResizeObserver = class {
+        private entry: Entry;
+        constructor(cb: () => void) {
+          this.entry = { cb, targets: [], disconnected: false };
+          observers.push(this.entry);
+        }
+        observe(el: Element) { this.entry.targets.push(el); }
+        unobserve() {}
+        disconnect() { this.entry.disconnected = true; }
+      } as unknown as typeof ResizeObserver;
+    });
+    afterEach(() => { globalThis.ResizeObserver = Original; });
+
+    // Frames run only when the test says so, so a write inside the observer
+    // callback (the loop error) is told apart from one a frame later.
+    const frames = new Map<number, FrameRequestCallback>();
+    let nextFrame = 1;
+    const flushFrames = () => {
+      const pending = [...frames.values()];
+      frames.clear();
+      pending.forEach((cb) => cb(0));
+    };
+    beforeEach(() => {
+      frames.clear();
+      vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
+        const id = nextFrame++;
+        frames.set(id, cb);
+        return id;
+      });
+      vi.spyOn(window, "cancelAnimationFrame").mockImplementation((id) => {
+        frames.delete(id);
+      });
+    });
+    afterEach(() => {
+      vi.mocked(window.requestAnimationFrame).mockRestore();
+      vi.mocked(window.cancelAnimationFrame).mockRestore();
+    });
+
+    it("re-measures when the field gets narrower, not only on a keystroke", () => {
+      let scrollHeight = 80;
+      let clientWidth = 432;
+      const sh = vi
+        .spyOn(HTMLTextAreaElement.prototype, "scrollHeight", "get")
+        .mockImplementation(() => scrollHeight);
+      const cw = vi
+        .spyOn(HTMLTextAreaElement.prototype, "clientWidth", "get")
+        .mockImplementation(() => clientWidth);
+      try {
+        render(<TextArea aria-label="Summary" autoResize defaultValue="long text" />);
+        const ta = screen.getByRole("textbox");
+        expect(ta.style.height).toBe("80px");
+        const live = observers.filter((o) => !o.disconnected && o.targets.includes(ta));
+        expect(live).toHaveLength(1);
+
+        // Its own height write comes back as a resize too: ignored.
+        scrollHeight = 96;
+        act(() => live[0].cb());
+        expect(ta.style.height).toBe("80px");
+
+        // Narrower: the same text needs more lines.
+        clientWidth = 270;
+        scrollHeight = 120;
+        act(() => live[0].cb());
+        act(() => flushFrames());
+        expect(ta.style.height).toBe("120px");
+      } finally {
+        sh.mockRestore();
+        cw.mockRestore();
+      }
+    });
+
+    it("writes the height a frame after the resize, never inside the observer callback", () => {
+      let scrollHeight = 80;
+      let clientWidth = 432;
+      const sh = vi
+        .spyOn(HTMLTextAreaElement.prototype, "scrollHeight", "get")
+        .mockImplementation(() => scrollHeight);
+      const cw = vi
+        .spyOn(HTMLTextAreaElement.prototype, "clientWidth", "get")
+        .mockImplementation(() => clientWidth);
+      try {
+        const { unmount } = render(<TextArea aria-label="Summary" autoResize defaultValue="long text" />);
+        const ta = screen.getByRole("textbox");
+        const live = observers.filter((o) => !o.disconnected && o.targets.includes(ta));
+
+        // A write inside the callback queues another notification for the
+        // same element in the same frame: the "ResizeObserver loop" error.
+        clientWidth = 270;
+        scrollHeight = 120;
+        act(() => live[0].cb());
+        expect(ta.style.height).toBe("80px");
+        act(() => flushFrames());
+        expect(ta.style.height).toBe("120px");
+
+        // Two resizes in one frame measure once; unmount drops a pending frame.
+        clientWidth = 200;
+        act(() => live[0].cb());
+        clientWidth = 180;
+        act(() => live[0].cb());
+        expect(frames.size).toBe(1);
+        unmount();
+        expect(frames.size).toBe(0);
+      } finally {
+        sh.mockRestore();
+        cw.mockRestore();
+      }
+    });
+
+    it("observes nothing without autoResize, and lets go on unmount", () => {
+      const { unmount, rerender } = render(<TextArea aria-label="Summary" />);
+      expect(observers).toHaveLength(0);
+      rerender(<TextArea aria-label="Summary" autoResize />);
+      expect(observers).toHaveLength(1);
+      unmount();
+      expect(observers.every((o) => o.disconnected)).toBe(true);
+    });
+  });
+
   describe("Character Count", () => {
     it("renders character count when showCount and maxLength set", () => {
       render(<TextArea aria-label="test" showCount maxLength={100} value="hello" onChange={() => {}} />);
@@ -252,9 +515,34 @@ describe("TextArea", () => {
       expect(screen.queryByText("5/100")).not.toBeInTheDocument();
     });
 
-    it("count has aria-live=polite", () => {
+    it("the visible count is not a live region, so typing is not announced per keystroke", () => {
       render(<TextArea aria-label="test" showCount maxLength={50} value="hi" onChange={() => {}} />);
-      expect(screen.getByText("2/50")).toHaveAttribute("aria-live", "polite");
+      const count = screen.getByText("2/50");
+      expect(count).not.toHaveAttribute("aria-live");
+      expect(count).not.toHaveAttribute("role");
+      expect(count).not.toHaveAttribute("data-at-limit");
+      expect(count).not.toHaveAttribute("data-near-limit");
+      expect(document.querySelector('[data-slot="count"] + [role="status"]')).toBeEmptyDOMElement();
+    });
+
+    it("marks the count near and at the limit and announces the count once it is reached", () => {
+      const { rerender } = render(<TextArea aria-label="test" showCount maxLength={10} value="123456789" onChange={() => {}} />);
+      const count = document.querySelector('[data-slot="count"]')!;
+      expect(count).toHaveAttribute("data-near-limit");
+      expect(count).not.toHaveAttribute("data-at-limit");
+      expect(document.querySelector('[data-slot="count"] + [role="status"]')).toBeEmptyDOMElement();
+      rerender(<TextArea aria-label="test" showCount maxLength={10} value="1234567890" onChange={() => {}} />);
+      expect(count).toHaveAttribute("data-at-limit");
+      expect(document.querySelector('[data-slot="count"] + [role="status"]')).toHaveTextContent("10/10");
+    });
+
+    // Full is not wrong: maxLength stopped the typing. A red count beside a
+    // success message said two opposite things about one valid field.
+    it("emphasises the count at the limit without the error colour", () => {
+      render(<TextArea aria-label="test" showCount maxLength={5} success value="12345" onChange={() => {}} />);
+      const tokens = (document.querySelector('[data-slot="count"]')!.getAttribute("class") ?? "").split(/\s+/);
+      expect(tokens.some((t) => t.includes("text-cl-error"))).toBe(false);
+      expect(tokens).toContain("data-[at-limit]:text-cl-text-secondary");
     });
 
     it("links count to textarea via aria-describedby", () => {
@@ -613,6 +901,23 @@ describe("TextAreaLabel", () => {
       const unset = classesOf(container.querySelector("textarea"));
       expect(unset.has("py-2.5")).toBe(true);
       expect(unset.has("text-sm")).toBe(true);
+    });
+
+    // iOS Safari zooms the page when a focused field's text is under 16px.
+    it("paints 16px type on a coarse pointer for sm and md, and a consumer's text-* replaces it", () => {
+      const { container, rerender } = render(<TextArea label="Bio" size="sm" />);
+      const sm = classesOf(container.querySelector("textarea"));
+      // Not `/4`: 16px type on a 16px line let one line's descenders touch the
+      // next line's ascenders. The 20px line pays for itself out of padding.
+      expect(sm.has("pointer-coarse:text-base/5")).toBe(true);
+      expect(sm.has("pointer-coarse:py-1")).toBe(true);
+      expect([...sm].some((c) => c.startsWith("pointer-coarse:text-base/4"))).toBe(false);
+      rerender(<TextArea label="Bio" />);
+      expect(classesOf(container.querySelector("textarea")).has("pointer-coarse:text-base/5")).toBe(true);
+      rerender(<TextArea label="Bio" classes={{ input: "text-lg" }} />);
+      const custom = classesOf(container.querySelector("textarea"));
+      expect(custom.has("text-lg")).toBe(true);
+      expect([...custom].some((c) => c.startsWith("pointer-coarse:text-"))).toBe(false);
     });
 
     it("emits data-size only when the consumer asked for one", () => {

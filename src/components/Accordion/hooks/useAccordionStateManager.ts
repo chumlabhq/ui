@@ -218,12 +218,24 @@ export function useAccordionStateManager(
 
   const toggleItem = useCallback(
     (value: string) => {
-      const isCurrentlyExpanded = expandedValuesRef.current.has(value);
+      const current = expandedValuesRef.current;
+      const isCurrentlyExpanded = current.has(value);
 
-      if (isCurrentlyExpanded && preventClose) {
-        const result = preventClose(value);
+      // The item this toggle would close. Opening another item in single mode
+      // closes the open one, and that is a close like any other: asking the
+      // guard only when the clicked item was the one collapsing let a click on
+      // a sibling discard the guarded item — the unsaved form the guard exists
+      // to protect.
+      const closing: string | undefined = isCurrentlyExpanded
+        ? value
+        : selectionMode === "single"
+          ? current.values().next().value
+          : undefined;
+
+      if (closing !== undefined && preventClose) {
+        const result = preventClose(closing);
         if (result instanceof Promise) {
-          setPendingItem(value);
+          setPendingItem(closing);
 
           const timeoutId = setTimeout(() => {
             setPendingItem(null);
@@ -249,7 +261,7 @@ export function useAccordionStateManager(
 
       performToggle(value, isCurrentlyExpanded);
     },
-    [preventClose, preventCloseTimeout, performToggle],
+    [preventClose, preventCloseTimeout, performToggle, selectionMode],
   );
 
   const expandAll = useCallback(() => {

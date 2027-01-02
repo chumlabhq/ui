@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Dropdown, DropdownOption } from "@chumlab/ui/dropdown";
+import { Dropdown, type DropdownOption } from "@chumlab/ui/dropdown";
 
 const fruitOptions: DropdownOption[] = [
   { value: "apple", label: "Apple" },
@@ -27,17 +27,15 @@ export default function DropdownExample() {
             value={customSelectedValue}
             onValueChange={(v) => setCustomSelectedValue(v)}
             placeholder="Select a fruit..."
-            classes={
-              {
-                              ...({
-                root: "w-full",
-                trigger: "flex items-center justify-between gap-2 w-full px-3 py-2 text-start rounded-cl-md transition-colors border border-cl-border-input bg-cl-bg-panel text-cl-text hover:border-cl-border-input-hover focus:outline-none focus:ring-2 focus:ring-cl-accent focus:border-transparent data-[error]:border-cl-error has-[[data-error]]:border-cl-error data-[valid]:border-cl-success has-[[data-valid]]:border-cl-success",
-                content: "rounded-cl-md shadow-lg overflow-hidden bg-cl-bg-panel border border-cl-border",
-                label: "block text-sm font-medium mb-1 text-cl-text-secondary"
-              }),
-                              itemIndicator: "text-cl-success"
-                            }
-            }
+            classes={{
+              root: "w-full",
+              trigger: "flex items-center justify-between gap-2 w-full px-3 py-2.5 text-start rounded-cl-md transition-colors border border-cl-border-input bg-cl-bg-panel text-cl-text data-[placeholder]:text-cl-text-tertiary hover:border-cl-border-input-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:border-transparent data-[error]:border-cl-error has-[[data-error]]:border-cl-error data-[valid]:border-cl-success has-[[data-valid]]:border-cl-success",
+              content: "rounded-cl-md shadow-lg overflow-hidden bg-cl-bg-panel border border-cl-border",
+              label: "block text-sm font-medium mb-1 text-cl-text-secondary",
+              // ps-2.5 with the 2px border keeps the label where px-3 put it.
+              item: "data-[selected]:border-s-2 data-[selected]:border-cl-success data-[selected]:ps-2.5",
+              itemIndicator: "text-cl-success",
+            }}
           />
         </div>
       </div>
@@ -61,14 +59,12 @@ export default function DropdownExample() {
                 />
               </svg>
             }
-            classes={
-              {
-                root: "w-full",
-                trigger: "flex items-center justify-between gap-2 w-full px-3 py-2 text-start rounded-cl-md transition-colors border border-cl-border-input bg-cl-bg-panel text-cl-text hover:border-cl-border-input-hover focus:outline-none focus:ring-2 focus:ring-cl-accent focus:border-transparent data-[error]:border-cl-error has-[[data-error]]:border-cl-error data-[valid]:border-cl-success has-[[data-valid]]:border-cl-success",
-                content: "rounded-cl-md shadow-lg overflow-hidden bg-cl-bg-panel border border-cl-border",
-                label: "block text-sm font-medium mb-1 text-cl-text-secondary"
-              }
-            }
+            classes={{
+              root: "w-full",
+              trigger: "flex items-center justify-between gap-2 w-full px-3 py-2.5 text-start rounded-cl-md transition-colors border border-cl-border-input bg-cl-bg-panel text-cl-text data-[placeholder]:text-cl-text-tertiary hover:border-cl-border-input-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:border-transparent data-[error]:border-cl-error has-[[data-error]]:border-cl-error data-[valid]:border-cl-success has-[[data-valid]]:border-cl-success",
+              content: "rounded-cl-md shadow-lg overflow-hidden bg-cl-bg-panel border border-cl-border",
+              label: "block text-sm font-medium mb-1 text-cl-text-secondary",
+            }}
           />
         </div>
       </div>
@@ -79,14 +75,12 @@ export default function DropdownExample() {
             options={fruitOptions}
             placeholder="Select a fruit..."
             selectedIcon={<span className="w-2 h-2 rounded-full shrink-0 bg-cl-accent" />}
-            classes={
-              {
-                root: "w-full",
-                trigger: "flex items-center justify-between gap-2 w-full px-3 py-2 text-start rounded-cl-md transition-colors border border-cl-border-input bg-cl-bg-panel text-cl-text hover:border-cl-border-input-hover focus:outline-none focus:ring-2 focus:ring-cl-accent focus:border-transparent data-[error]:border-cl-error has-[[data-error]]:border-cl-error data-[valid]:border-cl-success has-[[data-valid]]:border-cl-success",
-                content: "rounded-cl-md shadow-lg overflow-hidden bg-cl-bg-panel border border-cl-border",
-                label: "block text-sm font-medium mb-1 text-cl-text-secondary"
-              }
-            }
+            classes={{
+              root: "w-full",
+              trigger: "flex items-center justify-between gap-2 w-full px-3 py-2.5 text-start rounded-cl-md transition-colors border border-cl-border-input bg-cl-bg-panel text-cl-text data-[placeholder]:text-cl-text-tertiary hover:border-cl-border-input-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:border-transparent data-[error]:border-cl-error has-[[data-error]]:border-cl-error data-[valid]:border-cl-success has-[[data-valid]]:border-cl-success",
+              content: "rounded-cl-md shadow-lg overflow-hidden bg-cl-bg-panel border border-cl-border",
+              label: "block text-sm font-medium mb-1 text-cl-text-secondary",
+            }}
           />
         </div>
       </div>
@@ -99,16 +93,14 @@ export default function DropdownExample() {
             onValueChange={(v) => setNoIconValue(v)}
             placeholder="Select a fruit..."
             showSelectedIcon={false}
-            classes={
-              {
-                              ...({
-                root: "w-full",
-                trigger: "flex items-center justify-between gap-2 w-full px-3 py-2 text-start rounded-cl-md transition-colors border border-cl-border-input bg-cl-bg-panel text-cl-text hover:border-cl-border-input-hover focus:outline-none focus:ring-2 focus:ring-cl-accent focus:border-transparent data-[error]:border-cl-error has-[[data-error]]:border-cl-error data-[valid]:border-cl-success has-[[data-valid]]:border-cl-success",
-                content: "rounded-cl-md shadow-lg overflow-hidden bg-cl-bg-panel border border-cl-border",
-                label: "block text-sm font-medium mb-1 text-cl-text-secondary"
-              })
-                            }
-            }
+            classes={{
+              root: "w-full",
+              trigger: "flex items-center justify-between gap-2 w-full px-3 py-2.5 text-start rounded-cl-md transition-colors border border-cl-border-input bg-cl-bg-panel text-cl-text data-[placeholder]:text-cl-text-tertiary hover:border-cl-border-input-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:border-transparent data-[error]:border-cl-error has-[[data-error]]:border-cl-error data-[valid]:border-cl-success has-[[data-valid]]:border-cl-success",
+              content: "rounded-cl-md shadow-lg overflow-hidden bg-cl-bg-panel border border-cl-border",
+              label: "block text-sm font-medium mb-1 text-cl-text-secondary",
+              // With the check mark off, the selected row marks itself.
+              item: "data-[selected]:font-semibold data-[selected]:text-cl-accent",
+            }}
           />
         </div>
       </div>

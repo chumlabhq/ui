@@ -32,7 +32,7 @@ export interface DotLoaderClasses {
 export interface PulseLoaderClasses {
   /** Root wrapper element. */
   root?: string;
-  /** Core dot element. */
+  /** The core dot and every ripple ring. */
   range?: string;
 }
 
@@ -51,7 +51,11 @@ export interface CircularLoaderProps extends HTMLAttributes<HTMLDivElement> {
   thickness?: number;
   /** One spin, in milliseconds (lower = faster). Default: 750 */
   animationDuration?: number;
-  /** Background track color. Default: currentColor at 20% opacity */
+  /**
+   * Background track color, painted as given. Default: currentColor, which the
+   * `track` slot fades to 20%; a passed colour is not faded, so pass one strong
+   * enough to read as a track.
+   */
   trackColor?: string;
   /** Controls motion preferences. `"auto"` respects the user's OS setting. */
   reduceMotion?: boolean | "auto";
@@ -64,11 +68,11 @@ export interface CircularLoaderProps extends HTMLAttributes<HTMLDivElement> {
 export interface LinearLoaderProps extends HTMLAttributes<HTMLDivElement> {
   /** Height of the bar in pixels. Default: 4 */
   height?: number;
-  /** Width of the bar (CSS value). Default: "100%" */
+  /** Width of the bar as a CSS value; the bar fills its container by default. Default: "100%" */
   width?: string | number;
   /** One animation cycle, in milliseconds. Default: 1500 */
   animationDuration?: number;
-  /** Background track color. Default: currentColor at 20%, painted on the track only, so the bar keeps full strength */
+  /** Background track color, painted on the track only, so the bar keeps full strength. Default: currentColor at 20%. */
   trackColor?: string;
   /** Border radius in pixels. Default: 9999 (pill) */
   borderRadius?: number;

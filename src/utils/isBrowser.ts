@@ -59,7 +59,10 @@ export function returnFocusAfterOutsidePress(
     if (doc.activeElement && doc.activeElement !== doc.body) return;
     const { top, bottom } = trigger.getBoundingClientRect();
     if (bottom < 0 || top > doc.documentElement.clientHeight) return;
-    trigger.focus({ preventScroll: true });
+    // `focusVisible: false`: the press was a mouse's, and a scripted focus
+    // otherwise takes the keyboard ring (Chromium and WebKit, and Gecko after
+    // a text field). Browsers without the option ignore it.
+    trigger.focus({ preventScroll: true, focusVisible: false } as FocusOptions & { focusVisible?: boolean });
     trigger.scrollIntoView({ block: "nearest", inline: "nearest" });
   });
 }

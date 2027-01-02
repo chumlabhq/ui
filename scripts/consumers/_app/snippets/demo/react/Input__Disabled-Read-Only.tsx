@@ -26,60 +26,44 @@ export default function InputExample() {
         value="ada.lovelace"
         disabled
         startIcon={<LockIcon className="text-cl-text-secondary" />}
-        classes={
-          {
-                          ...({
-            root: "flex flex-col data-[size=sm]:[&_[data-slot=wrapper]]:px-3 data-[size=sm]:[&_input]:text-xs data-[size=lg]:[&_[data-slot=wrapper]]:px-4 data-[size=lg]:[&_input]:text-base",
-            input: "w-full bg-transparent outline-none text-sm text-cl-text placeholder:text-cl-text-tertiary dark:[color-scheme:dark]",
-            label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
-            description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
-            prefix: "text-sm select-none text-cl-text-tertiary",
-            suffix: "text-sm select-none text-cl-text-tertiary",
-            count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary"
-          }),
-                          input: "w-full bg-transparent outline-none text-sm cursor-not-allowed text-cl-text-tertiary placeholder:text-cl-text-tertiary",
-                          control: "px-3.5 py-2.5 rounded-cl-lg border gap-2.5 opacity-50 cursor-not-allowed border-cl-border bg-cl-bg-hover"
-                        }
-        }
+        classes={{
+          root: "flex flex-col",
+          input: "w-full bg-transparent outline-none cursor-not-allowed text-cl-text placeholder:text-cl-text-tertiary",
+          label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
+          description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
+          prefix: "select-none text-cl-text-tertiary",
+          suffix: "select-none text-cl-text-tertiary",
+          count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary data-[at-limit]:text-cl-error",
+        }}
       />
       <Input
         label="Nickname"
         placeholder="Ada"
         disabled
-        classes={
-          {
-                          ...({
-            root: "flex flex-col data-[size=sm]:[&_[data-slot=wrapper]]:px-3 data-[size=sm]:[&_input]:text-xs data-[size=lg]:[&_[data-slot=wrapper]]:px-4 data-[size=lg]:[&_input]:text-base",
-            input: "w-full bg-transparent outline-none text-sm text-cl-text placeholder:text-cl-text-tertiary dark:[color-scheme:dark]",
-            label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
-            description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
-            prefix: "text-sm select-none text-cl-text-tertiary",
-            suffix: "text-sm select-none text-cl-text-tertiary",
-            count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary"
-          }),
-                          input: "w-full bg-transparent outline-none text-sm cursor-not-allowed text-cl-text-tertiary placeholder:text-cl-text-tertiary",
-                          control: "px-3.5 py-2.5 rounded-cl-lg border gap-2.5 opacity-50 cursor-not-allowed border-cl-border bg-cl-bg-hover"
-                        }
-        }
+        classes={{
+          root: "flex flex-col",
+          input: "w-full bg-transparent outline-none cursor-not-allowed text-cl-text placeholder:text-cl-text-tertiary",
+          label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
+          description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
+          prefix: "select-none text-cl-text-tertiary",
+          suffix: "select-none text-cl-text-tertiary",
+          count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary data-[at-limit]:text-cl-error",
+        }}
       />
       <Input
         label="Account ID"
         value="ACC-20431"
         readOnly
-        classes={
-          {
-                          ...({
-            root: "flex flex-col data-[size=sm]:[&_[data-slot=wrapper]]:px-3 data-[size=sm]:[&_input]:text-xs data-[size=lg]:[&_[data-slot=wrapper]]:px-4 data-[size=lg]:[&_input]:text-base",
-            input: "w-full bg-transparent outline-none text-sm text-cl-text placeholder:text-cl-text-tertiary dark:[color-scheme:dark]",
-            label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
-            description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
-            prefix: "text-sm select-none text-cl-text-tertiary",
-            suffix: "text-sm select-none text-cl-text-tertiary",
-            count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary"
-          }),
-                          control: `${"px-3.5 py-2.5 rounded-cl-lg border gap-2.5 transition-all duration-150 text-cl-text-chrome border-cl-text/10 bg-cl-bg-input shadow-sm shadow-black/[0.04] focus-within:ring-2 focus-within:ring-cl-accent-halo focus-within:border-cl-border-input-focus"} cursor-default`
-                        }
-        }
+        classes={{
+          root: "flex flex-col",
+          input: "w-full bg-transparent outline-none text-cl-text placeholder:text-cl-text-tertiary dark:[color-scheme:dark]",
+          label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
+          description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
+          prefix: "select-none text-cl-text-tertiary",
+          suffix: "select-none text-cl-text-tertiary",
+          count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary data-[at-limit]:text-cl-error",
+          control: "cursor-default",
+        }}
       />
     </div>
   );

@@ -98,7 +98,7 @@ function MyComponent() {
 | `position` | Set on `<ToastProvider>`. 6 options: `"bottom-end"` (default), `"top-end"`, `"top-start"`, `"top-center"`, `"bottom-start"`, `"bottom-center"`. Start and end follow the page direction. |
 | `duration` | Milliseconds before auto-dismiss. `0` = persistent. Default `5000` for every type. |
 | `classes.root` | Class string for the toast's outer element. It does not replace the layout. |
-| `onDismiss` | Fires when the toast is dismissed, by timeout or the close button |
+| `onDismiss` | Fires when the toast is dismissed: timeout, the close button, Escape, or `maxToasts` pushing it out |
 | `maxToasts` | Set on `<ToastProvider>` to limit visible toasts |
 
 ---
@@ -120,11 +120,12 @@ toast.dismissAll();
 
 ## Keyboard Interactions
 
-A toast takes focus only when it has an action; otherwise it announces itself and stays out of the tab order.
+A toast never takes focus on its own: it announces itself and focus stays where it was. Its close button (shown by default) and any action in `content` are in the tab order while it is on screen; `F8` moves focus to the notifications region, and one `Tab` from there reaches them.
 
 | Key | Behaviour |
 |-----|-----------|
-| `Escape` | Dismisses the newest toast, and fires its `onDismiss`. An open Modal, Drawer, menu or tooltip takes the key first, and the toast is left alone. On by default; `closeOnEscape={false}` on the provider turns it off. |
+| `Escape` | Dismisses the newest toast, and fires its `onDismiss`. An open Modal, Drawer, menu or tooltip takes the key first, and the toast is left alone. On by default; `closeOnEscape={false}` on the provider turns it off. With focus in a notifications region, Escape goes to that region's toasts only. |
+| `F8` | Moves focus to the notifications region, while it shows a toast; one `Tab` from there reaches the newest toast's action or close button. With several providers showing toasts, each press moves to the next region. Escape or the close button then returns focus to where it was before `F8`. |
 | `Tab` | Moves to the toast's action and close button while it is on screen. |
 | `Enter`, `Space` | Activates the focused action. |
 
@@ -138,6 +139,9 @@ A toast takes focus only when it has an action; otherwise it announces itself an
 - Close button has configurable `aria-label` (default: "Close notification")
 - Container has `role="region"` with `aria-label`
 - Escape dismisses the newest toast, one per press, and yields to any open overlay
+- The region carries `aria-keyshortcuts="F8"`; it is focusable only while `F8` has moved focus there, so a click on a toast does not land focus on the region
+- Focus is restored only when it was inside the leaving toast (or on the region, once its last toast leaves): it goes back to the element that had it before the toast appeared or before `F8`. A user who has moved on keeps their place, and a toast timing out never pulls focus back
+- A leaving toast is `inert` while it fades. If focus was inside a toast that `maxToasts` pushes out, it returns straight away, not after `animationDuration`
 
 ---
 
@@ -149,23 +153,23 @@ A toast takes focus only when it has an action; otherwise it announces itself an
 |------|------|---------|-------------|
 | `id` **(required)** | string | — | Unique identifier for the toast, rendered as its root's id. |
 | `variant` | `"success"` \| `"warning"` \| `"error"` \| `"info"` | `"info"` | Which status this is, choosing the colour and the status glyph. |
-| `message` | object | — | React.ReactNode — Primary message content. |
-| `description` | object | — | React.ReactNode — Secondary description text. |
-| `content` | object | — | React.ReactNode — Custom content that replaces message and description. |
+| `message` | `ReactNode` | — | The main line, and the toast's accessible name. |
+| `description` | `ReactNode` | — | A second line under the message. |
+| `content` | `ReactNode` | — | Custom content that replaces message and description. |
 | `duration` | number | `5000` | Auto-dismiss duration in milliseconds. |
 | `showProgress` | boolean | `true` | Whether to show a progress bar countdown. |
 | `progressColor` | string | — | Custom color for the progress bar. |
-| `icon` | object | — | React.ReactNode — Custom icon replacing the variant's default icon. |
+| `icon` | `ReactNode` | — | Replaces the variant's default status glyph. Pass `null` to render no icon. |
 | `showCloseButton` | boolean | `true` | Whether to show a close/dismiss button. |
-| `onDismiss` | object | — | (id: string) => void — Fires with the toast's `id` when it is dismissed: its close button, Escape, or its duration running out. |
+| `onDismiss` | `(id: string) => void` | — | Fires with the toast's `id` when it is dismissed: its close button, Escape, its duration running out, or `maxToasts` pushing it out. |
 | `role` | `"alert"` \| `"status"` | — | ARIA role for the toast element. |
-| `style` | object | — | Inline styles applied to the toast element. |
+| `style` | `CSSProperties` | — | Inline styles applied to the toast element. |
 | `pauseOnHover` | boolean | `true` | Whether to pause the auto-dismiss timer on hover. Focus inside the toast pauses it whatever this is set to. |
 | `closeAriaLabel` | string | `"Close notification"` | Accessible label for the close button. |
 | `aria-label` | string | — | Accessible name of the toast's status region. |
 | `aria-labelledby` | string | — | Ids of the elements that name the toast's status region. |
 | `aria-describedby` | string | — | Ids of the elements that describe the toast's status region. |
-| `classes` | object | — | CSS class overrides for sub-elements. |
+| `classes` | `ToastClasses` | — | CSS class overrides for sub-elements. |
 | `unstyled` | boolean | `false` | When true, removes all default styling. |
 
 ## Sub-component Props
@@ -195,6 +199,9 @@ Generated from the types by `scripts/build-subcomponent-schemas.mjs`.
 
 - `data-toast-id` — on each toast, the id the API returns from `toast.success(...)`
 - `data-variant="default" | "success" | "error" | "warning" | "info"` — the variant
+- `data-toast-region="active" | "idle"` — on the notifications region (`role="region"`): `active` while it shows at least one toast, which is when `F8` can reach it
+- `data-evicted` — on a toast's stack slot while it fades out after `maxToasts` pushed it out; it leaves the flow at once and fades behind the toasts that stay
+- `inert` — on a leaving toast's stack slot (dismissed, timed out or pushed out) for the length of its fade, so Tab cannot land on a close button that is going away
 
 ---
 

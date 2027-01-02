@@ -109,10 +109,9 @@ export interface TableClasses {
   dragHandle?: string;
   /** The `<tfoot>` element. */
   footer?: string;
-  /** Search bar container above the table. */
   /**
-   * The box around the search field. It shared `searchInput` with the <input>
-   * inside it — the same split already made in CascadingDropdown,
+   * The box around the search field above the table. The `<input>` inside it
+   * is styled by `searchInput` — the same split as in CascadingDropdown,
    * SearchableDropdown and MultiSelectSearchableDropdown.
    */
   searchControl?: string;

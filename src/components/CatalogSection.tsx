@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Link } from "react-router-dom";
 import { CountryFlag } from "./CountryFlag/index.js";
 import { createLibphonenumberValidator } from "./InternationalPhoneInput/validators/index.js";
@@ -12,7 +13,7 @@ const previewPhoneValidator = createLibphonenumberValidator();
  * on desktop (lg+); on mobile the preview pane is hidden entirely and each
  * row becomes a navigable link to that component's demo page.
  *
- *   Desktop  →  hover a row, the preview swaps; click also navigates.
+ *   Desktop  →  rest on a row, the preview swaps; click also navigates.
  *   Mobile   →  tap a row, navigate straight to /<route>.
  */
 
@@ -96,9 +97,22 @@ const COMPONENTS: CatalogEntry[] = [
   },
 ];
 
+type CopyState = "idle" | "copied" | "failed";
+
+/**
+ * How long the pointer has to rest on a row before the preview follows it.
+ * Without it, moving from a lower row (Toast) up to the controls in its preview
+ * crossed DatePicker, Table and Input on the way, each mouseenter swapped the
+ * card, and the click landed on the wrong one. A row crossed in transit is
+ * left well inside this; a row you stop on switches after a short beat.
+ */
+const HOVER_INTENT_MS = 160;
+
 export function CatalogSection() {
   const [active, setActive] = useState<ComponentId>("DatePicker");
-  const [copyState, setCopyState] = useState<"idle" | "copied">("idle");
+  const [copyState, setCopyState] = useState<CopyState>("idle");
+  const copyTimer = useRef<number | undefined>(undefined);
+  const hoverTimer = useRef<number | undefined>(undefined);
   // hasMounted gates the card-deck slide transitions so the initial mount
   // doesn't animate every card in from off-screen on first paint.
   const [hasMounted, setHasMounted] = useState(false);
@@ -112,10 +126,50 @@ export function CatalogSection() {
     return () => window.cancelAnimationFrame(id);
   }, []);
 
-  const onCopyImport = () => {
-    navigator.clipboard.writeText(`import { ${active} } from "@chumlab/ui";`);
-    setCopyState("copied");
-    window.setTimeout(() => setCopyState("idle"), 1500);
+  useEffect(
+    () => () => {
+      window.clearTimeout(copyTimer.current);
+      window.clearTimeout(hoverTimer.current);
+    },
+    [],
+  );
+
+  const activateOnRest = (id: ComponentId) => {
+    window.clearTimeout(hoverTimer.current);
+    hoverTimer.current = window.setTimeout(() => setActive(id), HOVER_INTENT_MS);
+  };
+  const cancelRest = () => window.clearTimeout(hoverTimer.current);
+
+  // Rows switch the card as they take focus, and the stage comes after the
+  // whole list, so by the time Tab reached it the last row (Toast) had won
+  // and every other card was inert: only one preview was usable from the
+  // keyboard. Each row is followed by a "Try it live" stop that moves focus
+  // straight into that row's card.
+  const cardRefs = useRef<Partial<Record<ComponentId, HTMLDivElement | null>>>({});
+  const enterPreview = (id: ComponentId) => {
+    cancelRest();
+    // Applied synchronously so the card is no longer inert when focused.
+    flushSync(() => setActive(id));
+    const card = cardRefs.current[id];
+    const target = card?.querySelector<HTMLElement>(
+      'button:not([disabled]), a[href], input:not([disabled]), textarea, select, [tabindex="0"]',
+    );
+    target?.focus();
+  };
+
+  // Awaited and caught, like the hero's copy button: a denied or missing
+  // clipboard rejects, and the button used to report "copied" over an
+  // uncaught error. Clearing the timer lets a second click restart it.
+  const onCopyImport = async () => {
+    window.clearTimeout(copyTimer.current);
+    let next: CopyState = "copied";
+    try {
+      await navigator.clipboard.writeText(`import { ${active} } from "@chumlab/ui";`);
+    } catch {
+      next = "failed";
+    }
+    setCopyState(next);
+    copyTimer.current = window.setTimeout(() => setCopyState("idle"), 1500);
   };
 
   return (
@@ -168,13 +222,17 @@ export function CatalogSection() {
                 {COMPONENTS.map((c) => {
                   const isActive = active === c.id;
                   return (
-                    <li key={c.id}>
+                    <li key={c.id} className="relative">
                       <Link
                         to={c.route}
                         data-active={isActive}
                         aria-label={`${c.id}: ${c.desc}. View component`}
-                        onMouseEnter={() => setActive(c.id)}
-                        onFocus={() => setActive(c.id)}
+                        onMouseEnter={() => activateOnRest(c.id)}
+                        onMouseLeave={cancelRest}
+                        onFocus={() => {
+                          cancelRest();
+                          setActive(c.id);
+                        }}
                         className="component-row group w-full grid grid-cols-[20px_1fr_20px] sm:grid-cols-[24px_1fr_24px] gap-3 sm:gap-4 items-center px-4 sm:px-5 py-4 sm:py-3.5 rounded-md border-b border-cl-border text-left transition-colors duration-150 hover:bg-cl-text/[0.02] data-[active=true]:bg-cl-accent/[0.04] cursor-pointer min-h-[60px] sm:min-h-[56px]"
                         data-track-event="catalog_row_click"
                         data-track-location="home_catalog"
@@ -193,11 +251,26 @@ export function CatalogSection() {
                         </div>
                         <span
                           aria-hidden
-                          className="text-cl-text-disabled group-hover:text-cl-text text-sm justify-self-end transition-colors"
+                          className="text-cl-text-disabled group-hover:text-cl-text text-sm justify-self-end transition-colors rtl:-scale-x-100"
                         >
                           →
                         </span>
                       </Link>
+                      {/* Desktop only, like the stage; shown while focused, level with
+                          the component name so it covers no description. */}
+                      <button
+                        type="button"
+                        onFocus={() => {
+                          cancelRest();
+                          setActive(c.id);
+                        }}
+                        onClick={() => enterPreview(c.id)}
+                        className="hidden lg:inline-flex absolute end-12 top-3 items-center rounded-full border border-cl-border bg-cl-bg-elevated px-3 py-1 text-[12px] font-medium text-cl-text opacity-0 pointer-events-none focus-visible:opacity-100 focus-visible:pointer-events-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent"
+                        data-catalog-try={c.id}
+                      >
+                        Try it live
+                        <span className="sr-only">: {c.id} preview</span>
+                      </button>
                     </li>
                   );
                 })}
@@ -216,7 +289,7 @@ export function CatalogSection() {
                   endIcon={
                     <span
                       aria-hidden
-                      className="group-hover:translate-x-1 transition-transform duration-150"
+                      className="inline-block group-hover:translate-x-1 transition-transform duration-150 rtl:-scale-x-100"
                     >
                       →
                     </span>
@@ -247,7 +320,6 @@ export function CatalogSection() {
                 className="catalog-stage relative w-full max-w-[600px] lg:ml-auto h-[500px] overflow-x-clip overflow-y-visible"
                 data-mounted={hasMounted ? "true" : undefined}
                 role="region"
-                aria-live="polite"
                 aria-label="Component preview"
                 style={{ perspective: "1200px" }}
               >
@@ -256,15 +328,21 @@ export function CatalogSection() {
                   return (
                     <div
                       key={entry.id}
+                      ref={(el) => {
+                        cardRefs.current[entry.id] = el;
+                      }}
                       // Cards are fixed-width and centered in the stage so
                       // peek cards have visible room on either side of the
                       // active card. translateX in getCardStyle is relative
                       // to the card's own 380px width.
                       className="card-deck-item absolute top-0 left-1/2 h-full w-[380px] -ml-[190px] will-change-transform"
-                      style={{
-                        transformStyle: "preserve-3d",
-                        ...getCardStyle(offset),
-                      }}
+                      // No `transformStyle: preserve-3d`: nothing inside a
+                      // card is 3D, and with it Chromium hit-tested the
+                      // active card's controls (pushed forward by
+                      // translateZ) as the card's <figure>, so mouse clicks
+                      // on Dismiss, the table and the calendar did nothing.
+                      // Flat cards still tilt through the stage perspective.
+                      style={getCardStyle(offset)}
                       // `inert` as well as `aria-hidden`: the peek cards
                       // render live previews, and a hidden subtree that is
                       // still tabbable is worse than an unhidden one.
@@ -282,6 +360,18 @@ export function CatalogSection() {
                   );
                 })}
               </div>
+
+              {/* The stage itself is not a live region: it holds a whole
+                  calendar, table or form, and every row hover or focus read
+                  the new card out in full. This short line is what changes. */}
+              <p role="status" className="sr-only">
+                {`Showing ${active} preview.`}
+                {copyState === "copied"
+                  ? ` Import statement for ${active} copied.`
+                  : copyState === "failed"
+                    ? ` Couldn't copy the import statement for ${active}.`
+                    : ""}
+              </p>
 
               {/* Self-contained: deck slide transitions + specimen fade +
                   reduced-motion overrides. The transition is gated by the
@@ -364,7 +454,7 @@ interface PreviewCardProps {
   entry: CatalogEntry;
   isActive: boolean;
   parentActiveId: ComponentId;
-  copyState: "idle" | "copied";
+  copyState: CopyState;
   onCopyImport: () => void;
 }
 
@@ -425,13 +515,17 @@ function PreviewCard({
             aria-label={
               isActive && copyState === "copied"
                 ? "Import statement copied"
-                : "Copy import statement"
+                : isActive && copyState === "failed"
+                  ? "Couldn't copy import statement"
+                  : "Copy import statement"
             }
             className={`w-[22px] h-[22px] rounded-md border bg-transparent transition-colors flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent ${
               !isActive
                 ? "border-cl-border text-cl-text-disabled cursor-default"
                 : copyState === "copied"
-                  ? "border-[#4ade80]/40 text-[#4ade80] cursor-pointer"
+                  ? "border-cl-success/40 text-cl-success cursor-pointer"
+                  : copyState === "failed"
+                    ? "border-cl-error/40 text-cl-error cursor-pointer"
                   : "border-cl-border text-cl-text-secondary hover:text-cl-text hover:border-cl-border-input-hover cursor-pointer"
             }`}
             data-track-event={isActive ? "catalog_copy_import" : undefined}
@@ -1668,20 +1762,26 @@ function ToastPreview({
                   {t.meta}
                 </div>
               )}
+              {/* Acting on a toast consumes it, so "View" dismisses this one
+                  the way opening the comment would. It was a button with no
+                  handler: a tab stop that did nothing. */}
               {t.action && (
                 <button
                   type="button"
-                  className="text-[11px] font-medium text-cl-accent hover:text-[#7eb1ff] transition-colors mt-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent rounded-md px-1"
+                  onClick={() => dismiss(id)}
+                  className="text-[11px] font-medium text-cl-accent hover:text-cl-accent-hover transition-colors mt-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent rounded-md px-1 min-h-6"
                 >
-                  {t.action} →
+                  {t.action} <span aria-hidden className="inline-block rtl:-scale-x-100">→</span>
                 </button>
               )}
             </div>
+            {/* 24 px target (WCAG 2.5.8) around the 14 px glyph; the
+                negative margin keeps the toast's layout where it was. */}
             <button
               type="button"
-              aria-label="Dismiss"
+              aria-label={`Dismiss: ${t.title}`}
               onClick={() => dismiss(id)}
-              className="text-cl-text-disabled hover:text-cl-text-secondary transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent rounded-md"
+              className="w-6 h-6 -m-[5px] flex items-center justify-center text-cl-text-tertiary hover:text-cl-text-secondary transition-colors shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent rounded-md"
             >
               <svg viewBox="0 0 24 24" fill="currentColor" className="w-3.5 h-3.5" aria-hidden>
                 <path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12Z" />

@@ -125,10 +125,20 @@ const DECLARED: Record<string, string> = {
   "Input/utils/constants.ts dark:shadow-none":
     "A drop shadow does not read on a near-black surface. No token expresses a shadow in one theme and none in the other.",
   "TextArea/utils/constants.ts dark:shadow-none": "As Input.",
-  "Modal/utils/constants.ts dark:bg-black/70":
+  // The scrim's dark alpha was lowered from 70% to 60% in the Modal review; the
+  // decision and its reason are unchanged.
+  "Modal/utils/constants.ts dark:bg-black/60":
     "The scrim. A token was considered and declined in ADR 006; nothing has changed.",
   "Slider/utils/constants.ts dark:bg-cl-text":
     "The thumb is near-white in both themes, which no token holds, and it has exactly one caller. ADR 005 wants a repeated need before a mint.",
+  // Added with the Slider review's solid in-fill marks, which take the thumb's
+  // colour. This is the thumb's need a second time, so ADR 005's repeated-need
+  // condition for minting a near-white token is now met: a decision for a
+  // token pass, not for this list.
+  "Slider/utils/constants.ts dark:data-[state=active]:bg-cl-text":
+    "An active mark is a solid dot in the thumb's colour, near-white in both themes, the same decision as the thumb's dark:bg-cl-text.",
+  "Slider/utils/constants.ts dark:data-[state=active]:data-[edge]:border-cl-text":
+    "A mark on the fill's start or end keeps a rim; in dark it is the dot's own near-white so the dot reads solid, as the thumb's fill does.",
   "TimePicker/utils/constants.ts dark:hover:text-cl-text":
     "Steps UP on hover in dark. The second of the two sites that go the other way.",
 };

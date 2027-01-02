@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 import { usePageMeta } from "../hooks/useJsonLd.js";
+import { useNoCanonical } from "./demo/lib/noCanonical.js";
 import { SiteHeader } from "../components/SiteHeader.js";
 import { SiteFooter } from "../components/SiteFooter.js";
 
@@ -18,9 +19,12 @@ import { SiteFooter } from "../components/SiteFooter.js";
  */
 const META = [{ name: "robots", content: "noindex, nofollow" }];
 
+const DESCRIPTION = "This page doesn't exist on chumlab.com. The link may be out of date, or the page may have moved.";
+
 export default function NotFound() {
-  useDocumentTitle("Page not found");
+  useDocumentTitle("Page not found", DESCRIPTION);
   usePageMeta(META);
+  useNoCanonical();
 
   return (
     <div className="min-h-screen bg-bg-base text-fg" data-route-404>

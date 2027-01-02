@@ -9,14 +9,14 @@ export default function LoaderExample() {
           { animationDuration: 1500, label: "Normal (1.5s)" },
           { animationDuration: 700, label: "Fast (0.7s)" }
         ].map(({ animationDuration, label }) => (
-          <div key={label} className="space-y-1">
+          <div key={label} className="flex flex-col gap-2">
             <span className="text-xs font-medium text-cl-text-tertiary">
               {label}
             </span>
             <LinearLoader
               trackColor="var(--cl-bg-track)"
               animationDuration={animationDuration}
-              className="text-cl-accent"
+              aria-label={`Loading, ${label.toLowerCase()}`}
             />
           </div>
         ))

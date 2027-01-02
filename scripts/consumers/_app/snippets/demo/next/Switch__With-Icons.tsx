@@ -5,7 +5,7 @@ import { Switch } from "@chumlab/ui/switch";
 
 const SunIcon = () => (
   <svg
-    className="w-2.5 h-2.5 text-cl-warning"
+    className="w-2.5 h-2.5 text-[#b45309]"
     fill="currentColor"
     viewBox="0 0 24 24"
   >
@@ -15,7 +15,7 @@ const SunIcon = () => (
 
 const MoonIcon = () => (
   <svg
-    className="w-2.5 h-2.5 text-cl-accent"
+    className="w-2.5 h-2.5 text-cl-accent-fill"
     fill="currentColor"
     viewBox="0 0 24 24"
   >
@@ -29,7 +29,7 @@ const MoonIcon = () => (
 
 const CrossIcon = () => (
   <svg
-    className="w-2.5 h-2.5 text-cl-text-tertiary"
+    className="w-2.5 h-2.5 text-[#6b7280]"
     fill="none"
     viewBox="0 0 24 24"
     stroke="currentColor"
@@ -45,7 +45,7 @@ const CrossIcon = () => (
 
 const CheckIcon = () => (
   <svg
-    className="w-2.5 h-2.5 text-cl-accent"
+    className="w-2.5 h-2.5 text-cl-accent-fill"
     fill="none"
     viewBox="0 0 24 24"
     stroke="currentColor"
@@ -59,39 +59,27 @@ export default function SwitchExample() {
   const [iconSwitch, setIconSwitch] = useState(true);
   const [themeSwitch, setThemeSwitch] = useState(false);
   return (
-    <div className="space-y-4">
+    <div className="w-full max-w-xs space-y-4">
       <Switch
         label="Email notifications"
         checked={iconSwitch}
         onCheckedChange={setIconSwitch}
         checkedIcon={<CheckIcon />}
         uncheckedIcon={<CrossIcon />}
-        classes={
-          {
-            label: "text-sm font-medium text-cl-text cursor-pointer data-[disabled]:cursor-not-allowed",
-            description: "text-xs text-cl-text-secondary",
-            thumb:
-              "inline-flex items-center justify-center transform h-4 w-4 rounded-full bg-white shadow-md transition-transform duration-200 motion-reduce:transition-none"
-          }
-        }
+        classes={{ row: "justify-between" }}
       />
       <Switch
-        label="Theme"
-        description={themeSwitch ? "Dark mode enabled" : "Light mode enabled"}
+        label="Reading view theme"
+        description={
+          themeSwitch
+            ? "Dark mode enabled for articles"
+            : "Light mode enabled for articles"
+        }
         checked={themeSwitch}
         onCheckedChange={setThemeSwitch}
         checkedIcon={<MoonIcon />}
         uncheckedIcon={<SunIcon />}
-        classes={
-          {
-                        ...({
-            label: "text-sm font-medium text-cl-text cursor-pointer data-[disabled]:cursor-not-allowed",
-            description: "text-xs text-cl-text-secondary",
-            thumb:
-              "inline-flex items-center justify-center transform h-4 w-4 rounded-full bg-white shadow-md transition-transform duration-200 motion-reduce:transition-none"
-          })
-                      }
-        }
+        classes={{ row: "justify-between" }}
       />
     </div>
   );

@@ -8,6 +8,7 @@ export const SearchableDropdownOption = memo(function SearchableDropdownOption({
   option,
   isSelected,
   isFocused,
+  separatorBefore = false,
   dropdownId,
   index,
   classes,
@@ -19,6 +20,8 @@ export const SearchableDropdownOption = memo(function SearchableDropdownOption({
   option: OptionType;
   isSelected: boolean;
   isFocused: boolean;
+  /** Draws the option's `separatorBefore` line: not while a search filters the list. */
+  separatorBefore?: boolean;
   dropdownId: string;
   index: number;
   classes: Required<SearchableDropdownClasses>;
@@ -41,6 +44,7 @@ export const SearchableDropdownOption = memo(function SearchableDropdownOption({
       className={combinedClassName}
       data-selected={isSelected || undefined}
       data-highlighted={isFocused || undefined}
+      data-separator-before={separatorBefore || undefined}
       data-disabled={option.disabled || undefined}
       data-value={option.value}
       onClick={() => {

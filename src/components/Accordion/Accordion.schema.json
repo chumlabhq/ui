@@ -13,7 +13,8 @@
         },
         "collapsible": {
           "type": "boolean",
-          "description": "Whether the expanded item can be collapsed by clicking it again."
+          "description": "Whether the expanded item can be collapsed by clicking it again.",
+          "default": false
         },
         "value": {
           "type": "string",
@@ -25,8 +26,8 @@
         },
         "onValueChange": {
           "type": "object",
-          "description": "(value: string | null) => void",
-          "x-tsType": "((value: string[]) => void) | undefined"
+          "description": "Fires with the expanded item's value, or null when it collapses.",
+          "x-tsType": "((value: string | null) => void) | undefined"
         }
       },
       "required": [
@@ -49,18 +50,20 @@
           "items": {
             "type": "string"
           },
-          "description": "Controlled list of expanded item values."
+          "description": "Controlled list of expanded item values.",
+          "x-tsType": "string[] | undefined"
         },
         "defaultValue": {
           "type": "array",
           "items": {
             "type": "string"
           },
-          "description": "Initial expanded item values for uncontrolled usage."
+          "description": "Initial expanded item values for uncontrolled usage.",
+          "x-tsType": "string[] | undefined"
         },
         "onValueChange": {
           "type": "object",
-          "description": "(value: string[]) => void",
+          "description": "Fires with the values of every expanded item.",
           "x-tsType": "((value: string[]) => void) | undefined"
         }
       },
@@ -77,6 +80,15 @@
         "multiple"
       ],
       "description": "Selection mode: single or multiple expanded items."
+    },
+    "collapsible": {
+      "type": "boolean",
+      "description": "`selectionMode=\"single\"` only. Whether the expanded item can be collapsed by clicking it again.",
+      "default": false
+    },
+    "maxExpanded": {
+      "type": "number",
+      "description": "`selectionMode=\"multiple\"` only. The most items that can be expanded at once."
     },
     "orientation": {
       "type": "string",
@@ -160,7 +172,7 @@
     },
     "children": {
       "type": "object",
-      "description": "React.ReactNode — AccordionItem children.",
+      "description": "AccordionItem children.",
       "x-tsType": "ReactNode"
     },
     "asChild": {
@@ -222,11 +234,17 @@
       "description": "Expands all items on initial render.",
       "default": false
     },
+    "value": {
+      "description": "Controlled expanded item(s): a string (or null) with `selectionMode=\"single\"`, a string[] with `\"multiple\"`.",
+      "x-tsType": "string | null | string[] | undefined"
+    },
     "defaultValue": {
-      "description": "Initial expanded item for uncontrolled usage: a string with `selectionMode=\"single\"`, a string[] with `\"multiple\"`. Use `value` instead for controlled usage."
+      "description": "Initial expanded item for uncontrolled usage: a string with `selectionMode=\"single\"`, a string[] with `\"multiple\"`. Use `value` instead for controlled usage.",
+      "x-tsType": "string | string[] | undefined"
     },
     "onValueChange": {
-      "description": "Fires when the expanded items change: with a string, or null when the last item closes, for `selectionMode=\"single\"`; with a string[] for `\"multiple\"`. Not `onChange`."
+      "description": "Fires with the new expanded item(s): a string or null with `selectionMode=\"single\"`, a string[] with `\"multiple\"`.",
+      "x-tsType": "((value: string | null) => void) | ((value: string[]) => void) | undefined"
     },
     "expandOnPrint": {
       "type": "boolean",
@@ -259,12 +277,12 @@
     },
     "onKeyDown": {
       "type": "object",
-      "description": "(event: KeyboardEvent, itemValue: string | null) => void",
+      "description": "Fires for key presses inside the accordion, with the value of the item the key was pressed on (null when not on an item).",
       "x-tsType": "((event: KeyboardEvent<HTMLDivElement>, itemValue: string | null) => void) | undefined"
     },
     "preventClose": {
       "type": "object",
-      "description": "(value: string) => boolean | Promise<boolean>",
+      "description": "Called before an item closes, with its value. Return true (or a promise resolving to true) to keep it open; while a promise is pending the item carries `data-pending`, and it closes anyway after `preventCloseTimeout`.",
       "x-tsType": "((value: string) => boolean | Promise<boolean>) | undefined"
     },
     "preventCloseTimeout": {
@@ -274,12 +292,12 @@
     },
     "onFocusCapture": {
       "type": "object",
-      "description": "(event: FocusEvent) => void",
+      "description": "Fires in the capture phase when focus moves to an element inside the accordion.",
       "x-tsType": "((event: FocusEvent<HTMLDivElement, Element>) => void) | undefined"
     },
     "onBlurCapture": {
       "type": "object",
-      "description": "(event: FocusEvent) => void",
+      "description": "Fires in the capture phase when focus leaves an element inside the accordion.",
       "x-tsType": "((event: FocusEvent<HTMLDivElement, Element>) => void) | undefined"
     },
     "aria-busy": {

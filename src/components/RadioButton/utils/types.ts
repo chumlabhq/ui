@@ -25,7 +25,7 @@ export interface RadioGroupClasses {
   label?: string;
   /** Group description text. */
   description?: string;
-  /** Error message element. */
+  /** The message below the group: the error message, or the success message. */
   message?: string;
 }
 

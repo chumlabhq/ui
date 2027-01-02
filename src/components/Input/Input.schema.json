@@ -6,12 +6,12 @@
   "properties": {
     "label": {
       "type": "object",
-      "description": "React.ReactNode - Label rendered above the input.",
+      "description": "Label rendered above the input.",
       "x-tsType": "ReactNode"
     },
     "description": {
       "type": "object",
-      "description": "React.ReactNode - Helper text rendered below the label.",
+      "description": "Helper text rendered below the label.",
       "x-tsType": "ReactNode"
     },
     "error": {
@@ -21,7 +21,7 @@
     },
     "errorMessage": {
       "type": "object",
-      "description": "React.ReactNode - Error message displayed below the input.",
+      "description": "Error message displayed below the input.",
       "x-tsType": "ReactNode"
     },
     "success": {
@@ -31,7 +31,7 @@
     },
     "successMessage": {
       "type": "object",
-      "description": "React.ReactNode - Success message displayed below the input.",
+      "description": "Success message displayed below the input.",
       "x-tsType": "ReactNode"
     },
     "size": {
@@ -59,32 +59,32 @@
     },
     "prefix": {
       "type": "object",
-      "description": "React.ReactNode - Inline text or element rendered before the input (e.g. '$', 'https://').",
+      "description": "Inline text or element rendered before the input (e.g. '$', 'https://').",
       "x-tsType": "ReactNode"
     },
     "suffix": {
       "type": "object",
-      "description": "React.ReactNode - Inline text or element rendered after the input (e.g. 'USD', '.com').",
+      "description": "Inline text or element rendered after the input (e.g. 'USD', '.com').",
       "x-tsType": "ReactNode"
     },
     "startIcon": {
       "type": "object",
-      "description": "React.ReactNode - Icon rendered before the input. Becomes a button when onStartIconClick is provided.",
+      "description": "Icon rendered before the input. Becomes a button when onStartIconClick is provided.",
       "x-tsType": "ReactNode"
     },
     "endIcon": {
       "type": "object",
-      "description": "React.ReactNode - Icon rendered after the input. Becomes a button when onEndIconClick is provided.",
+      "description": "Icon rendered after the input. Becomes a button when onEndIconClick is provided.",
       "x-tsType": "ReactNode"
     },
     "onStartIconClick": {
       "type": "object",
-      "description": "(event: MouseEvent<HTMLButtonElement>) => void - Makes startIcon a clickable button, called with the native click event. Requires startIconAriaLabel for accessibility.",
+      "description": "Makes startIcon a clickable button, called with the native click event. Requires startIconAriaLabel for accessibility.",
       "x-tsType": "((event: MouseEvent<HTMLButtonElement, MouseEvent>) => void) | undefined"
     },
     "onEndIconClick": {
       "type": "object",
-      "description": "(event: MouseEvent<HTMLButtonElement>) => void - Makes endIcon a clickable button, called with the native click event. Requires endIconAriaLabel for accessibility.",
+      "description": "Makes endIcon a clickable button, called with the native click event. Requires endIconAriaLabel for accessibility.",
       "x-tsType": "((event: MouseEvent<HTMLButtonElement, MouseEvent>) => void) | undefined"
     },
     "startIconAriaLabel": {
@@ -97,17 +97,17 @@
     },
     "onValueChange": {
       "type": "object",
-      "description": "(value: string) => void - Fires with the current string value when the value changes.",
+      "description": "Fires with the current string value when the value changes.",
       "x-tsType": "((value: string) => void) | undefined"
     },
     "clearable": {
       "type": "boolean",
-      "description": "Show a built-in clear button when the input has a value.",
+      "description": "Show a built-in clear button when the input has a value. Escape also clears a non-empty field.",
       "default": false
     },
     "onClear": {
       "type": "object",
-      "description": "() => void - Callback when the clear button is clicked.",
+      "description": "Called after the field is cleared, by the clear button or by Escape (after onChange fires with an empty value).",
       "x-tsType": "(() => void) | undefined"
     },
     "showCount": {
@@ -122,7 +122,7 @@
     },
     "loader": {
       "type": "object",
-      "description": "React.ReactNode - Custom loader element to replace the default spinner.",
+      "description": "Custom loader element to replace the default spinner.",
       "x-tsType": "ReactNode"
     },
     "loaderSize": {

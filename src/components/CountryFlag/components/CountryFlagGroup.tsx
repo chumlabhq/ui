@@ -9,12 +9,13 @@ import type {
 import {
   DEFAULT_COUNTRYFLAG_GROUP_CLASSES,
   UNSTYLED_COUNTRYFLAG_GROUP_CLASSES,
+  TOOLTIP_TRIGGER_CLASS,
 } from "../utils/constants.js";
 import { Tooltip } from "../../Tooltip/index.js";
 import { cn } from "../../../utils/scopedCn.js";
 import { mergeSlot } from "../../../utils/mergeSlot.js";
 import { getPixelSize, isTooltipConfig } from "../utils/helpers.js";
-import { CountryFlagGroupContext } from "../utils/context.js";
+import { CountryFlagGroupContext, useCountryFlagGroupContext } from "../utils/context.js";
 
 export const CountryFlagGroup = forwardRef<HTMLDivElement, CountryFlagGroupProps>(
   (
@@ -126,14 +127,6 @@ export const CountryFlagGroup = forwardRef<HTMLDivElement, CountryFlagGroupProps
   },
 );
 
-/**
- * The row's own overlap, from `-space-x-1.5` on the group root. Written here
- * because the surplus has to centre its type in the part of the tile that is
- * actually visible, and a tile that disagrees with the class would put the
- * count under its neighbour.
- */
-const STACK_OVERLAP = 6;
-
 /** `+99` and no further: three glyphs is what an flag-sized tile can hold. */
 const MAX_COUNT = 99;
 const WIDEST_COUNT_GLYPHS = 3;
@@ -142,6 +135,7 @@ const MIN_COUNT_FONT_SIZE = 7;
 
 export const CountryFlagGroupCount = forwardRef<HTMLDivElement, CountryFlagGroupCountProps>(
   ({ count, size = "md", tooltip, className, style, ...rest }, ref) => {
+    const groupContext = useCountryFlagGroupContext();
     const pixelSize = getPixelSize(size);
     const height = Math.round(pixelSize * 0.75);
 
@@ -160,30 +154,33 @@ export const CountryFlagGroupCount = forwardRef<HTMLDivElement, CountryFlagGroup
     // widths.
     //
     // So: exactly the tile a flag occupies, fixed, inside the same overlap. The
-    // type is what gives — sized to fit the widest count the cap allows, in the
-    // part of the tile the neighbour does not cover. `AvatarGroupCount` carries
-    // the full reasoning for the glyph-width and floor numbers below.
-    const visible = Math.max(pixelSize - STACK_OVERLAP, Math.floor(pixelSize / 2));
+    // type is what gives — sized to fit the widest count the cap allows.
+    // `AvatarGroupCount` carries the full reasoning for the glyph-width and
+    // floor numbers below.
+    //
+    // The whole tile is visible: it comes last in the row, so it paints over
+    // the flag before it rather than under. The type is centred in the tile —
+    // a start padding for a "covered" edge put `+2` 3px off centre.
     const fontSize = Math.max(
       MIN_COUNT_FONT_SIZE,
       Math.min(
         Math.round(height * 0.45),
-        Math.floor(visible / (WIDEST_COUNT_GLYPHS * GLYPH_WIDTH_RATIO)),
+        Math.floor(pixelSize / (WIDEST_COUNT_GLYPHS * GLYPH_WIDTH_RATIO)),
       ),
     );
     const countElement = (
       <div
         ref={ref}
-        className={cn("shrink-0 inline-flex items-center justify-center", className) || undefined}
+        // `relative`: grouped flags are positioned (their hairline overlay
+        // needs it), and an unpositioned tile would paint beneath them.
+        className={cn("relative shrink-0 inline-flex items-center justify-center", className) || undefined}
         style={{
           width: pixelSize,
           minWidth: pixelSize,
           maxWidth: pixelSize,
           height,
           boxSizing: "border-box",
-          // The start padding is the flag before it: text centred in the whole
-          // tile begins under the overlap.
-          paddingInlineStart: STACK_OVERLAP,
+          paddingInlineStart: 0,
           paddingInlineEnd: 0,
           fontSize,
           ...style,
@@ -192,7 +189,10 @@ export const CountryFlagGroupCount = forwardRef<HTMLDivElement, CountryFlagGroup
         aria-label={`${count} more flag${count !== 1 ? "s" : ""} not shown`}
         {...rest}
       >
-        +{Math.min(count, MAX_COUNT)}
+        {/* `+` is bidi-neutral: in an RTL row it resolved to the run's
+            direction and painted after the digits, "2+". The count is a
+            number, so it is laid out left to right wherever it sits. */}
+        <span dir="ltr">+{Math.min(count, MAX_COUNT)}</span>
       </div>
     );
 
@@ -206,6 +206,7 @@ export const CountryFlagGroupCount = forwardRef<HTMLDivElement, CountryFlagGroup
           delayDuration={tooltipConfig.delayDuration ?? 200}
           classes={tooltipConfig.className ? { content: tooltipConfig.className } : undefined}
           showArrow={tooltipConfig.showArrow ?? true}
+          className={groupContext?.unstyled ? undefined : TOOLTIP_TRIGGER_CLASS}
         >
           {countElement}
         </Tooltip>

@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Step, Stepper } from "@chumlab/ui/stepper";
+import { type Step, Stepper } from "@chumlab/ui/stepper";
 
-const CheckCircleIcon = ({ className = "" }: { className?: string }) => (
+const ClipboardIcon = ({ className = "" }: { className?: string }) => (
   <svg viewBox="0 0 20 20" fill="currentColor" className={className}>
+    <path d="M8 2a1 1 0 000 2h4a1 1 0 100-2H8z" />
     <path
       fillRule="evenodd"
-      d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+      d="M3 5a2 2 0 012-2 3 3 0 003 3h4a3 3 0 003-3 2 2 0 012 2v11a2 2 0 01-2 2H5a2 2 0 01-2-2V5zm3 5a1 1 0 011-1h6a1 1 0 110 2H7a1 1 0 01-1-1zm1 3a1 1 0 100 2h4a1 1 0 100-2H7z"
       clipRule="evenodd"
     />
   </svg>
@@ -64,7 +65,9 @@ const checkoutSteps: Step[] = [
     id: "confirm",
     label: "Confirm",
     description: "Review your order",
-    icon: <CheckCircleIcon className="w-4 h-4 sm:w-5 sm:h-5" />,
+    // Not a check: beside the real completed check, a pending step drawn as
+    // one read as done.
+    icon: <ClipboardIcon className="w-4 h-4 sm:w-5 sm:h-5" />,
   },
 ];
 
@@ -81,23 +84,12 @@ export default function StepperExample() {
       labelPosition="bottom"
       fullWidth
       isStepClickable={() => true}
-      classes={
-        {
-                    ...({
-          trigger:
-            "cursor-pointer rounded-cl-md px-2 py-1.5 hover:bg-cl-code-text/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cl-bg",
-          itemIndicator:
-            "data-[state=active]:bg-cl-accent data-[state=active]:text-cl-on-accent data-[state=completed]:bg-cl-accent data-[state=completed]:text-cl-on-accent data-[state=inactive]:bg-cl-bg-hover data-[state=inactive]:text-cl-text-secondary data-[invalid]:bg-cl-error data-[invalid]:text-cl-on-accent",
-          itemText:
-            "data-[state=active]:text-cl-accent data-[state=completed]:text-cl-text data-[state=inactive]:text-cl-text-tertiary data-[invalid]:text-cl-error",
-          description:
-            "data-[state=active]:text-cl-accent data-[state=completed]:text-cl-text-secondary data-[state=inactive]:text-cl-text-tertiary data-[invalid]:text-cl-error",
-          separator:
-            "data-[orientation=horizontal]:w-full data-[orientation=horizontal]:h-0.5 data-[orientation=vertical]:w-0.5 data-[orientation=vertical]:h-6 bg-cl-bg-track data-[state=active]:bg-cl-accent/30 data-[state=completed]:bg-cl-accent"
-        }),
-                    itemText: "text-sm font-medium leading-tight mt-1 transition-colors"
-                  }
-      }
+      classes={{
+        itemText: "text-sm font-medium leading-tight mt-1 transition-colors",
+        // Below `sm` each step is 64 px and its description wraps, so
+        // the four steps fit a phone's card instead of scrolling.
+        item: "max-sm:w-16",
+      }}
     />
   );
 }

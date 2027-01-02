@@ -5,9 +5,10 @@ import {
   useCallback,
   useMemo,
   useContext,
+  useSyncExternalStore,
   type KeyboardEvent,
 } from "react";
-import { useAccordionConfig, useAccordionDispatch, useAccordionItemContext, AccordionTriggerIdContext } from "../utils/context.js";
+import { useAccordionConfig, useAccordionContext, useAccordionDispatch, useAccordionItemContext, useExpandedStore, AccordionTriggerIdContext } from "../utils/context.js";
 import { useIsomorphicLayoutEffect } from "../../../utils/useIsomorphicLayoutEffect.js";
 import { ChevronDownIcon } from "../utils/icons.js";
 import { Slot } from "../../../utils/Slot.js";
@@ -38,6 +39,29 @@ const AccordionTrigger = forwardRef<HTMLButtonElement, AccordionTriggerProps>(
     const dispatch = useAccordionDispatch();
     const item = useAccordionItemContext();
     const buttonRef = useRef<HTMLButtonElement | null>(null);
+
+    /**
+     * A trigger that cannot act right now says so, rather than swallowing the
+     * click. Two cases, both enforced by the state manager already:
+     *
+     * - the open item of a single accordion that is not `collapsible` — the
+     *   WAI-ARIA accordion pattern asks for `aria-disabled="true"` here;
+     * - a closed item while `maxExpanded` items are open.
+     *
+     * `aria-disabled`, not `disabled`: the trigger stays focusable and in the
+     * arrow-key order. The selector returns a boolean, so a trigger re-renders
+     * only when its own answer changes, not on every expand elsewhere.
+     */
+    const { selectionMode, collapsible, maxExpanded } = useAccordionContext();
+    const expandedStore = useExpandedStore();
+    const atMaxExpanded = useCallback(
+      () => maxExpanded !== undefined && expandedStore.getSnapshot().size >= maxExpanded,
+      [expandedStore, maxExpanded],
+    );
+    const isAtMax = useSyncExternalStore(expandedStore.subscribe, atMaxExpanded, atMaxExpanded);
+    const cannotAct =
+      !item.disabled &&
+      (item.isExpanded ? selectionMode === "single" && !collapsible : isAtMax);
 
     const { registerItem, unregisterItem } = dispatch;
 
@@ -157,6 +181,7 @@ const AccordionTrigger = forwardRef<HTMLButtonElement, AccordionTriggerProps>(
       "aria-labelledby": item.ariaLabelledBy,
       "aria-describedby": ariaDescribedBy ?? item.descriptionId,
       disabled: item.disabled,
+      "aria-disabled": cannotAct || undefined,
       "data-state": dataState,
       "data-disabled": item.disabled || undefined,
       "data-orientation": config.orientation,
@@ -183,12 +208,14 @@ const AccordionTrigger = forwardRef<HTMLButtonElement, AccordionTriggerProps>(
             </span>
           )}
         </span>
-        {iconPosition === "end" && iconElement}
+        {/* Before the indicator, as `rightSlot` is documented: after it, a
+            slot pushed the chevron inward and broke the icon column. */}
         {rightSlot && (
           <span className={config.classes.triggerActions || undefined} aria-hidden="true" inert>
             {rightSlot}
           </span>
         )}
+        {iconPosition === "end" && iconElement}
       </>
     );
 

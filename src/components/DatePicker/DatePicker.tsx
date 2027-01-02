@@ -50,6 +50,7 @@ import {
   getMonth,
   isSameDay,
   toDateString,
+  addMonths,
 } from "./utils.js";
 import { cn } from "../../utils/scopedCn.js";
 import { mergeSlot } from "../../utils/mergeSlot.js";
@@ -79,6 +80,8 @@ interface DropdownProps {
   itemClassName?: string;
   selectedIcon?: React.ReactNode;
   ariaLabel: string;
+  /** Which edge of the button the list lines up with; `end` keeps a list opened near the panel's far edge inside it. */
+  align?: "start" | "end";
 }
 
 const CustomDropdown = memo(function CustomDropdown({
@@ -90,9 +93,11 @@ const CustomDropdown = memo(function CustomDropdown({
   itemClassName,
   selectedIcon,
   ariaLabel,
+  align = "start",
 }: DropdownProps) {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const selectedOptionRef = useRef<HTMLButtonElement>(null);
 
@@ -118,6 +123,16 @@ const CustomDropdown = memo(function CustomDropdown({
   }, [isOpen, activeIndex]);
 
   /**
+   * Closing unmounts the option that holds focus, which drops it to <body>:
+   * the calendar stayed open with nothing inside it listening for keys, so
+   * Escape did nothing and only an outside click got out.
+   */
+  const closeToButton = () => {
+    setIsOpen(false);
+    buttonRef.current?.focus({ preventScroll: true });
+  };
+
+  /**
    * The shared keyboard model, on the only DatePicker surface it fits.
    *
    * A plain vertical list: wrap at the ends, Home and End, Enter and Space to
@@ -134,15 +149,24 @@ const CustomDropdown = memo(function CustomDropdown({
     onActiveIndexChange: setActiveIndex,
     onSelect: (option) => {
       onChange(option.value);
-      setIsOpen(false);
+      closeToButton();
     },
-    onClose: () => {
+    onClose: (reason) => {
       // Tab as well as Escape: this listbox lives inside the picker's focus
       // trap, and closing on Tab keeps the trap cycling over the panel rather
-      // than over the menu.
-      setIsOpen(false);
+      // than over the menu. Tab moves focus on by itself; Escape has nowhere
+      // to go but back to the button.
+      if (reason === "escape") closeToButton();
+      else setIsOpen(false);
     },
   });
+
+  const handleListboxKeyDown = (e: React.KeyboardEvent) => {
+    // Escape belongs to the innermost surface: the list closes, the calendar
+    // around it stays.
+    if (e.key === "Escape") e.stopPropagation();
+    handleListKeyDown(e);
+  };
 
   useEffect(() => {
     if (!isBrowser) return;
@@ -177,6 +201,7 @@ const CustomDropdown = memo(function CustomDropdown({
       toggleMenu();
     } else if (e.key === "Escape" && isOpen) {
       e.preventDefault();
+      e.stopPropagation();
       setIsOpen(false);
     }
   };
@@ -184,6 +209,7 @@ const CustomDropdown = memo(function CustomDropdown({
   return (
     <div className="relative" ref={dropdownRef}>
       <button
+        ref={buttonRef}
         type="button"
         className={buttonClassName}
         onClick={toggleMenu}
@@ -203,9 +229,10 @@ const CustomDropdown = memo(function CustomDropdown({
         <div
           ref={listRef}
           className={menuClassName}
+          style={align === "end" ? END_ALIGNED : undefined}
           role="listbox"
           aria-label={ariaLabel}
-          onKeyDown={handleListKeyDown}
+          onKeyDown={handleListboxKeyDown}
         >
           {options.map((option, index) => {
             const isSelected = option.value === value;
@@ -221,7 +248,7 @@ const CustomDropdown = memo(function CustomDropdown({
                 className={itemClassName}
                 onClick={() => {
                   onChange(option.value);
-                  setIsOpen(false);
+                  closeToButton();
                 }}
               >
                 <span>{option.label}</span>
@@ -256,29 +283,29 @@ function useMarkerTooltip(
   tooltipId?: string,
 ) {
   const [isVisible, setIsVisible] = useState(false);
-  const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
+  const [position, setPosition] = useState<MarkerTooltipProps["position"] | null>(null);
 
-  const [placement, setPlacement] = useState<"top" | "bottom">("bottom");
+  const [placement, setPlacement] = useState<"top" | "bottom">("top");
 
   const handleMouseEnter = useCallback((e: { currentTarget: EventTarget & HTMLElement }) => {
     if (!marker || !showTooltip) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const gap = 6;
-    // Below the cell by default. If that overflows the viewport bottom, anchor
-    // to the cell's TOP and let translateY(-100%) pull the tooltip up by its
-    // rendered height, which a fixed estimate cannot do for a short tooltip.
-    let top: number;
-    let nextPlacement: "top" | "bottom" = "bottom";
-    if (rect.bottom + gap + 100 > window.innerHeight) {
-      top = rect.top - gap;
-      nextPlacement = "top";
-    } else {
-      top = rect.bottom + gap;
-    }
-    let left = rect.left + rect.width / 2;
-    if (left + 100 > window.innerWidth) left = window.innerWidth - 110;
-    if (left < 10) left = 10;
-    setPosition({ top, left });
+    // Above the cell by default, where it covers days already passed rather
+    // than the row the reader is moving into; below it when the top of the
+    // viewport is too close. Anchored to the cell's top edge, translateY(-100%)
+    // lifts the tooltip by its rendered height, which no estimate can.
+    const nextPlacement: "top" | "bottom" = rect.top - gap - 100 < 0 ? "bottom" : "top";
+    const top = nextPlacement === "top" ? rect.top - gap : rect.bottom + gap;
+    // The calendar's edges, not the viewport's: a tooltip on a first-column
+    // day hung past the panel it belongs to.
+    const panel = e.currentTarget.closest('[role="dialog"]')?.getBoundingClientRect();
+    setPosition({
+      top,
+      left: rect.left + rect.width / 2,
+      minLeft: Math.max(panel?.left ?? 0, 8),
+      maxRight: Math.min(panel?.right ?? window.innerWidth, window.innerWidth - 8),
+    });
     setPlacement(nextPlacement);
     setIsVisible(true);
   }, [marker, showTooltip]);
@@ -320,6 +347,25 @@ function useMarkerTooltip(
     // arrived is a dangling `aria-describedby`.
     describedBy: isVisible && Tooltip ? tooltipId : undefined,
   };
+}
+
+/**
+ * Consecutive marked days that carry the same label, as one entry: a
+ * three-day absence reads "17–19 Vacation" rather than the label three times.
+ */
+function groupMarkedDays(days: CalendarDay[]) {
+  const runs: { first: number; last: number; label: string | undefined; color: string | undefined }[] = [];
+  for (const day of days) {
+    const label = day.marker?.label;
+    const color = day.marker?.color;
+    const prev = runs[runs.length - 1];
+    if (prev && prev.last + 1 === day.dayOfMonth && prev.label === label && prev.color === color) {
+      prev.last = day.dayOfMonth;
+    } else {
+      runs.push({ first: day.dayOfMonth, last: day.dayOfMonth, label, color });
+    }
+  }
+  return runs;
 }
 
 interface DayCellProps {
@@ -440,7 +486,35 @@ DayCell.displayName = "DayCell";
 const loadPresets = () =>
   import("./PresetsPanel.js").then((module) => module.PresetsPanel);
 
+/** The calendar icon under the clear button: out of sight, still holding its room. */
+const HIDDEN_UNDER_CLEAR: React.CSSProperties = { display: "contents", visibility: "hidden" };
+const SHOWN: React.CSSProperties = { display: "contents" };
+const HIDDEN_SPACER: React.CSSProperties = { visibility: "hidden" };
+const END_ALIGNED: React.CSSProperties = { insetInlineEnd: 0 };
+/**
+ * The grid as wide as its seven days, centred in its month. A month whose
+ * header is wider than the days ("February" beside the spacer arrows) stretched
+ * the grid's 1fr columns past the 40px cells, and the fraction of a pixel left
+ * between cells showed as hairlines through a range band.
+ */
+const GRID_FIT: React.CSSProperties = { width: "fit-content", marginInline: "auto" };
 const isoDate = (date: Date | null | undefined) => (date ? toDateString(date) : "");
+
+/**
+ * Whether the last input was a press rather than a key. WebKit matches
+ * `:focus-visible` on a cell focused from script even after a tap, so the seed
+ * day wore a focus ring every time the calendar opened by pointer; the panel
+ * records how it was opened and the ring waits for the first key.
+ */
+let lastInputWasPointer = false;
+let modalityTracked = false;
+const trackModality = () => {
+  if (modalityTracked || !isBrowser) return;
+  modalityTracked = true;
+  const opts = { capture: true, passive: true } as const;
+  document.addEventListener("pointerdown", () => { lastInputWasPointer = true; }, opts);
+  document.addEventListener("keydown", () => { lastInputWasPointer = false; }, opts);
+};
 
 const loadMarkerTooltip = () =>
   import("./MarkerTooltip.js").then((module) => module.MarkerTooltip);
@@ -469,9 +543,12 @@ const DatePicker = forwardRef<HTMLButtonElement, DatePickerProps>(
       showTodayIndicator = true,
       showTodayButton = false,
       todayAction = false,
-      dateFormat = "MMM d, yyyy",
+      // date-fns' localized medium date: "Jan 12, 2027" in English, as before,
+      // and "12 janv. 2027" with `fr` — a fixed pattern kept US order in
+      // every locale.
+      dateFormat = "PP",
       showWeekNumbers = false,
-      showOutsideDays = true,
+      showOutsideDays: showOutsideDaysProp,
       outsideDaysSelectable = true,
       fixedWeeks = false,
       showPresets = false,
@@ -526,6 +603,9 @@ const DatePicker = forwardRef<HTMLButtonElement, DatePickerProps>(
     ref,
   ) => {
     const dropdownZIndex = useLayer(dropdownZIndexProp);
+    // Off by default beside another month: the last days of January repeated
+    // as the first row of February read as two selectable copies of each day.
+    const showOutsideDays = showOutsideDaysProp ?? numberOfMonths === 1;
 
     const prefersReducedMotionForClasses = useReducedMotion(reduceMotion);
 
@@ -595,8 +675,6 @@ const DatePicker = forwardRef<HTMLButtonElement, DatePickerProps>(
       handleToggle,
       handleDateSelect,
       handleMonthNavigation,
-      handleMonthSelect,
-      handleYearSelect,
       handleDateHover,
       handleDateFocus,
       handleClear,
@@ -605,6 +683,8 @@ const DatePicker = forwardRef<HTMLButtonElement, DatePickerProps>(
       handleKeyDown,
       handleCalendarKeyDown,
       resetValue,
+      monthBounds,
+      showMonth,
     } = useDatePicker({
       selectionMode,
       value,
@@ -688,6 +768,9 @@ const DatePicker = forwardRef<HTMLButtonElement, DatePickerProps>(
       };
     }, [isOpen, handleClose]);
 
+    useEffect(trackModality, []);
+
+
     const previousActiveElement = useRef<HTMLElement | null>(null);
     const openSinceMount = useRef(isOpen);
     const pagedByKeyRef = useRef(false);
@@ -715,6 +798,9 @@ const DatePicker = forwardRef<HTMLButtonElement, DatePickerProps>(
         );
         if (sinceMount) return;
         panel.setAttribute("aria-modal", "true");
+        // Set here rather than rendered: it describes this one opening, and
+        // the first key inside the panel clears it.
+        panel.toggleAttribute("data-pointer-opened", lastInputWasPointer);
         (rovingCell ?? panel).focus();
       }, 10);
 
@@ -729,6 +815,27 @@ const DatePicker = forwardRef<HTMLButtonElement, DatePickerProps>(
         if (!sinceMount) (trigger ?? previousActiveElement.current)?.focus?.({ preventScroll: true });
       };
     }, [isOpen]);
+
+    /**
+     * A calendar open since mount (`defaultOpen`, or a controlled `open` that
+     * starts true) never took focus, so it is not modal and nothing traps the
+     * reader inside it. A keyboard reader who tabbed past it left it open over
+     * the content below for good — only a pointer press outside closed it.
+     * Focus arriving anywhere outside the field and its panel now closes it,
+     * the keyboard's counterpart to that press. A calendar opened by the
+     * reader moves focus into itself and keeps Tab inside, so it is untouched.
+     */
+    useEffect(() => {
+      if (!isOpen || !openSinceMount.current) return;
+      const handleFocusIn = (event: FocusEvent) => {
+        const target = event.target as Node;
+        if (containerRef.current?.contains(target)) return;
+        if (calendarRef.current?.contains(target)) return;
+        handleClose();
+      };
+      document.addEventListener("focusin", handleFocusIn);
+      return () => document.removeEventListener("focusin", handleFocusIn);
+    }, [isOpen, handleClose]);
 
     // Roving tabindex moves the attribute; this moves the actual focus with it.
     // Without it every arrow key recomputed from the one cell that still had
@@ -751,9 +858,67 @@ const DatePicker = forwardRef<HTMLButtonElement, DatePickerProps>(
       }
     }, [isOpen, focusedDate]);
 
+    /**
+     * ArrowDown on a trigger whose calendar is already open — `defaultOpen`, a
+     * controlled `open`, or focus moved back by the reader — goes into the
+     * grid. The hook's handler only opens, so it did nothing at all here.
+     */
+    const handleTriggerKeyDown = useCallback(
+      (event: React.KeyboardEvent<HTMLButtonElement>) => {
+        if (isOpen && event.key === "ArrowDown") {
+          const cell = calendarRef.current?.querySelector<HTMLElement>('[role="gridcell"][tabindex="0"]:not([disabled])');
+          if (cell) {
+            event.preventDefault();
+            cell.focus();
+            return;
+          }
+        }
+        handleKeyDown(event);
+      },
+      [isOpen, handleKeyDown],
+    );
+
+    /**
+     * Tab off the field's last control (the trigger, or the clear button after
+     * it) goes into a calendar open since mount. The panel is portaled to the
+     * end of the document, so the browser's own Tab order skipped it, landed on
+     * whatever followed the field and — with the blur-close above — shut the
+     * calendar the reader could see. A calendar the reader opened already holds
+     * focus, so this only ever applies to the open-on-load one.
+     */
+    const handleFieldKeyDown = useCallback(
+      (event: React.KeyboardEvent<HTMLDivElement>) => {
+        if (event.key !== "Tab" || event.shiftKey || event.defaultPrevented) return;
+        if (!isOpen || !openSinceMount.current) return;
+        const controls = containerRef.current?.querySelectorAll<HTMLElement>("button:not([disabled])");
+        if (!controls?.length || event.target !== controls[controls.length - 1]) return;
+        const panel = calendarRef.current;
+        const cell = panel?.querySelector<HTMLElement>('[role="gridcell"][tabindex="0"]:not([disabled])');
+        const destination = cell ?? panel;
+        if (!destination) return;
+        event.preventDefault();
+        destination.focus();
+      },
+      [isOpen],
+    );
+
+    /**
+     * Matches the trigger's width when the calendar is only a little narrower,
+     * so their edges line up. A wider gap — a full-width field — is left alone:
+     * a calendar stretched to the page is a grid floating in empty space.
+     */
+    const sizeToTrigger = useCallback((node: HTMLDivElement | null) => {
+      const triggerWidth = triggerRef.current?.offsetWidth ?? 0;
+      if (node && triggerWidth > node.offsetWidth && triggerWidth <= node.offsetWidth * 1.25) {
+        node.style.minWidth = `${triggerWidth}px`;
+      }
+    }, []);
+    const calendarRefs = useMemo(() => mergeRefs(calendarRef, sizeToTrigger), [sizeToTrigger]);
+
     const handlePanelKeyDown = useCallback(
       (event: React.KeyboardEvent<HTMLDivElement>) => {
         pagedByKeyRef.current = true;
+        calendarRef.current?.removeAttribute("data-pointer-opened");
         if (event.key === "Escape") {
           event.preventDefault();
           if (openSinceMount.current) triggerRef.current?.focus({ preventScroll: true });
@@ -771,11 +936,17 @@ const DatePicker = forwardRef<HTMLButtonElement, DatePickerProps>(
       if (selectionMode === "single" && singleValue) {
         return formatDate(singleValue, dateFormat, locale);
       }
+      if (selectionMode === "range" && rangeValue?.start && !rangeValue.end) {
+        // Half a range: the trailing dash says an end date is still to come.
+        return `${formatDate(rangeValue.start, dateFormat, locale)} – …`;
+      }
       if (selectionMode === "range" && (rangeValue?.start || rangeValue?.end)) {
         return formatDateRange(rangeValue, dateFormat, locale);
       }
       if (selectionMode === "multiple" && multipleValue?.length) {
-        return formatMultipleDates(multipleValue, dateFormat, locale);
+        // One date and a count: three full dates joined by commas outran any
+        // trigger narrower than the page and truncated mid-date.
+        return formatMultipleDates(multipleValue, dateFormat, locale, 1);
       }
       return "";
     })();
@@ -787,10 +958,14 @@ const DatePicker = forwardRef<HTMLButtonElement, DatePickerProps>(
     })();
 
     const hasValue = displayValue !== "";
+    const showClear = clearable && hasValue && !disabled && !loading;
 
     const handleClearClick = useCallback(
       (e: React.SyntheticEvent) => {
         e.stopPropagation();
+        // The button unmounts with the value it clears, which drops focus to
+        // <body>; the trigger is where the reader was and where they go next.
+        triggerRef.current?.focus();
         handleClear();
         onClear?.();
       },
@@ -853,6 +1028,33 @@ const DatePicker = forwardRef<HTMLButtonElement, DatePickerProps>(
     // always there before anyone can see the space it fills.
     const PresetsPanel = useLazyComponent<PresetsPanelProps>(showPresets, loadPresets);
 
+    const firstMonth = calendarMonths[0].month;
+    const monthOptions = getMonthOptions(locale);
+    const inBounds = (month: Date) =>
+      (!monthBounds.min || month >= monthBounds.min) && (!monthBounds.max || month <= monthBounds.max);
+    // The arrows at a bound clamped silently and looked broken. Announced as
+    // unavailable rather than `disabled`: a disabled button drops the focus a
+    // click just gave it to <body>, where the calendar's keys stop working.
+    const atFirstMonth = !!monthBounds.min && firstMonth <= monthBounds.min;
+    const atLastMonth =
+      !!monthBounds.max && firstMonth >= addMonths(monthBounds.max, 1 - numberOfMonths);
+    const navIcons = {
+      prevYear: prevYearIcon || <DoubleChevronLeftIcon className={cn(MIRROR_IN_RTL, "w-4 h-4")} />,
+      prevMonth: prevMonthIcon || <ChevronLeftIcon className={cn(MIRROR_IN_RTL, "w-4 h-4")} />,
+      nextMonth: nextMonthIcon || <ChevronRightIcon className={cn(MIRROR_IN_RTL, "w-4 h-4")} />,
+      nextYear: nextYearIcon || <DoubleChevronRightIcon className={cn(MIRROR_IN_RTL, "w-4 h-4")} />,
+    };
+    // A month that carries no arrows holds their room with invisible copies, so
+    // every header spreads the same five items: without them a second month's
+    // title slid to the edge and the first month's « and ‹ drifted apart.
+    // `visibility: hidden` also keeps them out of the accessibility tree.
+    const navSpacers = numberOfMonths > 1 && (
+      <>
+        <span className={mergedClasses.navTrigger} style={HIDDEN_SPACER}>{navIcons.prevYear}</span>
+        <span className={mergedClasses.navTrigger} style={HIDDEN_SPACER}>{navIcons.prevMonth}</span>
+      </>
+    );
+
     const dayCellClasses = useMemo(
       () => ({
         day: mergedClasses.item,
@@ -872,14 +1074,17 @@ const DatePicker = forwardRef<HTMLButtonElement, DatePickerProps>(
         data-valid={(!error && success) || undefined}
       >
         {label && (
-          <label id={labelId} htmlFor={triggerId} className={mergedClasses.label}>
-            {label}
-            {required && <span aria-hidden="true">*</span>}
+          <label id={labelId} htmlFor={triggerId} className={mergedClasses.label || undefined}>
+            {/* Isolated, not re-directioned: the label keeps the field's
+                direction, so it starts on the field's start side, while an
+                English label in an RTL page keeps its punctuation in place. */}
+            <bdi>{label}</bdi>
+            {required && <span aria-hidden="true"> *</span>}
           </label>
         )}
 
         {description && (
-          <div id={descriptionId} className={mergedClasses.description || undefined}>{description}</div>
+          <div id={descriptionId} className={mergedClasses.description || undefined}><bdi>{description}</bdi></div>
         )}
 
         {name && (
@@ -898,6 +1103,7 @@ const DatePicker = forwardRef<HTMLButtonElement, DatePickerProps>(
         <div
           ref={containerRef}
           className="relative"
+          onKeyDown={handleFieldKeyDown}
         >
           <button
             ref={mergedTriggerRef}
@@ -914,25 +1120,31 @@ const DatePicker = forwardRef<HTMLButtonElement, DatePickerProps>(
             aria-busy={loading || undefined}
             disabled={disabled || loading}
             onClick={handleToggle}
-            onKeyDown={handleKeyDown}
+            onKeyDown={handleTriggerKeyDown}
             className={cn(mergedClasses.trigger)}
+            data-placeholder={!hasValue || undefined}
             data-disabled={disabled || undefined}
             data-error={error || undefined}
             data-valid={(!error && success) || undefined}
             data-open={isOpen || undefined}
             data-loading={loading || undefined}
           >
-            <span id={valueId} className={mergedClasses.input}>
-              {hasValue ? displayValue : placeholder || defaultPlaceholder}
+            {/* The text run is isolated, the box is not. `unicode-bidi:
+                plaintext` on the box made an English value an LTR paragraph,
+                so `text-start` put it against the icon in an RTL field; a
+                <bdi> keeps the punctuation right and the alignment the field's. */}
+            <span id={valueId} className={mergedClasses.input || undefined}>
+              <bdi>{hasValue ? displayValue : placeholder || defaultPlaceholder}</bdi>
             </span>
             <div className={mergedClasses.triggerActions || undefined}>
               {loading ? (
                 <CircularLoader size={16} thickness={2} reduceMotion={reduceMotion} unstyled={unstyled} />
               ) : (
-                showCalendarIcon &&
-                (calendarIcon || (
-                  <CalendarIcon className={mergedClasses.icon} />
-                ))
+                showCalendarIcon && (
+                  <span style={showClear ? HIDDEN_UNDER_CLEAR : SHOWN}>
+                    {calendarIcon || <CalendarIcon className={mergedClasses.icon} />}
+                  </span>
+                )
               )}
             </div>
           </button>
@@ -943,7 +1155,7 @@ const DatePicker = forwardRef<HTMLButtonElement, DatePickerProps>(
               control never took focus, and its `aria-label` was folded into the
               trigger's own name. A real button here is reachable by Tab and
               announces itself. */}
-          {clearable && hasValue && !disabled && !loading && (
+          {showClear && (
             <button
               type="button"
               aria-label="Clear selection"
@@ -956,7 +1168,7 @@ const DatePicker = forwardRef<HTMLButtonElement, DatePickerProps>(
 
           {(isOpen || keepMounted) && (
             <MenuSurface
-              ref={calendarRef}
+              ref={calendarRefs}
               trigger={triggerRef}
               isOpen={isOpen}
               side={dropdownSide}
@@ -1002,35 +1214,37 @@ const DatePicker = forwardRef<HTMLButtonElement, DatePickerProps>(
                       className={mergedClasses.list}
                     >
                       <div className={mergedClasses.header}>
-                        {monthIndex === 0 && (
+                        {monthIndex === 0 ? (
                           <>
                             <button
                               type="button"
                               aria-label="Previous year"
+                              aria-disabled={atFirstMonth || undefined}
+                              data-disabled={atFirstMonth || undefined}
                               onClick={(e) => {
                                 e.currentTarget.focus();
-                                handleYearSelect(monthYear - 1);
+                                if (!atFirstMonth) showMonth(addMonths(firstMonth, -12));
                               }}
                               className={mergedClasses.navTrigger}
                             >
-                              {prevYearIcon || (
-                                <DoubleChevronLeftIcon className={cn(MIRROR_IN_RTL, "w-4 h-4")} />
-                              )}
+                              {navIcons.prevYear}
                             </button>
                             <button
                               type="button"
                               aria-label="Previous month"
+                              aria-disabled={atFirstMonth || undefined}
+                              data-disabled={atFirstMonth || undefined}
                               onClick={(e) => {
                                 e.currentTarget.focus();
-                                handleMonthNavigation("prev");
+                                if (!atFirstMonth) handleMonthNavigation("prev");
                               }}
                               className={mergedClasses.navTrigger}
                             >
-                              {prevMonthIcon || (
-                                <ChevronLeftIcon className={cn(MIRROR_IN_RTL, "w-4 h-4")} />
-                              )}
+                              {navIcons.prevMonth}
                             </button>
                           </>
+                        ) : (
+                          navSpacers
                         )}
 
                         <div role="status" style={SR_ONLY_STYLE}>
@@ -1039,8 +1253,8 @@ const DatePicker = forwardRef<HTMLButtonElement, DatePickerProps>(
                         <div className={mergedClasses.row}>
                           <CustomDropdown
                             value={monthIdx}
-                            options={getMonthOptions(locale)}
-                            onChange={(m) => handleMonthSelect(m - monthIndex)}
+                            options={monthOptions.filter((o) => o.value === monthIdx || inBounds(new Date(monthYear, o.value, 1)))}
+                            onChange={(m) => showMonth(addMonths(new Date(monthYear, m, 1), -monthIndex))}
                             buttonClassName={mergedClasses.monthSelect}
                             menuClassName={mergedClasses.subContent}
                             itemClassName={mergedClasses.subItem}
@@ -1049,50 +1263,59 @@ const DatePicker = forwardRef<HTMLButtonElement, DatePickerProps>(
                           />
                           <CustomDropdown
                             value={monthYear}
-                            options={getYearOptions(monthYear)}
-                            onChange={handleYearSelect}
+                            options={getYearOptions(monthYear).filter(
+                              (o) =>
+                                o.value === monthYear ||
+                                ((!monthBounds.min || o.value >= monthBounds.min.getFullYear()) &&
+                                  (!monthBounds.max || o.value <= monthBounds.max.getFullYear())),
+                            )}
+                            onChange={(y) => showMonth(addMonths(new Date(y, monthIdx, 1), -monthIndex))}
                             buttonClassName={mergedClasses.yearSelect}
                             menuClassName={mergedClasses.subContent}
                             itemClassName={mergedClasses.subItem}
                             selectedIcon={yearDropdownSelectedIcon}
                             ariaLabel="Select year"
+                            align="end"
                           />
                         </div>
 
-                        {monthIndex === calendarMonths.length - 1 && (
+                        {monthIndex === calendarMonths.length - 1 ? (
                           <>
                             <button
                               type="button"
                               aria-label="Next month"
+                              aria-disabled={atLastMonth || undefined}
+                              data-disabled={atLastMonth || undefined}
                               onClick={(e) => {
                                 e.currentTarget.focus();
-                                handleMonthNavigation("next");
+                                if (!atLastMonth) handleMonthNavigation("next");
                               }}
                               className={mergedClasses.navTrigger}
                             >
-                              {nextMonthIcon || (
-                                <ChevronRightIcon className={cn(MIRROR_IN_RTL, "w-4 h-4")} />
-                              )}
+                              {navIcons.nextMonth}
                             </button>
                             <button
                               type="button"
                               aria-label="Next year"
+                              aria-disabled={atLastMonth || undefined}
+                              data-disabled={atLastMonth || undefined}
                               onClick={(e) => {
                                 e.currentTarget.focus();
-                                handleYearSelect(monthYear + 1);
+                                if (!atLastMonth) showMonth(addMonths(firstMonth, 12));
                               }}
                               className={mergedClasses.navTrigger}
                             >
-                              {nextYearIcon || (
-                                <DoubleChevronRightIcon className={cn(MIRROR_IN_RTL, "w-4 h-4")} />
-                              )}
+                              {navIcons.nextYear}
                             </button>
                           </>
+                        ) : (
+                          navSpacers
                         )}
                       </div>
 
                       <div
                         role="grid"
+                        style={GRID_FIT}
                         aria-label={formatDate(
                           calendarMonth.month,
                           "MMMM yyyy",
@@ -1125,7 +1348,9 @@ const DatePicker = forwardRef<HTMLButtonElement, DatePickerProps>(
                               role="columnheader"
                               aria-label={day}
                             >
-                              {day}
+                              {/* Isolated like the label and value: "dim." and
+                                  "So." keep their stop after the word in RTL. */}
+                              <span dir="auto">{day}</span>
                             </div>
                           ))}
                         </div>
@@ -1172,10 +1397,12 @@ const DatePicker = forwardRef<HTMLButtonElement, DatePickerProps>(
                       </div>
                       {markedDays.length > 0 && (
                         <p data-marker-list className={mergedClasses.markerList}>
-                          {markedDays.map((day, i) => (
-                            <Fragment key={day.dayOfMonth}>
+                          {groupMarkedDays(markedDays).map((run, i) => (
+                            <Fragment key={run.first}>
                               {i > 0 && " · "}
-                              <span dir="auto">{day.dayOfMonth} {day.marker?.label}</span>
+                              <span dir="auto" data-marker-entry="">
+                                {run.first === run.last ? run.first : `${run.first}–${run.last}`} {run.label}
+                              </span>
                             </Fragment>
                           ))}
                         </p>

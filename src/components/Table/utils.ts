@@ -7,6 +7,38 @@ export function getColumnId(columnDef: {
   return columnDef.accessorKey ?? columnDef.id ?? "";
 }
 
+/**
+ * The name a header's controls use for their column ("Pin join date column"),
+ * so a screen reader never reads a raw camelCase key. In order: a string
+ * `meta.label`; a string header that says something else than the id ("Department"
+ * over "dept"); the text a function header rendered (`renderedText`, read from
+ * the DOM, so "Status" over `availabilityStatus` and voice control's "click
+ * Sort Status" works, SC 2.5.3); else the id split into lowercase words
+ * ("joinDate" -> "join date"), which reads naturally inside a sentence.
+ */
+export function getColumnLabel(
+  columnDef: {
+    accessorKey?: string;
+    id?: string;
+    header?: unknown;
+    meta?: unknown;
+  },
+  renderedText?: string,
+): string {
+  const metaLabel = (columnDef.meta as { label?: unknown } | undefined)?.label;
+  if (typeof metaLabel === "string" && metaLabel.trim()) return metaLabel.trim();
+  const words = getColumnId(columnDef)
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/[_-]+/g, " ")
+    .trim()
+    .toLowerCase();
+  const header =
+    typeof columnDef.header === "string"
+      ? columnDef.header.trim()
+      : (renderedText ?? "").replace(/\s+/g, " ").trim();
+  return header && header.toLowerCase() !== words ? header : words;
+}
+
 export function getSortDirection(
   isSorted: false | "asc" | "desc",
 ): "ascending" | "descending" | "none" {

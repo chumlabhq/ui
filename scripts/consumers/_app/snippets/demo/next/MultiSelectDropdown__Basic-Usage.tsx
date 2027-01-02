@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { MultiSelectDropdown, MultiSelectOption } from "@chumlab/ui/multi-select-dropdown";
+import { MultiSelectDropdown, type MultiSelectOption } from "@chumlab/ui/multi-select-dropdown";
 
 const staticOptions: MultiSelectOption[] = [
   { value: "apple", label: "Apple" },

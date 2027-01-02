@@ -187,6 +187,39 @@ describe("CountryFlag", () => {
       expect(screen.getByRole("img")).toHaveAttribute("aria-label", "DE flag");
     });
 
+    it("names a flag with no code \"Unknown flag\" rather than \" flag\"", () => {
+      render(<CountryFlag code="" />);
+
+      expect(screen.getByRole("img")).toHaveAttribute("aria-label", "Unknown flag");
+    });
+
+    it("still prefers alt for a flag with no code", () => {
+      render(<CountryFlag code="" alt="No country selected" />);
+
+      expect(screen.getByRole("img")).toHaveAttribute("aria-label", "No country selected");
+    });
+
+    it("gives a tooltip flag's trigger the library focus ring, unclipped", () => {
+      render(<CountryFlag code="us" tooltip="United States" />);
+
+      const trigger = screen.getByRole("img").parentElement!;
+      expect(trigger).toHaveAttribute("tabindex", "0");
+      expect(trigger.className).toContain("focus-visible:ring-cl-accent");
+      expect(trigger.className).toContain("focus-visible:outline-none");
+      // The ring is offset 2px from a 3px-cornered tile: square corners looked unfinished.
+      expect(trigger.className).toContain("focus-visible:rounded-[5px]");
+      // Unclipped: the wrapper carries no overflow clip, in class or style.
+      expect(trigger.className.split(/\s+/)).not.toEqual(expect.arrayContaining(["truncate"]));
+      expect(trigger.className).not.toMatch(/(^|\s)overflow-(hidden|clip)(\s|$)/);
+      expect(trigger.style.overflow).toBe("");
+    });
+
+    it("leaves an unstyled tooltip flag's trigger without the ring", () => {
+      render(<CountryFlag code="us" tooltip="United States" unstyled />);
+
+      expect(screen.getByRole("img").parentElement!.className).not.toContain("focus-visible:ring");
+    });
+
     it("uses the alt prop as aria-label when provided", () => {
       render(<CountryFlag code="de" alt="Germany" />);
 
@@ -325,6 +358,40 @@ describe("CountryFlagGroup", () => {
       expect(flag.className).toContain("rounded-full");
       expect(flag.className).toContain("ring-2");
     });
+
+    it("draws a grouped flag's hairline over the image, so the flag beneath cannot show through", () => {
+      render(
+        <>
+          <CountryFlag code="fr" data-testid="alone" />
+          <CountryFlagGroup>
+            <CountryFlag code="us" data-testid="grouped" />
+          </CountryFlagGroup>
+        </>,
+      );
+      const grouped = screen.getByTestId("grouped").className.split(/\s+/);
+      // The translucent border strip is gone; the overlay carries the hairline
+      // in the root's own border colour.
+      expect(grouped).toContain("border-0");
+      expect(grouped).not.toContain("border");
+      expect(grouped).toContain("relative");
+      expect(grouped).toContain("after:border");
+      expect(grouped).toContain("after:[border-color:inherit]");
+      // A standalone flag keeps its border: nothing overlaps it.
+      const alone = screen.getByTestId("alone").className.split(/\s+/);
+      expect(alone).toContain("border");
+      expect(alone).not.toContain("after:border");
+    });
+
+    it("adds no hairline overlay to a grouped flag whose root draws no border", () => {
+      render(
+        <CountryFlagGroup>
+          <CountryFlag code="us" classes={{ root: "border-0" }} data-testid="f" />
+          <CountryFlag code="gb" unstyled data-testid="u" />
+        </CountryFlagGroup>,
+      );
+      expect(screen.getByTestId("f").className).not.toContain("after:border");
+      expect(screen.getByTestId("u").className).not.toContain("after:border");
+    });
   });
 
   describe("Surplus rendering", () => {
@@ -430,6 +497,17 @@ describe("CountryFlagGroupCount", () => {
     expect(el).toHaveStyle({ width: "32px", minWidth: "32px", maxWidth: "32px", height: "24px" });
   });
 
+  it("centres its count in the tile and paints above the positioned flags before it", () => {
+    render(<CountryFlagGroupCount count={2} size={64} />);
+    const el = screen.getByRole("img");
+    // The tile is the last in the row and fully visible: a 6px start padding
+    // for a "covered" edge put `+2` 3px right of centre.
+    expect(parseFloat(el.style.paddingInlineStart)).toBe(0);
+    // Grouped flags are `relative` for their hairline overlay; an unpositioned
+    // tile would paint beneath them.
+    expect(el.className.split(/\s+/)).toContain("relative");
+  });
+
   it("renders the same box whatever the count, and stays in the stack", () => {
     const { rerender } = render(<CountryFlagGroupCount count={2} size="xl" />);
     const small = screen.getByRole("img").getAttribute("style");
@@ -439,6 +517,37 @@ describe("CountryFlagGroupCount", () => {
     // AvatarGroup's surplus settled this and the flag one had not followed.
     expect(large).toBe(small);
     expect(small).not.toMatch(/margin-left/);
+  });
+
+  it("lays the count out left to right, so RTL does not paint it as \"2+\"", () => {
+    render(
+      <div dir="rtl">
+        <CountryFlagGroupCount count={2} />
+      </div>,
+    );
+
+    // `+` is bidi-neutral; without an LTR run it resolved to the RTL context.
+    const text = screen.getByText("+2");
+    expect(text.closest("[dir]")).toHaveAttribute("dir", "ltr");
+    expect(screen.getByRole("img")).toHaveTextContent(/^\+2$/);
+  });
+
+  it("does not clip its tile inside a tooltip trigger, and focuses with the library ring", () => {
+    render(<CountryFlagGroupCount count={2} tooltip="Japan, Germany" />);
+
+    const trigger = screen.getByRole("img").parentElement!;
+    expect(trigger).toHaveAttribute("tabindex", "0");
+    // The trigger was once `truncate`, and its overflow cut off the group's
+    // outline ring. It carries no overflow clip, in class or style.
+    expect(trigger.className.split(/\s+/)).not.toEqual(expect.arrayContaining(["truncate"]));
+    expect(trigger.className).not.toMatch(/(^|\s)overflow-(hidden|clip)(\s|$)/);
+    expect(trigger.style.overflow).toBe("");
+    expect(trigger.className).toContain("focus-visible:ring-cl-accent");
+    // The tile's own 2px outline sits where an unoffset ring would, and
+    // painted over it: the ring has to start outside that band.
+    expect(trigger.className).toContain("focus-visible:ring-offset-2");
+    expect(trigger.className).toContain("focus-visible:ring-offset-transparent");
+    expect(trigger.className).toContain("focus-visible:rounded-[5px]");
   });
 
   it("caps the count it displays", () => {
@@ -496,21 +605,65 @@ describe("CountryFlagGroupShimmer", () => {
     render(<CountryFlagGroupShimmer count={5} />);
 
     const el = screen.getByRole("status");
-    // 5 shimmer spans inside the wrapper
-    expect(el.querySelectorAll("span")).toHaveLength(5);
+    // 5 placeholder tiles inside the wrapper (each holds its own fill)
+    expect(el.querySelectorAll(":scope > span")).toHaveLength(5);
   });
 
   it("defaults to 3 shimmer items", () => {
     render(<CountryFlagGroupShimmer />);
 
-    expect(screen.getByRole("status").querySelectorAll("span")).toHaveLength(3);
+    expect(screen.getByRole("status").querySelectorAll(":scope > span")).toHaveLength(3);
   });
 
   it("renders an extra placeholder when showCount is true", () => {
     render(<CountryFlagGroupShimmer count={2} showCount />);
 
     // 2 items + 1 count placeholder
-    expect(screen.getByRole("status").querySelectorAll("span")).toHaveLength(3);
+    expect(screen.getByRole("status").querySelectorAll(":scope > span")).toHaveLength(3);
+  });
+
+  it("pulses only the fill, inside an opaque tile, so overlaps do not double the alpha", () => {
+    render(<CountryFlagGroupShimmer count={2} size={48} />);
+
+    const tiles = Array.from(screen.getByRole("status").querySelectorAll<HTMLElement>(":scope > span"));
+    for (const tile of tiles) {
+      // One translucent pulsing tile per flag painted a seam at every overlap.
+      expect(tile.className).not.toContain("animate-pulse");
+      expect(tile.style.backgroundColor).toBe("var(--cl-flag-group-ring, var(--cl-bg))");
+      const fill = tile.querySelector<HTMLElement>(":scope > span");
+      expect(fill).not.toBeNull();
+      expect(fill!.className).toContain("bg-cl-bg-skeleton");
+      expect(fill!.className).toContain("animate-pulse");
+    }
+  });
+
+  it("cuts its ring from --cl-flag-group-ring, so a consumer can match it to their surface", () => {
+    render(<CountryFlagGroupShimmer count={2} showCount />);
+
+    const tiles = Array.from(screen.getByRole("status").querySelectorAll<HTMLElement>(":scope > span"));
+    // Hard-coded to the page colour, the ring showed as a halo on any other
+    // surface, with no way to change it.
+    for (const tile of tiles) {
+      expect(tile.style.boxShadow).toBe("0 0 0 2px var(--cl-flag-group-ring, var(--cl-bg))");
+    }
+  });
+
+  it("rounds its tiles with the radius given to the row", () => {
+    render(<CountryFlagGroupShimmer count={2} className="rounded-[3px]" />);
+
+    const tiles = Array.from(screen.getByRole("status").querySelectorAll<HTMLElement>(":scope > span"));
+    // The class used to round only the row; every tile stayed square.
+    for (const tile of tiles) expect(tile.style.borderRadius).toBe("inherit");
+  });
+
+  it("draws the count placeholder at the surplus tile's 4:3, whatever the flags' ratio", () => {
+    render(<CountryFlagGroupShimmer count={1} size={48} aspectRatio={1} showCount />);
+
+    const [flag, countTile] = Array.from(
+      screen.getByRole("status").querySelectorAll<HTMLElement>(":scope > span"),
+    );
+    expect(flag).toHaveStyle({ width: "48px", height: "48px" });
+    expect(countTile).toHaveStyle({ width: "48px", height: "36px" });
   });
 
   it("announces loading to screen readers", () => {

@@ -3,7 +3,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@c
 export default function AccordionExample() {
   return (
     <div className="w-full max-w-md">
-      <Accordion selectionMode="single" defaultValue="address">
+      <Accordion selectionMode="single" collapsible defaultValue="address">
         <AccordionItem value="address">
           <AccordionTrigger>
             Can I change the delivery address after the order has left the warehouse?

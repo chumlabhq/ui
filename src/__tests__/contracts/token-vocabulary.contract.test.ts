@@ -121,6 +121,12 @@ const ROLE_ONLY = [
   // dark; "surface" says nothing about the accent tint, so equality is allowed.
   "--cl-accent-surface",
   "--cl-accent-halo",
+  // Switch review: the accent as a fill under a white mark (a switch's checked
+  // track). "fill" names a purpose, not a relation to `--cl-accent`; it equals
+  // the accent in light and is a deeper blue in dark, where the accent itself
+  // is too light under white. The white mark is no token, so there is no
+  // relational claim to gate.
+  "--cl-accent-fill",
   "--cl-success-bg",
   "--cl-border",
   "--cl-border-input",

@@ -6,7 +6,7 @@ export default function TabPanelExample() {
   const [profileName, setProfileName] = useState("");
   const [profileEmail, setProfileEmail] = useState("");
   return (
-    <div data-demo-recipe="tabs-forms" className="w-full sm:max-w-md space-y-4">
+    <div className="w-full sm:max-w-md space-y-4">
       <TabPanel
         tabs={
           [
@@ -17,14 +17,14 @@ export default function TabPanelExample() {
       >
         {
           (tab) =>
-          tab.id === "profile" ? (
-            <Input label="Display name" value={profileName} onValueChange={setProfileName} />
-          ) : (
-            <Input label="Email" type="email" value={profileEmail} onValueChange={setProfileEmail} />
-          )
+           tab.id === "profile" ? (
+             <Input label="Display name" value={profileName} onValueChange={setProfileName} />
+           ) : (
+             <Input label="Email" type="email" value={profileEmail} onValueChange={setProfileEmail} />
+           )
         }
       </TabPanel>
-      <p data-demo-tabs-readout="" className="text-sm text-cl-text-secondary">
+      <p dir="auto" className="text-sm text-cl-text-secondary rtl:text-right">
         {`Name: ${profileName || "—"} · Email: ${profileEmail || "—"}`}
       </p>
     </div>

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { renderHook } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TabPanel } from "../index.js";
@@ -839,4 +839,288 @@ describe("TabPanel keepMounted keeps every old forceMount/keepMounted behaviour"
       expect(mounted()).toBe(backHome);
     },
   );
+});
+
+describe("TabPanel tabs with tooltips (review round 1)", () => {
+  const tipTabs: Tab[] = [
+    { id: "home", label: "Home", tooltip: "Go home" },
+    { id: "users", label: "Users", tooltip: "Manage users" },
+    { id: "settings", label: "Settings", tooltip: "App settings" },
+  ];
+
+  // The Tooltip was `disabled={isActive}`, and a disabled Tooltip renders its
+  // child bare where an enabled one wraps it: selecting a tab remounted its
+  // button, so focus fell to <body> and the arrow keys stopped working.
+  it("keeps the same button, and focus on it, when a tab is selected", async () => {
+    const user = userEvent.setup();
+    render(<TabPanel tabs={tipTabs}>Content</TabPanel>);
+    const users = screen.getByRole("tab", { name: "Users" });
+    await user.click(users);
+    expect(users.isConnected).toBe(true);
+    expect(users).toHaveAttribute("aria-selected", "true");
+    expect(users).toHaveFocus();
+  });
+
+  it("keeps roving arrow-key navigation working across tooltip tabs", async () => {
+    const user = userEvent.setup();
+    render(<TabPanel tabs={tipTabs}>Content</TabPanel>);
+    screen.getByRole("tab", { name: "Home" }).focus();
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByRole("tab", { name: "Users" })).toHaveFocus();
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByRole("tab", { name: "Settings" })).toHaveFocus();
+    expect(screen.getByRole("tab", { name: "Settings" })).toHaveAttribute("aria-selected", "true");
+    await user.keyboard("{Home}");
+    expect(screen.getByRole("tab", { name: "Home" })).toHaveFocus();
+  });
+
+  // While disabled the tip kept its open state with no handlers to close it,
+  // so once the tab went inactive again it came back stuck open.
+  it("does not leave a tab's tooltip stuck open after selecting and leaving it", async () => {
+    const user = userEvent.setup();
+    render(<TabPanel tabs={tipTabs}>Content</TabPanel>);
+    const users = screen.getByRole("tab", { name: "Users" });
+    await user.hover(users);
+    await screen.findByRole("tooltip");
+    await user.click(users);
+    await user.click(screen.getByRole("tab", { name: "Home" }));
+    await user.unhover(screen.getByRole("tab", { name: "Home" }));
+    await vi.waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
+  });
+});
+
+describe("TabPanel tooltips on touch (review round 2)", () => {
+  const tipTabs: Tab[] = [
+    { id: "home", label: "Home", tooltip: "Go home" },
+    { id: "users", label: "Users", tooltip: "Manage users" },
+  ];
+
+  // A touch browser follows a tap with an emulated mouseenter and never a
+  // mouseleave, so tapping a tab opened its tip over the panel and left it
+  // there until the next tap elsewhere.
+  it("does not open a tab's tooltip from the hover a tap emulates", async () => {
+    render(<TabPanel tabs={tipTabs}>Content</TabPanel>);
+    const users = screen.getByRole("tab", { name: "Users" });
+    fireEvent.pointerDown(users, { pointerType: "touch" });
+    fireEvent.touchStart(users);
+    fireEvent.pointerUp(users, { pointerType: "touch" });
+    fireEvent.touchEnd(users);
+    fireEvent.mouseEnter(users);
+    fireEvent.click(users);
+    expect(users).toHaveAttribute("aria-selected", "true");
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+
+  it("still opens the tooltip on a long press", async () => {
+    render(<TabPanel tabs={tipTabs}>Content</TabPanel>);
+    const users = screen.getByRole("tab", { name: "Users" });
+    fireEvent.pointerDown(users, { pointerType: "touch" });
+    fireEvent.touchStart(users);
+    expect(await screen.findByRole("tooltip", {}, { timeout: 1500 })).toHaveTextContent(
+      "Manage users",
+    );
+  });
+
+  it("still opens the tooltip on mouse hover", async () => {
+    render(<TabPanel tabs={tipTabs}>Content</TabPanel>);
+    const users = screen.getByRole("tab", { name: "Users" });
+    fireEvent.pointerDown(users, { pointerType: "mouse" });
+    fireEvent.pointerUp(users, { pointerType: "mouse" });
+    fireEvent.mouseEnter(users);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Manage users");
+  });
+});
+
+describe("TabPanel manual mode tab stop (review round 1)", () => {
+  it("returns the tab stop to the selected tab when focus leaves the tablist", async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <TabPanel tabs={tabs} activationMode="manual">
+          Content
+        </TabPanel>
+        <button type="button">after</button>
+      </>,
+    );
+    screen.getByRole("tab", { name: "Home" }).focus();
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByRole("tab", { name: "Profile" })).toHaveAttribute("tabindex", "0");
+    await user.click(screen.getByRole("button", { name: "after" }));
+    expect(screen.getByRole("tab", { name: "Home" })).toHaveAttribute("tabindex", "0");
+    expect(screen.getByRole("tab", { name: "Profile" })).toHaveAttribute("tabindex", "-1");
+  });
+
+  it("keeps the tab stop on the focused tab while focus stays in the tablist", async () => {
+    const user = userEvent.setup();
+    render(
+      <TabPanel tabs={tabs} activationMode="manual">
+        Content
+      </TabPanel>,
+    );
+    screen.getByRole("tab", { name: "Home" }).focus();
+    await user.keyboard("{ArrowRight}{ArrowRight}");
+    expect(screen.getByRole("tab", { name: "Settings" })).toHaveFocus();
+    expect(screen.getByRole("tab", { name: "Settings" })).toHaveAttribute("tabindex", "0");
+  });
+});
+
+describe("TabPanel list overflow marker (review round 1)", () => {
+  const sized = (el: HTMLElement, scrollWidth: number, clientWidth: number) => {
+    Object.defineProperty(el, "scrollWidth", { configurable: true, value: scrollWidth });
+    Object.defineProperty(el, "clientWidth", { configurable: true, value: clientWidth });
+    el.style.overflowX = "auto";
+  };
+
+  it("marks which ends of a scrolling row have tabs out of view", async () => {
+    render(<TabPanel tabs={tabs}>Content</TabPanel>);
+    const list = screen.getByRole("tablist");
+    expect(list).not.toHaveAttribute("data-overflow");
+    sized(list, 500, 200);
+    list.scrollLeft = 0;
+    list.dispatchEvent(new Event("scroll"));
+    await vi.waitFor(() => expect(list).toHaveAttribute("data-overflow", "end"));
+    list.scrollLeft = 150;
+    list.dispatchEvent(new Event("scroll"));
+    await vi.waitFor(() => expect(list).toHaveAttribute("data-overflow", "both"));
+    list.scrollLeft = 300;
+    list.dispatchEvent(new Event("scroll"));
+    await vi.waitFor(() => expect(list).toHaveAttribute("data-overflow", "start"));
+    // RTL rows count scrollLeft negative from the right edge.
+    list.scrollLeft = -300;
+    list.dispatchEvent(new Event("scroll"));
+    await vi.waitFor(() => expect(list).toHaveAttribute("data-overflow", "start"));
+  });
+
+  it("sets no marker on a row that fits, or does not scroll", async () => {
+    render(<TabPanel tabs={tabs}>Content</TabPanel>);
+    const list = screen.getByRole("tablist");
+    sized(list, 200, 200);
+    list.dispatchEvent(new Event("scroll"));
+    expect(list).not.toHaveAttribute("data-overflow");
+    sized(list, 500, 200);
+    list.style.overflowX = "visible";
+    list.dispatchEvent(new Event("scroll"));
+    expect(list).not.toHaveAttribute("data-overflow");
+  });
+
+  it("sets no marker on a vertical list", () => {
+    render(
+      <TabPanel tabs={tabs} orientation="vertical">
+        Content
+      </TabPanel>,
+    );
+    expect(screen.getByRole("tablist")).not.toHaveAttribute("data-overflow");
+  });
+});
+
+describe("TabPanel default tab classes (review round 1)", () => {
+  // The list scrolls, so an outside ring lost its top and bottom to the clip.
+  it("draws an inset focus ring and keeps a 44px touch target", () => {
+    render(<TabPanel tabs={tabs}>Content</TabPanel>);
+    const tab = screen.getByRole("tab", { name: "Home" });
+    expect(tab).toHaveClass("focus-visible:ring-inset", "focus-visible:ring-2", "min-h-11");
+  });
+});
+
+describe("TabPanel overflow cue and tab reveal (integration round)", () => {
+  // A 1.5rem fade equal to the 1.5rem phone gap let a gap land on the clip
+  // edge: four clean tabs showed and the fifth was hidden with no cue.
+  it("fades wider than the widest gap and pads scrolling to match", () => {
+    render(<TabPanel tabs={tabs}>Content</TabPanel>);
+    const list = screen.getByRole("tablist");
+    expect(list).toHaveClass("sm:gap-8", "scroll-px-16");
+    expect(list.className).toContain(
+      "data-[overflow=end]:[mask-image:linear-gradient(to_right,#000_calc(100%-4rem),#0003_calc(100%-2rem),transparent)]",
+    );
+    expect(list.className).not.toContain("1.5rem");
+  });
+
+  /** A 300px row scrolled to `scrollLeft`, each tab 100px wide, 40px apart. */
+  const layOut = (list: HTMLElement, padding = "0px") => {
+    Object.defineProperty(list, "scrollWidth", { configurable: true, value: 420 });
+    Object.defineProperty(list, "clientWidth", { configurable: true, value: 300 });
+    list.style.scrollPaddingLeft = padding;
+    list.style.scrollPaddingRight = padding;
+    const tabEls = within(list).getAllByRole("tab");
+    const rect = (left: number, width: number) =>
+      ({ left, right: left + width, top: 0, bottom: 44, width, height: 44, x: left, y: 0 }) as DOMRect;
+    list.getBoundingClientRect = () => rect(0, 300);
+    tabEls.forEach((el, i) => {
+      el.getBoundingClientRect = () => rect(i * 140 - list.scrollLeft, 100);
+    });
+  };
+
+  it("scrolls a focused tab clear of the row's scroll padding", () => {
+    render(<TabPanel tabs={tabs}>Content</TabPanel>);
+    const list = screen.getByRole("tablist");
+    layOut(list, "48px");
+    list.scrollLeft = 0;
+    // Settings spans 280–380: clipped, and inside the 48px padding.
+    fireEvent.focus(screen.getByRole("tab", { name: "Settings" }));
+    expect(list.scrollLeft).toBe(128);
+    // Back to Home (−128 – −28): revealed against the start padding.
+    fireEvent.focus(screen.getByRole("tab", { name: "Home" }));
+    expect(list.scrollLeft).toBe(-48);
+  });
+
+  it("leaves a tab that already sits clear of the padding alone", () => {
+    render(<TabPanel tabs={tabs}>Content</TabPanel>);
+    const list = screen.getByRole("tablist");
+    layOut(list, "0px");
+    list.scrollLeft = 0;
+    fireEvent.focus(screen.getByRole("tab", { name: "Profile" }));
+    expect(list.scrollLeft).toBe(0);
+  });
+
+  it("reveals a tab selected without focus, as a controlled value change", () => {
+    const { rerender } = render(
+      <TabPanel tabs={tabs} value="home">
+        Content
+      </TabPanel>,
+    );
+    const list = screen.getByRole("tablist");
+    layOut(list);
+    list.scrollLeft = 0;
+    rerender(
+      <TabPanel tabs={tabs} value="settings">
+        Content
+      </TabPanel>,
+    );
+    expect(list.scrollLeft).toBe(80);
+  });
+
+  it("does not scroll a vertical list", () => {
+    render(
+      <TabPanel tabs={tabs} orientation="vertical">
+        Content
+      </TabPanel>,
+    );
+    const list = screen.getByRole("tablist");
+    layOut(list);
+    list.scrollLeft = 0;
+    fireEvent.focus(screen.getByRole("tab", { name: "Settings" }));
+    expect(list.scrollLeft).toBe(0);
+  });
+});
+
+describe("TabPanel tooltip description (final round)", () => {
+  // Tooltip clones its child with `aria-describedby` pointing at the open tip.
+  // That child is TabButton, which dropped the prop, so the role=tab button
+  // never named its tip and screen readers announced nothing.
+  it("describes the focused tab by its open tooltip", async () => {
+    const tipTabs: Tab[] = [
+      { id: "home", label: "Home", tooltip: "Go home" },
+      { id: "users", label: "Users", tooltip: "Manage users" },
+    ];
+    render(<TabPanel tabs={tipTabs}>Content</TabPanel>);
+    const users = screen.getByRole("tab", { name: "Users" });
+    fireEvent.pointerDown(users, { pointerType: "mouse" });
+    fireEvent.pointerUp(users, { pointerType: "mouse" });
+    fireEvent.mouseEnter(users);
+    const tip = await screen.findByRole("tooltip");
+    expect(tip.id).toBeTruthy();
+    expect(users.getAttribute("aria-describedby")?.split(" ")).toContain(tip.id);
+    expect(users).toHaveAccessibleDescription("Manage users");
+  });
 });

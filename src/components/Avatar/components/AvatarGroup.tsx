@@ -6,9 +6,11 @@ import {
   DEFAULT_SIZE,
   DEFAULT_SPACING,
   DEFAULT_SHAPE,
+  AVATAR_GROUP_ITEM_FOCUS,
 } from "../utils/constants.js";
 import { AvatarGroupContext } from "../utils/context.js";
 import { cn } from "../../../utils/scopedCn.js";
+import { getBorderRadius } from "../utils/helpers.js";
 
 const flattenChildren = (nodes: React.ReactNode): React.ReactNode[] =>
   React.Children.map(nodes, (child) =>
@@ -117,6 +119,13 @@ export const AvatarGroup = forwardRef<HTMLDivElement, AvatarGroupProps>(
     );
 
     const itemClassName = classes.item ?? "shrink-0";
+    // A clickable item is a Tab stop, and the browser's default outline drew
+    // a square around a round avatar. The library's ring instead, offset past
+    // the 2px separating ring each avatar paints, and cut to the group's shape.
+    const clickableItemClassName = onAvatarClick
+      ? cn(itemClassName, AVATAR_GROUP_ITEM_FOCUS) || undefined
+      : itemClassName || undefined;
+    const itemRadius = getBorderRadius(effectiveShape);
 
     return (
       <AvatarGroupContext.Provider value={contextValue}>
@@ -144,7 +153,7 @@ export const AvatarGroup = forwardRef<HTMLDivElement, AvatarGroupProps>(
             return (
               <div
                 key={itemKey}
-                className={itemClassName || undefined}
+                className={clickableItemClassName}
                 role={onAvatarClick ? "button" : undefined}
                 tabIndex={onAvatarClick ? 0 : undefined}
                 aria-label={onAvatarClick ? childName || `Avatar ${index + 1}` : undefined}
@@ -153,7 +162,11 @@ export const AvatarGroup = forwardRef<HTMLDivElement, AvatarGroupProps>(
                   zIndex: visibleChildren.length - index,
                   position: "relative",
                   cursor: onAvatarClick ? "pointer" : undefined,
-                }}
+                  borderRadius: onAvatarClick ? itemRadius : undefined,
+                  ...(onAvatarClick && {
+                    "--cl-group-item-top": visibleChildren.length + 1,
+                  }),
+                } as React.CSSProperties}
                 onClick={
                   onAvatarClick
                     ? (e: React.MouseEvent) => onAvatarClick({ index, name: childName }, e)

@@ -6,15 +6,15 @@ import { Button } from "@chumlab/ui/button";
 const ArrowRightIcon = ({ className = "" }: { className?: string }) => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
-    width="16"
-    height="16"
+    width="100%"
+    height="100%"
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
     strokeWidth="2"
     strokeLinecap="round"
     strokeLinejoin="round"
-    className={className}
+    className={`rtl:-scale-x-100 ${className}`}
   >
     <path d="M5 12h14" />
     <path d="m12 5 7 7-7 7" />
@@ -24,8 +24,8 @@ const ArrowRightIcon = ({ className = "" }: { className?: string }) => (
 const ExternalLinkIcon = ({ className = "" }: { className?: string }) => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
-    width="16"
-    height="16"
+    width="100%"
+    height="100%"
     viewBox="0 0 24 24"
     fill="none"
     stroke="currentColor"
@@ -51,6 +51,11 @@ export default function ButtonExample() {
       >
         Button Element
       </Button>
+      <div
+        className="mt-2 rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary"
+      >
+        {`onClick: ${polymorphicClick}`}
+      </div>
       <Button
         as="a"
         href="https://chumlab.com"
@@ -82,14 +87,14 @@ export default function ButtonExample() {
       </Button>
       <Button
         as="span"
-        className="cursor-pointer text-sm font-medium transition-colors text-cl-text-tertiary hover:text-cl-text"
+        className="cursor-pointer text-sm font-medium transition-colors rounded-cl-sm text-cl-text-tertiary hover:text-cl-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg"
         onClick={() => setSpanActivations((n) => n + 1)}
       >
         Text Button
       </Button>
       <Button
         as="span"
-        className="cursor-pointer text-sm font-medium transition-colors text-cl-text-tertiary hover:text-cl-text"
+        className="cursor-pointer text-sm font-medium transition-colors rounded-cl-sm text-cl-text-tertiary hover:text-cl-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg"
         endIcon={<ArrowRightIcon />}
         iconAnimation="slideEnd"
         onClick={() => setSpanActivations((n) => n + 1)}
@@ -100,9 +105,7 @@ export default function ButtonExample() {
         className="text-xs font-medium text-cl-text-tertiary"
         data-span-activations={spanActivations}
       >
-        Activated
-        {spanActivations}
-        x
+        {`Activated ${spanActivations}x`}
       </span>
     </>
   );

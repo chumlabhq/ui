@@ -1,4 +1,162 @@
 /** Inline SVG illustrations for blog diagrams and cover icons */
+import { useEffect, useRef, useState } from "react";
+import type { CSSProperties, ReactNode } from "react";
+
+/*
+ * Theme adaptation. The diagrams were drawn for the dark theme in raw palette
+ * utilities (text-white, text-gray-500, border-white/8, bg-white/3,
+ * text-emerald-400 ...), which nothing in index.css flips for light mode: on
+ * paper the white labels measured 1.04:1. Rather than fork ~700 classes, the
+ * BlogDiagram wrapper re-points the palette variables those utilities read:
+ *
+ * - Neutrals follow the theme's text tokens in BOTH themes, so "white" is the
+ *   primary ink, gray-500 the tertiary ink and so on, and bg-white/3 or
+ *   border-white/8 become a 3% / 8% tint of that ink. That also lifts the
+ *   dark theme's gray-600/700 labels, which sat under 3:1.
+ * - In the light theme the 200-400 accent shades drop to 800; 700 still
+ *   missed 4.5:1 for amber, yellow and emerald on their own tinted boxes.
+ * - Inline hex colours go through ink(), which mixes them toward the ink
+ *   of the theme (--diagram-mix).
+ *
+ * Strokes that used stroke="white" use INK / INK_STROKE so they follow too.
+ */
+const DIAGRAM_PALETTE = {
+  "--color-white": "var(--text-primary)",
+  "--color-gray-200": "var(--text-primary)",
+  "--color-gray-300": "var(--text-secondary)",
+  "--color-gray-400": "var(--text-secondary)",
+  "--color-gray-500": "var(--text-tertiary)",
+  "--color-gray-600": "var(--text-tertiary)",
+  "--color-gray-700": "var(--text-tertiary)",
+} as CSSProperties;
+
+/* Literal class strings so Tailwind's scanner sees every one. */
+const DIAGRAM_LIGHT_SHADES = [
+  "[[data-theme=light]_&]:[--diagram-mix:black_50%]",
+  "[[data-theme=light]_&]:[--color-amber-200:var(--color-amber-800)]",
+  "[[data-theme=light]_&]:[--color-amber-300:var(--color-amber-800)]",
+  "[[data-theme=light]_&]:[--color-amber-400:var(--color-amber-800)]",
+  "[[data-theme=light]_&]:[--color-blue-300:var(--color-blue-800)]",
+  "[[data-theme=light]_&]:[--color-blue-400:var(--color-blue-800)]",
+  "[[data-theme=light]_&]:[--color-cyan-400:var(--color-cyan-800)]",
+  "[[data-theme=light]_&]:[--color-emerald-300:var(--color-emerald-800)]",
+  "[[data-theme=light]_&]:[--color-emerald-400:var(--color-emerald-800)]",
+  "[[data-theme=light]_&]:[--color-fuchsia-300:var(--color-fuchsia-800)]",
+  "[[data-theme=light]_&]:[--color-fuchsia-400:var(--color-fuchsia-800)]",
+  "[[data-theme=light]_&]:[--color-orange-300:var(--color-orange-800)]",
+  "[[data-theme=light]_&]:[--color-orange-400:var(--color-orange-800)]",
+  "[[data-theme=light]_&]:[--color-pink-400:var(--color-pink-800)]",
+  "[[data-theme=light]_&]:[--color-purple-300:var(--color-purple-800)]",
+  "[[data-theme=light]_&]:[--color-purple-400:var(--color-purple-800)]",
+  "[[data-theme=light]_&]:[--color-red-300:var(--color-red-800)]",
+  "[[data-theme=light]_&]:[--color-red-400:var(--color-red-800)]",
+  "[[data-theme=light]_&]:[--color-rose-300:var(--color-rose-800)]",
+  "[[data-theme=light]_&]:[--color-rose-400:var(--color-rose-800)]",
+  "[[data-theme=light]_&]:[--color-sky-400:var(--color-sky-800)]",
+  "[[data-theme=light]_&]:[--color-violet-200:var(--color-violet-800)]",
+  "[[data-theme=light]_&]:[--color-violet-300:var(--color-violet-800)]",
+  "[[data-theme=light]_&]:[--color-violet-400:var(--color-violet-800)]",
+  "[[data-theme=light]_&]:[--color-yellow-400:var(--color-yellow-800)]",
+].join(" ");
+
+/** The diagram ink: primary text colour of the current theme. */
+const INK = "var(--color-white)";
+const INK_STROKE: CSSProperties = { stroke: INK };
+
+/**
+ * A brand/accent hex as text. Several (CSS blue #264de4, indigo, violet) sit
+ * near 3:1 on the dark page and all of them far lower on the light one, so
+ * each is mixed toward the theme's ink: 25% white on dark, 50% black on light.
+ */
+function ink(hex: string): string {
+  return `color-mix(in oklab, ${hex}, var(--diagram-mix, white 25%))`;
+}
+
+/**
+ * A diagram box that scrolls sideways on a narrow screen. A bare
+ * overflow-x-auto gave no sign there was more: no fade, no scrollbar on iOS,
+ * and no way in by keyboard, so at 320 px the web flow looked complete after
+ * three of its eight steps. While it overflows this shows a fade on each side
+ * that has more, a one-line hint under the box, and it becomes a focusable,
+ * labelled region so a keyboard can scroll it.
+ */
+function ScrollX({
+  className,
+  label,
+  children,
+}: {
+  className: string;
+  label: string;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ start: false, end: false });
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () => {
+      // Math.abs: scrollLeft runs negative in a right-to-left document.
+      const x = Math.abs(el.scrollLeft);
+      const max = el.scrollWidth - el.clientWidth;
+      const next = { start: x > 1, end: max > 1 && x < max - 1 };
+      setEdges((prev) =>
+        prev.start === next.start && prev.end === next.end ? prev : next,
+      );
+    };
+    update();
+    el.addEventListener("scroll", update, { passive: true });
+    const ro =
+      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    ro?.observe(el);
+    if (el.firstElementChild) ro?.observe(el.firstElementChild);
+    return () => {
+      el.removeEventListener("scroll", update);
+      ro?.disconnect();
+    };
+  }, []);
+
+  const scrollable = edges.start || edges.end;
+  return (
+    <div>
+      <div className="relative">
+        <div
+          ref={ref}
+          className={`${className} overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent`}
+          {...(scrollable
+            ? {
+                tabIndex: 0,
+                role: "region",
+                "aria-label": `${label} (scrolls sideways)`,
+              }
+            : {})}
+        >
+          {children}
+        </div>
+        {edges.start && (
+          <div
+            aria-hidden
+            data-scroll-fade="start"
+            className="pointer-events-none absolute inset-y-px start-px w-10 rounded-s-xl bg-linear-to-r rtl:bg-linear-to-l from-bg-base to-transparent"
+          />
+        )}
+        {edges.end && (
+          <div
+            aria-hidden
+            data-scroll-fade="end"
+            className="pointer-events-none absolute inset-y-px end-px w-10 rounded-e-xl bg-linear-to-l rtl:bg-linear-to-r from-bg-base to-transparent"
+          />
+        )}
+      </div>
+      {scrollable && (
+        <p aria-hidden className="mt-2 text-xs text-fg-tertiary">
+          Scroll sideways to see the whole diagram{" "}
+          <span className="inline-block rtl:-scale-x-100">→</span>
+        </p>
+      )}
+    </div>
+  );
+}
 
 export function CoverIcon({
   type,
@@ -275,7 +433,7 @@ export function DiagramLearningPath() {
               style={{
                 borderColor: step.color + "50",
                 backgroundColor: step.color + "18",
-                color: step.color,
+                color: ink(step.color),
               }}
             >
               {i + 1}
@@ -284,11 +442,11 @@ export function DiagramLearningPath() {
               <div className="w-0.5 h-8 bg-white/8" />
             )}
           </div>
-          <div className="pt-2 pb-5">
+          <div className="pt-2 pb-5 flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="text-base text-white font-semibold">{step.label}</span>
             <span
-              className="text-xs ml-3 px-2 py-0.5 rounded-full font-medium"
-              style={{ color: step.color, backgroundColor: step.color + "15" }}
+              className="text-xs px-2 py-0.5 rounded-full font-medium whitespace-nowrap"
+              style={{ color: ink(step.color), backgroundColor: step.color + "15" }}
             >
               {step.level}
             </span>
@@ -320,8 +478,10 @@ export function DiagramHtmlStructure() {
             style={{
               borderColor: el.color + "30",
               backgroundColor: el.color + "10",
-              color: el.color,
+              color: ink(el.color),
               width: el.w === "full" ? "100%" : el.w === "3/4" ? "75%" : el.w === "1/2" ? "50%" : "35%",
+              // A narrow phone makes 35% thinner than "<button>" itself.
+              minWidth: "fit-content",
             }}
           >
             {el.tag}
@@ -348,7 +508,7 @@ export function DiagramBeforeAfterCss() {
         <div className="space-y-3">
           <div className="text-xl font-bold text-white">Welcome</div>
           <div className="text-sm text-gray-300 leading-relaxed">A paragraph of text here.</div>
-          <div className="text-sm font-semibold text-white bg-blue-600 px-4 py-2 rounded-lg inline-block">Click Me</div>
+          <div className="text-sm font-semibold text-[#fff] bg-blue-600 px-4 py-2 rounded-lg inline-block">Click Me</div>
         </div>
       </div>
     </div>
@@ -374,7 +534,7 @@ export function DiagramInteractionFlow() {
                 style={{
                   borderColor: step.color + "40",
                   backgroundColor: step.color + "15",
-                  color: step.color,
+                  color: ink(step.color),
                 }}
               >
                 {i + 1}
@@ -382,7 +542,7 @@ export function DiagramInteractionFlow() {
               <span className="text-xs text-gray-400 text-center leading-snug">{step.label}</span>
             </div>
             {i < steps.length - 1 && (
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" strokeOpacity="0.15" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 hidden sm:block">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" style={INK_STROKE} strokeOpacity="0.35" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 hidden sm:block">
                 <path d="M5 12h14" />
                 <path d="m12 5 7 7-7 7" />
               </svg>
@@ -411,18 +571,18 @@ export function DiagramCombinedFlow() {
                 backgroundColor: item.color + "12",
               }}
             >
-              <div className="text-sm font-bold" style={{ color: item.color }}>{item.label}</div>
+              <div className="text-sm font-bold" style={{ color: ink(item.color) }}>{item.label}</div>
               <div className="text-xs text-gray-500 mt-0.5">{item.sub}</div>
             </div>
             {i < 2 && (
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeOpacity="0.2" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 hidden sm:block">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" style={INK_STROKE} strokeOpacity="0.35" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 hidden sm:block">
                 <path d="M12 5v14" />
                 <path d="m5 12 7 7 7-7" />
               </svg>
             )}
           </div>
         ))}
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" strokeOpacity="0.2" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 hidden sm:block mx-1">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" style={INK_STROKE} strokeOpacity="0.35" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 hidden sm:block mx-1">
           <path d="M5 12h14" />
           <path d="m12 5 7 7-7 7" />
         </svg>
@@ -454,18 +614,18 @@ export function DiagramHtmlCssJsPath() {
               style={{
                 borderColor: step.color + "50",
                 backgroundColor: step.color + "18",
-                color: step.color,
+                color: ink(step.color),
               }}
             >
               {i + 1}
             </div>
             {i < steps.length - 1 && <div className="w-0.5 h-8 bg-white/8" />}
           </div>
-          <div className="pt-2 pb-5">
+          <div className="pt-2 pb-5 flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="text-base text-white font-semibold">{step.label}</span>
             <span
-              className="text-xs ml-3 px-2 py-0.5 rounded-full font-medium"
-              style={{ color: step.color, backgroundColor: step.color + "15" }}
+              className="text-xs px-2 py-0.5 rounded-full font-medium whitespace-nowrap"
+              style={{ color: ink(step.color), backgroundColor: step.color + "15" }}
             >
               {step.level}
             </span>
@@ -478,7 +638,7 @@ export function DiagramHtmlCssJsPath() {
 
 function FlowArrow() {
   return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" strokeOpacity="0.15" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 mx-1 hidden sm:block">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" style={INK_STROKE} strokeOpacity="0.35" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 mx-1 hidden sm:block">
       <path d="M5 12h14" />
       <path d="m12 5 7 7-7 7" />
     </svg>
@@ -498,7 +658,7 @@ export function DiagramWebFlowOverview() {
   ];
 
   return (
-    <div className="rounded-xl border border-white/8 bg-white/3 p-6 overflow-x-auto">
+    <ScrollX className="rounded-xl border border-white/8 bg-white/3 p-6" label="End-to-end web flow">
       <div className="flex items-center gap-1 min-w-max diagram-stagger">
         {steps.map((step, i) => (
           <div key={step.label} className="flex items-center gap-1">
@@ -507,7 +667,7 @@ export function DiagramWebFlowOverview() {
               style={{
                 borderColor: step.color + "35",
                 backgroundColor: step.color + "12",
-                color: step.color,
+                color: ink(step.color),
                 "--glow-color": step.color + "20",
                 animationDelay: `${i * 0.3}s`,
               } as React.CSSProperties}
@@ -515,7 +675,7 @@ export function DiagramWebFlowOverview() {
               {step.label}
             </div>
             {i < steps.length - 1 && (
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 animate-arrow-draw" style={{ animationDelay: `${i * 0.08 + 0.15}s` }}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 animate-arrow-draw" style={{ stroke: INK, animationDelay: `${i * 0.08 + 0.15}s` }}>
                 <path d="M5 12h14" strokeDasharray="30" />
                 <path d="m12 5 7 7-7 7" />
               </svg>
@@ -523,7 +683,7 @@ export function DiagramWebFlowOverview() {
           </div>
         ))}
       </div>
-    </div>
+    </ScrollX>
   );
 }
 
@@ -574,7 +734,7 @@ export function DiagramDnsFlow() {
                 animationDelay: `${i * 0.8}s`,
               } as React.CSSProperties}
             >
-              <div className="text-sm font-bold mb-1" style={{ color: step.color }}>{step.label}</div>
+              <div className="text-sm font-bold mb-1" style={{ color: ink(step.color) }}>{step.label}</div>
               <div className="text-xs text-gray-500">{step.sub}</div>
             </div>
             {i < steps.length - 1 && <FlowArrow />}
@@ -608,7 +768,7 @@ export function DiagramRenderingPipeline() {
         </div>
         {/* Arrow down */}
         <div className="flex justify-center">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" strokeOpacity="0.15" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" style={INK_STROKE} strokeOpacity="0.35" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M12 5v14" />
             <path d="m5 12 7 7 7-7" />
           </svg>
@@ -623,7 +783,7 @@ export function DiagramRenderingPipeline() {
         </div>
         {/* Arrow down */}
         <div className="flex justify-center">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" strokeOpacity="0.15" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" style={INK_STROKE} strokeOpacity="0.35" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M12 5v14" />
             <path d="m5 12 7 7 7-7" />
           </svg>
@@ -662,7 +822,7 @@ export function DiagramDomTree() {
     { id: "p",    label: "<p>",        x: 440, y: 220, color: "#f59e0b", glow: "rgba(245,158,11,0.12)",  delay: "0.9s" },
     { id: "t1",   label: "\"My Page\"",x: 120, y: 285, color: "#9ca3af", glow: "none", delay: "1.2s", text: true },
     { id: "t2",   label: "\"Hello\"",  x: 280, y: 285, color: "#9ca3af", glow: "none", delay: "1.2s", text: true },
-    { id: "t3",   label: "\"Welcome\"",x: 440, y: 285, color: "#9ca3af", glow: "none", delay: "1.2s", text: true },
+    { id: "t3",   label: "\"Welcome\"",x: 436, y: 285, color: "#9ca3af", glow: "none", delay: "1.2s", text: true },
   ] as const;
 
   // Edges: [from-index, to-index]
@@ -681,8 +841,10 @@ export function DiagramDomTree() {
   const nodeH = 32;
 
   return (
-    <div className="rounded-xl border border-white/8 bg-white/3 p-4 sm:p-6 overflow-x-auto">
-      <svg viewBox="0 0 480 310" className="w-full max-w-[520px] mx-auto" style={{ minWidth: "min(360px, 100%)" }}>
+    <ScrollX className="rounded-xl border border-white/8 bg-white/3 p-4 sm:p-6" label="DOM tree">
+      {/* 400 px floor: below it the 480-unit canvas scaled its labels under
+          8 px. A narrower screen scrolls the box instead (see ScrollX). */}
+      <svg viewBox="0 0 480 310" className="w-full max-w-[520px] mx-auto" style={{ minWidth: 400 }}>
         {/* Edges */}
         {edges.map(([fi, ti]) => {
           const f = nodes[fi];
@@ -692,8 +854,8 @@ export function DiagramDomTree() {
               key={`${f.id}-${t.id}`}
               x1={f.x} y1={f.y + nodeH / 2}
               x2={t.x} y2={t.y - nodeH / 2}
-              stroke="white"
-              strokeOpacity="0.08"
+              style={INK_STROKE}
+              strokeOpacity="0.35"
               strokeWidth="1.5"
             />
           );
@@ -702,7 +864,7 @@ export function DiagramDomTree() {
         {/* Nodes */}
         {nodes.map((n) => {
           const isText = "text" in n && n.text;
-          const w = isText ? 80 : n.label.length * 9 + 28;
+          const w = isText ? 84 : n.label.length * 8.6 + 26;
           return (
             <g key={n.id}>
               <rect
@@ -722,11 +884,14 @@ export function DiagramDomTree() {
                 y={n.y + 1}
                 textAnchor="middle"
                 dominantBaseline="central"
-                fill={n.color}
-                fontSize={isText ? "10" : "12"}
-                fontFamily="ui-monospace, monospace"
+                // Text nodes in the secondary ink; `ui-monospace` is not a
+                // font Chromium knows, so the labels fell back to Courier.
+                style={{
+                  fill: isText ? "var(--text-secondary)" : ink(n.color),
+                  fontFamily: "var(--font-mono)",
+                }}
+                fontSize={isText ? "12" : "14"}
                 fontWeight={isText ? "400" : "600"}
-                opacity={isText ? 0.6 : 1}
               >
                 {n.label}
               </text>
@@ -734,7 +899,7 @@ export function DiagramDomTree() {
           );
         })}
       </svg>
-    </div>
+    </ScrollX>
   );
 }
 
@@ -763,7 +928,7 @@ export function DiagramDomRenderingPipeline() {
             } as React.CSSProperties}
           >
             <div className="text-[10px] text-gray-500 uppercase tracking-wider mb-1.5">{stage.label}</div>
-            <div className="text-sm font-bold" style={{ color: stage.color }}>{stage.result}</div>
+            <div className="text-sm font-bold" style={{ color: ink(stage.color) }}>{stage.result}</div>
           </div>
         ))}
       </div>
@@ -793,7 +958,7 @@ export function DiagramDomUpdateCycle() {
                 animationDelay: `${i * 0.6}s`,
               } as React.CSSProperties}
             >
-              <div className="text-sm font-bold mb-0.5" style={{ color: step.color }}>{step.label}</div>
+              <div className="text-sm font-bold mb-0.5" style={{ color: ink(step.color) }}>{step.label}</div>
               {step.sub && <div className="text-xs text-gray-500">{step.sub}</div>}
             </div>
             {i < steps.length - 1 && <FlowArrow />}
@@ -821,7 +986,7 @@ export function DiagramFlexboxLayout() {
               style={{
                 borderColor: "#ec4899" + "30",
                 backgroundColor: "#ec4899" + (i === 0 ? "18" : "0a"),
-                color: i === 0 ? "#ec4899" : "#9ca3af",
+                color: i === 0 ? ink("#ec4899") : "var(--text-secondary)",
                 "--glow-color": "rgba(236,72,153,0.1)",
                 animationDelay: `${i * 0.4}s`,
               } as React.CSSProperties}
@@ -832,11 +997,16 @@ export function DiagramFlexboxLayout() {
         </div>
         {/* Axis arrow */}
         <div className="flex items-center gap-2 mt-3 pt-3 border-t border-white/4">
-          <svg width="100%" height="12" className="text-pink-500/30">
-            <line x1="0" y1="6" x2="100%" y2="6" stroke="currentColor" strokeWidth="1.5" strokeDasharray="4 3" />
-            <polygon points="100%,6 94%,2 94%,10" fill="currentColor" />
-          </svg>
-          <span className="text-[10px] text-pink-400/50 whitespace-nowrap">main axis (row)</span>
+          {/* The arrow was one SVG with percentage polygon points, which SVG
+              rejects (a console error on every load, and no arrowhead). A
+              dashed rule plus a fixed-size head draws the same at any width. */}
+          <div aria-hidden className="flex-1 flex items-center text-pink-400/70 rtl:-scale-x-100">
+            <div className="flex-1 border-t-[1.5px] border-dashed border-current" />
+            <svg width="8" height="10" viewBox="0 0 8 10" className="shrink-0">
+              <polygon points="0,1 8,5 0,9" fill="currentColor" />
+            </svg>
+          </div>
+          <span className="text-[10px] text-pink-400 whitespace-nowrap">main axis (row)</span>
         </div>
       </div>
     </div>
@@ -857,7 +1027,7 @@ export function DiagramGridLayout() {
               style={{
                 borderColor: "#f97316" + "30",
                 backgroundColor: "#f97316" + "0a",
-                color: "#f97316",
+                color: ink("#f97316"),
                 "--glow-color": "rgba(249,115,22,0.1)",
                 animationDelay: `${i * 0.3}s`,
               } as React.CSSProperties}
@@ -868,8 +1038,8 @@ export function DiagramGridLayout() {
         </div>
         {/* Axis labels */}
         <div className="flex items-center justify-between mt-3 pt-3 border-t border-white/4">
-          <span className="text-[10px] text-orange-400/50">3 columns \u00d7 2 rows</span>
-          <span className="text-[10px] text-orange-400/50">gap: 16px</span>
+          <span className="text-[10px] text-orange-400">3 columns × 2 rows</span>
+          <span className="text-[10px] text-orange-400">gap: 16px</span>
         </div>
       </div>
     </div>
@@ -886,7 +1056,7 @@ export function DiagramFlexboxVsGridTable() {
   ];
 
   return (
-    <div className="rounded-xl border border-white/8 bg-white/3 overflow-hidden">
+    <ScrollX className="rounded-xl border border-white/8 bg-white/3" label="Flexbox vs Grid comparison">
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-white/6">
@@ -905,7 +1075,7 @@ export function DiagramFlexboxVsGridTable() {
           ))}
         </tbody>
       </table>
-    </div>
+    </ScrollX>
   );
 }
 
@@ -990,7 +1160,7 @@ export function DiagramJsVsTsTable() {
   ];
 
   return (
-    <div className="rounded-xl border border-white/8 bg-white/3 overflow-hidden">
+    <ScrollX className="rounded-xl border border-white/8 bg-white/3" label="JavaScript vs TypeScript comparison">
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-white/6">
@@ -1009,7 +1179,7 @@ export function DiagramJsVsTsTable() {
           ))}
         </tbody>
       </table>
-    </div>
+    </ScrollX>
   );
 }
 
@@ -1028,7 +1198,7 @@ export function DiagramJsTsErrorTimeline() {
                   style={{
                     borderColor: i === 3 ? "#ef444440" : "#eab30830",
                     backgroundColor: i === 3 ? "#ef444415" : "#eab30808",
-                    color: i === 3 ? "#ef4444" : "#eab308",
+                    color: ink(i === 3 ? "#ef4444" : "#eab308"),
                   }}
                 >
                   {i + 1}
@@ -1049,7 +1219,7 @@ export function DiagramJsTsErrorTimeline() {
                   style={{
                     borderColor: i === 1 ? "#22c55e40" : "#3b82f630",
                     backgroundColor: i === 1 ? "#22c55e15" : "#3b82f608",
-                    color: i === 1 ? "#22c55e" : "#3b82f6",
+                    color: ink(i === 1 ? "#22c55e" : "#3b82f6"),
                   }}
                 >
                   {i + 1}
@@ -1083,18 +1253,18 @@ export function DiagramJsTsLearningPath() {
               style={{
                 borderColor: step.color + "50",
                 backgroundColor: step.color + "18",
-                color: step.color,
+                color: ink(step.color),
               }}
             >
               {i + 1}
             </div>
             {i < steps.length - 1 && <div className="w-0.5 h-8 bg-white/8" />}
           </div>
-          <div className="pt-2 pb-5">
+          <div className="pt-2 pb-5 flex flex-wrap items-center gap-x-3 gap-y-1">
             <span className="text-base text-white font-semibold">{step.label}</span>
             <span
-              className="text-xs ml-3 px-2 py-0.5 rounded-full font-medium"
-              style={{ color: step.color, backgroundColor: step.color + "15" }}
+              className="text-xs px-2 py-0.5 rounded-full font-medium whitespace-nowrap"
+              style={{ color: ink(step.color), backgroundColor: step.color + "15" }}
             >
               {step.level}
             </span>
@@ -1133,7 +1303,7 @@ export function DiagramSyncVsAsync() {
             <div className="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold border border-violet-500/30 bg-violet-500/10 text-violet-400">2</div>
             <div className="flex-1 h-9 rounded-lg border border-dashed border-violet-500/25 bg-violet-500/4 flex items-center px-3 text-xs text-violet-400 font-medium gap-2">
               Task 2
-              <span className="text-[9px] text-violet-500/60 bg-violet-500/10 px-1.5 py-0.5 rounded">async</span>
+              <span className="text-[10px] text-violet-400 bg-violet-500/10 px-1.5 py-0.5 rounded">async</span>
             </div>
           </div>
           <div className="flex items-center gap-3">
@@ -1167,7 +1337,7 @@ export function DiagramEventLoop() {
               "--glow-color": box.color + "15",
             } as React.CSSProperties}
           >
-            <div className="text-sm font-bold mb-1" style={{ color: box.color }}>{box.label}</div>
+            <div className="text-sm font-bold mb-1" style={{ color: ink(box.color) }}>{box.label}</div>
             <div className="text-[11px] text-gray-500">{box.sub}</div>
           </div>
         ))}
@@ -1196,7 +1366,7 @@ export function DiagramPromiseLifecycle() {
           className="rounded-xl border px-6 py-3.5 text-center w-full max-w-xs animate-pipeline-glow"
           style={{ borderColor: states[0].color + "30", backgroundColor: states[0].color + "0a", "--glow-color": states[0].color + "15" } as React.CSSProperties}
         >
-          <div className="text-sm font-bold" style={{ color: states[0].color }}>{states[0].label}</div>
+          <div className="text-sm font-bold" style={{ color: ink(states[0].color) }}>{states[0].label}</div>
           <div className="text-[11px] text-gray-500 mt-0.5">{states[0].sub}</div>
         </div>
         {/* Branch */}
@@ -1207,7 +1377,7 @@ export function DiagramPromiseLifecycle() {
               className="rounded-xl border px-5 py-3 text-center w-full animate-pipeline-glow"
               style={{ borderColor: states[1].color + "30", backgroundColor: states[1].color + "0a", "--glow-color": states[1].color + "15", animationDelay: "0.6s" } as React.CSSProperties}
             >
-              <div className="text-sm font-bold" style={{ color: states[1].color }}>{states[1].label}</div>
+              <div className="text-sm font-bold" style={{ color: ink(states[1].color) }}>{states[1].label}</div>
               <div className="text-[11px] text-gray-500 mt-0.5">{states[1].sub}</div>
             </div>
           </div>
@@ -1218,7 +1388,7 @@ export function DiagramPromiseLifecycle() {
               className="rounded-xl border px-5 py-3 text-center w-full animate-pipeline-glow"
               style={{ borderColor: states[2].color + "30", backgroundColor: states[2].color + "0a", "--glow-color": states[2].color + "15", animationDelay: "1.2s" } as React.CSSProperties}
             >
-              <div className="text-sm font-bold" style={{ color: states[2].color }}>{states[2].label}</div>
+              <div className="text-sm font-bold" style={{ color: ink(states[2].color) }}>{states[2].label}</div>
               <div className="text-[11px] text-gray-500 mt-0.5">{states[2].sub}</div>
             </div>
           </div>
@@ -1251,7 +1421,7 @@ export function DiagramAsyncAwaitFlow() {
               } as React.CSSProperties}
             >
               <div className="text-[10px] text-gray-500 uppercase tracking-wider mb-1">Step {i + 1}</div>
-              <div className="text-xs font-bold" style={{ color: step.color }}>{step.label}</div>
+              <div className="text-xs font-bold" style={{ color: ink(step.color) }}>{step.label}</div>
             </div>
             {i < steps.length - 1 && <FlowArrow />}
           </div>
@@ -1270,7 +1440,7 @@ export function DiagramFullAsyncFlow() {
   ];
 
   return (
-    <div className="rounded-xl border border-white/8 bg-white/3 p-6 overflow-x-auto">
+    <ScrollX className="rounded-xl border border-white/8 bg-white/3 p-6" label="Async flow">
       <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 sm:gap-1 min-w-0 sm:min-w-max">
         {steps.flatMap((step, i) => {
           const box = (
@@ -1284,7 +1454,7 @@ export function DiagramFullAsyncFlow() {
                 animationDelay: `${i * 0.35}s`,
               } as React.CSSProperties}
             >
-              <div className="text-xs font-bold" style={{ color: step.color }}>
+              <div className="text-xs font-bold" style={{ color: ink(step.color) }}>
                 {step.label}
               </div>
               <div className="text-[10px] text-gray-500 mt-1 leading-snug">{step.sub}</div>
@@ -1299,8 +1469,8 @@ export function DiagramFullAsyncFlow() {
                   height="20"
                   viewBox="0 0 24 24"
                   fill="none"
-                  stroke="white"
-                  strokeOpacity="0.15"
+                  style={INK_STROKE}
+                  strokeOpacity="0.35"
                   strokeWidth="2"
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -1318,7 +1488,7 @@ export function DiagramFullAsyncFlow() {
       <p className="mt-4 text-center text-[11px] text-gray-500 leading-relaxed max-w-xl mx-auto">
         Work flows out to Web APIs, then through the queue; the event loop moves callbacks back onto the call stack when it is empty. One thread, many scheduled tasks.
       </p>
-    </div>
+    </ScrollX>
   );
 }
 
@@ -1333,12 +1503,12 @@ export function DiagramApiCommunication() {
             <div className="text-[11px] text-gray-500 mt-1">Browser / mobile WebView</div>
           </div>
           <div className="flex flex-col items-center gap-0.5">
-            <span className="text-[10px] font-medium text-cyan-400/90">Request</span>
+            <span className="text-[10px] font-medium text-cyan-400">Request</span>
             <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" strokeOpacity="0.5" strokeWidth="2" className="rotate-90 sm:rotate-0">
               <path d="M5 12h14" />
               <path d="m12 5 7 7-7 7" />
             </svg>
-            <span className="text-[10px] font-medium text-violet-400/90">Response</span>
+            <span className="text-[10px] font-medium text-violet-400">Response</span>
             <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" strokeOpacity="0.5" strokeWidth="2" className="-rotate-90 sm:rotate-180">
               <path d="M5 12h14" />
               <path d="m12 5 7 7-7 7" />
@@ -1372,7 +1542,7 @@ export function DiagramFullApiRequestFlow() {
             <div className="flex flex-col items-center w-10 shrink-0">
               <div
                 className="w-10 h-10 rounded-full flex items-center justify-center text-xs font-bold border-2"
-                style={{ borderColor: step.color + "55", backgroundColor: step.color + "18", color: step.color }}
+                style={{ borderColor: step.color + "55", backgroundColor: step.color + "18", color: ink(step.color) }}
               >
                 {step.n}
               </div>
@@ -1406,7 +1576,7 @@ export function DiagramRestApiStructure() {
               className="rounded-lg border px-3 py-2 flex items-center gap-2 text-xs font-mono"
               style={{ borderColor: ep.color + "35", backgroundColor: ep.color + "0a" }}
             >
-              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded" style={{ color: ep.color, backgroundColor: ep.color + "20" }}>
+              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded" style={{ color: ink(ep.color), backgroundColor: ep.color + "20" }}>
                 {ep.method}
               </span>
               <span className="text-gray-300">{ep.path}</span>
@@ -1414,7 +1584,7 @@ export function DiagramRestApiStructure() {
           ))}
         </div>
         <div className="flex items-center justify-center shrink-0">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" strokeOpacity="0.15" className="rotate-90 sm:rotate-0">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" style={INK_STROKE} strokeOpacity="0.35" className="rotate-90 sm:rotate-0">
             <path d="M5 12h14" strokeWidth="2" strokeLinecap="round" />
             <path d="m12 5 7 7-7 7" strokeWidth="2" strokeLinecap="round" />
           </svg>
@@ -1444,7 +1614,7 @@ export function DiagramGraphqlFlow() {
 }`}</pre>
         </div>
         <div className="flex items-center justify-center">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" strokeOpacity="0.2" className="rotate-90 sm:rotate-0">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" style={INK_STROKE} strokeOpacity="0.35" className="rotate-90 sm:rotate-0">
             <path d="M5 12h14" strokeWidth="2" strokeLinecap="round" />
             <path d="m12 5 7 7-7 7" strokeWidth="2" strokeLinecap="round" />
           </svg>
@@ -1506,12 +1676,12 @@ export function DiagramApiDecisionFlow() {
           <div className="rounded-lg border border-blue-500/30 bg-blue-500/8 px-4 py-3">
             <div className="text-[10px] font-bold text-blue-400 uppercase mb-1">Simple / stable</div>
             <div className="text-sm text-gray-200">Fixed resources, few clients</div>
-            <div className="text-xs text-blue-300/80 mt-2 font-semibold">→ REST is often enough</div>
+            <div className="text-xs text-blue-300 mt-2 font-semibold">→ REST is often enough</div>
           </div>
           <div className="rounded-lg border border-fuchsia-500/30 bg-fuchsia-500/8 px-4 py-3">
             <div className="text-[10px] font-bold text-fuchsia-400 uppercase mb-1">Complex / varied</div>
             <div className="text-sm text-gray-200">Many screens, evolving fields</div>
-            <div className="text-xs text-fuchsia-300/80 mt-2 font-semibold">→ Consider GraphQL</div>
+            <div className="text-xs text-fuchsia-300 mt-2 font-semibold">→ Consider GraphQL</div>
           </div>
         </div>
         <p className="text-[10px] text-gray-500 pt-2">Teams often use REST for public CRUD APIs and GraphQL for product apps — or mix both behind a gateway.</p>
@@ -1601,12 +1771,12 @@ export function DiagramCookieFlow() {
           <div className="text-[11px] text-gray-400 font-mono">Set-Cookie: session=abc; Path=/; HttpOnly; Secure</div>
         </div>
         <div className="flex flex-col sm:flex-row items-center justify-center gap-2 text-[10px] text-gray-500">
-          <span className="text-amber-200/80">Every matching request</span>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" className="text-amber-500/50 rotate-90 sm:rotate-0 shrink-0">
+          <span className="text-amber-200">Every matching request</span>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" className="text-amber-400/70 rotate-90 sm:rotate-0 shrink-0">
             <path d="M5 12h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
             <path d="m12 5 7 7-7 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
           </svg>
-          <span className="text-violet-200/80">Browser attaches Cookie header</span>
+          <span className="text-violet-200">Browser attaches Cookie header</span>
         </div>
         <div className="rounded-lg border border-violet-500/25 bg-violet-500/6 px-4 py-3">
           <div className="text-[10px] font-bold text-violet-400 uppercase tracking-wider mb-2 text-center">HTTP request</div>
@@ -1657,14 +1827,14 @@ export function DiagramStorageUseCaseComparison() {
             className="rounded-xl border px-4 py-4"
             style={{ borderColor: c.color + "35", backgroundColor: c.color + "0a" }}
           >
-            <div className="text-sm font-bold mb-0.5" style={{ color: c.color }}>
+            <div className="text-sm font-bold mb-0.5" style={{ color: ink(c.color) }}>
               {c.title}
             </div>
             <div className="text-[10px] text-gray-500 uppercase tracking-wider mb-3">{c.tag}</div>
             <ul className="space-y-2">
               {c.bullets.map((b) => (
                 <li key={b} className="text-[12px] text-gray-300 flex gap-2">
-                  <span style={{ color: c.color }}>•</span>
+                  <span style={{ color: ink(c.color) }}>•</span>
                   {b}
                 </li>
               ))}
@@ -1712,7 +1882,7 @@ export function DiagramReactComponentTree() {
   const chip = (label: string, color: string) => (
     <span
       className="inline-flex rounded-md border px-2 py-0.5 text-[11px] font-semibold"
-      style={{ borderColor: color + "40", backgroundColor: color + "14", color }}
+      style={{ borderColor: color + "40", backgroundColor: color + "14", color: ink(color) }}
     >
       {label}
     </span>
@@ -1754,7 +1924,7 @@ export function DiagramReactStateFlow() {
             <div
               key={step.label}
               className="rounded-lg border px-3 py-2.5 text-center text-[11px] font-medium flex-1 min-w-[100px]"
-              style={{ borderColor: step.color + "35", backgroundColor: step.color + "10", color: step.color }}
+              style={{ borderColor: step.color + "35", backgroundColor: step.color + "10", color: ink(step.color) }}
             >
               {step.label}
             </div>
@@ -1768,8 +1938,8 @@ export function DiagramReactStateFlow() {
                   height="18"
                   viewBox="0 0 24 24"
                   fill="none"
-                  stroke="white"
-                  strokeOpacity="0.2"
+                  style={INK_STROKE}
+                  strokeOpacity="0.35"
                   className="rotate-90 sm:rotate-0"
                 >
                   <path d="M5 12h14" strokeWidth="2" strokeLinecap="round" />
@@ -1803,14 +1973,14 @@ export function DiagramReactHookLifecycle() {
             className="rounded-lg border px-4 py-3 text-center"
             style={{ borderColor: p.color + "30", backgroundColor: p.color + "0c" }}
           >
-            <div className="text-xs font-bold mb-1" style={{ color: p.color }}>
+            <div className="text-xs font-bold mb-1" style={{ color: ink(p.color) }}>
               {p.title}
             </div>
             <div className="text-[10px] text-gray-500 leading-snug">{p.sub}</div>
           </div>
         ))}
       </div>
-      <pre className="mt-4 text-[10px] text-gray-400 font-mono rounded-lg border border-white/6 bg-[#0d0d1a] p-3 overflow-x-auto whitespace-pre">{`useEffect(() => {
+      <pre className="mt-4 text-[10px] text-gray-400 font-mono rounded-lg border border-white/6 bg-bg-base p-3 overflow-x-auto whitespace-pre">{`useEffect(() => {
   return () => { /* cleanup */ };
 }, [depA, depB]);`}</pre>
     </div>
@@ -1860,10 +2030,10 @@ export function DiagramUseStateFlow() {
               className="rounded-lg border px-3 py-2.5 flex-1 min-w-[108px] text-center"
               style={{ borderColor: step.color + "35", backgroundColor: step.color + "10" }}
             >
-              <div className="text-[11px] font-semibold" style={{ color: step.color }}>
+              <div className="text-[11px] font-semibold" style={{ color: ink(step.color) }}>
                 {step.label}
               </div>
-              <div className="text-[9px] text-gray-500 mt-0.5 leading-snug">{step.sub}</div>
+              <div className="text-[10px] text-gray-500 mt-0.5 leading-snug">{step.sub}</div>
             </div>
           );
           if (i < steps.length - 1) {
@@ -1875,8 +2045,8 @@ export function DiagramUseStateFlow() {
                   height="18"
                   viewBox="0 0 24 24"
                   fill="none"
-                  stroke="white"
-                  strokeOpacity="0.2"
+                  style={INK_STROKE}
+                  strokeOpacity="0.35"
                   className="rotate-90 sm:rotate-0"
                 >
                   <path d="M5 12h14" strokeWidth="2" strokeLinecap="round" />
@@ -1900,7 +2070,7 @@ export function DiagramUseEffectFlow() {
     <div className="flex gap-3 items-start">
       <span
         className="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0"
-        style={{ backgroundColor: color + "22", color }}
+        style={{ backgroundColor: color + "22", color: ink(color) }}
       >
         {n}
       </span>
@@ -1917,7 +2087,7 @@ export function DiagramUseEffectFlow() {
       {row("3", "Dependency change", "React runs cleanup (if any), then the new effect body", "#eab308")}
       {row("4", "Unmount", "Final cleanup runs so you do not leak listeners/timers", "#ef4444")}
       <p className="text-[10px] text-gray-500 pt-1 leading-relaxed">
-        Empty deps `[]` means “run once after mount.” Omitting the array means “run after every commit” — usually a bug unless you mean it.
+        Empty deps <code className="font-mono text-gray-300">[]</code> means “run once after mount.” Omitting the array means “run after every commit” — usually a bug unless you mean it.
       </p>
     </div>
   );
@@ -1931,7 +2101,7 @@ export function DiagramUseMemoOptimization() {
         <p className="text-[11px] text-gray-400 mb-3">Parent re-renders → expensive function runs again even when inputs did not change.</p>
         <div className="flex flex-wrap gap-1">
           {["R1", "R2", "R3", "R4", "R5"].map((x) => (
-            <span key={x} className="text-[9px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 font-mono">
+            <span key={x} className="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 font-mono">
               calc
             </span>
           ))}
@@ -1941,8 +2111,8 @@ export function DiagramUseMemoOptimization() {
         <div className="text-xs font-bold text-emerald-400 uppercase tracking-wider mb-2">With useMemo</div>
         <p className="text-[11px] text-gray-400 mb-3">Dependency array unchanged → reuse cached result; skip redundant work.</p>
         <div className="flex flex-wrap gap-1 items-center">
-          <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono">calc</span>
-          <span className="text-[10px] text-gray-500">when `data` changes only</span>
+          <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono">calc</span>
+          <span className="text-[10px] text-gray-500">when <code className="font-mono text-gray-300">data</code> changes only</span>
         </div>
       </div>
     </div>
@@ -1965,7 +2135,7 @@ export function DiagramHooksCombinedFlow() {
               className="flex-1 rounded-lg border px-3 py-3 text-center"
               style={{ borderColor: b.color + "35", backgroundColor: b.color + "10" }}
             >
-              <div className="text-xs font-bold" style={{ color: b.color }}>
+              <div className="text-xs font-bold" style={{ color: ink(b.color) }}>
                 {b.title}
               </div>
               <div className="text-[10px] text-gray-500 mt-1 leading-snug">{b.sub}</div>
@@ -1980,8 +2150,8 @@ export function DiagramHooksCombinedFlow() {
                   height="18"
                   viewBox="0 0 24 24"
                   fill="none"
-                  stroke="white"
-                  strokeOpacity="0.15"
+                  style={INK_STROKE}
+                  strokeOpacity="0.35"
                   className="rotate-90 sm:rotate-0 shrink-0"
                 >
                   <path d="M5 12h14" strokeWidth="2" strokeLinecap="round" />
@@ -2012,7 +2182,7 @@ function greet(name) {
 }
 var msg = "Hi " + user.name;`}
         </pre>
-        <p className="mt-3 text-[10px] text-gray-500 leading-relaxed">Hoisting, noisy concatenation, easy to leak `var` across blocks.</p>
+        <p className="mt-3 text-[10px] text-gray-500 leading-relaxed">Hoisting, noisy concatenation, easy to leak <code className="font-mono text-gray-300">var</code> across blocks.</p>
       </div>
       <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/4 p-5">
         <div className="text-xs font-bold text-emerald-400 uppercase tracking-wider mb-3">After (ES6+)</div>
@@ -2029,6 +2199,20 @@ const msg = \`Hi \${user.name}\`;`}
 }
 
 export function BlogDiagram({ type }: { type: string }) {
+  const diagram = renderDiagram(type);
+  if (!diagram) return null;
+  return (
+    <div
+      data-blog-diagram={type}
+      className={DIAGRAM_LIGHT_SHADES}
+      style={DIAGRAM_PALETTE}
+    >
+      {diagram}
+    </div>
+  );
+}
+
+function renderDiagram(type: string) {
   switch (type) {
     case "frontend-architecture":
       return <DiagramFrontendArchitecture />;
@@ -2185,8 +2369,8 @@ function DiagramReactRerenderControl() {
             <div className="rounded-lg border border-red-500/25 bg-red-500/8 px-4 py-2.5 text-xs text-red-300 font-medium">Parent re-renders</div>
             <div className="pl-5 border-l border-white/6 ml-3 flex flex-col gap-2">
               {["Child A", "Child B", "Child C"].map((c) => (
-                <div key={c} className="rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2 text-xs text-red-400/70 flex items-center gap-2">
-                  <div className="w-1.5 h-1.5 rounded-full bg-red-400 animate-pulse" />
+                <div key={c} className="rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2 text-xs text-red-400 flex items-center gap-2">
+                  <div className="w-1.5 h-1.5 rounded-full bg-red-400 motion-safe:animate-pulse" />
                   {c} re-renders
                 </div>
               ))}
@@ -2198,7 +2382,7 @@ function DiagramReactRerenderControl() {
           <div className="flex flex-col gap-2">
             <div className="rounded-lg border border-emerald-500/25 bg-emerald-500/8 px-4 py-2.5 text-xs text-emerald-300 font-medium">Parent re-renders</div>
             <div className="pl-5 border-l border-white/6 ml-3 flex flex-col gap-2">
-              <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-3 py-2 text-xs text-emerald-400/70 flex items-center gap-2">
+              <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-3 py-2 text-xs text-emerald-400 flex items-center gap-2">
                 <div className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                 Child A (props changed)
               </div>
@@ -2251,23 +2435,23 @@ function DiagramReactVirtualization() {
         <div className="text-sm font-bold text-gray-300 mb-3">No Virtualization</div>
         <div className="rounded-lg border border-white/6 overflow-hidden">
           {Array.from({ length: 8 }, (_, i) => (
-            <div key={i} className={`px-3 py-1.5 text-[10px] border-b border-white/4 ${i < 3 ? "text-red-400/70 bg-red-500/4" : "text-red-400/40 bg-red-500/2"}`}>
+            <div key={i} className={`px-3 py-1.5 text-[10px] border-b border-white/4 ${i < 3 ? "text-red-400 bg-red-500/4" : "text-red-400/80 bg-red-500/2"}`}>
               Item {i + 1} {i >= 3 && <span className="text-gray-700">(off screen, still mounted)</span>}
             </div>
           ))}
-          <div className="px-3 py-1 text-[9px] text-gray-700 bg-red-500/2">... 992 more items mounted</div>
+          <div className="px-3 py-1 text-[10px] text-gray-700 bg-red-500/2">... 992 more items mounted</div>
         </div>
       </div>
       <div className="rounded-xl border border-emerald-500/15 bg-emerald-500/3 p-5">
         <div className="text-sm font-bold text-emerald-400 mb-3">With Virtualization</div>
         <div className="rounded-lg border border-white/6 overflow-hidden">
           {Array.from({ length: 3 }, (_, i) => (
-            <div key={i} className="px-3 py-1.5 text-[10px] border-b border-white/4 text-emerald-400/70 bg-emerald-500/4">
-              Item {i + 1} <span className="text-emerald-500/40">(visible, mounted)</span>
+            <div key={i} className="px-3 py-1.5 text-[10px] border-b border-white/4 text-emerald-400 bg-emerald-500/4">
+              Item {i + 1} <span className="text-emerald-400">(visible, mounted)</span>
             </div>
           ))}
-          <div className="px-3 py-2 text-[9px] text-gray-600 bg-white/2 text-center">
-            997 items exist but are <span className="text-emerald-400/60 font-medium">not in the DOM</span>
+          <div className="px-3 py-2 text-[10px] text-gray-600 bg-white/2 text-center">
+            997 items exist but are <span className="text-emerald-400 font-medium">not in the DOM</span>
           </div>
         </div>
       </div>
@@ -2298,7 +2482,7 @@ function DiagramReactRenderingFlow() {
               } as React.CSSProperties}
             >
               <div className="text-[10px] text-gray-500 uppercase tracking-wider mb-1">Step {i + 1}</div>
-              <div className="text-xs font-bold" style={{ color: step.color }}>{step.label}</div>
+              <div className="text-xs font-bold" style={{ color: ink(step.color) }}>{step.label}</div>
             </div>
             {i < steps.length - 1 && <FlowArrow />}
           </div>
@@ -2325,7 +2509,7 @@ function DiagramReactFeatureStructure() {
             className="rounded-lg border px-4 py-4 animate-pipeline-glow"
             style={{ borderColor: f.color + "25", backgroundColor: f.color + "08", "--glow-color": f.color + "12" } as React.CSSProperties}
           >
-            <div className="text-sm font-bold mb-3" style={{ color: f.color }}>{f.name}/</div>
+            <div className="text-sm font-bold mb-3" style={{ color: ink(f.color) }}>{f.name}/</div>
             <div className="flex flex-col gap-1.5">
               {f.items.map((item) => (
                 <div key={item} className="text-xs text-gray-500 font-mono pl-3 border-l border-white/6">{item}</div>
@@ -2387,7 +2571,7 @@ function DiagramReactStateLayers() {
             } as React.CSSProperties}
           >
             <div>
-              <div className="text-sm font-bold" style={{ color: layer.color }}>{layer.label}</div>
+              <div className="text-sm font-bold" style={{ color: ink(layer.color) }}>{layer.label}</div>
               <div className="text-xs text-gray-500 mt-0.5">{layer.sub}</div>
             </div>
             <div className="text-[10px] text-gray-600 bg-white/4 px-2.5 py-1 rounded-full font-medium">{layer.scope}</div>
@@ -2416,7 +2600,7 @@ function DiagramReactFullArchitecture() {
             className="rounded-lg border px-4 py-3.5 animate-pipeline-glow"
             style={{ borderColor: s.color + "25", backgroundColor: s.color + "08", "--glow-color": s.color + "10" } as React.CSSProperties}
           >
-            <div className="text-sm font-bold font-mono mb-2" style={{ color: s.color }}>{s.name}</div>
+            <div className="text-sm font-bold font-mono mb-2" style={{ color: ink(s.color) }}>{s.name}</div>
             <div className="flex flex-wrap gap-1.5">
               {s.items.map((item) => (
                 <span key={item} className="text-[11px] text-gray-500 font-mono bg-white/4 px-2 py-0.5 rounded">{item}</span>
@@ -2446,7 +2630,7 @@ function DiagramNextjsFileRouting() {
         {routes.map((r) => (
           <div key={r.file} className="contents">
             <div className="text-sm font-mono text-gray-400 py-1.5 border-t border-white/4">{r.file}</div>
-            <div className="text-sm font-mono font-semibold py-1.5 border-t border-white/4" style={{ color: r.color }}>
+            <div className="text-sm font-mono font-semibold py-1.5 border-t border-white/4" style={{ color: ink(r.color) }}>
               <span className="sm:hidden text-gray-600">{"\u2192 "}</span>{r.route}
             </div>
           </div>
@@ -2474,7 +2658,7 @@ function DiagramNextjsRenderingStrategies() {
             style={{ borderColor: s.color + "25", backgroundColor: s.color + "08", "--glow-color": s.color + "12" } as React.CSSProperties}
           >
             <div className="flex items-center gap-2 mb-2">
-              <span className="text-base font-bold" style={{ color: s.color }}>{s.name}</span>
+              <span className="text-base font-bold" style={{ color: ink(s.color) }}>{s.name}</span>
               <span className="text-xs text-gray-500">{s.full}</span>
             </div>
             <div className="flex flex-col gap-1 text-xs text-gray-400">
@@ -2505,7 +2689,7 @@ function DiagramNextjsUseCases() {
             <span className="text-sm text-gray-300 font-medium">{c.use}</span>
             <span
               className="text-xs font-bold px-2.5 py-1 rounded-full"
-              style={{ color: c.color, backgroundColor: c.color + "15" }}
+              style={{ color: ink(c.color), backgroundColor: c.color + "15" }}
             >
               {c.strategy}
             </span>
@@ -2527,7 +2711,7 @@ function DiagramNextjsVsReactTable() {
   ];
 
   return (
-    <div className="rounded-xl border border-white/8 bg-white/3 overflow-hidden">
+    <ScrollX className="rounded-xl border border-white/8 bg-white/3" label="Next.js vs React comparison">
       <table className="w-full text-sm">
         <thead>
           <tr className="border-b border-white/6">
@@ -2546,7 +2730,7 @@ function DiagramNextjsVsReactTable() {
           ))}
         </tbody>
       </table>
-    </div>
+    </ScrollX>
   );
 }
 
@@ -2673,7 +2857,7 @@ function DiagramFrameworkComparisonTable() {
   ];
 
   return (
-    <div className="rounded-xl border border-white/8 bg-white/3 overflow-x-auto">
+    <ScrollX className="rounded-xl border border-white/8 bg-white/3" label="Framework comparison">
       <table className="w-full text-sm min-w-[500px]">
         <thead>
           <tr className="border-b border-white/6">
@@ -2694,7 +2878,7 @@ function DiagramFrameworkComparisonTable() {
           ))}
         </tbody>
       </table>
-    </div>
+    </ScrollX>
   );
 }
 
@@ -2725,7 +2909,7 @@ function DiagramFrameworkDecisionFlow() {
                   animationDelay: `${i * 0.4}s`,
                 } as React.CSSProperties}
               >
-                <div className="text-base font-bold mb-1" style={{ color: opt.color }}>{opt.label}</div>
+                <div className="text-base font-bold mb-1" style={{ color: ink(opt.color) }}>{opt.label}</div>
                 <div className="text-xs text-gray-500">{opt.sub}</div>
               </div>
             </div>
@@ -2759,7 +2943,7 @@ function DiagramVueReactLearningCurve() {
               </div>
             ))}
           </div>
-          <div className="text-[11px] text-emerald-400/60 mt-3 text-center">Gentle, steady progression</div>
+          <div className="text-[11px] text-emerald-400 mt-3 text-center">Gentle, steady progression</div>
         </div>
         <div className="rounded-xl border border-cyan-500/20 bg-cyan-500/4 p-5">
           <div className="text-base font-bold text-cyan-400 mb-4">React</div>
@@ -2780,7 +2964,7 @@ function DiagramVueReactLearningCurve() {
               </div>
             ))}
           </div>
-          <div className="text-[11px] text-cyan-400/60 mt-3 text-center">Steeper start, deeper knowledge</div>
+          <div className="text-[11px] text-cyan-400 mt-3 text-center">Steeper start, deeper knowledge</div>
         </div>
       </div>
     </div>
@@ -2804,7 +2988,7 @@ function DiagramVueReactDecision() {
             <span className="text-sm text-gray-300">{s.scenario}</span>
             <span
               className="text-xs font-bold px-3 py-1 rounded-full"
-              style={{ color: s.color, backgroundColor: s.color + "18" }}
+              style={{ color: ink(s.color), backgroundColor: s.color + "18" }}
             >
               {s.pick}
             </span>
@@ -2828,7 +3012,7 @@ function DiagramVueReactComparisonTable() {
   ];
 
   return (
-    <div className="rounded-xl border border-white/8 bg-white/3 overflow-x-auto">
+    <ScrollX className="rounded-xl border border-white/8 bg-white/3" label="Vue vs React comparison">
       <table className="w-full text-sm min-w-[400px]">
         <thead>
           <tr className="border-b border-white/6">
@@ -2847,7 +3031,7 @@ function DiagramVueReactComparisonTable() {
           ))}
         </tbody>
       </table>
-    </div>
+    </ScrollX>
   );
 }
 

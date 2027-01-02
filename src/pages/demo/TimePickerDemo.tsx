@@ -25,91 +25,94 @@ const getClasses = () => ({
   btnPrimary:
     "px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-accent text-cl-on-accent hover:bg-cl-accent/90 cursor-pointer",
   text: "text-cl-text-secondary",
- card: `rounded-cl-lg p-5 bg-cl-bg-elevated`,
+  card: `rounded-cl-lg p-5 bg-cl-bg-elevated`,
   label: `text-xs font-medium text-cl-text-tertiary`,
- kbd: `px-2 py-1 rounded-cl-md text-[11px] font-mono min-w-[2.5rem] text-center font-medium bg-cl-bg-elevated border border-cl-border text-cl-text-secondary`,
+  kbd: `px-2 py-1 rounded-cl-md text-[11px] font-mono min-w-[2.5rem] text-center font-medium bg-cl-bg-elevated border border-cl-border text-cl-text-secondary`,
   timepicker: {
     root: `inline-flex flex-col gap-1 text-cl-text`,
-    label: `block text-sm font-medium mb-1 text-cl-text-secondary`,
+    label: `block text-sm font-medium mb-1 text-cl-text-secondary data-[disabled]:opacity-50`,
     control: "relative",
- trigger: `flex items-center gap-2 w-full sm:w-56 px-3 py-2 rounded-cl-md transition-colors cursor-text border border-cl-border-input bg-cl-bg-panel hover:border-cl-border-input-hover focus-within:ring-2 focus-within:ring-cl-accent focus-within:border-transparent data-[error]:border-cl-error has-[[data-error]]:border-cl-error data-[valid]:border-cl-success has-[[data-valid]]:border-cl-success data-[disabled]:cursor-not-allowed`,
+    trigger: `flex items-center gap-2 w-56 max-w-full px-3 py-2 rounded-cl-md transition-colors cursor-text border border-cl-border-input bg-cl-bg-panel hover:border-cl-border-input-hover focus-within:ring-2 focus-within:ring-cl-accent focus-within:border-transparent data-[error]:focus-within:ring-cl-error data-[error]:border-cl-error has-[[data-error]]:border-cl-error data-[valid]:border-cl-success has-[[data-valid]]:border-cl-success data-[disabled]:cursor-not-allowed`,
     input: `flex-1 min-w-0 bg-transparent outline-none text-sm placeholder:text-cl-text-tertiary text-cl-text`,
     icon: `w-4 h-4 shrink-0 transition-transform duration-200 text-cl-text-tertiary`,
-    clearTrigger: `shrink-0 w-4 h-4 cursor-pointer text-cl-text-tertiary hover:text-cl-text-secondary`,
+    clearTrigger: `shrink-0 w-6 h-6 p-1 -m-1 rounded-cl-sm cursor-pointer text-cl-text-tertiary hover:text-cl-text-secondary outline-none focus-visible:ring-2 focus-visible:ring-cl-accent`,
     content: `border rounded-cl-md shadow-lg overflow-hidden bg-cl-bg-panel border-cl-border`,
     list: "max-h-60 overflow-y-auto",
-    item: `flex items-center justify-between px-3 py-2 cursor-pointer text-sm text-cl-text hover:bg-cl-bg-hover`,
+    item: `flex items-center justify-between px-3 py-2 cursor-pointer text-sm text-cl-text hover:bg-cl-bg-hover data-[highlighted]:bg-cl-bg-hover`,
     itemIndicator: `w-4 h-4 shrink-0 text-cl-accent`,
     empty: `px-3 py-4 text-sm text-center text-cl-text-tertiary`,
     message: `text-sm mt-1 text-cl-error data-[valid]:text-cl-success`,
- clockContent: `p-4 rounded-cl-lg shadow-lg bg-cl-bg-panel border border-cl-border`,
-    clockDisplay: "flex items-center justify-center gap-1 mb-4",
-    clockHours: `px-3 py-2 text-2xl font-semibold rounded-cl-md cursor-pointer transition-colors text-cl-text-secondary hover:bg-cl-bg-hover`,
-    clockMinutes: `px-3 py-2 text-2xl font-semibold rounded-cl-md cursor-pointer transition-colors text-cl-text-secondary hover:bg-cl-bg-hover`,
-    clockSeparator: `text-2xl font-semibold text-cl-text-tertiary`,
-    clockFace: `relative w-52 h-52 mx-auto rounded-full bg-cl-bg-hover`,
+    clockContent: `p-3 sm:p-4 rounded-cl-lg shadow-lg bg-cl-bg-panel border border-cl-border`,
+    clockDisplay: "flex items-center justify-center gap-1 mb-2 sm:mb-4",
+    clockHours: `px-3 py-2 text-xl sm:text-2xl font-semibold rounded-cl-md cursor-pointer transition-colors text-cl-text-secondary hover:bg-cl-bg-hover data-[active]:bg-cl-accent-bg data-[active]:text-cl-accent-hover data-[active]:hover:bg-cl-accent-bg-hover`,
+    clockMinutes: `px-3 py-2 text-xl sm:text-2xl font-semibold rounded-cl-md cursor-pointer transition-colors text-cl-text-secondary hover:bg-cl-bg-hover data-[active]:bg-cl-accent-bg data-[active]:text-cl-accent-hover data-[active]:hover:bg-cl-accent-bg-hover`,
+    clockSeparator: `text-xl sm:text-2xl font-semibold text-cl-text-tertiary`,
+    clockFace: `relative w-44 h-44 sm:w-52 sm:h-52 mx-auto rounded-full bg-cl-bg-hover`,
     clockHand: "absolute inset-0",
     clockHandLine: "stroke-cl-accent",
-    clockHandDot: `w-3 h-3 rounded-full bg-cl-accent`,
-    clockNumber: "absolute text-sm font-medium cursor-pointer select-none transition-colors text-cl-text-secondary hover:text-cl-text text-xs text-cl-text-tertiary data-[disabled]:cursor-not-allowed",
+    clockHandDot: `w-7 h-7 rounded-full bg-cl-accent`,
+    clockNumber: "absolute text-sm font-medium cursor-pointer select-none transition-colors text-cl-text-secondary hover:text-cl-text text-xs text-cl-text-tertiary data-[disabled]:cursor-not-allowed data-[selected]:text-cl-on-accent",
     clockCenter: "fill-cl-accent",
-    footer: "flex items-center justify-end gap-2 mt-4",
-    cancelTrigger: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors text-cl-text-secondary hover:bg-cl-bg-hover`,
-    confirmTrigger: "px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-accent text-cl-on-accent hover:bg-cl-accent/90",
+    footer: "flex items-center justify-end gap-2 mt-2 sm:mt-4",
+    cancelTrigger: `px-3 py-2 text-sm font-medium rounded-cl-md transition-colors text-cl-text-secondary hover:bg-cl-bg-hover`,
+    confirmTrigger: "px-3 py-2 text-sm font-medium rounded-cl-md transition-colors bg-cl-accent text-cl-on-accent hover:bg-cl-accent/90 disabled:opacity-50 disabled:cursor-not-allowed",
     row: "flex flex-col gap-1 ms-3",
-    periodTrigger: `px-2 py-1 text-xs font-medium rounded-cl-md cursor-pointer transition-colors text-cl-text-tertiary hover:bg-cl-bg-hover`,
+    periodTrigger: `px-2 py-1 text-xs font-medium rounded-cl-md cursor-pointer transition-colors text-cl-text-tertiary hover:bg-cl-bg-hover data-[active]:bg-cl-accent-bg data-[active]:text-cl-accent-hover data-[active]:hover:bg-cl-accent-bg-hover`,
   } satisfies TimePickerClasses,
 });
 
-const darkTheme: TimePickerClasses = {
+const elevatedTheme: TimePickerClasses = {
   root: "inline-flex flex-col gap-1 text-cl-text",
   label: "block text-sm font-medium mb-1 text-cl-text-secondary",
   control: "relative",
- trigger: "flex items-center gap-2 w-full sm:w-56 px-3 py-2 border-cl-border rounded-cl-md bg-cl-bg-elevated text-white hover:bg-cl-bg-elevated focus-within:ring-2 focus-within:ring-border-active cursor-text",
+  trigger: "flex items-center gap-2 w-56 max-w-full px-3 py-2 border border-cl-border-input rounded-cl-md bg-cl-bg-elevated hover:border-cl-border-input-hover focus-within:ring-2 focus-within:ring-cl-accent focus-within:border-transparent cursor-text",
   input: "flex-1 min-w-0 bg-transparent outline-none text-sm placeholder:text-cl-text-tertiary text-cl-text",
   icon: "w-4 h-4 shrink-0 transition-transform duration-200 text-cl-text-tertiary",
   content: "border rounded-cl-md shadow-lg overflow-hidden bg-cl-bg-elevated border-cl-border",
   list: "max-h-60 overflow-y-auto",
-  item: "flex items-center justify-between px-3 py-2 cursor-pointer text-sm text-cl-text hover:bg-cl-bg-elevated transition-colors",
+  item: "flex items-center justify-between px-3 py-2 cursor-pointer text-sm text-cl-text hover:bg-cl-bg-hover data-[highlighted]:bg-cl-bg-hover transition-colors",
   itemIndicator: "w-4 h-4 shrink-0 text-cl-accent",
   empty: "px-3 py-4 text-sm text-cl-text-tertiary text-center",
 };
 
+// The tint sits on the list over an opaque panel: on the panel itself it let
+// the page show through. Text stays text-cl-text, which holds 4.5:1 on the
+// tint in both themes; the accent colour carries the border, icon and check.
 const warmTheme: TimePickerClasses = {
-  root: "inline-flex flex-col gap-1 text-cl-warning",
+  root: "inline-flex flex-col gap-1 text-cl-text",
   control: "relative",
-  trigger: "flex items-center gap-2 w-full sm:w-56 px-3 py-2 border border-cl-warning rounded-cl-md bg-cl-warning/15 text-cl-text hover:bg-cl-warning/15 focus-within:ring-2 focus-within:ring-cl-warning cursor-text",
-  input: "flex-1 min-w-0 bg-transparent outline-none text-sm placeholder:text-cl-warning text-cl-warning",
+  trigger: "flex items-center gap-2 w-56 max-w-full px-3 py-2 border border-cl-warning rounded-cl-md bg-cl-warning/15 text-cl-text focus-within:ring-2 focus-within:ring-cl-warning cursor-text",
+  input: "flex-1 min-w-0 bg-transparent outline-none text-sm placeholder:text-cl-text-secondary text-cl-text",
   icon: "w-4 h-4 shrink-0 transition-transform duration-200 text-cl-warning",
-  content: "border rounded-cl-md shadow-lg overflow-hidden bg-cl-warning/15 border-cl-warning",
-  list: "max-h-60 overflow-y-auto",
-  item: "flex items-center justify-between px-3 py-2 cursor-pointer text-sm text-cl-warning hover:bg-cl-warning/15 transition-colors",
+  content: "border rounded-cl-md shadow-lg overflow-hidden bg-cl-bg-panel border-cl-warning",
+  list: "max-h-60 overflow-y-auto bg-cl-warning/15",
+  item: "flex items-center justify-between px-3 py-2 cursor-pointer text-sm text-cl-text hover:bg-cl-warning/25 data-[highlighted]:bg-cl-warning/25 transition-colors",
   itemIndicator: "w-4 h-4 shrink-0 text-cl-warning",
-  empty: "px-3 py-4 text-sm text-cl-warning text-center",
+  empty: "px-3 py-4 text-sm text-cl-text-secondary text-center bg-cl-warning/15",
 };
 
 const coolTheme: TimePickerClasses = {
-  root: "inline-flex flex-col gap-1 text-cl-accent",
+  root: "inline-flex flex-col gap-1 text-cl-text",
   control: "relative",
-  trigger: "flex items-center gap-2 w-full sm:w-56 px-3 py-2 border border-cl-border-input-focus rounded-cl-md bg-cl-accent/10 text-cl-text hover:bg-cl-accent/10 focus-within:ring-2 focus-within:ring-cl-accent cursor-text",
-  input: "flex-1 min-w-0 bg-transparent outline-none text-sm placeholder:text-cl-accent text-cl-accent",
+  trigger: "flex items-center gap-2 w-56 max-w-full px-3 py-2 border border-cl-border-input-focus rounded-cl-md bg-cl-accent/10 text-cl-text focus-within:ring-2 focus-within:ring-cl-accent cursor-text",
+  input: "flex-1 min-w-0 bg-transparent outline-none text-sm placeholder:text-cl-text-secondary text-cl-text",
   icon: "w-4 h-4 shrink-0 transition-transform duration-200 text-cl-accent",
-  content: "border rounded-cl-md shadow-lg overflow-hidden bg-cl-accent/10 border-cl-border-input-focus",
-  list: "max-h-60 overflow-y-auto",
-  item: "flex items-center justify-between px-3 py-2 cursor-pointer text-sm text-cl-accent hover:bg-cl-accent/10 transition-colors",
+  content: "border rounded-cl-md shadow-lg overflow-hidden bg-cl-bg-panel border-cl-border-input-focus",
+  list: "max-h-60 overflow-y-auto bg-cl-accent/10",
+  item: "flex items-center justify-between px-3 py-2 cursor-pointer text-sm text-cl-text hover:bg-cl-accent/20 data-[highlighted]:bg-cl-accent/20 transition-colors",
   itemIndicator: "w-4 h-4 shrink-0 text-cl-accent",
-  empty: "px-3 py-4 text-sm text-cl-accent text-center",
+  empty: "px-3 py-4 text-sm text-cl-text-secondary text-center bg-cl-accent/10",
 };
 
 const getMinimalTheme = (): TimePickerClasses => ({
   root: `inline-flex flex-col gap-1 text-cl-text`,
   control: "relative",
-  trigger: `flex items-center gap-2 w-full sm:w-56 px-3 py-2 border-b bg-transparent cursor-text border border-cl-border-input text-cl-text hover:border-cl-border-input-hover focus-within:border-cl-text`,
+  trigger: `flex items-center gap-2 w-56 max-w-full px-3 py-2 border-b bg-transparent cursor-text border border-cl-border-input text-cl-text hover:border-cl-border-input-hover focus-within:border-cl-text`,
   input: `flex-1 min-w-0 bg-transparent outline-none text-sm placeholder:text-cl-text-tertiary text-cl-text`,
   icon: `w-4 h-4 shrink-0 transition-transform duration-200 text-cl-text-tertiary`,
   content: `rounded shadow-sm overflow-hidden border bg-cl-bg-panel border-cl-border`,
   list: "max-h-60 overflow-y-auto",
-  item: `flex items-center justify-between px-3 py-2 cursor-pointer text-sm transition-colors text-cl-text hover:bg-cl-bg-hover`,
+  item: `flex items-center justify-between px-3 py-2 cursor-pointer text-sm transition-colors text-cl-text hover:bg-cl-bg-hover data-[highlighted]:bg-cl-bg-hover`,
   itemIndicator: `w-4 h-4 shrink-0 text-cl-text-secondary`,
   empty: `px-3 py-4 text-sm text-center text-cl-text-tertiary`,
 });
@@ -117,73 +120,77 @@ const getMinimalTheme = (): TimePickerClasses => ({
 const getEmeraldClockTheme = (): TimePickerClasses => ({
   root: `inline-flex flex-col gap-1 text-cl-text`,
   control: "relative",
- trigger: `flex items-center gap-2 w-full sm:w-56 px-3 py-2 rounded-cl-md transition-colors cursor-text border border-cl-success bg-cl-bg-panel hover:border-cl-success focus-within:ring-2 focus-within:ring-cl-success`,
+  trigger: `flex items-center gap-2 w-56 max-w-full px-3 py-2 rounded-cl-md transition-colors cursor-text border border-cl-border-input bg-cl-bg-panel hover:border-cl-border-input-hover focus-within:ring-2 focus-within:ring-cl-success focus-within:border-transparent`,
   input: `flex-1 min-w-0 bg-transparent outline-none text-sm placeholder:text-cl-text-tertiary text-cl-text`,
   icon: `w-4 h-4 shrink-0 transition-transform duration-200 text-cl-success`,
- clockContent: `p-4 rounded-cl-lg shadow-lg bg-cl-bg-panel border border-cl-success`,
-  clockDisplay: "flex items-center justify-center gap-1 mb-4",
-  clockHours: `px-3 py-2 text-2xl font-semibold rounded-cl-md cursor-pointer transition-colors text-cl-text-secondary hover:bg-cl-bg-elevated`,
-  clockMinutes: `px-3 py-2 text-2xl font-semibold rounded-cl-md cursor-pointer transition-colors text-cl-text-secondary hover:bg-cl-bg-elevated`,
-  clockSeparator: `text-2xl font-semibold text-cl-text-tertiary`,
-  clockFace: `relative w-52 h-52 mx-auto rounded-full bg-cl-success-bg`,
+  clockContent: `p-3 sm:p-4 rounded-cl-lg shadow-lg bg-cl-bg-panel border border-cl-border`,
+  clockDisplay: "flex items-center justify-center gap-1 mb-2 sm:mb-4",
+  clockHours: `px-3 py-2 text-xl sm:text-2xl font-semibold rounded-cl-md cursor-pointer transition-colors text-cl-text-secondary hover:bg-cl-bg-elevated data-[active]:bg-cl-success-bg data-[active]:text-cl-text`,
+  clockMinutes: `px-3 py-2 text-xl sm:text-2xl font-semibold rounded-cl-md cursor-pointer transition-colors text-cl-text-secondary hover:bg-cl-bg-elevated data-[active]:bg-cl-success-bg data-[active]:text-cl-text`,
+  clockSeparator: `text-xl sm:text-2xl font-semibold text-cl-text-tertiary`,
+  clockFace: `relative w-44 h-44 sm:w-52 sm:h-52 mx-auto rounded-full bg-cl-success-bg`,
   clockHand: "absolute inset-0",
   clockHandLine: "stroke-cl-success",
-  clockHandDot: `w-3 h-3 rounded-full bg-cl-success/30`,
-  clockNumber: "absolute text-sm font-medium cursor-pointer select-none transition-colors text-cl-text-secondary hover:text-cl-text text-xs text-cl-text-tertiary",
+  clockHandDot: `w-7 h-7 rounded-full bg-cl-success`,
+  // There is no on-success token: the panel colour is the one that reads on the
+  // fill, white on the light theme's deep green, near-black on the dark theme's bright one.
+  clockNumber: "absolute font-medium cursor-pointer select-none transition-colors hover:text-cl-text text-xs text-cl-text-secondary data-[selected]:text-cl-bg-panel",
   clockCenter: "fill-cl-success",
-  footer: "flex items-center justify-end gap-2 mt-4",
-  cancelTrigger: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors text-cl-text-secondary hover:bg-cl-bg-elevated`,
-  confirmTrigger: "px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-success text-white hover:bg-cl-success",
+  footer: "flex items-center justify-end gap-2 mt-2 sm:mt-4",
+  cancelTrigger: `px-3 py-2 text-sm font-medium rounded-cl-md transition-colors text-cl-text-secondary hover:bg-cl-bg-elevated`,
+  confirmTrigger: "px-3 py-2 text-sm font-medium rounded-cl-md transition-colors bg-cl-success text-cl-bg-panel hover:bg-cl-success/90",
   row: "flex flex-col gap-1 ms-3",
-  periodTrigger: `px-2 py-1 text-xs font-medium rounded-cl-md cursor-pointer transition-colors text-cl-text-tertiary hover:bg-cl-bg-elevated`,
+  periodTrigger: `px-2 py-1 text-xs font-medium rounded-cl-md cursor-pointer transition-colors text-cl-text-tertiary hover:bg-cl-bg-elevated data-[active]:bg-cl-success-bg data-[active]:text-cl-text`,
 });
 
+// Each theme takes one hue for the face, hand, selected number and OK, and keeps
+// the field's border neutral: a red border would read as an error state.
 const getRoseClockTheme = (): TimePickerClasses => ({
   root: `inline-flex flex-col gap-1 text-cl-text`,
   control: "relative",
- trigger: `flex items-center gap-2 w-full sm:w-56 px-3 py-2 rounded-cl-md transition-colors cursor-text border border-cl-border-input-focus bg-cl-bg-panel hover:border-cl-border-input-focus focus-within:ring-2 focus-within:ring-cl-accent`,
+  trigger: `flex items-center gap-2 w-56 max-w-full px-3 py-2 rounded-cl-md transition-colors cursor-text border border-cl-border-input bg-cl-bg-panel hover:border-cl-border-input-hover focus-within:ring-2 focus-within:ring-cl-error focus-within:border-transparent`,
   input: `flex-1 min-w-0 bg-transparent outline-none text-sm placeholder:text-cl-text-tertiary text-cl-text`,
-  icon: `w-4 h-4 shrink-0 transition-transform duration-200 text-cl-accent`,
- clockContent: `p-4 rounded-cl-lg shadow-lg bg-cl-bg-panel border border-cl-border-input-focus`,
-  clockDisplay: "flex items-center justify-center gap-1 mb-4",
-  clockHours: `px-3 py-2 text-2xl font-semibold rounded-cl-md cursor-pointer transition-colors text-cl-text-secondary hover:bg-cl-bg-elevated`,
-  clockMinutes: `px-3 py-2 text-2xl font-semibold rounded-cl-md cursor-pointer transition-colors text-cl-text-secondary hover:bg-cl-bg-elevated`,
-  clockSeparator: `text-2xl font-semibold text-cl-text-tertiary`,
-  clockFace: `relative w-52 h-52 mx-auto rounded-full bg-cl-accent-surface`,
+  icon: `w-4 h-4 shrink-0 transition-transform duration-200 text-cl-error`,
+  clockContent: `p-3 sm:p-4 rounded-cl-lg shadow-lg bg-cl-bg-panel border border-cl-border`,
+  clockDisplay: "flex items-center justify-center gap-1 mb-2 sm:mb-4",
+  clockHours: `px-3 py-2 text-xl sm:text-2xl font-semibold rounded-cl-md cursor-pointer transition-colors text-cl-text-secondary hover:bg-cl-bg-elevated data-[active]:bg-cl-error-bg data-[active]:text-cl-text`,
+  clockMinutes: `px-3 py-2 text-xl sm:text-2xl font-semibold rounded-cl-md cursor-pointer transition-colors text-cl-text-secondary hover:bg-cl-bg-elevated data-[active]:bg-cl-error-bg data-[active]:text-cl-text`,
+  clockSeparator: `text-xl sm:text-2xl font-semibold text-cl-text-tertiary`,
+  clockFace: `relative w-44 h-44 sm:w-52 sm:h-52 mx-auto rounded-full bg-cl-error-bg`,
   clockHand: "absolute inset-0",
-  clockHandLine: "stroke-cl-accent",
-  clockHandDot: `w-3 h-3 rounded-full bg-cl-accent`,
-  clockNumber: "absolute text-sm font-medium cursor-pointer select-none transition-colors text-cl-text-secondary hover:text-cl-text text-xs text-cl-text-tertiary",
-  clockCenter: "fill-cl-accent",
-  footer: "flex items-center justify-end gap-2 mt-4",
-  cancelTrigger: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors text-cl-text-secondary hover:bg-cl-bg-elevated`,
-  confirmTrigger: "px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-accent text-cl-on-accent hover:bg-cl-accent",
+  clockHandLine: "stroke-cl-error",
+  clockHandDot: `w-7 h-7 rounded-full bg-cl-error`,
+  clockNumber: "absolute font-medium cursor-pointer select-none transition-colors hover:text-cl-text text-xs text-cl-text-secondary data-[selected]:text-cl-on-error",
+  clockCenter: "fill-cl-error",
+  footer: "flex items-center justify-end gap-2 mt-2 sm:mt-4",
+  cancelTrigger: `px-3 py-2 text-sm font-medium rounded-cl-md transition-colors text-cl-text-secondary hover:bg-cl-bg-elevated`,
+  confirmTrigger: "px-3 py-2 text-sm font-medium rounded-cl-md transition-colors bg-cl-error text-cl-on-error hover:bg-cl-error/90",
   row: "flex flex-col gap-1 ms-3",
-  periodTrigger: `px-2 py-1 text-xs font-medium rounded-cl-md cursor-pointer transition-colors text-cl-text-tertiary hover:bg-cl-bg-elevated`,
+  periodTrigger: `px-2 py-1 text-xs font-medium rounded-cl-md cursor-pointer transition-colors text-cl-text-tertiary hover:bg-cl-bg-elevated data-[active]:bg-cl-error-bg data-[active]:text-cl-text`,
 });
 
-const getVioletClockTheme = (): TimePickerClasses => ({
+const getAmberClockTheme = (): TimePickerClasses => ({
   root: `inline-flex flex-col gap-1 text-cl-text`,
   control: "relative",
- trigger: `flex items-center gap-2 w-full sm:w-56 px-3 py-2 rounded-cl-md transition-colors cursor-text border border-cl-border-input-focus bg-cl-bg-panel hover:border-cl-border-input-focus focus-within:ring-2 focus-within:ring-cl-accent`,
+  trigger: `flex items-center gap-2 w-56 max-w-full px-3 py-2 rounded-cl-md transition-colors cursor-text border border-cl-border-input bg-cl-bg-panel hover:border-cl-border-input-hover focus-within:ring-2 focus-within:ring-cl-warning focus-within:border-transparent`,
   input: `flex-1 min-w-0 bg-transparent outline-none text-sm placeholder:text-cl-text-tertiary text-cl-text`,
-  icon: `w-4 h-4 shrink-0 transition-transform duration-200 text-cl-accent`,
- clockContent: `p-4 rounded-cl-lg shadow-lg bg-cl-bg-panel border border-cl-border-input-focus`,
-  clockDisplay: "flex items-center justify-center gap-1 mb-4",
-  clockHours: `px-3 py-2 text-2xl font-semibold rounded-cl-md cursor-pointer transition-colors text-cl-text-secondary hover:bg-cl-bg-elevated`,
-  clockMinutes: `px-3 py-2 text-2xl font-semibold rounded-cl-md cursor-pointer transition-colors text-cl-text-secondary hover:bg-cl-bg-elevated`,
-  clockSeparator: `text-2xl font-semibold text-cl-text-tertiary`,
-  clockFace: `relative w-52 h-52 mx-auto rounded-full bg-cl-accent-surface`,
+  icon: `w-4 h-4 shrink-0 transition-transform duration-200 text-cl-warning`,
+  clockContent: `p-3 sm:p-4 rounded-cl-lg shadow-lg bg-cl-bg-panel border border-cl-border`,
+  clockDisplay: "flex items-center justify-center gap-1 mb-2 sm:mb-4",
+  clockHours: `px-3 py-2 text-xl sm:text-2xl font-semibold rounded-cl-md cursor-pointer transition-colors text-cl-text-secondary hover:bg-cl-bg-elevated data-[active]:bg-cl-warning/20 data-[active]:text-cl-text`,
+  clockMinutes: `px-3 py-2 text-xl sm:text-2xl font-semibold rounded-cl-md cursor-pointer transition-colors text-cl-text-secondary hover:bg-cl-bg-elevated data-[active]:bg-cl-warning/20 data-[active]:text-cl-text`,
+  clockSeparator: `text-xl sm:text-2xl font-semibold text-cl-text-tertiary`,
+  clockFace: `relative w-44 h-44 sm:w-52 sm:h-52 mx-auto rounded-full bg-cl-warning/15`,
   clockHand: "absolute inset-0",
-  clockHandLine: "stroke-cl-accent",
-  clockHandDot: `w-3 h-3 rounded-full bg-cl-accent`,
-  clockNumber: "absolute text-sm font-medium cursor-pointer select-none transition-colors text-cl-text-secondary hover:text-cl-text text-xs text-cl-text-tertiary",
-  clockCenter: "fill-cl-accent",
-  footer: "flex items-center justify-end gap-2 mt-4",
-  cancelTrigger: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors text-cl-text-secondary hover:bg-cl-bg-elevated`,
-  confirmTrigger: "px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-accent text-cl-on-accent hover:bg-cl-accent",
+  clockHandLine: "stroke-cl-warning",
+  clockHandDot: `w-7 h-7 rounded-full bg-cl-warning`,
+  clockNumber: "absolute font-medium cursor-pointer select-none transition-colors hover:text-cl-text text-xs text-cl-text-secondary data-[selected]:text-cl-on-warning",
+  clockCenter: "fill-cl-warning",
+  footer: "flex items-center justify-end gap-2 mt-2 sm:mt-4",
+  cancelTrigger: `px-3 py-2 text-sm font-medium rounded-cl-md transition-colors text-cl-text-secondary hover:bg-cl-bg-elevated`,
+  confirmTrigger: "px-3 py-2 text-sm font-medium rounded-cl-md transition-colors bg-cl-warning text-cl-on-warning hover:bg-cl-warning/90",
   row: "flex flex-col gap-1 ms-3",
-  periodTrigger: `px-2 py-1 text-xs font-medium rounded-cl-md cursor-pointer transition-colors text-cl-text-tertiary hover:bg-cl-bg-elevated`,
+  periodTrigger: `px-2 py-1 text-xs font-medium rounded-cl-md cursor-pointer transition-colors text-cl-text-tertiary hover:bg-cl-bg-elevated data-[active]:bg-cl-warning/20 data-[active]:text-cl-text`,
 });
 
 const ClockEndIcon = ({ className }: { className?: string }) => (
@@ -233,7 +240,7 @@ const TimePickerDemo = () => {
   const [clearableClearCount, setClearableClearCount] = useState(0);
   const [eventsTime, setEventsTime] = useState<string | null>(null);
 
-  const [darkThemeVal, setDarkThemeVal] = useState<string | null>(null);
+  const [elevatedThemeVal, setElevatedThemeVal] = useState<string | null>(null);
   const [warmThemeVal, setWarmThemeVal] = useState<string | null>(null);
   const [coolThemeVal, setCoolThemeVal] = useState<string | null>(null);
   const [minimalThemeVal, setMinimalThemeVal] = useState<string | null>(null);
@@ -265,7 +272,7 @@ const TimePickerDemo = () => {
   const [clockLabeled, setClockLabeled] = useState<string | null>(null);
   const [clockEmerald, setClockEmerald] = useState<string | null>(null);
   const [clockRose, setClockRose] = useState<string | null>(null);
-  const [clockViolet, setClockViolet] = useState<string | null>(null);
+  const [clockAmber, setClockAmber] = useState<string | null>(null);
   const [clockUnstyled, setClockUnstyled] = useState<string | null>(null);
   const [clockI18n, setClockI18n] = useState<string | null>(null);
 
@@ -288,12 +295,14 @@ const TimePickerDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block" className="overflow-visible">
-          {}
-          <TimePicker
-            label="Start time"
-            value={basic24}
-            onValueChange={(v) => setBasic24(v)}
-          />
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <TimePicker
+              label="Start time"
+              value={basic24}
+              onValueChange={(v) => setBasic24(v)}
+            />
+            <span className={`text-sm ${c.text}`}>{`Selected: ${basic24 ?? "none"}`}</span>
+          </div>
         </DemoWrapper>
       </Section>
 
@@ -303,7 +312,7 @@ const TimePickerDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block" className="overflow-visible">
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <TimePicker
               label="Pickup time"
               value={twelve}
@@ -312,7 +321,7 @@ const TimePickerDemo = () => {
               classes={c.timepicker}
             />
             <span className={`text-sm ${c.text}`}>
-              Selected: {twelve ?? "none"}
+              {`Selected: ${twelve ?? "none"}`}
             </span>
           </div>
         </DemoWrapper>
@@ -327,7 +336,7 @@ const TimePickerDemo = () => {
         <DemoWrapper isDarkMode={dark} layout="block" className="overflow-visible">
           <div className="flex flex-wrap gap-6">
             <div>
-              <DemoLabel isDarkMode={dark}>1 min steps</DemoLabel>
+              <DemoLabel isDarkMode={dark}>Every minute</DemoLabel>
               <TimePicker
                 label="Reminder time"
                 value={step1}
@@ -335,10 +344,10 @@ const TimePickerDemo = () => {
                 minuteStep={1}
                 classes={c.timepicker}
               />
-              <span className={`text-xs mt-1 block ${c.text}`}>Selected: {step1 ?? "none"}</span>
+              <span className={`text-xs mt-1 block ${c.text}`}>{`Selected: ${step1 ?? "none"}`}</span>
             </div>
             <div>
-              <DemoLabel isDarkMode={dark}>5 min steps</DemoLabel>
+              <DemoLabel isDarkMode={dark}>Every 5 minutes</DemoLabel>
               <TimePicker
                 label="Reminder time"
                 value={step5}
@@ -346,10 +355,10 @@ const TimePickerDemo = () => {
                 minuteStep={5}
                 classes={c.timepicker}
               />
-              <span className={`text-xs mt-1 block ${c.text}`}>Selected: {step5 ?? "none"}</span>
+              <span className={`text-xs mt-1 block ${c.text}`}>{`Selected: ${step5 ?? "none"}`}</span>
             </div>
             <div>
-              <DemoLabel isDarkMode={dark}>15 min steps</DemoLabel>
+              <DemoLabel isDarkMode={dark}>Every 15 minutes</DemoLabel>
               <TimePicker
                 label="Reminder time"
                 value={step15}
@@ -357,10 +366,10 @@ const TimePickerDemo = () => {
                 minuteStep={15}
                 classes={c.timepicker}
               />
-              <span className={`text-xs mt-1 block ${c.text}`}>Selected: {step15 ?? "none"}</span>
+              <span className={`text-xs mt-1 block ${c.text}`}>{`Selected: ${step15 ?? "none"}`}</span>
             </div>
             <div>
-              <DemoLabel isDarkMode={dark}>30 min steps</DemoLabel>
+              <DemoLabel isDarkMode={dark}>Every 30 minutes</DemoLabel>
               <TimePicker
                 label="Reminder time"
                 value={step30}
@@ -368,7 +377,7 @@ const TimePickerDemo = () => {
                 minuteStep={30}
                 classes={c.timepicker}
               />
-              <span className={`text-xs mt-1 block ${c.text}`}>Selected: {step30 ?? "none"}</span>
+              <span className={`text-xs mt-1 block ${c.text}`}>{`Selected: ${step30 ?? "none"}`}</span>
             </div>
           </div>
         </DemoWrapper>
@@ -377,11 +386,11 @@ const TimePickerDemo = () => {
       {/* ─── 4. Min/Max Time ─────────────────────────────────────────────── */}
       <Section
         title="Min / Max Time"
-        description="minTime and maxTime bound the times on offer (09:00 to 17:00): the list dims the ones outside and they cannot be picked. A time typed outside them is not committed: the field keeps the text and shows its error state with aria-invalid, and onValueChange is not called."
+        description="minTime and maxTime bound the times on offer (09:00 to 17:00): the list holds only the times inside them. A time typed outside them is not committed: the field keeps the text, shows its error state with aria-invalid and a message naming the range, and onValueChange is not called."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block" className="overflow-visible">
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <TimePicker
               label="Appointment time"
               value={minMax}
@@ -391,7 +400,7 @@ const TimePickerDemo = () => {
               classes={c.timepicker}
             />
             <span className={`text-sm ${c.text}`}>
-              Selected: {minMax ?? "none"}
+              {`Selected: ${minMax ?? "none"}`}
             </span>
           </div>
         </DemoWrapper>
@@ -404,7 +413,7 @@ const TimePickerDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block" className="overflow-visible">
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <TimePicker
               label="Alarm time"
               value={clearableVal}
@@ -414,14 +423,14 @@ const TimePickerDemo = () => {
               classes={c.timepicker}
             />
             <span className={`text-sm ${c.text}`}>
-              Selected: {clearableVal ?? "none"}
+              {`Selected: ${clearableVal ?? "none"}`}
             </span>
           </div>
           <div
             className="rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary"
             data-demo-action
           >
-            onClear: {clearableClearCount ? `fired ${clearableClearCount}×` : "not fired yet"}
+            {`onClear: ${clearableClearCount ? `fired ${clearableClearCount}×` : "not fired yet"}`}
           </div>
         </DemoWrapper>
       </Section>
@@ -443,7 +452,7 @@ const TimePickerDemo = () => {
                 required
                 classes={c.timepicker}
               />
-              <span className={`text-xs mt-1 block ${c.text}`}>Selected: {labeled ?? "none"}</span>
+              <span className={`text-xs mt-1 block ${c.text}`}>{`Selected: ${labeled ?? "none"}`}</span>
             </div>
             <div>
               <DemoLabel isDarkMode={dark}>Error state</DemoLabel>
@@ -455,7 +464,7 @@ const TimePickerDemo = () => {
                 errorMessage="Please select a valid time."
                 classes={c.timepicker}
               />
-              <span className={`text-xs mt-1 block ${c.text}`}>Selected: {errored ?? "none"}</span>
+              <span className={`text-xs mt-1 block ${c.text}`}>{`Selected: ${errored ?? "none"}`}</span>
             </div>
           </div>
         </DemoWrapper>
@@ -500,7 +509,7 @@ const TimePickerDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block" className="overflow-visible">
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <TimePicker
               label="Check-in time"
               value={disabledVal}
@@ -509,7 +518,7 @@ const TimePickerDemo = () => {
               classes={c.timepicker}
             />
             <span className={`text-sm ${c.text}`}>
-              Value: {disabledVal ?? "none"}
+              {`Value: ${disabledVal ?? "none"}`}
             </span>
           </div>
         </DemoWrapper>
@@ -529,7 +538,7 @@ const TimePickerDemo = () => {
             fullWidth
             classes={c.timepicker}
           />
-          <span className={`text-xs mt-2 block ${c.text}`}>Selected: {fullWidthVal ?? "none"}</span>
+          <span className={`text-xs mt-2 block ${c.text}`}>{`Selected: ${fullWidthVal ?? "none"}`}</span>
         </DemoWrapper>
       </Section>
 
@@ -542,7 +551,7 @@ const TimePickerDemo = () => {
         <DemoWrapper isDarkMode={dark} layout="block" className="overflow-visible">
           <div className="flex flex-wrap gap-6">
             <div>
-              <DemoLabel isDarkMode={dark}>defaultValue=&quot;09:30&quot;</DemoLabel>
+              <DemoLabel isDarkMode={dark}><code className="font-mono normal-case tracking-normal">defaultValue=&quot;09:30&quot;</code></DemoLabel>
               <TimePicker
                 label="Wake-up time"
                 defaultValue="09:30"
@@ -567,13 +576,13 @@ const TimePickerDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block" className="overflow-visible">
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
             <Button
-              className={c.btnPrimary}
+              className={`${c.btnPrimary} mb-1`}
               onMouseDown={(e) => e.stopPropagation()}
               onClick={() => setControlledOpen((o) => !o)}
             >
-              {controlledOpen ? "Close" : "Open"} Dropdown
+              {controlledOpen ? "Close dropdown" : "Open dropdown"}
             </Button>
             <TimePicker
               label="Call time"
@@ -583,8 +592,8 @@ const TimePickerDemo = () => {
               onOpenChange={setControlledOpen}
               classes={c.timepicker}
             />
-            <span className={`text-sm ${c.text}`}>
-              Open: {String(controlledOpen)} | Selected: {controlled ?? "none"}
+            <span className={`text-sm mb-2 ${c.text}`}>
+              {`Open: ${String(controlledOpen)} | Selected: ${controlled ?? "none"}`}
             </span>
           </div>
         </DemoWrapper>
@@ -607,7 +616,7 @@ const TimePickerDemo = () => {
                 endIcon={<ClockEndIcon className={`w-4 h-4 text-cl-accent`} />}
                 classes={c.timepicker}
               />
-              <span className={`text-xs mt-1 block ${c.text}`}>Selected: {customEndIconVal ?? "none"}</span>
+              <span className={`text-xs mt-1 block ${c.text}`}>{`Selected: ${customEndIconVal ?? "none"}`}</span>
             </div>
             <div>
               <DemoLabel isDarkMode={dark}>No end icon</DemoLabel>
@@ -618,7 +627,7 @@ const TimePickerDemo = () => {
                 showEndIcon={false}
                 classes={c.timepicker}
               />
-              <span className={`text-xs mt-1 block ${c.text}`}>Selected: {noEndIconVal ?? "none"}</span>
+              <span className={`text-xs mt-1 block ${c.text}`}>{`Selected: ${noEndIconVal ?? "none"}`}</span>
             </div>
           </div>
         </DemoWrapper>
@@ -638,13 +647,10 @@ const TimePickerDemo = () => {
                 label="Lunch time"
                 value={customCheckVal}
                 onValueChange={(v) => setCustomCheckVal(v)}
-                selectedIcon={<StarCheckIcon className={`w-4 h-4 shrink-0 text-cl-text`} />}
-                classes={{
-                  ...c.timepicker,
-                  itemIndicator: `w-4 h-4 shrink-0 text-cl-warning`,
-                }}
+                selectedIcon={<StarCheckIcon className={`w-4 h-4 shrink-0 text-cl-warning`} />}
+                classes={c.timepicker}
               />
-              <span className={`text-xs mt-1 block ${c.text}`}>Selected: {customCheckVal ?? "none"}</span>
+              <span className={`text-xs mt-1 block ${c.text}`}>{`Selected: ${customCheckVal ?? "none"}`}</span>
             </div>
             <div>
               <DemoLabel isDarkMode={dark}>No check icon</DemoLabel>
@@ -655,7 +661,7 @@ const TimePickerDemo = () => {
                 showSelectedIcon={false}
                 classes={c.timepicker}
               />
-              <span className={`text-xs mt-1 block ${c.text}`}>Selected: {noCheckVal ?? "none"}</span>
+              <span className={`text-xs mt-1 block ${c.text}`}>{`Selected: ${noCheckVal ?? "none"}`}</span>
             </div>
           </div>
         </DemoWrapper>
@@ -670,15 +676,15 @@ const TimePickerDemo = () => {
         <DemoWrapper isDarkMode={dark} layout="block" className="overflow-visible">
           <div className="flex flex-wrap gap-6">
             <div>
-              <DemoLabel id="time-picker-theme-dark" isDarkMode={dark}>Dark</DemoLabel>
+              <DemoLabel id="time-picker-theme-elevated" isDarkMode={dark}>Elevated</DemoLabel>
               <TimePicker
-                aria-labelledby="time-picker-theme-dark"
-                value={darkThemeVal}
-                onValueChange={(v) => setDarkThemeVal(v)}
+                aria-labelledby="time-picker-theme-elevated"
+                value={elevatedThemeVal}
+                onValueChange={(v) => setElevatedThemeVal(v)}
                 placeholder="Select time..."
-                classes={darkTheme}
+                classes={elevatedTheme}
               />
-              <span className={`text-xs mt-1 block ${c.text}`}>Selected: {darkThemeVal ?? "none"}</span>
+              <span className={`text-xs mt-1 block ${c.text}`}>{`Selected: ${elevatedThemeVal ?? "none"}`}</span>
             </div>
             <div>
               <DemoLabel id="time-picker-theme-warm" isDarkMode={dark}>Warm</DemoLabel>
@@ -689,7 +695,7 @@ const TimePickerDemo = () => {
                 placeholder="Select time..."
                 classes={warmTheme}
               />
-              <span className={`text-xs mt-1 block ${c.text}`}>Selected: {warmThemeVal ?? "none"}</span>
+              <span className={`text-xs mt-1 block ${c.text}`}>{`Selected: ${warmThemeVal ?? "none"}`}</span>
             </div>
             <div>
               <DemoLabel id="time-picker-theme-cool" isDarkMode={dark}>Cool</DemoLabel>
@@ -700,7 +706,7 @@ const TimePickerDemo = () => {
                 placeholder="Select time..."
                 classes={coolTheme}
               />
-              <span className={`text-xs mt-1 block ${c.text}`}>Selected: {coolThemeVal ?? "none"}</span>
+              <span className={`text-xs mt-1 block ${c.text}`}>{`Selected: ${coolThemeVal ?? "none"}`}</span>
             </div>
             <div>
               <DemoLabel id="time-picker-theme-minimal" isDarkMode={dark}>Minimal</DemoLabel>
@@ -712,7 +718,7 @@ const TimePickerDemo = () => {
                 showSelectedIcon={false}
                 classes={getMinimalTheme()}
               />
-              <span className={`text-xs mt-1 block ${c.text}`}>Selected: {minimalThemeVal ?? "none"}</span>
+              <span className={`text-xs mt-1 block ${c.text}`}>{`Selected: ${minimalThemeVal ?? "none"}`}</span>
             </div>
           </div>
         </DemoWrapper>
@@ -729,7 +735,7 @@ const TimePickerDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block" className="overflow-visible">
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <TimePicker
               label="Start time"
               value={clock24}
@@ -738,7 +744,7 @@ const TimePickerDemo = () => {
               classes={c.timepicker}
             />
             <span className={`text-sm ${c.text}`}>
-              Selected: {clock24 ?? "none"}
+              {`Selected: ${clock24 ?? "none"}`}
             </span>
           </div>
         </DemoWrapper>
@@ -751,7 +757,7 @@ const TimePickerDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block" className="overflow-visible">
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <TimePicker
               label="Pickup time"
               value={clock12}
@@ -761,7 +767,7 @@ const TimePickerDemo = () => {
               classes={c.timepicker}
             />
             <span className={`text-sm ${c.text}`}>
-              Selected: {clock12 ?? "none"}
+              {`Selected: ${clock12 ?? "none"}`}
             </span>
           </div>
         </DemoWrapper>
@@ -776,7 +782,7 @@ const TimePickerDemo = () => {
         <DemoWrapper isDarkMode={dark} layout="block" className="overflow-visible">
           <div className="flex flex-wrap gap-6">
             <div>
-              <DemoLabel isDarkMode={dark}>1 min steps</DemoLabel>
+              <DemoLabel isDarkMode={dark}>Every minute</DemoLabel>
               <TimePicker
                 label="Reminder time"
                 value={clockStep1}
@@ -785,10 +791,10 @@ const TimePickerDemo = () => {
                 minuteStep={1}
                 classes={c.timepicker}
               />
-              <span className={`text-xs mt-1 block ${c.text}`}>Selected: {clockStep1 ?? "none"}</span>
+              <span className={`text-xs mt-1 block ${c.text}`}>{`Selected: ${clockStep1 ?? "none"}`}</span>
             </div>
             <div>
-              <DemoLabel isDarkMode={dark}>5 min steps</DemoLabel>
+              <DemoLabel isDarkMode={dark}>Every 5 minutes</DemoLabel>
               <TimePicker
                 label="Reminder time"
                 value={clockStep5}
@@ -797,7 +803,7 @@ const TimePickerDemo = () => {
                 minuteStep={5}
                 classes={c.timepicker}
               />
-              <span className={`text-xs mt-1 block ${c.text}`}>Selected: {clockStep5 ?? "none"}</span>
+              <span className={`text-xs mt-1 block ${c.text}`}>{`Selected: ${clockStep5 ?? "none"}`}</span>
             </div>
           </div>
         </DemoWrapper>
@@ -810,7 +816,7 @@ const TimePickerDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block" className="overflow-visible">
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <TimePicker
               label="Appointment time"
               value={clockMinMax}
@@ -821,7 +827,7 @@ const TimePickerDemo = () => {
               classes={c.timepicker}
             />
             <span className={`text-sm ${c.text}`}>
-              Selected: {clockMinMax ?? "none"} (09:00 - 17:00)
+              {`Selected: ${clockMinMax ?? "none"} (09:00 to 17:00)`}
             </span>
           </div>
         </DemoWrapper>
@@ -845,7 +851,7 @@ const TimePickerDemo = () => {
                 required
                 classes={c.timepicker}
               />
-              <span className={`text-xs mt-1 block ${c.text}`}>Selected: {clockLabeled ?? "none"}</span>
+              <span className={`text-xs mt-1 block ${c.text}`}>{`Selected: ${clockLabeled ?? "none"}`}</span>
             </div>
             <div>
               <DemoLabel isDarkMode={dark}>Error state</DemoLabel>
@@ -858,7 +864,7 @@ const TimePickerDemo = () => {
                 errorMessage="Time is outside business hours."
                 classes={c.timepicker}
               />
-              <span className={`text-xs mt-1 block ${c.text}`}>Selected: {clockError ?? "none"}</span>
+              <span className={`text-xs mt-1 block ${c.text}`}>{`Selected: ${clockError ?? "none"}`}</span>
             </div>
           </div>
         </DemoWrapper>
@@ -871,7 +877,7 @@ const TimePickerDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block" className="overflow-visible">
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <TimePicker
               label="Check-in time"
               value={clockDisabled}
@@ -880,7 +886,7 @@ const TimePickerDemo = () => {
               disabled
               classes={c.timepicker}
             />
-            <span className={`text-sm ${c.text}`}>Value: {clockDisabled ?? "none"}</span>
+            <span className={`text-sm ${c.text}`}>{`Value: ${clockDisabled ?? "none"}`}</span>
           </div>
         </DemoWrapper>
       </Section>
@@ -900,7 +906,7 @@ const TimePickerDemo = () => {
             fullWidth
             classes={c.timepicker}
           />
-          <span className={`text-xs mt-2 block ${c.text}`}>Selected: {clockFullWidth ?? "none"}</span>
+          <span className={`text-xs mt-2 block ${c.text}`}>{`Selected: ${clockFullWidth ?? "none"}`}</span>
         </DemoWrapper>
       </Section>
 
@@ -922,7 +928,7 @@ const TimePickerDemo = () => {
                 format="12h"
                 classes={getEmeraldClockTheme()}
               />
-              <span className={`text-xs mt-1 block ${c.text}`}>Selected: {clockEmerald ?? "none"}</span>
+              <span className={`text-xs mt-1 block ${c.text}`}>{`Selected: ${clockEmerald ?? "none"}`}</span>
             </div>
             <div>
               <DemoLabel id="time-picker-clock-rose" isDarkMode={dark}>Rose</DemoLabel>
@@ -934,19 +940,19 @@ const TimePickerDemo = () => {
                 format="12h"
                 classes={getRoseClockTheme()}
               />
-              <span className={`text-xs mt-1 block ${c.text}`}>Selected: {clockRose ?? "none"}</span>
+              <span className={`text-xs mt-1 block ${c.text}`}>{`Selected: ${clockRose ?? "none"}`}</span>
             </div>
             <div>
-              <DemoLabel id="time-picker-clock-violet" isDarkMode={dark}>Violet</DemoLabel>
+              <DemoLabel id="time-picker-clock-amber" isDarkMode={dark}>Amber</DemoLabel>
               <TimePicker
-                aria-labelledby="time-picker-clock-violet"
-                value={clockViolet}
-                onValueChange={(v) => setClockViolet(v)}
+                aria-labelledby="time-picker-clock-amber"
+                value={clockAmber}
+                onValueChange={(v) => setClockAmber(v)}
                 mode="clock"
                 format="12h"
-                classes={getVioletClockTheme()}
+                classes={getAmberClockTheme()}
               />
-              <span className={`text-xs mt-1 block ${c.text}`}>Selected: {clockViolet ?? "none"}</span>
+              <span className={`text-xs mt-1 block ${c.text}`}>{`Selected: ${clockAmber ?? "none"}`}</span>
             </div>
           </div>
         </DemoWrapper>
@@ -959,7 +965,7 @@ const TimePickerDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block" className="overflow-visible">
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <TimePicker
               aria-label="Time"
               value={clockUnstyled}
@@ -971,26 +977,26 @@ const TimePickerDemo = () => {
                 trigger: `flex items-center gap-2 px-3 py-2 border-2 border-dashed rounded-cl-lg border-cl-border-input-focus bg-cl-accent-surface text-cl-text`,
                 input: "bg-transparent outline-none text-sm flex-1 placeholder:text-cl-text-tertiary",
                 icon: `w-4 h-4 text-cl-accent`,
-                clockContent: `p-4 border-2 border-dashed rounded-cl-lg border-cl-border-input-focus bg-cl-accent-surface`,
-                clockDisplay: "flex items-center justify-center gap-1 mb-4",
-                clockHours: `px-3 py-2 text-2xl font-semibold rounded-cl-md cursor-pointer text-cl-text-secondary`,
-                clockMinutes: `px-3 py-2 text-2xl font-semibold rounded-cl-md cursor-pointer text-cl-text-secondary`,
-                clockSeparator: `text-2xl font-semibold text-cl-text-tertiary`,
-                clockFace: `relative w-52 h-52 mx-auto rounded-full bg-cl-bg-hover`,
+                clockContent: `p-3 sm:p-4 border-2 border-dashed rounded-cl-lg border-cl-border-input-focus bg-cl-bg-panel`,
+                clockDisplay: "flex items-center justify-center gap-1 mb-2 sm:mb-4",
+                clockHours: `px-3 py-2 text-xl sm:text-2xl font-semibold rounded-cl-md cursor-pointer text-cl-text-secondary`,
+                clockMinutes: `px-3 py-2 text-xl sm:text-2xl font-semibold rounded-cl-md cursor-pointer text-cl-text-secondary`,
+                clockSeparator: `text-xl sm:text-2xl font-semibold text-cl-text-tertiary`,
+                clockFace: `relative w-44 h-44 sm:w-52 sm:h-52 mx-auto rounded-full bg-cl-accent-surface`,
                 clockHand: "absolute inset-0",
                 clockHandLine: "stroke-cl-accent",
-                clockHandDot: "w-3 h-3 rounded-full bg-cl-accent",
-                clockNumber: "absolute text-sm font-medium cursor-pointer select-none text-cl-text-secondary text-xs text-cl-text-tertiary",
+                clockHandDot: "w-7 h-7 rounded-full bg-cl-accent",
+                clockNumber: "absolute text-sm font-medium cursor-pointer select-none text-cl-text-secondary text-xs text-cl-text-tertiary data-[selected]:text-cl-on-accent",
                 clockCenter: "fill-cl-accent",
-                footer: "flex items-center justify-end gap-2 mt-4",
-                cancelTrigger: `px-3 py-1.5 text-xs font-medium rounded-cl-md text-cl-text-secondary`,
-                confirmTrigger: "px-3 py-1.5 text-xs font-medium rounded-cl-md bg-cl-accent text-cl-on-accent",
+                footer: "flex items-center justify-end gap-2 mt-2 sm:mt-4",
+                cancelTrigger: `px-3 py-2 text-sm font-medium rounded-cl-md text-cl-text-secondary`,
+                confirmTrigger: "px-3 py-2 text-sm font-medium rounded-cl-md bg-cl-accent text-cl-on-accent",
                 row: "flex flex-col gap-1 ms-3",
                 periodTrigger: `px-2 py-1 text-xs font-medium rounded-cl-md cursor-pointer text-cl-text-secondary`,
               }}
             />
             <span className={`text-sm ${c.text}`}>
-              Selected: {clockUnstyled ?? "none"}
+              {`Selected: ${clockUnstyled ?? "none"}`}
             </span>
           </div>
         </DemoWrapper>
@@ -1003,7 +1009,7 @@ const TimePickerDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block" className="overflow-visible">
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <TimePicker
               label="Start time"
               value={clockI18n}
@@ -1014,7 +1020,7 @@ const TimePickerDemo = () => {
               classes={c.timepicker}
             />
             <span className={`text-sm ${c.text}`}>
-              Selected: {clockI18n ?? "none"}
+              {`Selected: ${clockI18n ?? "none"}`}
             </span>
           </div>
         </DemoWrapper>
@@ -1041,19 +1047,19 @@ const TimePickerDemo = () => {
                 placeholder="Scroll the page..."
                 classes={c.timepicker}
               />
-              <span className={`text-xs mt-1 block ${c.text}`}>Selected: {scrollLockDefault ?? "none"}</span>
+              <span className={`text-xs mt-1 block ${c.text}`}>{`Selected: ${scrollLockDefault ?? "none"}`}</span>
             </div>
             <div>
-              <DemoLabel isDarkMode={dark}>lockScroll=true — body scroll disabled while open</DemoLabel>
+              <DemoLabel isDarkMode={dark}><code className="font-mono normal-case tracking-normal">lockScroll</code>{" — body scroll disabled while open"}</DemoLabel>
               <TimePicker
                 label="Delivery time"
                 value={scrollLockEnabled}
                 onValueChange={(v) => setScrollLockEnabled(v)}
-                placeholder="Open me, then try scrolling..."
+                placeholder="Open, then scroll…"
                 lockScroll
                 classes={c.timepicker}
               />
-              <span className={`text-xs mt-1 block ${c.text}`}>Selected: {scrollLockEnabled ?? "none"}</span>
+              <span className={`text-xs mt-1 block ${c.text}`}>{`Selected: ${scrollLockEnabled ?? "none"}`}</span>
             </div>
           </div>
         </DemoWrapper>
@@ -1067,8 +1073,8 @@ const TimePickerDemo = () => {
       >
         <div className="space-y-4">
           <div>
-            <DemoLabel isDarkMode={dark}>dropdownSide=&quot;bottom&quot; (default, auto-flips)</DemoLabel>
             <DemoWrapper isDarkMode={dark} layout="block" className="overflow-visible">
+              <DemoLabel isDarkMode={dark}><code className="font-mono normal-case tracking-normal">dropdownSide=&quot;bottom&quot;</code>{" (default, auto-flips)"}</DemoLabel>
               <TimePicker
                 label="Delivery time"
                 value={dropdownTopVal}
@@ -1080,8 +1086,8 @@ const TimePickerDemo = () => {
             </DemoWrapper>
           </div>
           <div>
-            <DemoLabel isDarkMode={dark}>dropdownSide=&quot;top&quot; (auto-flips)</DemoLabel>
             <DemoWrapper isDarkMode={dark} layout="block" className="overflow-visible">
+              <DemoLabel isDarkMode={dark}><code className="font-mono normal-case tracking-normal">dropdownSide=&quot;top&quot;</code>{" (auto-flips)"}</DemoLabel>
               <TimePicker
                 label="Delivery time"
                 dropdownSide="top"
@@ -1091,8 +1097,8 @@ const TimePickerDemo = () => {
             </DemoWrapper>
           </div>
           <div>
-            <DemoLabel isDarkMode={dark}>forceDropdownSide (forced bottom, no auto-flip)</DemoLabel>
             <DemoWrapper isDarkMode={dark} layout="block" className="overflow-visible">
+              <DemoLabel isDarkMode={dark}><code className="font-mono normal-case tracking-normal">forceDropdownSide</code>{" (forced bottom, no auto-flip)"}</DemoLabel>
               <TimePicker
                 label="Delivery time"
                 value={forceBotVal}
@@ -1105,8 +1111,8 @@ const TimePickerDemo = () => {
             </DemoWrapper>
           </div>
           <div>
-            <DemoLabel isDarkMode={dark}>forceDropdownSide (forced top, no auto-flip)</DemoLabel>
             <DemoWrapper isDarkMode={dark} layout="block" className="overflow-visible">
+              <DemoLabel isDarkMode={dark}><code className="font-mono normal-case tracking-normal">forceDropdownSide</code>{" (forced top, no auto-flip)"}</DemoLabel>
               <TimePicker
                 label="Delivery time"
                 value={forceTopVal}
@@ -1122,8 +1128,8 @@ const TimePickerDemo = () => {
             When <code className="font-mono">forceDropdownSide</code> is true, the dropdown will always open in the specified direction regardless of available viewport space.
           </p>
           <div>
-            <DemoLabel isDarkMode={dark}>forceDropdownSide + lockScroll</DemoLabel>
             <DemoWrapper isDarkMode={dark} layout="block" className="overflow-visible">
+              <DemoLabel isDarkMode={dark}><code className="font-mono normal-case tracking-normal">forceDropdownSide</code>{" + "}<code className="font-mono normal-case tracking-normal">lockScroll</code></DemoLabel>
               <TimePicker
                 label="Delivery time"
                 value={forceLockVal}
@@ -1151,7 +1157,7 @@ const TimePickerDemo = () => {
         <DemoWrapper isDarkMode={dark} layout="flex-col" className="overflow-visible">
           <div className="w-full space-y-6">
             <div>
-              <DemoLabel isDarkMode={dark}>dropdownZIndex=100</DemoLabel>
+              <DemoLabel isDarkMode={dark}><code className="font-mono normal-case tracking-normal">{"dropdownZIndex={100}"}</code></DemoLabel>
               <TimePicker
                 label="Booking time"
                 value={zIndexVal}
@@ -1160,10 +1166,10 @@ const TimePickerDemo = () => {
                 placeholder="Higher z-index"
                 classes={c.timepicker}
               />
-              <span className={`text-xs mt-1 block ${c.text}`}>Selected: {zIndexVal ?? "none"}</span>
+              <span className={`text-xs mt-1 block ${c.text}`}>{`Selected: ${zIndexVal ?? "none"}`}</span>
             </div>
             <div>
-              <DemoLabel isDarkMode={dark}>keepMounted — list stays in DOM when closed</DemoLabel>
+              <DemoLabel isDarkMode={dark}><code className="font-mono normal-case tracking-normal">keepMounted</code>{" — list stays in DOM when closed"}</DemoLabel>
               <TimePicker
                 label="Booking time"
                 value={keepMountedVal}
@@ -1172,7 +1178,7 @@ const TimePickerDemo = () => {
                 placeholder="Close and inspect DOM"
                 classes={c.timepicker}
               />
-              <span className={`text-xs mt-1 block ${c.text}`}>Selected: {keepMountedVal ?? "none"}</span>
+              <span className={`text-xs mt-1 block ${c.text}`}>{`Selected: ${keepMountedVal ?? "none"}`}</span>
             </div>
           </div>
         </DemoWrapper>
@@ -1206,7 +1212,7 @@ const TimePickerDemo = () => {
                 placeholder="Large gap..."
                 classes={c.timepicker}
               />
-              <span className={`text-xs mt-1 block ${c.text}`}>Selected: {gapLargeVal ?? "none"}</span>
+              <span className={`text-xs mt-1 block ${c.text}`}>{`Selected: ${gapLargeVal ?? "none"}`}</span>
             </div>
           </div>
         </DemoWrapper>
@@ -1220,8 +1226,8 @@ const TimePickerDemo = () => {
       >
         <div className="space-y-6">
           <div>
-            <DemoLabel isDarkMode={dark}>Hidden input + form submit</DemoLabel>
             <DemoWrapper isDarkMode={dark} layout="block" className="overflow-visible">
+              <DemoLabel isDarkMode={dark}>Hidden input + form submit</DemoLabel>
               <form
                 className="flex flex-col sm:flex-row sm:items-end gap-3"
                 onSubmit={(e) => {
@@ -1245,8 +1251,8 @@ const TimePickerDemo = () => {
             </DemoWrapper>
           </div>
           <div>
-            <DemoLabel isDarkMode={dark}>Clock variant — onConfirm / onCancel / onOpenChange</DemoLabel>
             <DemoWrapper isDarkMode={dark} layout="block" className="overflow-visible">
+              <DemoLabel isDarkMode={dark}>Clock variant — onConfirm / onCancel / onOpenChange</DemoLabel>
               <div className="flex flex-wrap items-center gap-4">
                 <TimePicker
                   label="Event time"
@@ -1280,7 +1286,7 @@ const TimePickerDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block" className="overflow-visible">
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <TimePicker
               label="Reminder time"
               value={blurFocusVal}
@@ -1290,7 +1296,7 @@ const TimePickerDemo = () => {
               classes={c.timepicker}
             />
             <span className={`text-sm ${c.text}`}>
-              Selected: {blurFocusVal ?? "none"}
+              {`Selected: ${blurFocusVal ?? "none"}`}
             </span>
           </div>
           {focusMessage && (
@@ -1310,29 +1316,33 @@ const TimePickerDemo = () => {
         <DemoWrapper isDarkMode={dark} layout="flex-col" className="overflow-visible">
           <div className="w-full space-y-6">
             <div>
-              <DemoLabel id="time-picker-classname" isDarkMode={dark}>className (opacity override)</DemoLabel>
+              <DemoLabel id="time-picker-classname" isDarkMode={dark}>
+                <code className="font-mono normal-case tracking-normal">className</code>{" (accent rule on the root)"}
+              </DemoLabel>
               <TimePicker
                 aria-labelledby="time-picker-classname"
                 defaultValue={null}
                 placeholder="Select a time..."
-                className={`opacity-90`}
+                className={`border-s-2 border-cl-accent ps-3`}
                 classes={c.timepicker}
               />
             </div>
             <div>
-              <DemoLabel id="time-picker-style" isDarkMode={dark}>style (inline styles on root)</DemoLabel>
+              <DemoLabel id="time-picker-style" isDarkMode={dark}>
+                <code className="font-mono normal-case tracking-normal">style</code>{" (padding and a dashed border on the root)"}
+              </DemoLabel>
               <TimePicker
                 aria-labelledby="time-picker-style"
                 value={styleVal}
                 onValueChange={(v) => setStyleVal(v)}
                 placeholder="Select a time..."
-                style={{ maxWidth: "300px" }}
+                style={{ padding: "0.75rem", border: "1px dashed var(--cl-border-input)", borderRadius: "0.5rem" }}
                 classes={c.timepicker}
               />
-              <span className={`text-xs mt-1 block ${c.text}`}>Selected: {styleVal ?? "none"}</span>
+              <span className={`text-xs mt-1 block ${c.text}`}>{`Selected: ${styleVal ?? "none"}`}</span>
             </div>
             <div>
-              <DemoLabel isDarkMode={dark}>aria-label + data-testid</DemoLabel>
+              <DemoLabel isDarkMode={dark}><code className="font-mono normal-case tracking-normal">aria-label</code>{" + "}<code className="font-mono normal-case tracking-normal">data-testid</code></DemoLabel>
               <TimePicker
                 defaultValue={null}
                 placeholder="Select a time..."
@@ -1352,7 +1362,7 @@ const TimePickerDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block" className="overflow-visible">
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <TimePicker
               label="Start time"
               value={reduceMotionVal}
@@ -1361,7 +1371,7 @@ const TimePickerDemo = () => {
               classes={c.timepicker}
             />
             <span className={`text-sm ${c.text}`}>
-              Selected: {reduceMotionVal ?? "none"}
+              {`Selected: ${reduceMotionVal ?? "none"}`}
             </span>
           </div>
         </DemoWrapper>
@@ -1374,7 +1384,7 @@ const TimePickerDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block" className="overflow-visible">
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <TimePicker
               label="Appointment time"
               value={customRender}
@@ -1386,7 +1396,7 @@ const TimePickerDemo = () => {
                   <span
                     className={`w-2 h-2 rounded-full ${isSelected ? "bg-cl-accent" : "bg-cl-bg-hover"}`}
                   />
-                  <span className={isSelected ? "font-semibold" : ""}>{time}</span>
+                  <span dir="ltr" className={isSelected ? "font-semibold" : ""}>{time}</span>
                   {(() => {
                     const [h, rest] = time.split(":");
                     const m = parseInt(rest, 10) || 0;
@@ -1405,7 +1415,7 @@ const TimePickerDemo = () => {
               classes={c.timepicker}
             />
             <span className={`text-sm ${c.text}`}>
-              Selected: {customRender ?? "none"}
+              {`Selected: ${customRender ?? "none"}`}
             </span>
           </div>
         </DemoWrapper>
@@ -1417,18 +1427,17 @@ const TimePickerDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block" className="overflow-visible">
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <TimePicker
               aria-label="Time"
               value={classesVal}
               onValueChange={(v) => setClassesVal(v)}
               classes={{
-                ...c.timepicker,
-                trigger: `flex items-center gap-2 w-full sm:w-56 px-3 py-2 border-2 rounded-full transition-colors border-cl-success bg-cl-success-bg text-cl-text`,
+                trigger: "rounded-full bg-cl-bg-hover",
               }}
             />
             <span className={`text-sm ${c.text}`}>
-              Selected: {classesVal ?? "none"}
+              {`Selected: ${classesVal ?? "none"}`}
             </span>
           </div>
         </DemoWrapper>
@@ -1442,7 +1451,7 @@ const TimePickerDemo = () => {
       >
         <DemoWrapper isDarkMode={dark} layout="block" className="overflow-visible">
           <div className="flex flex-col gap-3">
-            <div className="flex items-center gap-4">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <TimePicker
                 label="Meeting time"
                 value={smartParse}
@@ -1451,16 +1460,18 @@ const TimePickerDemo = () => {
                 classes={c.timepicker}
               />
               <span className={`text-sm ${c.text}`}>
-                Selected: {smartParse ?? "none"}
+                {`Selected: ${smartParse ?? "none"}`}
               </span>
             </div>
             <div className={`text-sm ${c.text}`}>
-              <p className="mb-1 font-medium">Try typing:</p>
+              <p className="mb-1 font-medium"><bdi>Try typing:</bdi></p>
+              {/* Each mapping reads left to right in RTL too, as the field does:
+                  unisolated, "14 → 02:00 PM" painted as "PM 02:00 → 14". */}
               <ul className="list-disc ps-5 space-y-0.5 text-xs">
-                <li><code className="font-mono">2p</code> &rarr; 02:00 PM</li>
-                <li><code className="font-mono">930a</code> &rarr; 09:30 AM</li>
-                <li><code className="font-mono">14</code> &rarr; 02:00 PM</li>
-                <li><code className="font-mono">1:5</code> &rarr; 01:05 AM</li>
+                <li><bdi dir="ltr"><code className="font-mono">2p</code>{" → 02:00 PM"}</bdi></li>
+                <li><bdi dir="ltr"><code className="font-mono">930a</code>{" → 09:30 AM"}</bdi></li>
+                <li><bdi dir="ltr"><code className="font-mono">14</code>{" → 02:00 PM"}</bdi></li>
+                <li><bdi dir="ltr"><code className="font-mono">1:5</code>{" → 01:05 AM"}</bdi></li>
               </ul>
             </div>
           </div>
@@ -1483,14 +1494,14 @@ const TimePickerDemo = () => {
       {/* ─── Typed times outside the range ───────────────────────────────── */}
       <Section
         title="Typed times outside the range"
-        description="Type 18:30 and press Enter: it is outside 09:00 to 17:00, so the field keeps the text and shows its error state with aria-invalid, and the committed time stays 10:00. A time inside the range but off the 15-minute step, such as 09:07, is committed: the step is what the list offers, not a rule."
+        description="Type 18:30 and press Enter: it is outside 09:00 to 17:00, so the field keeps the text and shows its error state with aria-invalid, and the committed time stays 10:00. A time inside the range but off the 15-minute step, such as 09:07, is committed: the step is what the list offers, not a rule. Escape drops typed text and puts the committed time back."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
           <div className="w-full sm:max-w-xs space-y-2">
             <TimePicker
               label="Pickup time"
-              description="Open 09:00 to 17:00."
+              description="Open 09:00 to 17:00"
               minTime="09:00"
               maxTime="17:00"
               minuteStep={15}
@@ -1498,7 +1509,7 @@ const TimePickerDemo = () => {
               onValueChange={(time) => setTypedPickup(time)}
             />
             <p className="text-sm text-cl-text-secondary" role="status" data-demo-action>
-              Committed: {typedPickup ?? "none"}
+              {`Committed: ${typedPickup ?? "none"}`}
             </p>
           </div>
         </DemoWrapper>
@@ -1512,7 +1523,7 @@ const TimePickerDemo = () => {
       >
         <DemoWrapper isDarkMode={dark} layout="block">
           <div className="w-full sm:max-w-xs">
-            <TimePicker label="Meeting time" defaultOpen />
+            <TimePicker label="Meeting time" defaultOpen forceDropdownSide />
           </div>
         </DemoWrapper>
       </Section>
@@ -1527,7 +1538,7 @@ const TimePickerDemo = () => {
           <div className="w-full max-w-xs">
             <TimePicker
               label="Latest time the courier may ring the doorbell"
-              description="After this, the parcel is left with a neighbour or taken back to the depot."
+              description="After this, the parcel is left with a neighbour or taken back to the depot"
             />
           </div>
         </DemoWrapper>

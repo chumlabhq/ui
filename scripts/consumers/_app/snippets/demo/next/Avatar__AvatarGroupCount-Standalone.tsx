@@ -11,7 +11,7 @@ export default function AvatarExample() {
         (["solid", "outline", "ghost"] as const).map((v) => (
           <div key={v} className="text-center">
             <AvatarGroupCount count={5} variant={v} />
-            <p className="text-xs mt-2 text-xs font-medium text-cl-text-tertiary">
+            <p className="mt-2 text-xs font-medium text-cl-text-tertiary">
               {v}
             </p>
           </div>
@@ -19,11 +19,11 @@ export default function AvatarExample() {
       }
       <div className="text-center">
         <AvatarGroupCount count={12} showPlus />
-        <p className="text-xs mt-2 text-xs font-medium text-cl-text-tertiary">+12</p>
+        <p className="mt-2 text-xs font-medium text-cl-text-tertiary">+12</p>
       </div>
       <div className="text-center">
         <AvatarGroupCount count={12} showPlus={false} />
-        <p className="text-xs mt-2 text-xs font-medium text-cl-text-tertiary">no plus</p>
+        <p className="mt-2 text-xs font-medium text-cl-text-tertiary">no plus</p>
       </div>
       <div className="text-center">
         <AvatarGroupCount
@@ -33,7 +33,7 @@ export default function AvatarExample() {
             n > 999 ? `${(n / 1000).toFixed(1)}k` : `${n}`
           }
         />
-        <p className="text-xs mt-2 text-xs font-medium text-cl-text-tertiary">custom format</p>
+        <p className="mt-2 text-xs font-medium text-cl-text-tertiary">custom format</p>
       </div>
       <AvatarGroupCount
         count={8}
@@ -42,10 +42,8 @@ export default function AvatarExample() {
       />
       <div
         className="rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary"
-        data-demo-action
       >
-        onClick:
-        {groupCountClicks ? `fired ${groupCountClicks}×` : "not fired yet"}
+        {`onClick: ${groupCountClicks ? `fired ${groupCountClicks}×` : "not fired yet"}`}
       </div>
     </>
   );

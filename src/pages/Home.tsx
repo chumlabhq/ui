@@ -1,6 +1,8 @@
 import { Link } from "react-router-dom";
 import { forwardRef, useEffect, useRef, useState } from "react";
+import { useIsomorphicLayoutEffect } from "../utils/useIsomorphicLayoutEffect.js";
 import { BLOG_POSTS } from "./blog/blogData.js";
+import { useReducedMotion } from "../utils/useReducedMotion.js";
 import { useDocumentTitle } from "../hooks/useDocumentTitle.js";
 import { SiteHeader } from "../components/SiteHeader.js";
 import { SiteFooter } from "../components/SiteFooter.js";
@@ -40,7 +42,7 @@ const HOME_FAQS: Array<{ id: string; question: string; answer: string }> = [
     id: "components",
     question: "What components are included?",
     answer:
-      "Currently 30+ primitives covering forms (Input, Select, Combobox, OTPInput, InternationalPhoneInput), overlays (Modal, Drawer, Popover, Tooltip), data (Table, DataGrid, Pagination), feedback (Toast, Alert, Banner), and layout (Card, Divider, Tabs, Accordion). The catalog grows every release — see our roadmap on GitHub.",
+      "30 primitives covering forms (Input, TextArea, Checkbox, RadioButton, Switch, Slider, OtpInput, InternationalPhoneInput, DatePicker, TimePicker), selection (Dropdown, SearchableDropdown, MultiSelectDropdown, CascadingDropdown), overlays (Modal, Drawer, Tooltip), data (Table, Pagination, Avatar, CountryFlag), feedback (Toast, Loader), and layout and navigation (Accordion, TabPanel, Stepper, Breadcrumb, ResizablePanel), plus Button. The catalog grows every release — see our roadmap on GitHub.",
   },
 ];
 
@@ -53,11 +55,49 @@ const TYPED_WORDS = [
   "product teams",
 ];
 
-function TypedRotator() {
+/** What a screen reader hears in place of the half-typed word. */
+const TYPED_WORDS_SPOKEN = `${TYPED_WORDS.slice(0, -1).join(", ")} and ${
+  TYPED_WORDS[TYPED_WORDS.length - 1]
+}`;
+
+const INSTALL_COMMAND = "npm i @chumlab/ui";
+
+/**
+ * The rotating word plus its cursor. `whitespace-nowrap` keeps multi-word
+ * entries ("SaaS creators") on one line; the cursor sits right after the last
+ * character. Rendered live and, invisibly, once per word as a sizer.
+ */
+function RotatorWord({ text, cursor }: { text: string; cursor: boolean }) {
+  return (
+    <span className="inline whitespace-nowrap">
+      <span className="font-medium text-fg">{text}</span>
+      <span
+        aria-hidden
+        className={`inline-block align-baseline ml-[1px] ${cursor ? "animate-cursor" : "invisible"}`}
+        style={{ width: 2, height: "0.85em", background: "var(--accent)" }}
+      />
+    </span>
+  );
+}
+
+/**
+ * Types and deletes each of TYPED_WORDS in turn, at the end of a centred line
+ * that starts with `prefix`. Under `prefers-reduced-motion: reduce` it shows
+ * the first word, still, with no cursor: the typing is motion, not just the
+ * blink.
+ */
+function TypedLine({ prefix }: { prefix: string }) {
+  const reduced = useReducedMotion();
   const [text, setText] = useState("");
   const [wordIdx, setWordIdx] = useState(0);
+  const [shift, setShift] = useState(0);
+  const lineRef = useRef<HTMLSpanElement>(null);
+  const slotRef = useRef<HTMLSpanElement>(null);
+  const sizerRefs = useRef<Array<HTMLSpanElement | null>>([]);
+  const shownIdx = reduced ? 0 : wordIdx;
 
   useEffect(() => {
+    if (reduced) return;
     const word = TYPED_WORDS[wordIdx];
     let charIdx = 0;
     let deleting = false;
@@ -91,20 +131,76 @@ function TypedRotator() {
 
     timer = setTimeout(tick, 100);
     return () => clearTimeout(timer);
-  }, [wordIdx]);
+  }, [wordIdx, reduced]);
 
+  // The slot is as wide as the widest word, so the centred line is too, and
+  // with a shorter word its visible text sat left of centre (26 px on a
+  // phone with "founders", against the centred lines under it). The line is
+  // nudged by half the current word's spare width: a `translate`, which
+  // moves no layout and so shifts nothing else, and which changes only
+  // between words, while the slot is empty. When the slot wraps onto a line
+  // of its own (below ~375 px) it centres its word itself, so no nudge.
+  useIsomorphicLayoutEffect(() => {
+    const line = lineRef.current;
+    const slot = slotRef.current;
+    if (!line || !slot) return;
+    const measure = () => {
+      const sizer = sizerRefs.current[shownIdx];
+      if (!sizer) return;
+      const wrapped =
+        Math.abs(slot.getBoundingClientRect().top - line.getBoundingClientRect().top) > 1;
+      setShift(wrapped ? 0 : Math.max(0, (slot.offsetWidth - sizer.offsetWidth) / 2));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(line);
+    observer.observe(slot);
+    let live = true;
+    void document.fonts?.ready.then(() => {
+      if (live) measure();
+    });
+    return () => {
+      live = false;
+      observer.disconnect();
+    };
+  }, [shownIdx]);
+
+  // The word sits in a slot as wide as the widest word: every word is laid
+  // out invisibly in the same inline-grid cell. Sized to the typed text, the
+  // slot changed the sentence's width on every keystroke; at phone widths
+  // that wrapped the paragraph onto another line and back several times a
+  // cycle, moving the buttons under it 27 px each time (CLS 0.43 at 390 px,
+  // 1.55 at 320). Now nothing outside the slot moves.
   return (
-    // The span auto-sizes to whatever text is currently typed so the
-    // surrounding sentence stays flush against the cursor on every keystroke.
-    // `whitespace-nowrap` keeps multi-word entries (e.g. "SaaS creators") on
-    // one line; the cursor sits immediately after the last character.
-    <span className="inline whitespace-nowrap">
-      <span className="font-medium text-fg">{text}</span>
+    <span
+      ref={lineRef}
+      className="block translate-x-(--typed-shift) rtl:translate-x-[calc(var(--typed-shift)*-1)] transition-[translate] duration-300 ease-out motion-reduce:transition-none"
+      style={{ "--typed-shift": `${shift}px` } as React.CSSProperties}
+      data-testid="typed-line"
+    >
+      {prefix}{" "}
       <span
+        ref={slotRef}
         aria-hidden
-        className="inline-block align-baseline ml-[1px] animate-cursor"
-        style={{ width: 2, height: "0.85em", background: "var(--accent)" }}
-      />
+        className="inline-grid text-start max-[374px]:text-center"
+        data-testid="typed-slot"
+      >
+        <span className="[grid-area:1/1]" data-testid="typed-word">
+          <RotatorWord text={reduced ? TYPED_WORDS[0] : text} cursor={!reduced} />
+        </span>
+        {TYPED_WORDS.map((word, i) => (
+          <span
+            key={word}
+            ref={(el) => {
+              sizerRefs.current[i] = el;
+            }}
+            className="[grid-area:1/1] invisible justify-self-start"
+          >
+            <RotatorWord text={word} cursor={false} />
+          </span>
+        ))}
+      </span>
+      <span className="sr-only">{TYPED_WORDS_SPOKEN}</span>
     </span>
   );
 }
@@ -115,12 +211,27 @@ const Home = () => {
     const shuffled = [...BLOG_POSTS].sort(() => Math.random() - 0.5);
     return shuffled.slice(0, 3);
   });
-  const [copied, setCopied] = useState(false);
+  const [copyState, setCopyState] = useState<CopyState>("idle");
+  const copyTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(copyTimer.current), []);
 
-  const copyInstall = () => {
-    navigator.clipboard.writeText("npm i @chumlab/ui");
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1400);
+  // Awaited and caught: with clipboard permission denied (or no clipboard at
+  // all, on plain http) writeText rejects, and the button used to say
+  // "Copied" over an uncaught error. The timer is cleared on every click so a
+  // second click restarts the 1.4s instead of being cut short by the first.
+  const copyInstall = async () => {
+    window.clearTimeout(copyTimer.current);
+    let next: CopyState = "copied";
+    try {
+      await navigator.clipboard.writeText(INSTALL_COMMAND);
+    } catch {
+      next = "failed";
+    }
+    setCopyState(next);
+    copyTimer.current = window.setTimeout(
+      () => setCopyState("idle"),
+      next === "copied" ? 1400 : 2400,
+    );
   };
 
   const [featured, ...rest] = randomBlogs;
@@ -143,7 +254,9 @@ const Home = () => {
             {/* Headline — mixed weights + opacity hierarchy. Mobile allows
                 natural wrapping (2-3 lines is fine); on `sm:` and up the lines
                 stay locked via `sm:whitespace-nowrap` so the intended 2-line
-                composition holds. */}
+                composition holds. `text-balance` evens the mobile wrap: at
+                390 px line one broke as "Components that / ship", leaving
+                one word alone on a line. */}
             <h1
               className="font-sans text-center mx-auto text-fg"
               style={{
@@ -153,11 +266,11 @@ const Home = () => {
                 maxWidth: 1100,
               }}
             >
-              <span className="hero-h1-line1 block sm:whitespace-nowrap">
+              <span className="hero-h1-line1 block text-balance sm:whitespace-nowrap">
                 <span className="font-semibold text-fg">Components</span>{" "}
                 <span className="font-light text-fg/55">that ship</span>
               </span>
-              <span className="hero-h1-line2 block sm:whitespace-nowrap">
+              <span className="hero-h1-line2 block text-balance sm:whitespace-nowrap">
                 <span className="font-light text-fg/55">at the</span>{" "}
                 <span className="font-semibold text-fg">speed</span>{" "}
                 <span className="font-light text-fg/55">of</span>{" "}
@@ -177,8 +290,16 @@ const Home = () => {
                 maxWidth: 580,
               }}
             >
-              A component library for <TypedRotator /> who care about craft.
-              Customisable, accessible, and fast.
+              {/* The rotator ends its own line. Its slot is as wide as the
+                  widest word, and mid-sentence the spare width of a shorter
+                  word read as a stray gap before "who". At the end of a line
+                  the spare width is trailing space nobody sees as a gap.
+                  Below 375 px the slot wraps onto a line of its own, so it
+                  centres the word there instead. */}
+              <TypedLine prefix="A component library for" />
+              <span className="block text-balance">
+                who care about craft. Customisable, accessible, and fast.
+              </span>
             </p>
 
             {/* CTAs: primary button + inline npm pill. Stack on mobile and
@@ -199,7 +320,7 @@ const Home = () => {
                 endIcon={
                   <span
                     aria-hidden
-                    className="transition-transform duration-150 group-hover:translate-x-1"
+                    className="inline-block transition-transform duration-150 group-hover:translate-x-1 rtl:-scale-x-100"
                   >
                     →
                   </span>
@@ -208,19 +329,36 @@ const Home = () => {
                 Browse components
               </Button>
 
+              {/* The name keeps the visible command (WCAG 2.5.3, label in
+                  name) and the outcome is announced through the status region
+                  below, not by renaming the button. All three faces share one
+                  grid cell so the button keeps its width: it shrank by 98 px
+                  on "Copied" and slid the centred "Browse components" 49 px. */}
               <Button
                 variant="secondary"
                 size="lg"
                 type="button"
                 onClick={copyInstall}
-                aria-label="Copy npm install command"
+                aria-label={`Copy install command: ${INSTALL_COMMAND}`}
                 className="font-mono"
                 data-track-event="cta_click"
                 data-track-location="home_hero"
                 data-track-target="copy_npm_install"
               >
-                {copied ? (
-                  <span className="inline-flex items-center gap-2 text-[13px]">
+                <span className="grid justify-items-center items-center text-[13px]">
+                  <span
+                    className={`[grid-area:1/1] inline-flex items-center gap-2.5 ${copyState === "idle" ? "" : "invisible"}`}
+                  >
+                    <span className="inline-flex items-baseline gap-1.5">
+                      <span style={{ color: "var(--text-tertiary)" }}>$</span>
+                      <span style={{ color: "var(--text-primary)" }}>npm i</span>
+                      <span style={{ color: "var(--accent)" }}>@chumlab/ui</span>
+                    </span>
+                    <CopyIcon />
+                  </span>
+                  <span
+                    className={`[grid-area:1/1] inline-flex items-center gap-2 ${copyState === "copied" ? "" : "invisible"}`}
+                  >
                     <svg
                       width="14"
                       height="14"
@@ -236,17 +374,21 @@ const Home = () => {
                     </svg>
                     <span style={{ color: "var(--accent)" }}>Copied</span>
                   </span>
-                ) : (
-                  <>
-                    <span className="inline-flex items-baseline gap-1.5 text-[13px]">
-                      <span style={{ color: "var(--text-tertiary)" }}>$</span>
-                      <span style={{ color: "var(--text-primary)" }}>npm i</span>
-                      <span style={{ color: "var(--accent)" }}>@chumlab/ui</span>
-                    </span>
-                    <CopyIcon />
-                  </>
-                )}
+                  <span
+                    className={`[grid-area:1/1] ${copyState === "failed" ? "" : "invisible"}`}
+                    style={{ color: "var(--danger)" }}
+                  >
+                    Couldn&rsquo;t copy
+                  </span>
+                </span>
               </Button>
+              <span role="status" className="sr-only">
+                {copyState === "copied"
+                  ? "Install command copied to clipboard"
+                  : copyState === "failed"
+                    ? `Couldn't copy. The command is ${INSTALL_COMMAND}`
+                    : ""}
+              </span>
             </div>
 
           </div>
@@ -270,6 +412,8 @@ const Home = () => {
     </div>
   );
 };
+
+type CopyState = "idle" | "copied" | "failed";
 
 function CopyIcon() {
   return (
@@ -371,7 +515,7 @@ function FaqSection() {
             Browse all FAQs
             <span
               aria-hidden
-              className="transition-transform group-hover:translate-x-0.5"
+              className="inline-block transition-transform group-hover:translate-x-0.5 rtl:-scale-x-100"
             >
               →
             </span>
@@ -422,7 +566,7 @@ function FaqSection() {
           Browse all FAQs
           <span
             aria-hidden
-            className="transition-transform group-hover:translate-x-0.5"
+            className="inline-block transition-transform group-hover:translate-x-0.5 rtl:-scale-x-100"
           >
             →
           </span>
@@ -466,7 +610,7 @@ const FaqItem = forwardRef<HTMLButtonElement, FaqItemProps>(
           aria-controls={answerId}
           onClick={onToggle}
           onKeyDown={onKeyNav}
-          className="w-full flex items-start justify-between gap-3 sm:gap-6 py-5 sm:py-6 text-left transition-colors duration-200 hover:bg-fg/[0.015] focus-visible:outline-none focus-visible:bg-accent/[0.04] rounded-md cursor-pointer"
+          className="w-full flex items-start justify-between gap-3 sm:gap-6 py-5 sm:py-6 text-left transition-colors duration-200 hover:bg-fg/[0.015] focus-visible:bg-accent/[0.04] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent rounded-md cursor-pointer"
           data-track-event="faq_question_toggle"
           data-track-location="home"
           data-track-question={question}
@@ -489,7 +633,7 @@ const FaqItem = forwardRef<HTMLButtonElement, FaqItemProps>(
 
           <span
             aria-hidden
-            className={`shrink-0 mt-1 w-6 h-6 sm:w-7 sm:h-7 rounded-full border flex items-center justify-center transition-all duration-300 ${
+            className={`shrink-0 mt-0 sm:-mt-0.5 w-6 h-6 sm:w-7 sm:h-7 rounded-full border flex items-center justify-center transition-all duration-300 ${
               isOpen
                 ? "border-accent/50 rotate-90"
                 : "border-border-soft group-hover:border-border-active group-hover:rotate-90"
@@ -514,10 +658,18 @@ const FaqItem = forwardRef<HTMLButtonElement, FaqItemProps>(
           </span>
         </button>
 
-        {/* Grid-rows trick: smooth height animation without measuring DOM. */}
+        {/* Grid-rows trick: smooth height animation without measuring DOM.
+            A 0fr row only hides the answer from the eye: a screen reader in
+            browse mode still read every closed answer, under a button saying
+            aria-expanded="false". `inert` takes a closed answer out of the
+            accessibility tree and the tab order, and `invisible` out of
+            find-in-page. `visibility` is in the transition because it
+            interpolates as "visible until the end", so the answer stays painted
+            while it collapses and is hidden only once it is closed. */}
         <div
           id={answerId}
-          className="grid transition-[grid-template-rows] duration-300 ease-out"
+          inert={!isOpen}
+          className={`grid transition-[grid-template-rows,visibility] duration-300 ease-out ${isOpen ? "" : "invisible"}`}
           style={{
             gridTemplateRows: isOpen ? "1fr" : "0fr",
           }}
@@ -607,7 +759,7 @@ function BlogSection({
             All articles
             <span
               aria-hidden
-              className="transition-transform group-hover:translate-x-0.5"
+              className="inline-block transition-transform group-hover:translate-x-0.5 rtl:-scale-x-100"
             >
               →
             </span>
@@ -619,6 +771,8 @@ function BlogSection({
         {/* Posts grid — equal-sized cards. The featured slot is distinguished
             by cover *colour*, not size: post 0 takes the accent-blue
             background, posts 1 and 2 stay dark with light / accent titles. */}
+        {/* Three cards in the two-column tablet grid left the third alone
+            beside an empty cell; between sm and lg it sits out. */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
           {cards.map(({ post, variant }, i) => (
             <Reveal
@@ -626,6 +780,7 @@ function BlogSection({
               delay={100 + i * 30}
               translateY={16}
               duration={200}
+              className={i === 2 ? "sm:max-lg:hidden" : undefined}
             >
               <BlogCard post={post} variant={variant} />
             </Reveal>
@@ -647,7 +802,7 @@ function BlogSection({
             All articles
             <span
               aria-hidden
-              className="transition-transform group-hover:translate-x-0.5"
+              className="inline-block transition-transform group-hover:translate-x-0.5 rtl:-scale-x-100"
             >
               →
             </span>
@@ -677,20 +832,24 @@ function BlogCard({
   return (
     <Link
       to={`/blog/${post.id}`}
-      className="group flex flex-col gap-4 sm:gap-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-4 focus-visible:ring-offset-bg-base rounded-lg"
+      className="group flex flex-col gap-4 sm:gap-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-4 focus-visible:ring-offset-bg-base rounded-lg"
       data-track-event="blog_card_click"
       data-track-location="home"
       data-track-target={post.id}
     >
-      {/* Cover — solid colored block + centered serif italic title. */}
+      {/* Cover — solid colored block + centered serif italic title. A picture
+          of the title, not a second heading: hidden from assistive tech, so the
+          outline has one heading per post and the link's name reads the title
+          once. */}
       <div
+        aria-hidden
         className={`relative aspect-[4/3] rounded-lg overflow-hidden border border-border-faint flex items-center justify-center p-6 sm:p-8 transition-transform duration-300 group-hover:scale-[0.99] ${cover.bg}`}
       >
-        <h3
+        <p
           className={`font-serif italic font-normal leading-[1.05] tracking-[-0.025em] text-center text-[clamp(22px,2.6vw,32px)] ${cover.title}`}
         >
           {post.title}
-        </h3>
+        </p>
       </div>
 
       {/* Body — category eyebrow + sans-serif title + excerpt + meta row. */}

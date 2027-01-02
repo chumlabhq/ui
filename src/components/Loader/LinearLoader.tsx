@@ -9,6 +9,10 @@ import { mergeSlot } from "../../utils/mergeSlot.js";
 import { useReducedMotion } from "../../utils/useReducedMotion.js";
 
 import { motionSafeClasses } from "../../utils/classLayers.js";
+
+/** Set to -1 by the root's `[&:dir(rtl)]` class; read by the keyframes and the anchor. */
+const DIR_VAR = "--cl-linear-loader-dir";
+
 const LinearLoader = forwardRef<HTMLDivElement, LinearLoaderProps>(
   (
     {
@@ -59,9 +63,29 @@ const LinearLoader = forwardRef<HTMLDivElement, LinearLoaderProps>(
       ...style,
     };
 
+    // An indeterminate segment, not a full-width bar: at 100% of the track it
+    // passed through a state identical to a finished determinate bar every
+    // cycle, and under reduced motion it stood still as exactly that. Reduced
+    // motion parks it in the middle, where it cannot be read as an amount done.
+    //
+    // The keyframes flip the travel with --cl-linear-loader-dir (-1 when the
+    // root's computed direction is rtl), so the anchor reads the same variable:
+    // the left edge at 1, the right edge (60% = 100% - the 40% segment) at -1.
+    // Anchoring by `insetInlineStart` instead put the segment at the right under
+    // RTL whether or not the variable was set — and it is unset wherever the
+    // `[&:dir(rtl)]` class does not apply (a browser without `:dir()`, a root
+    // whose classes were replaced). There the segment started mid-track, swept
+    // off the right edge and jumped back, never covering the inline-end fifth.
+    // Read from the variable, a loader without it sweeps the whole track left
+    // to right, like the full-width bar it replaced.
     const barStyle: CSSProperties = {
       position: "absolute",
-      inset: 0,
+      top: 0,
+      bottom: 0,
+      left: prefersReducedMotion
+        ? "30%"
+        : `calc((1 - var(${DIR_VAR}, 1)) * 30%)`,
+      width: "40%",
       borderRadius: "inherit",
       backgroundColor: "currentColor",
       animation: prefersReducedMotion ? "none" : `linear-loader-slide ${animationDuration}ms ease-in-out infinite`,
@@ -79,7 +103,6 @@ const LinearLoader = forwardRef<HTMLDivElement, LinearLoaderProps>(
         {...rest}
       >
         <div className={mergedClasses.range || undefined} style={barStyle} />
-        <style>{`@keyframes linear-loader-slide{0%{transform:translateX(-100%)}50%{transform:translateX(0%)}100%{transform:translateX(100%)}}`}</style>
       </div>
     );
   },

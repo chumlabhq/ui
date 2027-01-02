@@ -129,10 +129,19 @@ export interface MultiSelectSearchableDropdownBaseProps {
   "aria-labelledby"?: string;
   /** Lands on the trigger, joined with the component's own error message. */
   "aria-describedby"?: string;
-  /** Fires when the trigger loses focus, with the native focus event. */
+  /**
+   * Fires once when focus leaves the whole field: the trigger, the search
+   * field, the chips' remove buttons and the clear button count as one. Moving
+   * between them does not fire it, nor does a press on an unfocusable spot
+   * outside, which closes the menu and leaves focus on the trigger.
+   */
   onBlur?: (event: FocusEvent<HTMLElement>) => void;
-  /** Fires when the trigger takes focus, with the native focus event. */
+  /**
+   * Fires once when focus enters the field from outside it: the trigger, the
+   * search field, the chips' remove buttons and the clear button count as one.
+   */
   onFocus?: (event: FocusEvent<HTMLElement>) => void;
+  /** Sees keys pressed on the trigger or in the search field, before the component handles them. */
   onKeyDown?: (event: React.KeyboardEvent) => void;
   /** Replaces the clear-all button's glyph. Rendered as given. */
   clearIcon?: ReactNode;
@@ -254,6 +263,8 @@ export interface UseMultiSelectDropdownReturn {
   focusedIndex: number;
   isSearching: boolean;
   isLoadingInitial: boolean;
+  /** The last search or initial load rejected, and no load has started since. */
+  loadFailed: boolean;
   displayOptions: MultiSelectOption[];
   selectedOptions: MultiSelectOption[];
   selectedValues: string[];

@@ -94,6 +94,8 @@ To override structural defaults (e.g., different padding), include the override 
 - `data-orientation="horizontal" | "vertical"` — on `ButtonGroup`, from its `orientation` prop
 - `data-size="sm|md|lg"` — size prop value
 - `data-reduce-motion="true"` — on the loading spinner, while reduced motion is in force
+- `data-default-track` — on the loading spinner's track circle, while it keeps its default colour
+- `data-state="open" | "closed"` and `data-side` — when `tooltip` is set, which wraps the button in the library's `Tooltip`: the trigger carries `data-state`, the tooltip content `data-state="open"` and `data-side`, the side it opened on after any flip (see TOOLTIP.ai.md)
 - `aria-busy="true"` — when loading
 - `aria-disabled="true"` — when disabled or loading
 
@@ -107,27 +109,27 @@ To override structural defaults (e.g., different padding), include the override 
 
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
-| `children` | object | — | React.ReactNode — Button content. |
+| `children` | `ReactNode` | — | Button content. |
 | `as` | `"button"` \| `"a"` \| `"span"` | `"button"` | HTML element to render as. |
 | `asChild` | boolean | `false` | Merges button props onto a child element via Slot. |
-| `size` | `"sm"` \| `"md"` \| `"lg"` | — | Sets padding, type size, gap, icon box and loader together: 28, 40 and 52px tall. Also emits data-size on the root, so CSS can target it; the attribute is a hook, not the mechanism. |
+| `size` | `"sm"` \| `"md"` \| `"lg"` | — | Sets padding, type size, gap, icon box and loader together: 28, 40 and 52px tall. Also emits data-size on the root, so CSS can target it; the attribute is a hook, not the mechanism. Unset paints md (40px, loader 16); data-size is only emitted when size is set. |
 | `disabled` | boolean | — | Disables interaction and applies disabled styling. |
-| `startIcon` | object | — | React.ReactNode — Icon rendered before the button label. |
-| `endIcon` | object | — | React.ReactNode — Icon rendered after the button label. |
+| `startIcon` | `ReactNode` | — | Icon rendered before the button label. |
+| `endIcon` | `ReactNode` | — | Icon rendered after the button label. |
 | `loading` | boolean | `false` | Shows a loading spinner and disables interaction. |
-| `loadingContent` | object | — | React.ReactNode — Text displayed alongside the loading spinner. |
+| `loadingContent` | `ReactNode` | — | Text displayed alongside the loading spinner. |
 | `loaderPosition` | `"start"` \| `"end"` | `"end"` | Which end of the label the loader appears at: `start` before it, `end` after it. |
 | `loaderSize` | number | — | Pixel size of the loading spinner. Follows the button's icon column when omitted: 12 at `sm`, 16 at `md`, 20 at `lg`. |
-| `loader` | object | — | React.ReactNode — Custom loader element replacing the default spinner. |
+| `loader` | `ReactNode` | — | Custom loader element replacing the default spinner. |
 | `fullWidth` | boolean | `false` | Stretches the button to fill its container width. |
-| `classes` | object | — | CSS class overrides for button sub-elements. |
+| `classes` | `ButtonClasses` | — | CSS class overrides for button sub-elements. |
 | `unstyled` | boolean | `false` | Removes all default styling, rendering a plain element. |
 | `iconAnimation` | `"none"` \| `"slideEnd"` \| `"slideStart"` \| `"slideUp"` \| `"slideDown"` \| `"bounce"` \| `"pulse"` \| `"spin"` | `"none"` | Animation applied to icons on hover. |
 | `animateOnHover` | boolean | `true` | Enables icon animation on hover. |
 | `animateIcon` | `"leading"` \| `"trailing"` \| `"both"` | `"trailing"` | Which icon(s) to animate. |
 | `reduceMotion` | boolean \| `"auto"` | `"auto"` | Controls motion preferences. 'auto' respects OS setting. |
-| `tooltip` | object | — | React.ReactNode — Tooltip content shown on hover. |
-| `tooltipProps` | object | — | Configuration for tooltip positioning and appearance. |
+| `tooltip` | `ReactNode` | — | Tooltip content shown on hover. |
+| `tooltipProps` | `ButtonTooltipProps` | — | Configuration for tooltip positioning and appearance. |
 | `href` | string | — | Link destination (required when as='a'). |
 | `target` | string | — | Link target attribute (when as='a'). |
 | `rel` | string | — | Link rel attribute (when as='a'). |
@@ -335,18 +337,20 @@ const [saving, setSaving] = useState(false);
 | Key | Behaviour |
 |-----|-----------|
 | `Tab` | Moves focus to the button. `disabled` and `loading` both remove it from the tab order. |
-| `Enter`, `Space` | Activates it. With `as="span"` the handler is added for you, since a span has no native activation. |
+| `Enter` | Activates it: a button, a link (`as="a"`, follows `href`) or a span. |
+| `Space` | Activates a button and `as="span"` (the handler is added for you, since a span has no native activation). On `as="a"` it scrolls the page, like any native link. |
 
 ---
 
 ## Accessibility
 
-- **Keyboard:** Enter/Space triggers click. When `as="span"`, keyboard handling is added automatically.
+- **Keyboard:** Enter activates every element. Space activates buttons and `as="span"` (handled automatically) but not `as="a"`, matching native links.
 - **Focus ring:** Default classes include `focus-visible:ring-2`. Always visible on keyboard navigation, hidden on mouse click.
 - **Disabled:** Sets `disabled` (button), removes `href` (anchor), sets `tabIndex={-1}` (span). `aria-disabled="true"` on all.
 - **Loading:** Sets `aria-busy="true"`. Button becomes non-interactive.
 - **Icon-only:** Must have `aria-label`. Dev warning logged if missing when `as="span"`.
-- **ButtonGroup:** `role="group"` with `aria-orientation` for screen reader context.
+- **ButtonGroup:** `role="group"` (name it with `aria-label`/`aria-labelledby`). No `aria-orientation`, because `group` does not support it; the orientation is exposed as `data-orientation="horizontal" | "vertical"` for styling only.
+- **Touch target:** on a coarse pointer the root's `::after` extends the tap area to 44px tall (8px above and below `sm`, 2px for `md`, none for `lg`) and at most 2px sideways, so buttons `gap-1` apart never overlap. It paints nothing and moves no layout, so the painted 28/40/52px sizes hold; `unstyled` keeps it, and an ancestor's `overflow: hidden` clips it.
 - **Reduced motion:** `reduceMotion` defaults to `"auto"`, which follows the OS
   `prefers-reduced-motion` setting. `true` always reduces motion. `false` always
   animates — **including for a user who has asked their OS for less motion**, so

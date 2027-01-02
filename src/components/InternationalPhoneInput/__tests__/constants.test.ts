@@ -29,8 +29,17 @@ describe("PHONE_FORMATTING_PATTERNS", () => {
       expect(pattern("12345678")).toBe("1234 5678");
     });
 
-    it("formats with two spaces when length > 8", () => {
-      expect(pattern("1234567890")).toBe("1234 5678 90");
+    it("keeps the subscriber number after the area code in one group", () => {
+      expect(pattern("1234567890")).toBe("1234 567890");
+    });
+
+    it("reads the area code's length from its digits (V-18)", () => {
+      expect(pattern("3012345678")).toBe("30 12345678");
+      expect(pattern("030123456789")).toBe("030 123456789");
+      expect(pattern("2111234567")).toBe("211 1234567");
+      expect(pattern("015123456789")).toBe("0151 23456789");
+      expect(pattern("0")).toBe("0");
+      expect(pattern("030")).toBe("030");
     });
   });
 
@@ -42,18 +51,23 @@ describe("PHONE_FORMATTING_PATTERNS", () => {
       expect(PHONE_FORMATTING_PATTERNS.JAPAN.countries).toContain("jp");
     });
 
-    it("returns raw digits when length <= 3", () => {
-      expect(pattern("123")).toBe("123");
+    it("returns raw digits until the first group is full", () => {
       expect(pattern("1")).toBe("1");
+      expect(pattern("09")).toBe("09");
+      expect(pattern("090")).toBe("090");
     });
 
-    it("formats with one dash when length is 4-7", () => {
-      expect(pattern("1234")).toBe("123-4");
-      expect(pattern("1234567")).toBe("123-4567");
+    it("groups mobiles 2-4-4 and Tokyo 1-4-4, with or without the trunk 0 (V-18)", () => {
+      expect(pattern("9012345678")).toBe("90-1234-5678");
+      expect(pattern("09012345678")).toBe("090-1234-5678");
+      expect(pattern("0901234")).toBe("090-1234");
+      expect(pattern("312345678")).toBe("3-1234-5678");
+      expect(pattern("0312345678")).toBe("03-1234-5678");
     });
 
-    it("formats with two dashes when length > 7", () => {
-      expect(pattern("12345678901")).toBe("123-4567-8901");
+    it("groups other areas 2-3-4 and toll-free 120 3-3-3", () => {
+      expect(pattern("0451234567")).toBe("045-123-4567");
+      expect(pattern("0120123456")).toBe("0120-123-456");
     });
   });
 

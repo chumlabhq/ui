@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useId, useMemo, useState, type ReactNode } from "react";
 import Modal from "./Modal/Modal.js";
 import {
   BuyMeCoffeeContext,
@@ -105,6 +105,9 @@ function BuyMeCoffeeModal({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  // Names the dialog: `showHeader={false}` leaves Modal with no title of its
+  // own, so the step's <h2> carries this id and the dialog points at it.
+  const titleId = useId();
   const [selected, setSelected] = useState<number>(5);
   const [custom, setCustom] = useState<string>("");
   const [rating, setRating] = useState<number>(0);
@@ -276,14 +279,28 @@ function BuyMeCoffeeModal({
       showCloseButton={false}
       closeOnOverlayClick={!submitting}
       maxWidth={520}
+      aria-labelledby={titleId}
       unstyled
+      // Unstyled mode tints the overlay inline (a 32% black by default), which
+      // beats any bg class here, so the 80% base-colour scrim goes in props.
+      overlayColor="var(--cl-bg)"
+      overlayOpacity={0.8}
       classes={{
-        root: "fixed inset-0 z-50 flex items-center justify-center",
-        overlay: "fixed inset-0 bg-cl-bg/80",
+        // The positioner is the scroller, held to the viewport (h-full), and
+        // the panel centres with auto margins rather than flex centring. A
+        // panel taller than the viewport (751 px in a 664 px phone) used to
+        // be centred past the top edge, with its eyebrow and close button
+        // out of reach; auto margins collapse to 0 instead, so it scrolls
+        // from its top. Modal focuses the dialog on open, and focusing a
+        // panel taller than the scroller scrolls its top edge flush to the
+        // scroller's, hiding the top padding; scroll padding equal to that
+        // padding keeps the gap.
+        root: "fixed inset-0 z-50",
+        overlay: "fixed inset-0",
         positioner:
-          "relative z-10 flex items-center justify-center p-4 sm:p-6 w-full",
+          "relative z-10 flex h-full w-full p-4 sm:p-6 scroll-pt-4 sm:scroll-pt-6",
         content:
-          "relative outline-none w-full sm:w-[520px] rounded-lg bg-cl-bg-elevated text-cl-text overflow-hidden",
+          "relative m-auto outline-none w-full sm:w-[520px] rounded-lg bg-cl-bg-elevated text-cl-text overflow-hidden",
       }}
     >
       <div
@@ -315,9 +332,14 @@ function BuyMeCoffeeModal({
 
       <div className="relative px-7 sm:px-9 py-9">
         {sent ? (
-          <ThankYouStep onClose={() => handleOpenChange(false)} amount={amount} />
+          <ThankYouStep
+            titleId={titleId}
+            onClose={() => handleOpenChange(false)}
+            amount={amount}
+          />
         ) : (
           <PickAmountStep
+            titleId={titleId}
             selected={selected}
             setSelected={(n) => {
               setSelected(n);
@@ -346,6 +368,7 @@ function BuyMeCoffeeModal({
 }
 
 function PickAmountStep({
+  titleId,
   selected,
   setSelected,
   custom,
@@ -360,6 +383,7 @@ function PickAmountStep({
   submitError,
   onSubmit,
 }: {
+  titleId: string;
   selected: number;
   setSelected: (n: number) => void;
   custom: string;
@@ -381,6 +405,7 @@ function PickAmountStep({
       <div className="eyebrow text-cl-text-secondary mb-2">Support the project</div>
 
       <h2
+        id={titleId}
         className="font-sans font-medium text-cl-text mb-3 leading-[1.05]"
         style={{ fontSize: 30, letterSpacing: "-0.025em" }}
       >
@@ -391,7 +416,9 @@ function PickAmountStep({
         primitives, and the next release.
       </p>
 
-      <div className="grid grid-cols-4 gap-2.5 mb-5">
+      {/* Two by two below sm: four tiles in a 390 px dialog were 68 px
+          wide, and the tracked "ESPRESSO" ran out of its tile. */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-5">
         {PRESET_AMOUNTS.map(({ value, label }) => {
           const active = !customActive && selected === value;
           return (
@@ -399,7 +426,7 @@ function PickAmountStep({
               key={value}
               type="button"
               onClick={() => setSelected(value)}
-              className="cursor-pointer p-[14px] rounded-md transition-colors duration-150 text-left"
+              className="cursor-pointer px-[14px] py-3 sm:py-[14px] rounded-md transition-colors duration-150 text-start flex items-baseline justify-between gap-2 sm:block"
               style={{
                 background: active ? "var(--text-primary)" : "var(--bg-elevated)",
                 color: active ? "var(--bg-base)" : "var(--text-primary)",
@@ -410,10 +437,14 @@ function PickAmountStep({
             >
               <div className="text-[24px] font-medium leading-none">${value}</div>
               <div
-                className="mt-1.5 text-[10.5px] tracking-[0.14em] uppercase"
+                className="sm:mt-1.5 text-[10.5px] tracking-[0.14em] uppercase"
+                data-preset-label
                 style={{
+                  // Derived from the tile's own text colour: a fixed
+                  // near-black read on the light selected tile of the dark
+                  // theme and vanished on the black one of the light theme.
                   color: active
-                    ? "rgba(5,6,8,0.6)"
+                    ? "color-mix(in srgb, var(--bg-base) 65%, transparent)"
                     : "var(--text-tertiary)",
                 }}
               >
@@ -443,7 +474,9 @@ function PickAmountStep({
             onChange={(e) =>
               setCustom(e.target.value.replace(/[^\d]/g, "").slice(0, 5))
             }
-            placeholder="25"
+            // The amount the pay button will charge: the selected preset,
+            // not a fixed "25" that no preset matched.
+            placeholder={String(selected)}
             aria-label="Custom amount in USD"
             className="w-full py-2.5 pl-7 pr-3 bg-cl-bg-elevated text-cl-text placeholder:text-cl-text-disabled rounded-md outline-none transition-colors"
             style={{ border: "0.5px solid var(--border-faint)" }}
@@ -517,9 +550,11 @@ function PickAmountStep({
 }
 
 function ThankYouStep({
+  titleId,
   onClose,
   amount,
 }: {
+  titleId: string;
   onClose: () => void;
   amount: number;
 }) {
@@ -528,6 +563,7 @@ function ThankYouStep({
       <div className="eyebrow text-cl-text-secondary mb-2">With thanks</div>
 
       <h2
+        id={titleId}
         className="font-sans font-medium text-cl-text mb-3 leading-[1.05]"
         style={{ fontSize: 30, letterSpacing: "-0.025em" }}
       >

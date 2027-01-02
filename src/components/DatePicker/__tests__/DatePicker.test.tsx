@@ -432,6 +432,23 @@ describe("DatePicker", () => {
       expect(screen.getByLabelText("Clear selection")).toBeInTheDocument();
     });
 
+    it("puts the clear button where the calendar icon is, the icon hidden under it", () => {
+      // The clear button left the trigger (a button may not hold one) and
+      // nothing positioned it, so it dropped below the field in every example.
+      const { container } = render(<DatePicker value={new Date(2025, 3, 20)} clearable />);
+      const clear = screen.getByLabelText("Clear selection");
+      expect(clear.className).toMatch(/\babsolute\b/);
+      expect(clear.className).toMatch(/\bend-1\.5\b/);
+      const icon = container.querySelector('[role="combobox"] svg')!.parentElement as HTMLElement;
+      expect(icon.style.visibility).toBe("hidden");
+    });
+
+    it("shows the calendar icon when there is nothing to clear", () => {
+      const { container } = render(<DatePicker value={null} clearable />);
+      const icon = container.querySelector('[role="combobox"] svg')!.parentElement as HTMLElement;
+      expect(icon.style.visibility).toBe("");
+    });
+
     it("does not show clear button when no value is set", () => {
       render(<DatePicker value={null} clearable />);
       expect(
@@ -583,7 +600,8 @@ describe("DatePicker", () => {
 
     it("applies custom classes via classes prop", () => {
       render(<DatePicker label="Test" classes={{ label: "custom-label" }} />);
-      const label = screen.getByText("Test");
+      // The text sits in a <bdi> inside the label; the slot is the label.
+      const label = screen.getByText("Test").closest("label");
       expect(label).toHaveClass("custom-label");
     });
 

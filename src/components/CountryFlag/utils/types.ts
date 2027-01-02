@@ -8,17 +8,17 @@ export type CountryFlagSize = "xs" | "sm" | "md" | "lg" | "xl" | "2xl";
 export interface CountryFlagTooltipConfig {
   /** What the tooltip says. Usually the country's name, since the flag alone does not read as one. */
   content: ReactNode;
-  /** Which side of the flag it opens on, before collision flipping. */
+  /** Which side of the flag it opens on, before collision flipping. Default `"top"`. */
   side?: "top" | "right" | "bottom" | "left";
-  /** How it lines up along that side. */
+  /** How it lines up along that side. Default `"center"`. */
   align?: "start" | "center" | "end";
-  /** Gap in pixels between the flag and the tooltip. */
+  /** Gap in pixels between the flag and the tooltip. Default 6. */
   sideOffset?: number;
-  /** Milliseconds of hover before it opens. */
+  /** Milliseconds of hover or focus before it opens. Default 200. */
   delayDuration?: number;
   /** Classes for the tooltip surface. */
   className?: string;
-  /** Draws the arrow pointing back at the flag. */
+  /** Draws the arrow pointing back at the flag. Default true. */
   showArrow?: boolean;
 }
 
@@ -38,7 +38,7 @@ export interface CountryFlagGroupClasses {
   root?: string;
   /** Each flag in that row, which is where the stack margin lives. */
   item?: string;
-  /** The `+N` disc closing the row when there are more flags than `maxVisible`. */
+  /** The `+N` tile closing the row when there are more flags than `maxVisible`, the same 4:3 shape as the flags. */
   count?: string;
 }
 
@@ -54,11 +54,18 @@ export interface CountryFlagProps
   extends Omit<HTMLAttributes<HTMLSpanElement>, "onLoad" | "onError"> {
   /** ISO 3166-1 alpha-2 country code. Not `countryCode` or `country`. */
   code: string;
+  /** Flag width: a size token or pixels. Defaults to the enclosing `CountryFlagGroup`'s size, else `"md"`. */
   size?: CountryFlagSize | number;
+  /** Height-to-width ratio (height = size × aspectRatio). */
   aspectRatio?: number;
   alt?: string;
+  /** Custom content shown when the code has no flag or the image fails to load. */
   fallback?: ReactNode;
   loading?: boolean;
+  /**
+   * Tooltip shown on hover, keyboard focus and tap. Pass a ReactNode or a
+   * config object. Setting it makes the flag a `Tab` stop; `Escape` closes it.
+   */
   tooltip?: ReactNode | CountryFlagTooltipConfig;
   /**
    * Where to load the flag SVG from. Omit (the default) to use the flags
@@ -69,7 +76,9 @@ export interface CountryFlagProps
   classes?: CountryFlagClasses;
   unstyled?: boolean;
   reduceMotion?: boolean | "auto";
+  /** Fires when the flag image loads. */
   onLoad?: (event: SyntheticEvent<HTMLImageElement>) => void;
+  /** Fires when the flag image fails to load. */
   onError?: (event: SyntheticEvent<HTMLImageElement>) => void;
 }
 
@@ -105,7 +114,7 @@ export interface CountryFlagGroupCountProps
  * yourself rather than a part of `CountryFlag`, so it carries its own bag.
  */
 export interface CountryFlagShimmerClasses {
-  /** The placeholder disc shown in a flag's place while it loads. */
+  /** The placeholder rectangle shown in a flag's place while it loads. */
   root?: string;
 }
 
@@ -117,7 +126,7 @@ export interface CountryFlagShimmerProps
   unstyled?: boolean;
   /** Matches the flag size the placeholder stands in for. */
   size?: CountryFlagSize | number;
-  /** Width-to-height ratio of the placeholder, matching the flag it stands in for. */
+  /** Height-to-width ratio of the placeholder, matching the flag it stands in for: height is `size` times this, so 0.75 draws a 4:3 flag. */
   aspectRatio?: number;
   /** Whether the placeholder pulses. Set false for a still skeleton. */
   animate?: boolean;
@@ -131,7 +140,7 @@ export interface CountryFlagGroupShimmerProps
   count?: number;
   /** Matches the flag size the placeholder stands in for. */
   size?: CountryFlagSize | number;
-  /** Width-to-height ratio of each placeholder. */
+  /** Height-to-width ratio of each placeholder: height is `size` times this, so 0.75 draws a 4:3 flag. */
   aspectRatio?: number;
   /** Whether the placeholders pulse. Set false for a still skeleton. */
   animate?: boolean;

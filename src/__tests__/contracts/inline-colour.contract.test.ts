@@ -248,11 +248,13 @@ export function scanColours(files: string[]): Finding[] {
  * own colours.
  */
 const DECLARED = new Map<string, string>([
+  // Was `overlayColor`: the prop's default moved into this named constant in the
+  // Modal review, same value, same role.
   [
-    "Modal/Modal.tsx:overlayColor",
+    "Modal/Modal.tsx:DEFAULT_OVERLAY_COLOR",
     "The scrim that dims the page behind a modal. It is black in both themes by " +
-      "design — the class form beside it is `bg-black/60 dark:bg-black/70` — and " +
-      "the prop is the consumer's override.",
+      "design — the class form beside it is `bg-black/32 dark:bg-black/60` — and " +
+      "the overlayColor prop is the consumer's override.",
   ],
   [
     "Drawer/utils/constants.ts:DEFAULT_OVERLAY_COLOR",

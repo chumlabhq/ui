@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Table } from "@chumlab/ui/table";
-import { ColumnDef } from "@tanstack/react-table";
+import type { ColumnDef } from "@tanstack/react-table";
 
 interface User {
   id: string;
@@ -16,35 +16,15 @@ interface User {
 
 function getTableClasses() {
   return {
-    container: "w-full border rounded-cl-md overflow-hidden border-cl-border",
-    table: "w-full border-collapse",
     headerRow: "",
     headerCell: "px-4 py-3 h-[52px] text-start text-sm font-medium whitespace-nowrap border-b text-cl-text-chrome-quiet bg-cl-bg-elevated border-cl-border",
     body: "",
-    row: "border-b transition-colors data-[clickable]:cursor-pointer border-cl-border hover:bg-cl-bg-hover",
-    selectedRow: "border-b transition-colors data-[clickable]:cursor-pointer border-cl-border bg-cl-accent-bg hover:bg-cl-accent-bg-hover",
     cell: "px-4 py-3 h-[52px] text-sm whitespace-nowrap text-cl-text",
     empty: "flex items-center justify-center py-12 text-cl-text-secondary",
-    pinnedContainer: "shrink-0 sticky start-0 z-30 bg-cl-bg-elevated [box-shadow:2px_0_0_0_var(--cl-border-input-focus)] transition-shadow duration-200",
-    pinnedTable: "border-collapse",
-    unpinnedContainer: "min-w-0 flex-1 overflow-x-auto",
-    unpinnedTable: "w-full border-collapse",
-    // Layer the hover tint via inset box-shadow so the opaque
-    // `bg-cl-bg-elevated` underneath stays in place. A bare
-    // `bg-cl-bg-hover` would REPLACE the base bg on hover, dropping it
-    // to 4% opacity and letting rows behind the sticky header show
-    // through. Inset box-shadow paints on top of the bg without
-    // touching it.
-    headerCellHover:
-      "[box-shadow:inset_0_0_0_9999px_var(--cl-bg-hover)]",
     pinTrigger: "ms-2 p-1 rounded transition-colors hover:bg-cl-bg-hover",
-    pinnedPinButton: "ms-2 p-1 rounded transition-colors hover:bg-cl-accent/10",
-    pinIcon: "text-cl-text-tertiary",
-    pinnedPinIcon: "text-cl-accent",
-    shimmer: "w-full border rounded-cl-md overflow-hidden border-cl-border",
-    shimmerRow: "border-b border-cl-border",
-    shimmerCell: "px-4 py-2 h-14",
-    shimmerBar: "h-full w-full bg-linear-to-r rounded animate-pulse from-cl-bg-hover via-cl-bg-skeleton to-cl-bg-hover",
+    // A plain colour here replaces the default's pinned colour too, so the
+    // pinned state has to be restated or pinned and unpinned look the same.
+    pinIcon: "text-cl-text-tertiary data-[pinned]:text-cl-accent",
   };
 }
 
@@ -161,37 +141,34 @@ export default function TableExample() {
   );
   return (
     <>
+      <p className="mb-2 text-xs text-cl-text-tertiary rtl:text-right" dir="auto">
+        <span aria-hidden="true">↔{" "}</span>
+        Scroll the columns sideways; Actions stays pinned at the end.
+      </p>
       <Table
         columns={rightPinColumns}
         data={sampleData.slice(0, 5)}
         pinnedEndColumns={["actions"]}
         getRowId={(row) => row.id}
-        maxWidth={600}
-        classes={
-          {
-            ...s,
-            ...s,
-            root: "border rounded-cl-md border-cl-border",
-            list: "w-max border-collapse",
-            pinnedEndRegion: "shrink-0 sticky end-0 z-20 border-s-2 border-cl-border-input-focus bg-cl-bg-elevated"
-          }
-        }
+        maxWidth={480}
+        classes={{
+          ...s,
+          root: "border rounded-cl-md border-cl-border",
+          list: "w-max border-collapse",
+          pinnedEndRegion: "shrink-0 sticky end-0 z-20 border-s-2 border-cl-border-input-focus bg-cl-bg-elevated",
+        }}
       />
       <div
         className="mt-3 rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary"
-        data-demo-action
       >
-        action:
-        {rightPinAction}
+        action: {rightPinAction}
       </div>
-      <p className="mt-3 text-sm text-cl-text-secondary">
-        The "Actions" column is pinned to the inline end using
-        {" "}
-        <code className="px-1 rounded bg-cl-bg-elevated">
-          pinnedEndColumns=
-          {'{["actions"]}'}
-        </code>
-        . Scroll horizontally to see it stay fixed.
+      <p dir="auto" className="mt-3 text-sm text-cl-text-secondary rtl:text-right">
+        The "Actions" column is pinned to the inline end using{" "}
+        <code className="px-1 rounded bg-cl-bg-hover">pinnedEndColumns={'{["actions"]}'}</code>
+        . The table is held to 480 px with{" "}
+        <code className="px-1 rounded bg-cl-bg-hover">maxWidth</code>
+        , narrower than its columns, so the rest scroll sideways (drag, swipe or Shift+wheel) while Actions stays fixed.
       </p>
     </>
   );

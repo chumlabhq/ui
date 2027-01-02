@@ -1,6 +1,10 @@
+"use client";
+
+import { useState } from "react";
 import { Stepper } from "@chumlab/ui/stepper";
 
 export default function StepperExample() {
+  const [longLabelStep, setLongLabelStep] = useState<string>("details");
   return (
     <div className="w-full max-w-lg">
       <Stepper
@@ -12,7 +16,8 @@ export default function StepperExample() {
             { id: "review", label: "Review everything and place the order", description: "Nothing is charged until this step" }
           ]
         }
-        value={1}
+        value={longLabelStep}
+        onValueChange={(id) => setLongLabelStep(id as string)}
         showDescriptions
       />
     </div>

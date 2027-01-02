@@ -96,13 +96,15 @@ These props have dependencies — using them wrong causes silent bugs:
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
 | `selectionMode` **(required)** | `"single"` \| `"multiple"` | — | Selection mode: single or multiple expanded items. |
+| `collapsible` | boolean | `false` | `selectionMode="single"` only. Whether the expanded item can be collapsed by clicking it again. |
+| `maxExpanded` | number | — | `selectionMode="multiple"` only. The most items that can be expanded at once. |
 | `orientation` | `"vertical"` \| `"horizontal"` | `"vertical"` | Layout orientation for keyboard navigation. |
 | `dir` | `"ltr"` \| `"rtl"` | — | Text direction. Omitted, the accordion inherits it from the nearest `dir` or the document; set, it overrides that and sets `dir` on the root. Reverses the horizontal arrow keys in RTL. |
 | `disabled` | boolean | `false` | Disables all accordion items. |
 | `loop` | boolean | `true` | Whether keyboard navigation wraps from last to first item. |
-| `classes` | object | — | CSS class overrides for accordion sub-elements. |
+| `classes` | `AccordionClasses` | — | CSS class overrides for accordion sub-elements. |
 | `headingLevel` | `1` \| `2` \| `3` \| `4` \| `5` \| `6` | `3` | HTML heading level for accordion item triggers. |
-| `children` **(required)** | object | — | React.ReactNode — AccordionItem children. |
+| `children` **(required)** | `ReactNode` | — | AccordionItem children. |
 | `asChild` | boolean | `false` | Merges accordion props onto a child element via Slot. |
 | `size` | `"sm"` \| `"md"` \| `"lg"` | `"md"` | Preset size variant. |
 | `variant` | `"default"` \| `"bordered"` \| `"separated"` \| `"flush"` | `"default"` | Visual style variant. |
@@ -111,15 +113,16 @@ These props have dependencies — using them wrong causes silent bugs:
 | `reduceMotion` | boolean \| `"auto"` | `"auto"` | Controls motion preferences. 'auto' respects OS setting. |
 | `unstyled` | boolean | `false` | Removes all default styling. |
 | `defaultExpandAll` | boolean | `false` | Expands all items on initial render. |
-| `defaultValue` | — | — | Initial expanded item for uncontrolled usage: a string with `selectionMode="single"`, a string[] with `"multiple"`. Use `value` instead for controlled usage. |
-| `onValueChange` | — | — | Fires when the expanded items change: with a string, or null when the last item closes, for `selectionMode="single"`; with a string[] for `"multiple"`. Not `onChange`. |
+| `value` | `string \| null \| string[]` | — | Controlled expanded item(s): a string (or null) with `selectionMode="single"`, a string[] with `"multiple"`. |
+| `defaultValue` | `string \| string[]` | — | Initial expanded item for uncontrolled usage: a string with `selectionMode="single"`, a string[] with `"multiple"`. Use `value` instead for controlled usage. |
+| `onValueChange` | `((value: string \| null) => void) \| ((value: string[]) => void)` | — | Fires with the new expanded item(s): a string or null with `selectionMode="single"`, a string[] with `"multiple"`. |
 | `expandOnPrint` | boolean | `false` | Expands all items when printing. |
 | `storageKey` | string \| object | — | Key or config for persisting expanded state to storage. |
-| `onKeyDown` | object | — | (event: KeyboardEvent, itemValue: string \| null) => void |
-| `preventClose` | object | — | (value: string) => boolean \| Promise<boolean> |
+| `onKeyDown` | `(event: KeyboardEvent<HTMLDivElement>, itemValue: string \| null) => void` | — | Fires for key presses inside the accordion, with the value of the item the key was pressed on (null when not on an item). |
+| `preventClose` | `(value: string) => boolean \| Promise<boolean>` | — | Called before an item closes, with its value. Return true (or a promise resolving to true) to keep it open; while a promise is pending the item carries `data-pending`, and it closes anyway after `preventCloseTimeout`. |
 | `preventCloseTimeout` | number | `10000` | Timeout in ms for the preventClose callback. |
-| `onFocusCapture` | object | — | (event: FocusEvent) => void |
-| `onBlurCapture` | object | — | (event: FocusEvent) => void |
+| `onFocusCapture` | `(event: FocusEvent<HTMLDivElement, Element>) => void` | — | Fires in the capture phase when focus moves to an element inside the accordion. |
+| `onBlurCapture` | `(event: FocusEvent<HTMLDivElement, Element>) => void` | — | Fires in the capture phase when focus leaves an element inside the accordion. |
 | `aria-busy` | boolean | — | ARIA busy state for async content. |
 | `aria-live` | `"off"` \| `"polite"` \| `"assertive"` | — | ARIA live region behavior. |
 | `announceExpanded` | boolean | `false` | Announces expanded state changes to screen readers. |
@@ -252,10 +255,10 @@ pass that state's own variant (`data-[state=checked]:bg-green-500`). Defaults in
 | `itemIcon` | An icon rendered before the label, when one is passed. |
 | `itemText` | The trigger's label text. |
 | `description` | The optional line under the trigger's label. |
-| `triggerActions` | The slot after the label for controls that are not the trigger itself. |
+| `triggerActions` | The wrapper around `rightSlot`, after the label. Decorative only: it sits inside the trigger's `<button>` and renders `inert` and `aria-hidden`, so a control placed there can be neither clicked nor reached. Put interactive controls beside the trigger instead. |
 | `icon` | The wrapper around the expand/collapse indicator. |
 | `itemIndicator` | The chevron glyph itself, inside the `icon` slot. |
-| `content` | The animating panel — the grid whose row goes `0fr` to `1fr`. |
+| `content` | The panel's inner element, inside the clipper whose `height` animates to `--cl-accordion-content-height`, wrapping `body`. Unpadded (the size's padding is on `body`); keep it unpadded if you animate it yourself. |
 | `body` | The padded region inside the panel that holds the content. |
 
 `AccordionShimmer` has its own map: `root`, `item`, `trigger`, `itemText`,
@@ -314,7 +317,7 @@ Use this to know which slot to change for a given visual outcome:
 | Chevron icon color/size | `icon` | Rotation is automatic via `iconAnimation` |
 | Subtitle appearance | `description` | Below the main trigger label |
 | Content text styling | `body` | Wraps your children |
-| Open/close animation speed | `content` | Must keep `overflow-hidden transition-[max-height,opacity,visibility]` |
+| Open/close animation speed | `content` | Animate `height` against `--cl-accordion-content-height` and keep the element free of padding, margin and border |
 | Extra spacing inside content | `body` | Inner wrapper if you need it |
 | Heading semantics (h1-h6 tag) | `header` | Rarely styled — use for CSS resets only |
 

@@ -32,7 +32,7 @@ function ToastTrigger() {
           }
         }
       >
-        Trigger 10 Toasts (Max 5 visible)
+        Trigger 10 Toasts
       </Button>
     </>
   );

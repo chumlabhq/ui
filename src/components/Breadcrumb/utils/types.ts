@@ -17,16 +17,16 @@ export interface BreadcrumbTooltipProps {
 }
 
 /**
- * One step in the trail. Whether it renders as a link, a button or plain text follows from which of `href` and `onClick` are set.
+ * One step in the trail. The last item is the current page: plain text marked `aria-current="page"`, or a link if it has `href`. Every other item is a link when it has `href` and a button when it does not, and a disabled button when it is `disabled`.
  */
 export interface BreadcrumbItem {
   /** Identifies the item. Callbacks carry this, not the index, so reordering the trail does not change what a click means. */
   id: string;
   /** The item's text, and its accessible name. */
   label: string;
-  /** Renders the item as a link. Without it the item is a button, or plain text if it has no `onClick` either. */
+  /** Renders the item as a link. Without it the item is a button, or plain text when it is the last item. */
   href?: string;
-  /** Called when the item is activated. Combined with `href`, this runs and the navigation still happens. */
+  /** Called when the item is activated. On an `href` item a plain click runs this instead of following the link, as `onItemClick` does; a Cmd/Ctrl, Shift or middle click still opens the link. */
   onClick?: () => void;
   /** An icon beside the label, placed by `iconPosition`. */
   icon?: ReactNode;
@@ -40,7 +40,7 @@ export interface BreadcrumbItem {
   disabled?: boolean;
   /** Replaces the label and icon entirely. */
   content?: ReactNode;
-  /** Text shown on hover or focus, for a label the trail had to truncate. */
+  /** Text shown while the item is hovered or has keyboard focus, whether or not its label is truncated. `showTooltips={false}` turns every item's tooltip off. */
   tooltip?: ReactNode;
   /** Placement and timing for that tooltip. */
   tooltipProps?: BreadcrumbTooltipProps;

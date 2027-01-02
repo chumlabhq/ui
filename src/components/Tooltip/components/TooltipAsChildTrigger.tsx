@@ -15,6 +15,8 @@ interface TooltipAsChildTriggerProps {
   onTouchEnd: () => void;
   naming: Record<string, unknown>;
   triggerClassName?: string;
+  /** `data-state` for the child, unless it sets its own. */
+  dataState?: "open" | "closed";
   tooltipContent: React.ReactNode;
 }
 
@@ -29,6 +31,7 @@ export function TooltipAsChildTrigger({
   onTouchEnd,
   naming,
   triggerClassName,
+  dataState,
   tooltipContent,
 }: TooltipAsChildTriggerProps) {
   const childRef = getElementRef<HTMLElement>(child);
@@ -82,6 +85,9 @@ export function TooltipAsChildTrigger({
           )?.(e);
         },
         ...naming,
+        // A child that sets its own `data-state` (a tab, an accordion trigger)
+        // keeps it: its styles key on it.
+        ...(child.props["data-state"] === undefined && dataState ? { "data-state": dataState } : {}),
         className: cn(
           child.props.className as string | undefined,
           triggerClassName,

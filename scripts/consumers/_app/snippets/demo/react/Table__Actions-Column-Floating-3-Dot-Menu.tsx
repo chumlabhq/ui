@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@chumlab/ui/button";
 import { Table } from "@chumlab/ui/table";
-import { ColumnDef } from "@tanstack/react-table";
+import type { ColumnDef } from "@tanstack/react-table";
 import { createPortal } from "react-dom";
 
 interface FloatingActionsProps<T> {
@@ -27,35 +27,15 @@ interface User {
 
 function getTableClasses() {
   return {
-    container: "w-full border rounded-cl-md overflow-hidden border-cl-border",
-    table: "w-full border-collapse",
     headerRow: "",
     headerCell: "px-4 py-3 h-[52px] text-start text-sm font-medium whitespace-nowrap border-b text-cl-text-chrome-quiet bg-cl-bg-elevated border-cl-border",
     body: "",
-    row: "border-b transition-colors data-[clickable]:cursor-pointer border-cl-border hover:bg-cl-bg-hover",
-    selectedRow: "border-b transition-colors data-[clickable]:cursor-pointer border-cl-border bg-cl-accent-bg hover:bg-cl-accent-bg-hover",
     cell: "px-4 py-3 h-[52px] text-sm whitespace-nowrap text-cl-text",
     empty: "flex items-center justify-center py-12 text-cl-text-secondary",
-    pinnedContainer: "shrink-0 sticky start-0 z-30 bg-cl-bg-elevated [box-shadow:2px_0_0_0_var(--cl-border-input-focus)] transition-shadow duration-200",
-    pinnedTable: "border-collapse",
-    unpinnedContainer: "min-w-0 flex-1 overflow-x-auto",
-    unpinnedTable: "w-full border-collapse",
-    // Layer the hover tint via inset box-shadow so the opaque
-    // `bg-cl-bg-elevated` underneath stays in place. A bare
-    // `bg-cl-bg-hover` would REPLACE the base bg on hover, dropping it
-    // to 4% opacity and letting rows behind the sticky header show
-    // through. Inset box-shadow paints on top of the bg without
-    // touching it.
-    headerCellHover:
-      "[box-shadow:inset_0_0_0_9999px_var(--cl-bg-hover)]",
     pinTrigger: "ms-2 p-1 rounded transition-colors hover:bg-cl-bg-hover",
-    pinnedPinButton: "ms-2 p-1 rounded transition-colors hover:bg-cl-accent/10",
-    pinIcon: "text-cl-text-tertiary",
-    pinnedPinIcon: "text-cl-accent",
-    shimmer: "w-full border rounded-cl-md overflow-hidden border-cl-border",
-    shimmerRow: "border-b border-cl-border",
-    shimmerCell: "px-4 py-2 h-14",
-    shimmerBar: "h-full w-full bg-linear-to-r rounded animate-pulse from-cl-bg-hover via-cl-bg-skeleton to-cl-bg-hover",
+    // A plain colour here replaces the default's pinned colour too, so the
+    // pinned state has to be restated or pinned and unpinned look the same.
+    pinIcon: "text-cl-text-tertiary data-[pinned]:text-cl-accent",
   };
 }
 
@@ -71,46 +51,29 @@ function FloatingActions<T>({
   renderContent,
   onAction,
 }: FloatingActionsProps<T>) {
-  // Architecture: we deliberately keep `top` OUT of React state — every
-  // hover transition between rows would otherwise require a parent
-  // setState → child re-render → useEffect → child setState → child
-  // re-render cycle (≥2 frames of latency, plus visible jitter). Instead
-  // we write `top` directly to the DOM via a ref in a useLayoutEffect,
-  // synchronously after each render, before the browser paints. The only
-  // thing in React state is the latched data + show flag (so the FAB can
-  // hold its content during the 150ms hide-out window).
+  // The position is written to the DOM in a layout effect, not kept in
+  // state: a state round trip per row change lagged by two frames and
+  // jittered. State holds only the latched row and the show flag.
   const fabRef = useRef<HTMLDivElement | null>(null);
   const hideTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Latch the row data the moment we have a visible row — keeps the FAB
-  // rendering during the fade-out delay even after the parent clears its
-  // hover state. setState-during-render (with a reference-equality guard)
-  // is the React-recommended pattern for syncing derived state from props
-  // and avoids both react-hooks/set-state-in-effect and react-hooks/refs.
+  // Latch the row so the toolbar keeps its content through the hide
+  // delay after the parent clears its hover (set during render, guarded).
   const [latchedData, setLatchedData] = useState<T | undefined>(undefined);
   if (isVisible && rowData !== undefined && rowData !== latchedData) {
     setLatchedData(rowData);
   }
 
-  // Direct DOM position write via `transform` (GPU compositor), not via
-  // `top` (CPU layout). Animating `top` would trigger a layout reflow on
-  // every frame and stutter under load; animating `transform` runs on
-  // its own compositor layer so the FAB glides at the display refresh
-  // rate even when other parts of the page are rendering.
-  // Runs synchronously on every commit (useLayoutEffect, not useEffect)
-  // so the FAB tracks `rowRef` 1:1 with the parent's render.
+  // Moved with `transform`, which animates on the compositor (`top`
+  // would reflow every frame), on every commit before paint.
   useLayoutEffect(() => {
     const fab = fabRef.current;
     const row = rowRef?.current;
     if (!fab || !row || !isVisible) return;
     const rowRect = row.getBoundingClientRect();
-    // The FAB is rendered inside the inner flex/grid wrapper (the
-    // [data-testid="table-container"] element), which becomes the actual
-    // scroll container when stickyHeader+maxHeight is on. We position the
-    // FAB against that wrapper so its containing-block math is correct,
-    // and we add scrollTop because the overlay holding the FAB is INSIDE
-    // the scrolling content — without it the FAB drifts off the hovered
-    // row by exactly the scroll distance.
+    // Positioned against the table's container, which scrolls under
+    // stickyHeader + maxHeight; its scrollTop is added because the
+    // toolbar scrolls with the rows.
     const scrollContainer = (row.closest('[data-testid="table-container"]') ??
       row.closest("[data-table-container]")) as HTMLElement | null;
     if (!scrollContainer) return;
@@ -120,17 +83,12 @@ function FloatingActions<T>({
       scrollContainerRect.top +
       scrollContainer.scrollTop +
       rowRect.height / 2;
-    // translate3d forces a GPU layer; the calc() bakes in the -50%
-    // self-centering offset that used to be a static transform.
-    fab.style.transform = `translate3d(-50%, calc(${top}px - 50%), 0)`;
+    // The calc() centres the toolbar on the row.
+    fab.style.transform = `translate3d(0, calc(${top}px - 50%), 0)`;
   });
 
-  // Show immediately while isVisible is true; hide with 150ms grace so
-  // the user can reach the toolbar from a row hover or move between rows
-  // without a flash gap. State transitions are detected via `prevIsVisible`
-  // state (not a ref) so we satisfy both react-hooks/refs and
-  // react-hooks/set-state-in-effect: the guard fires only on transitions,
-  // and the timer-driven clear runs inside setTimeout (not the effect body).
+  // Shown at once; hidden after 150ms, so the pointer can travel from a
+  // row to the toolbar, or between rows, without a flash.
   const [graceActive, setGraceActive] = useState(false);
   const [prevIsVisible, setPrevIsVisible] = useState(isVisible);
   if (prevIsVisible !== isVisible) {
@@ -167,12 +125,8 @@ function FloatingActions<T>({
 
   const name = getName(latchedData);
 
-  // Theme-aware surface: white card in light mode, elevated dark in dark
-  // mode. Icons use brand-tokenized colors so they're readable on both.
-  // z-10 keeps the FAB above tbody (z-auto) but BELOW the sticky thead
-  // (z-20) and the pinned column (z-30). When a hovered row scrolls
-  // partially under the sticky header, the FAB now slips behind the
-  // header instead of painting over it.
+  // Token colours for both themes. z-10: above the rows, below the sticky
+  // header (z-20) and pinned columns (z-30), so it slips under them.
   const defaultClassName = "z-10 flex items-center gap-0.5 border rounded-cl-md shadow-md px-1 py-0.5 bg-cl-bg-panel border-cl-text/10";
   const buttonClassName = "p-1.5 rounded-cl-sm transition-colors cursor-pointer text-cl-text-tertiary hover:text-cl-text hover:bg-cl-bg-hover";
 
@@ -181,18 +135,24 @@ function FloatingActions<T>({
       ref={fabRef}
       className={classNameProp ?? defaultClassName}
       style={{
-        // `transform` is set imperatively in useLayoutEffect (above) so
-        // position updates skip React's render cycle entirely.
-        // `translate3d` + `will-change: transform` keep the FAB on its
-        // own GPU compositor layer for buttery 60 fps motion.
+        // `transform` is set by the layout effect above.
         position: "absolute",
         top: 0,
-        left: "clamp(1rem, 30%, calc(100% - 6rem))",
+        // The inline end of the table, over the last cells rather than the
+        // middle of the row, and on the left in a right-to-left page.
+        insetInlineEnd: "0.75rem",
         transition: "transform 220ms cubic-bezier(0.32, 0.72, 0, 1)",
         willChange: "transform",
       }}
       onMouseEnter={() => onHover(true)}
       onMouseLeave={() => onHover(false)}
+      // Keyboard: Tab from a row's cell comes here (the table reports the
+      // focused row as hovered), and focus inside holds the toolbar open the
+      // way the pointer does.
+      onFocus={() => onHover(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onHover(false);
+      }}
     >
       {renderContent ? (
         renderContent(name, latchedData)
@@ -361,263 +321,343 @@ export default function TableExample() {
     <>
       {
         (() => {
-          const DotMenuDemo = () => {
-            const [dotMenuState, setDotMenuState] = React.useState<{
-              rowId: string;
-              top: number;
-              left: number;
-            } | null>(null);
-            const [dotHoverIdx, setDotHoverIdx] = React.useState<number | null>(
-              null,
-            );
-            const [dotHoverRef, setDotHoverRef] =
-              React.useState<React.RefObject<HTMLTableRowElement> | null>(null);
-            const [dotFloatingHovered, setDotFloatingHovered] =
-              React.useState(false);
-            const [dotAction, setDotAction] = React.useState("not fired yet");
-            const dotMenuRef = React.useRef<HTMLDivElement>(null);
+                   const DotMenuDemo = () => {
+                     const [dotMenuState, setDotMenuState] = React.useState<{
+                       rowId: string;
+                       top: number;
+                       left: number;
+                     } | null>(null);
+                     const [dotHoverIdx, setDotHoverIdx] = React.useState<number | null>(
+                       null,
+                     );
+                     const [dotHoverRef, setDotHoverRef] =
+                       React.useState<React.RefObject<HTMLTableRowElement> | null>(null);
+                     const [dotFloatingHovered, setDotFloatingHovered] =
+                       React.useState(false);
+                     const [dotAction, setDotAction] = React.useState("not fired yet");
+                     const dotMenuRef = React.useRef<HTMLDivElement>(null);
+                     const dotTriggerRef = React.useRef<HTMLElement | null>(null);
 
-            React.useEffect(() => {
-              if (!dotMenuState) return;
-              const handler = (e: MouseEvent) => {
-                if (
-                  dotMenuRef.current &&
-                  !dotMenuRef.current.contains(e.target as Node)
-                ) {
-                  setDotMenuState(null);
-                }
-              };
-              document.addEventListener("mousedown", handler);
-              return () => document.removeEventListener("mousedown", handler);
-            }, [dotMenuState]);
+                     // The menu opens beside the ⋮ button on its inline-end side
+                     // (right in LTR, left in RTL) and flips to the inline-start
+                     // side when that would run off the screen — the button sits
+                     // at the row's inline end, so the end side is usually out of
+                     // room. Then it is clamped inside the viewport on both axes.
+                     // The size is the menu's own (min-w-[160px], four items);
+                     // pass the rendered element to measure it exactly.
+                     const placeDotMenu = (
+                       trigger: HTMLElement,
+                       menu?: HTMLElement | null,
+                     ) => {
+                       const GAP = 8;
+                       const EDGE = 8;
+                       const w = menu?.offsetWidth || 160;
+                       const h = menu?.offsetHeight || 162;
+                       const r = trigger.getBoundingClientRect();
+                       const rtl = getComputedStyle(trigger).direction === "rtl";
+                       const vw = document.documentElement.clientWidth;
+                       const vh = window.innerHeight;
+                       const after = rtl ? r.left - GAP - w : r.right + GAP;
+                       const before = rtl ? r.right + GAP : r.left - GAP - w;
+                       const fits = (x: number) => x >= EDGE && x + w <= vw - EDGE;
+                       const x = fits(after) ? after : fits(before) ? before : after;
+                       const y = r.top + h > vh - EDGE ? r.bottom - h : r.top;
+                       return {
+                         left: Math.max(EDGE, Math.min(x, vw - EDGE - w)),
+                         top: Math.max(EDGE, Math.min(y, vh - EDGE - h))
+                       };
+                     };
+                     // Re-place with the menu's measured size once it has rendered.
+                     React.useLayoutEffect(() => {
+                       const menu = dotMenuRef.current;
+                       const trigger = dotTriggerRef.current;
+                       if (!dotMenuState || !menu || !trigger) return;
+                       const { top, left } = placeDotMenu(trigger, menu);
+                       menu.style.top = `${top}px`;
+                       menu.style.left = `${left}px`;
+                     }, [dotMenuState]);
 
-            React.useEffect(() => {
-              if (dotMenuState && dotHoverIdx !== null) {
-                const hoveredRowId = sampleData[dotHoverIdx]?.id;
-                if (hoveredRowId && hoveredRowId !== dotMenuState.rowId) {
-                  setDotMenuState(null);
-                }
-              }
-            }, [dotHoverIdx, dotMenuState]);
+                     // A menu's keyboard contract: focus moves to the first item on
+                     // open, the arrows (and Home/End) move between items, Escape
+                     // closes and hands focus back to the ⋮ button, Tab closes.
+                     const closeDotMenu = (returnFocus: boolean) => {
+                       setDotMenuState(null);
+                       if (returnFocus) dotTriggerRef.current?.focus();
+                     };
+                     React.useEffect(() => {
+                       if (!dotMenuState) return;
+                       dotMenuRef.current
+                         ?.querySelector<HTMLElement>('[role="menuitem"]')
+                         ?.focus();
+                     }, [dotMenuState]);
+                     const onDotMenuKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+                       const items = [
+                         ...e.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]')
+                       ];
+                       const at = items.indexOf(document.activeElement as HTMLElement);
+                       const go = (i: number) => {
+                         e.preventDefault();
+                         items[(i + items.length) % items.length]?.focus();
+                       };
+                       if (e.key === "ArrowDown") go(at + 1);
+                       else if (e.key === "ArrowUp") go(at - 1);
+                       else if (e.key === "Home") go(0);
+                       else if (e.key === "End") go(items.length - 1);
+                       else if (e.key === "Escape") {
+                         e.preventDefault();
+                         e.stopPropagation();
+                         closeDotMenu(true);
+                       } else if (e.key === "Tab") {
+                         e.preventDefault();
+                         closeDotMenu(true);
+                       }
+                     };
 
-            // Lock body scroll while the popup is open — the menu is
-            // portal-rendered at a fixed top/left captured from the trigger
-            // rect, so scrolling the page after open would leave the menu
-            // floating away from its anchor row. Plain DOM, so the snippet
-            // is code a consumer can paste: the library's own scroll lock
-            // is internal, not part of the published API.
-            React.useEffect(() => {
-              if (!dotMenuState) return;
-              const { overflow, paddingRight } = document.body.style;
-              const scrollbar = window.innerWidth - document.documentElement.clientWidth;
-              document.body.style.overflow = "hidden";
-              if (scrollbar > 0) document.body.style.paddingRight = `${scrollbar}px`;
-              return () => {
-                document.body.style.overflow = overflow;
-                document.body.style.paddingRight = paddingRight;
-              };
-            }, [dotMenuState]);
+                     React.useEffect(() => {
+                       if (!dotMenuState) return;
+                       const handler = (e: MouseEvent) => {
+                         if (
+                           dotMenuRef.current &&
+                           !dotMenuRef.current.contains(e.target as Node)
+                         ) {
+                           setDotMenuState(null);
+                         }
+                       };
+                       document.addEventListener("mousedown", handler);
+                       return () => document.removeEventListener("mousedown", handler);
+                     }, [dotMenuState]);
 
-            const actionsColumns: ColumnDef<User>[] = useMemo(
-              () => [
-                {
-                  accessorKey: "name",
-                  header: () => <span>Name</span>,
-                  cell: ({ row }) => (
-                    <span className="font-medium">{row.getValue("name")}</span>
-                  )
-                },
-                { accessorKey: "email", header: () => <span>Email</span> },
-                { accessorKey: "role", header: () => <span>Role</span> },
-                {
-                  accessorKey: "status",
-                  header: () => <span>Status</span>,
-                  cell: ({ row }) => (
-                    <StatusBadge status={row.getValue("status")} />
-                  )
-                },
-                {
-                  id: "actions",
-                  header: () => <span>Actions</span>,
-                  size: 100,
-                  cell: ({ row }) => (
-                    <div className="flex items-center gap-1">
-                      <Button aria-label="Edit"
-                        className={"p-1.5 rounded-cl-md transition-colors cursor-pointer text-cl-accent hover:bg-cl-bg-elevated"}
-                        title="Edit"
-                        onClick={() =>
-                          setDotAction(
-                            JSON.stringify({ action: "Edit", name: row.original.name }),
-                          )
-                        }
-                      >
-                        <svg
-                          className="w-4 h-4"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                          strokeWidth={2}
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
-                          <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
-                        </svg>
-                      </Button>
-                      <Button aria-label="Delete"
-                        className={"p-1.5 rounded-cl-md transition-colors cursor-pointer text-cl-error hover:bg-cl-bg-elevated"}
-                        title="Delete"
-                        onClick={() =>
-                          setDotAction(
-                            JSON.stringify({ action: "Delete", name: row.original.name }),
-                          )
-                        }
-                      >
-                        <svg
-                          className="w-4 h-4"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                          strokeWidth={2}
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" />
-                        </svg>
-                      </Button>
-                    </div>
-                  )
-                }
-              ],
-              [],
-            );
+                     React.useEffect(() => {
+                       if (dotMenuState && dotHoverIdx !== null) {
+                         const hoveredRowId = sampleData[dotHoverIdx]?.id;
+                         if (hoveredRowId && hoveredRowId !== dotMenuState.rowId) {
+                           setDotMenuState(null);
+                         }
+                       }
+                     }, [dotHoverIdx, dotMenuState]);
 
-            const dotFloatingData =
-              dotHoverIdx !== null ? sampleData[dotHoverIdx] : undefined;
+                     // Lock body scroll while the popup is open — the menu is
+                     // portal-rendered at a fixed top/left captured from the trigger
+                     // rect, so scrolling the page after open would leave the menu
+                     // floating away from its anchor row. Plain DOM, so the snippet
+                     // is code a consumer can paste: the library's own scroll lock
+                     // is internal, not part of the published API.
+                     React.useEffect(() => {
+                       if (!dotMenuState) return;
+                       const { overflow, paddingRight } = document.body.style;
+                       const scrollbar = window.innerWidth - document.documentElement.clientWidth;
+                       document.body.style.overflow = "hidden";
+                       if (scrollbar > 0) document.body.style.paddingRight = `${scrollbar}px`;
+                       return () => {
+                         document.body.style.overflow = overflow;
+                         document.body.style.paddingRight = paddingRight;
+                       };
+                     }, [dotMenuState]);
 
-            return (
-              <>
-                <Table
-                  columns={actionsColumns}
-                  data={sampleData.slice(0, 5)}
-                  onRowHover={(idx, ref) => {
-                    setDotHoverIdx(idx);
-                    setDotHoverRef(ref ?? null);
-                  }}
-                  floatingActionsHovered={dotFloatingHovered}
-                  popupOpen={dotMenuState !== null}
-                  floatingActions={
-                    <FloatingActions<User>
-                      rowRef={dotHoverRef}
-                      rowData={dotFloatingData}
-                      onHover={setDotFloatingHovered}
-                      isVisible={
-                        dotHoverIdx !== null ||
-                        dotFloatingHovered ||
-                        dotMenuState !== null
-                      }
-                      getName={(data) => data.name}
-                      renderContent={(_name, rowData) => (
-                        <Button aria-label="More actions"
-                          className={"p-1.5 rounded transition-colors cursor-pointer text-cl-text-tertiary hover:text-cl-text hover:bg-cl-bg-hover"}
-                          title="More actions"
-                          onClick={(e) => {
-                            const rowId = (rowData as User)?.id ?? null;
-                            if (dotMenuState?.rowId === rowId) {
-                              setDotMenuState(null);
-                            } else if (rowId) {
-                              const rect =
-                                e.currentTarget.getBoundingClientRect();
-                              setDotMenuState({
-                                rowId,
-                                top: rect.top,
-                                left: rect.right + 8
-                              });
-                            }
-                          }}
-                        >
-                          <svg
-                            className="w-4 h-4"
-                            fill="currentColor"
-                            viewBox="0 0 24 24"
-                          >
-                            <circle cx="12" cy="5" r="2" />
-                            <circle cx="12" cy="12" r="2" />
-                            <circle cx="12" cy="19" r="2" />
-                          </svg>
-                        </Button>
-                      )}
-                    />
-                  }
-                  classes={s}
-                />
-                <div
-                  className="mt-3 rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary"
-                  data-demo-action
-                >
-                  action: {dotAction}
-                </div>
-                {dotMenuState &&
-                  createPortal(
-                    <div
-                      ref={dotMenuRef}
-                      className={"fixed rounded-cl-md border shadow-xl overflow-hidden min-w-[160px] z-[9999] bg-cl-bg border-cl-border"}
-                      style={{ top: dotMenuState.top, left: dotMenuState.left }}
-                    >
-                      {[
-                        {
-                          label: "View Details",
-                          icon: "M15 12a3 3 0 11-6 0 3 3 0 016 0z M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
-                        },
-                        {
-                          label: "Duplicate",
-                          icon: "M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"
-                        },
-                        {
-                          label: "Archive",
-                          icon: "M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"
-                        },
-                        {
-                          label: "Delete",
-                          icon: "M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16",
-                          danger: true
-                        }
-                      ].map((item) => (
-                        <Button
-                          key={item.label}
-                          className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 text-sm transition-colors cursor-pointer ${(item as { danger?: boolean }).danger ? ("text-cl-error hover:bg-cl-error/15") : "text-cl-text hover:bg-cl-bg-hover"}`}
-                          onClick={() => {
-                            setDotAction(
-                              JSON.stringify({
-                                action: item.label,
-                                name: sampleData.find((u) => u.id === dotMenuState.rowId)?.name
-                              }),
-                            );
-                            setDotMenuState(null);
-                          }}
-                        >
-                          <svg
-                            className="w-4 h-4 shrink-0"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                            strokeWidth={1.5}
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          >
-                            <path d={item.icon} />
-                          </svg>
-                          {item.label}
-                        </Button>
-                      ))}
-                    </div>,
-                    document.body,
-                  )}
-              </>
-            );
-          };
-          return <DotMenuDemo />;
-        })()
+                     const actionsColumns: ColumnDef<User>[] = useMemo(
+                       () => [
+                         {
+                           accessorKey: "name",
+                           header: () => <span>Name</span>,
+                           cell: ({ row }) => (
+                             <span className="font-medium">{row.getValue("name")}</span>
+                           )
+                         },
+                         { accessorKey: "email", header: () => <span>Email</span> },
+                         { accessorKey: "role", header: () => <span>Role</span> },
+                         {
+                           accessorKey: "status",
+                           header: () => <span>Status</span>,
+                           cell: ({ row }) => (
+                             <StatusBadge status={row.getValue("status")} />
+                           )
+                         },
+                         {
+                           id: "actions",
+                           header: () => <span>Actions</span>,
+                           size: 100,
+                           cell: ({ row }) => (
+                             <div className="flex items-center gap-1">
+                               <Button aria-label="Edit"
+                                 className={"p-1.5 rounded-cl-md transition-colors cursor-pointer text-cl-accent hover:bg-cl-bg-elevated"}
+                                 title="Edit"
+                                 onClick={() =>
+                                   setDotAction(
+                                     JSON.stringify({ action: "Edit", name: row.original.name }),
+                                   )
+                                 }
+                               >
+                                 <svg
+                                   className="w-4 h-4"
+                                   fill="none"
+                                   stroke="currentColor"
+                                   viewBox="0 0 24 24"
+                                   strokeWidth={2}
+                                   strokeLinecap="round"
+                                   strokeLinejoin="round"
+                                 >
+                                   <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
+                                   <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
+                                 </svg>
+                               </Button>
+                               <Button aria-label="Delete"
+                                 className={"p-1.5 rounded-cl-md transition-colors cursor-pointer text-cl-error hover:bg-cl-bg-elevated"}
+                                 title="Delete"
+                                 onClick={() =>
+                                   setDotAction(
+                                     JSON.stringify({ action: "Delete", name: row.original.name }),
+                                   )
+                                 }
+                               >
+                                 <svg
+                                   className="w-4 h-4"
+                                   fill="none"
+                                   stroke="currentColor"
+                                   viewBox="0 0 24 24"
+                                   strokeWidth={2}
+                                   strokeLinecap="round"
+                                   strokeLinejoin="round"
+                                 >
+                                   <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2" />
+                                 </svg>
+                               </Button>
+                             </div>
+                           )
+                         }
+                       ],
+                       [],
+                     );
+
+                     const dotFloatingData =
+                       dotHoverIdx !== null ? sampleData[dotHoverIdx] : undefined;
+
+                     return (
+                       <>
+                         <Table
+                           columns={actionsColumns}
+                           data={sampleData.slice(0, 5)}
+                           onRowHover={(idx, ref) => {
+                             setDotHoverIdx(idx);
+                             setDotHoverRef(ref ?? null);
+                           }}
+                           floatingActionsHovered={dotFloatingHovered}
+                           popupOpen={dotMenuState !== null}
+                           floatingActions={
+                             <FloatingActions<User>
+                               rowRef={dotHoverRef}
+                               rowData={dotFloatingData}
+                               onHover={setDotFloatingHovered}
+                               isVisible={
+                                 dotHoverIdx !== null ||
+                                 dotFloatingHovered ||
+                                 dotMenuState !== null
+                               }
+                               getName={(data) => data.name}
+                               renderContent={(_name, rowData) => (
+                                 <Button aria-label="More actions"
+                                   className={"p-1.5 rounded transition-colors cursor-pointer text-cl-text-tertiary hover:text-cl-text hover:bg-cl-bg-hover"}
+                                   title="More actions"
+                                   aria-haspopup="menu"
+                                   aria-expanded={dotMenuState?.rowId === (rowData as User)?.id}
+                                   onClick={(e) => {
+                                     dotTriggerRef.current = e.currentTarget;
+                                     const rowId = (rowData as User)?.id ?? null;
+                                     if (dotMenuState?.rowId === rowId) {
+                                       setDotMenuState(null);
+                                     } else if (rowId) {
+                                       setDotMenuState({
+                                         rowId,
+                                         ...placeDotMenu(e.currentTarget)
+                                       });
+                                     }
+                                   }}
+                                 >
+                                   <svg
+                                     className="w-4 h-4"
+                                     fill="currentColor"
+                                     viewBox="0 0 24 24"
+                                   >
+                                     <circle cx="12" cy="5" r="2" />
+                                     <circle cx="12" cy="12" r="2" />
+                                     <circle cx="12" cy="19" r="2" />
+                                   </svg>
+                                 </Button>
+                               )}
+                             />
+                           }
+                           classes={s}
+                         />
+                         <div
+                           className="mt-3 rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary"
+                         >
+                           action: {dotAction}
+                         </div>
+                         {dotMenuState &&
+                           createPortal(
+                             <div
+                               ref={dotMenuRef}
+                               role="menu"
+                               aria-label={`Actions for ${sampleData.find((u) => u.id === dotMenuState.rowId)?.name ?? "row"}`}
+                               onKeyDown={onDotMenuKeyDown}
+                               className={"fixed rounded-cl-md border shadow-xl overflow-hidden min-w-[160px] z-[9999] bg-cl-bg border-cl-border"}
+                               style={{ top: dotMenuState.top, left: dotMenuState.left }}
+                             >
+                               {[
+                                 {
+                                   label: "View Details",
+                                   icon: "M15 12a3 3 0 11-6 0 3 3 0 016 0z M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                                 },
+                                 {
+                                   label: "Duplicate",
+                                   icon: "M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"
+                                 },
+                                 {
+                                   label: "Archive",
+                                   icon: "M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"
+                                 },
+                                 {
+                                   label: "Delete",
+                                   icon: "M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16",
+                                   danger: true
+                                 }
+                               ].map((item) => (
+                                 <Button
+                                   key={item.label}
+                                   role="menuitem"
+                                   tabIndex={-1}
+                                   className={`w-full flex items-center gap-2.5 px-3.5 py-2.5 text-sm transition-colors cursor-pointer outline-none ${(item as { danger?: boolean }).danger ? ("text-cl-error hover:bg-cl-error/15 focus-visible:bg-cl-error/15") : "text-cl-text hover:bg-cl-bg-hover focus-visible:bg-cl-bg-hover"}`}
+                                   onClick={() => {
+                                     setDotAction(
+                                       JSON.stringify({
+                                         action: item.label,
+                                         name: sampleData.find((u) => u.id === dotMenuState.rowId)?.name
+                                       }),
+                                     );
+                                     closeDotMenu(true);
+                                   }}
+                                 >
+                                   <svg
+                                     className="w-4 h-4 shrink-0"
+                                     fill="none"
+                                     stroke="currentColor"
+                                     viewBox="0 0 24 24"
+                                     strokeWidth={1.5}
+                                     strokeLinecap="round"
+                                     strokeLinejoin="round"
+                                   >
+                                     <path d={item.icon} />
+                                   </svg>
+                                   {item.label}
+                                 </Button>
+                               ))}
+                             </div>,
+                             document.body,
+                           )}
+                       </>
+                     );
+                   };
+                   return <DotMenuDemo />;
+                 })()
       }
     </>
   );

@@ -107,7 +107,8 @@ export function SearchIcon({ className = "" }: IconProps) {
   );
 }
 
-export function PinIcon({ className = "" }: IconProps) {
+/** `pinned` marks the glyph `data-pinned`, which the default `classes.pinIcon` colours. */
+export function PinIcon({ className = "", pinned }: IconProps & { pinned?: boolean }) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -115,6 +116,7 @@ export function PinIcon({ className = "" }: IconProps) {
       viewBox="0 0 18 18"
       className={className}
       aria-hidden="true"
+      data-pinned={pinned || undefined}
     >
       <g clipPath="url(#clip0_3995_33713)">
         <path

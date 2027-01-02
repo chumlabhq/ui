@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useState } from "react";
-import { Breadcrumb, BreadcrumbItem } from "@chumlab/ui/breadcrumb";
+import { useState } from "react";
+import { Breadcrumb, type BreadcrumbItem } from "@chumlab/ui/breadcrumb";
 
 const ArrowIcon = ({
   className = "",
@@ -13,7 +13,10 @@ const ArrowIcon = ({
   <svg
     viewBox="0 0 20 20"
     fill="currentColor"
-    className={className}
+    // A separator you pass is drawn as given, so it is yours to mirror: the
+    // trail reverses in a right-to-left page and a fixed → would point back
+    // at Home.
+    className={`rtl:-scale-x-100 ${className}`}
     style={style}
   >
     <path
@@ -32,39 +35,39 @@ const basicItems: BreadcrumbItem[] = [
 ];
 
 export default function BreadcrumbExample() {
-  const [clickedItem, setClickedItem] = useState<string | null>(null);
-  const handleItemClick = useCallback((item: BreadcrumbItem) => {
-    setClickedItem(item.label);
-    setTimeout(() => setClickedItem(null), 2000);
-  }, []);
+  const [separatorClicked, setSeparatorClicked] = useState<{ example: string; label: string } | null>(null);
   return (
     <>
       <Breadcrumb
         items={basicItems}
-        separator={<span className="text-cl-text-tertiary">/</span>}
-        classes={
-          {
-            list: "flex flex-wrap items-center gap-1",
-            item: "flex items-center gap-1 px-2 py-1 text-sm transition-colors cursor-pointer bg-transparent border border-none rounded text-cl-text-tertiary hover:text-cl-text hover:bg-cl-bg-hover",
-            separator: "text-cl-text-tertiary",
-            link: "flex items-center gap-1 px-2 py-1 text-sm rounded transition-colors text-cl-accent hover:text-cl-accent hover:underline"
-          }
-        }
-        onItemClick={handleItemClick}
+        separator="/"
+        classes={{
+          list: "flex flex-wrap items-center gap-1 pointer-coarse:gap-y-4",
+          item: "flex items-center gap-1 px-2 py-1 text-sm transition-colors cursor-pointer bg-transparent border border-none rounded text-cl-text-tertiary hover:text-cl-text hover:bg-cl-bg-hover data-[state=active]:font-medium data-[state=active]:text-cl-text data-[state=active]:cursor-default data-[state=active]:hover:bg-transparent data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed data-[disabled]:hover:bg-transparent data-[disabled]:hover:text-cl-text-tertiary",
+          separator: "text-cl-text-tertiary",
+          link: "flex items-center gap-1 px-2 py-1 text-sm rounded transition-colors text-cl-accent hover:text-cl-accent hover:underline",
+        }}
+        onItemClick={(item) => setSeparatorClicked({ example: "sep-string", label: item.label })}
       />
+      <p className="mt-3 text-xs text-cl-text-secondary">
+        Clicked:{" "}
+        {separatorClicked?.example === "sep-string" ? separatorClicked.label : "nothing yet"}
+      </p>
       <Breadcrumb
         items={basicItems}
         separator={<ArrowIcon style={{ width: 16, height: 16 }} />}
-        classes={
-          {
-            list: "flex flex-wrap items-center gap-1",
-            item: "flex items-center gap-1 px-2 py-1 text-sm transition-colors cursor-pointer bg-transparent border border-none rounded text-cl-text-tertiary hover:text-cl-text hover:bg-cl-bg-hover",
-            separator: "text-cl-text-tertiary",
-            link: "flex items-center gap-1 px-2 py-1 text-sm rounded transition-colors text-cl-accent hover:text-cl-accent hover:underline"
-          }
-        }
-        onItemClick={handleItemClick}
+        classes={{
+          list: "flex flex-wrap items-center gap-1 pointer-coarse:gap-y-4",
+          item: "flex items-center gap-1 px-2 py-1 text-sm transition-colors cursor-pointer bg-transparent border border-none rounded text-cl-text-tertiary hover:text-cl-text hover:bg-cl-bg-hover data-[state=active]:font-medium data-[state=active]:text-cl-text data-[state=active]:cursor-default data-[state=active]:hover:bg-transparent data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed data-[disabled]:hover:bg-transparent data-[disabled]:hover:text-cl-text-tertiary",
+          separator: "text-cl-text-tertiary",
+          link: "flex items-center gap-1 px-2 py-1 text-sm rounded transition-colors text-cl-accent hover:text-cl-accent hover:underline",
+        }}
+        onItemClick={(item) => setSeparatorClicked({ example: "sep-arrow", label: item.label })}
       />
+      <p className="mt-3 text-xs text-cl-text-secondary">
+        Clicked:{" "}
+        {separatorClicked?.example === "sep-arrow" ? separatorClicked.label : "nothing yet"}
+      </p>
     </>
   );
 }

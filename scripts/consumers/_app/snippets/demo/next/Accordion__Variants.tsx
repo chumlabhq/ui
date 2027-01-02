@@ -6,9 +6,9 @@ export default function AccordionExample() {
       {
         (["default", "bordered", "separated", "flush"] as const).map((variant) => (
           <div key={variant}>
-            <div className="eyebrow mb-2">
+            <p className="text-xs font-medium mb-2 text-cl-text-tertiary">
               {variant}
-            </div>
+            </p>
             <Accordion
               selectionMode="single"
               collapsible

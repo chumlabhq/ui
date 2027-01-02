@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 import { Button } from "@chumlab/ui/button";
 import { Table } from "@chumlab/ui/table";
-import { ColumnDef } from "@tanstack/react-table";
+import type { ColumnDef } from "@tanstack/react-table";
 
 interface Order {
   id: string;
@@ -31,22 +31,24 @@ const MODES: Array<{ mode: Exclude<NextLoad, "succeed">; label: string; says: st
 
 function NextLoadControl({ loader }: { loader: { next: NextLoad; setNext: (mode: NextLoad) => void } }) {
   return (
-    <div role="group" aria-label="Next load" className="space-y-2" data-demo-next-load={loader.next}>
+    <div role="group" aria-label="Next load" className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-sm text-cl-text-secondary">Make the next load:</span>
+        <span className="text-sm text-cl-text-secondary">
+          <bdi>Make the next load:</bdi>
+        </span>
         {MODES.map(({ mode, label }) => (
           <Button
             key={mode}
             aria-pressed={loader.next === mode}
             onClick={() => loader.setNext(loader.next === mode ? "succeed" : mode)}
-            className="border border-cl-border bg-cl-bg-elevated text-cl-text aria-pressed:border-cl-accent aria-pressed:text-cl-accent"
+            className="border border-cl-border bg-cl-bg-elevated text-cl-text aria-pressed:border-cl-accent aria-pressed:text-cl-accent pointer-coarse:min-h-11"
           >
             {label}
           </Button>
         ))}
       </div>
       <p className="text-sm text-cl-text-secondary">
-        {MODES.find((m) => m.mode === loader.next)?.says ?? "The next load succeeds."}
+        <bdi>{MODES.find((m) => m.mode === loader.next)?.says ?? "The next load succeeds."}</bdi>
       </p>
     </div>
   );
@@ -96,15 +98,15 @@ function useFakeLoader<A extends unknown[], T>(answer: (...args: A) => T[], fail
 
 export default function TableExample() {
   const orders = useFakeLoader(answerOrders, "Couldn't load the orders.");
-  const [orderRows, setOrderRows] = useState<Order[]>([]);
+  const [orderRows] = useState<Order[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(true);
-  const [orderAttempt, setOrderAttempt] = useState(0);
+  const [, setOrderAttempt] = useState(0);
   const reloadOrders = () => {
     setOrdersLoading(true);
     setOrderAttempt((n) => n + 1);
   };
   return (
-    <div className="w-full space-y-4" data-demo-loading={ordersLoading || undefined}>
+    <div className="w-full space-y-4">
       <Table
         columns={orderColumns}
         data={orderRows}
@@ -125,7 +127,7 @@ export default function TableExample() {
               </Button>
             </div>
           ) : (
-            "No orders yet."
+            <p className="py-8 text-center text-sm text-cl-text-secondary">No orders yet.</p>
           )
         }
       />

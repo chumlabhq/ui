@@ -5,7 +5,9 @@ export default function AccordionExample() {
     <Accordion selectionMode="single" collapsible orientation="horizontal" defaultValue="h-1">
       <AccordionItem value="h-1">
         <AccordionTrigger>Overview</AccordionTrigger>
-        <AccordionContent>The first panel, opened along the inline axis.</AccordionContent>
+        <AccordionContent>
+          Only the arrow keys change; the panel still opens below its trigger.
+        </AccordionContent>
       </AccordionItem>
       <AccordionItem value="h-2">
         <AccordionTrigger>Details</AccordionTrigger>

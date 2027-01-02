@@ -43,7 +43,13 @@ export interface AccordionClasses {
   itemText?: string;
   /** The padded region inside the panel that holds the content. */
   body?: string;
-  /** The animating panel. It is the grid whose row goes 0fr to 1fr. */
+  /**
+   * The panel's inner element, inside the clipper whose `height` animates to
+   * `--cl-accordion-content-height`, wrapping `body`. It carries no padding —
+   * the size's padding is on `body` — so it can be animated itself, as the
+   * docs' custom-animation recipe does; keep it unpadded if you do. The
+   * clipper takes no class, so nothing here can stop it collapsing.
+   */
   content?: string;
   /** The wrapper around the expand/collapse indicator. */
   icon?: string;
@@ -56,7 +62,12 @@ export interface AccordionClasses {
   description?: string;
   /** An icon rendered before the label, when one is passed. */
   itemIcon?: string;
-  /** The slot after the label for controls that are not the trigger itself. */
+  /**
+   * The wrapper around `rightSlot`, after the label. Decorative only: it sits
+   * inside the trigger's `<button>` and renders `inert` and `aria-hidden`, so a
+   * control placed there can be neither clicked nor reached. Put interactive
+   * controls beside the trigger instead.
+   */
   triggerActions?: string;
   /** The heading element the trigger sits inside. */
   header?: string;
@@ -257,6 +268,8 @@ export interface AccordionConfigValue {
   variant: AccordionVariant;
   animationDuration: number;
   animationEasing: AnimationEasing;
+  /** Root's `expandOnPrint`: every panel is mounted so print CSS can reveal it. */
+  expandOnPrint?: boolean;
 }
 
 /** What `Accordion` hands to the items beneath it. */

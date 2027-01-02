@@ -1,6 +1,6 @@
 # ResizablePanel
 
-> A draggable resizable panel with constraints, keyboard resizing, Escape to cancel, and WAI-ARIA separator semantics.
+> A draggable resizable panel with constraints, keyboard resizing, Escape to cancel a drag, and WAI-ARIA separator semantics.
 
 **Category:** Layout
 **Keywords:** resizable, panel, resize, drag, split, separator, divider, layout
@@ -9,7 +9,7 @@
 
 ## Quick Answer
 
-Use `<ResizablePanel defaultValue={300} minValue={150} maxValue={500}>content</ResizablePanel>`. Drag the edge to resize. Supports controlled/uncontrolled, all 4 directions, keyboard arrow keys, Escape to cancel.
+Use `<ResizablePanel defaultValue={300} minValue={150} maxValue={500}>content</ResizablePanel>`. Drag the edge to resize. Supports controlled/uncontrolled, all 4 directions, keyboard arrow keys, Escape to cancel a drag.
 
 ---
 
@@ -59,17 +59,17 @@ export default function Example() {
 |------|------|---------|-------------|
 | `value` | number | — | Controlled size value of the panel in pixels. |
 | `defaultValue` | number | `300` | Default uncontrolled size value of the panel in pixels. |
-| `onValueChange` | object | — | (value: number) => void — Callback fired when the panel size changes. |
-| `onResizeStart` | object | — | (value: number) => void — Fires when a drag starts moving, and before each keyboard step. A press with no movement fires neither this nor `onResizeEnd`. |
-| `onResizeEnd` | object | — | (value: number) => void — Fires when a drag ends, with the restored size if Escape abandoned it, and after each keyboard step. |
+| `onValueChange` | `(value: number) => void` | — | Callback fired when the panel size changes. |
+| `onResizeStart` | `(value: number) => void` | — | Fires when a drag starts moving, and before each keyboard step. A press with no movement fires neither this nor `onResizeEnd`. |
+| `onResizeEnd` | `(value: number) => void` | — | Fires when a drag ends, with the restored size if Escape abandoned it, and after each keyboard step. |
 | `minValue` | number | `200` | Minimum allowed size value in pixels. |
 | `maxValue` | number | `800` | Maximum allowed size value in pixels. |
 | `resizeDirection` | `"start"` \| `"end"` \| `"top"` \| `"bottom"` | `"end"` | The panel edge the resize handle sits on. Not `orientation`. |
 | `step` | number | `10` | Step increment for resize value changes. |
 | `disabled` | boolean | `false` | Whether the resize handle is disabled. |
 | `reduceMotion` | boolean \| `"auto"` | `"auto"` | Controls motion preferences. 'auto' respects the user's OS setting. |
-| `classes` | object | — | CSS class overrides for sub-elements. |
-| `handleContent` | object | — | React.ReactNode — Custom content rendered inside the resize handle. |
+| `classes` | `ResizablePanelClasses` | — | CSS class overrides for sub-elements. |
+| `handleContent` | `ReactNode` | — | Custom content rendered inside the resize handle. |
 | `unstyled` | boolean | `false` | When true, removes all default styling. |
 
 ## Keyboard Interactions
@@ -80,7 +80,7 @@ The handle is `role="separator"` and focusable, so resizing never requires a dra
 |-----|-----------|
 | `Tab` | Moves focus to the handle. |
 | `ArrowLeft`, `ArrowRight` | Resizes in steps. A vertical panel uses `ArrowUp`/`ArrowDown`. |
-| `Home`, `End` | Jumps to the minimum or maximum size. |
+| `Home`, `End` | Jumps to the minimum or maximum size, or to the largest size the layout lets the panel render if a CSS cap (`max-w-full`, a flex parent) stops it first. Arrow keys stop at that size too. |
 | `Escape` | During a pointer drag, abandons it and restores the size it started at. A keyboard resize is already committed, step by step, so Escape does not undo it. |
 
 ---
@@ -100,7 +100,7 @@ const ref = useRef<HTMLDivElement>(null);
 - `role="separator"` on the drag handle
 - `aria-valuenow`, `aria-valuemin`, `aria-valuemax` for current size
 - `aria-orientation` for resize direction
-- Keyboard: Arrow keys to resize in steps, Home/End for min/max, Escape to cancel
+- Keyboard: Arrow keys to resize in steps (Shift for 5x), Home/End for min/max. Escape cancels an active pointer drag only; key steps are not undone
 - `tabIndex={0}` on handle (removed when disabled)
 - **Reduced motion:** `reduceMotion` defaults to `"auto"`, which follows the OS
   `prefers-reduced-motion` setting. `true` always reduces motion. `false` always

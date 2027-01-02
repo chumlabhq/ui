@@ -23,11 +23,14 @@ export const getSideStyles = (
   const closedPercent = (1 - fraction) * 100;
   const transition = `transform ${duration}ms ${easing}`;
 
+  // Side drawers span top to bottom by their insets, not `height: 100vh`: in
+  // iOS Safari 100vh is the height with the toolbar hidden, so with it showing
+  // the bottom of the panel — a footer's actions — sat under the toolbar.
   switch (side) {
     case "start":
-      return { top: 0, insetInlineStart: 0, height: "100vh", width: size, maxWidth: "100vw", transform: getTransformString(side, closedPercent), transition };
+      return { top: 0, bottom: 0, insetInlineStart: 0, width: size, maxWidth: "100vw", transform: getTransformString(side, closedPercent), transition };
     case "end":
-      return { top: 0, insetInlineEnd: 0, height: "100vh", width: size, maxWidth: "100vw", transform: getTransformString(side, closedPercent), transition };
+      return { top: 0, bottom: 0, insetInlineEnd: 0, width: size, maxWidth: "100vw", transform: getTransformString(side, closedPercent), transition };
     case "top":
       return { top: 0, insetInlineStart: 0, width: "100vw", height: size, transform: `translateY(${-closedPercent}%)`, transition };
     case "bottom":

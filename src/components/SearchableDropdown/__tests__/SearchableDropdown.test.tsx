@@ -1,6 +1,6 @@
 import { beforeEach } from "vitest";
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import SearchableDropdown from "../SearchableDropdown.js";
 import type { SearchableDropdownOption } from "../utils/types.js";
@@ -1220,6 +1220,520 @@ describe("SearchableDropdown search field takes its text direction from its text
     render(<SearchableDropdown options={fruitOptions} defaultOpen />);
     expect(screen.getByPlaceholderText("Search...").className.split(" ")).toEqual(
       expect.arrayContaining(["[unicode-bidi:plaintext]", "placeholder:[unicode-bidi:plaintext]"]),
+    );
+  });
+});
+
+describe("SearchableDropdown - docs QA round 1", () => {
+  const countries = [
+    { value: "ng", label: "Nigeria" },
+    { value: "de", label: "Germany" },
+  ];
+
+  it("keeps showing an option picked from async results after the menu closes", async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    render(
+      <SearchableDropdown
+        aria-label="Country"
+        placeholder="Search countries..."
+        searchOptions={() => Promise.resolve(countries)}
+        searchDebounce={0}
+        onValueChange={onValueChange}
+      />,
+    );
+    const trigger = screen.getByRole("combobox");
+    await user.click(trigger);
+    await user.type(screen.getByLabelText("Search options"), "ger");
+    await user.click(await screen.findByRole("option", { name: "Nigeria" }));
+
+    expect(onValueChange).toHaveBeenCalledWith("ng", expect.objectContaining({ label: "Nigeria" }));
+    expect(trigger).toHaveTextContent("Nigeria");
+    expect(trigger).not.toHaveAttribute("data-placeholder");
+
+    // Reopened before any query, the selection is listed and marked.
+    await user.click(trigger);
+    expect(await screen.findByRole("option", { name: "Nigeria" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("leaves Tab and Escape pressed on another control alone while open", async () => {
+    const user = userEvent.setup();
+    render(
+      <div>
+        <button>Elsewhere</button>
+        <button>Next</button>
+        <SearchableDropdown aria-label="Fruit" options={fruitOptions} defaultOpen />
+      </div>,
+    );
+    const trigger = screen.getByRole("combobox");
+    screen.getByText("Elsewhere").focus();
+
+    await user.keyboard("{Tab}");
+    expect(screen.getByText("Next")).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(screen.getByText("Next")).toHaveFocus();
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("does not report a blur when opening moves focus into the search field", async () => {
+    const user = userEvent.setup();
+    const onBlur = vi.fn();
+    const onFocus = vi.fn();
+    render(
+      <div>
+        <SearchableDropdown aria-label="Fruit" options={fruitOptions} onBlur={onBlur} onFocus={onFocus} />
+        <button>Other</button>
+      </div>,
+    );
+    const trigger = screen.getByRole("combobox");
+    await user.click(trigger);
+    await waitFor(() => expect(screen.getByLabelText("Search options")).toHaveFocus());
+    expect(onFocus).toHaveBeenCalledTimes(1);
+    expect(onBlur).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("option", { name: "Banana" }));
+    await waitFor(() => expect(trigger).toHaveFocus());
+    expect(onFocus).toHaveBeenCalledTimes(1);
+    expect(onBlur).not.toHaveBeenCalled();
+
+    await user.click(screen.getByText("Other"));
+    expect(onBlur).toHaveBeenCalledTimes(1);
+  });
+
+  it("marks the trigger invalid when the browser refuses a required submit, until a choice", async () => {
+    const user = userEvent.setup();
+    render(
+      <form>
+        <SearchableDropdown aria-label="Fruit" name="fruit" required options={fruitOptions} />
+      </form>,
+    );
+    const trigger = screen.getByRole("combobox");
+    expect(trigger).not.toHaveAttribute("data-error");
+    const hidden = document.querySelector('input[name="fruit"]') as HTMLInputElement;
+    hidden.form?.checkValidity();
+    await waitFor(() => expect(trigger).toHaveAttribute("data-error"));
+    expect(trigger).toHaveAttribute("aria-invalid", "true");
+
+    await user.click(trigger);
+    await user.click(screen.getByRole("option", { name: "Apple" }));
+    expect(trigger).not.toHaveAttribute("data-error");
+  });
+
+  it("holds the panel to at least the trigger's width through a variable a width class can override", async () => {
+    render(<SearchableDropdown aria-label="Fruit" options={fruitOptions} defaultOpen />);
+    const panel = document.querySelector("[data-dropdown-id]") as HTMLElement;
+    expect(panel.className.split(" ")).toContain("min-w-[var(--cl-anchor-width)]");
+    await waitFor(() => expect(panel.style.getPropertyValue("--cl-anchor-width")).toMatch(/px$/));
+    // A consumer's own minimum replaces the library's.
+    const { unmount } = render(
+      <SearchableDropdown aria-label="Veg" options={fruitOptions} defaultOpen classes={{ content: "min-w-[400px]" }} />,
+    );
+    const panels = document.querySelectorAll("[data-dropdown-id]");
+    expect(panels[1].className.split(" ")).not.toContain("min-w-[var(--cl-anchor-width)]");
+    unmount();
+  });
+
+  it("caps the panel to the room on its side so its list scrolls instead of leaving the viewport", async () => {
+    render(<SearchableDropdown aria-label="Fruit" options={fruitOptions} defaultOpen forceDropdownSide />);
+    const panel = document.querySelector("[data-dropdown-id]") as HTMLElement;
+    await waitFor(() => expect(panel.style.maxHeight).toMatch(/px$/));
+    expect(panel.className.split(" ")).toEqual(expect.arrayContaining(["flex", "flex-col"]));
+    expect(screen.getByRole("listbox").className.split(" ")).toContain("min-h-0");
+  });
+
+  it("isolates a string placeholder or label so its ellipsis stays at its end in RTL", () => {
+    render(<SearchableDropdown aria-label="Fruit" options={fruitOptions} placeholder="Select a fruit..." />);
+    expect(screen.getByRole("combobox").querySelector("bdi")).toHaveTextContent("Select a fruit...");
+  });
+
+  it("separates the required marker from the label text", () => {
+    render(<SearchableDropdown label="Fruit" required options={fruitOptions} />);
+    expect(screen.getByText("Fruit").querySelector('[aria-hidden="true"]')?.textContent).toBe(" *");
+  });
+
+  it("gives the clear button a coarse-pointer target and the value room for it", () => {
+    render(<SearchableDropdown aria-label="Fruit" options={fruitOptions} defaultValue="apple" clearable />);
+    const clear = screen.getByRole("button", { name: "Clear selection" });
+    expect(clear.className.split(" ")).toContain("pointer-coarse:size-11");
+    const value = screen.getByRole("combobox").querySelector("span") as HTMLElement;
+    expect(value.className.split(" ")).toEqual(expect.arrayContaining(["pe-8", "pointer-coarse:pe-11"]));
+  });
+});
+
+describe("SearchableDropdown - docs QA round 2", () => {
+  /** Lays out the trigger at `triggerTop` in jsdom's 768 px viewport, the rows 40 px tall. */
+  function layOut(triggerTop: number) {
+    return vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const box = (top: number, height: number, width = 200) =>
+        ({ top, bottom: top + height, left: 0, right: width, width, height, x: 0, y: top, toJSON: () => ({}) }) as DOMRect;
+      if (this.getAttribute("role") === "combobox") return box(triggerTop, 38);
+      if (this.getAttribute("role") === "option") return box(0, 40);
+      if (this.hasAttribute("data-dropdown-id")) return box(0, 300);
+      if (this.parentElement?.hasAttribute("data-dropdown-id") && this.getAttribute("role") !== "listbox") return box(0, 44);
+      return box(0, 0, 0);
+    });
+  }
+
+  it("opens a forced side too short for the search row and two options on the side with more room", async () => {
+    const spy = layOut(700);
+    try {
+      render(<SearchableDropdown aria-label="Fruit" options={fruitOptions} defaultOpen forceDropdownSide dropdownSide="bottom" />);
+      const panel = document.querySelector("[data-dropdown-id]") as HTMLElement;
+      await waitFor(() => expect(panel).toHaveAttribute("data-position", "top"));
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("keeps a forced side that has room for the search row and two options", async () => {
+    const spy = layOut(560);
+    try {
+      render(<SearchableDropdown aria-label="Fruit" options={fruitOptions} defaultOpen forceDropdownSide dropdownSide="bottom" />);
+      const panel = document.querySelector("[data-dropdown-id]") as HTMLElement;
+      await waitFor(() => expect(panel.style.maxHeight).toMatch(/px$/));
+      expect(panel).toHaveAttribute("data-position", "bottom");
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("clears the refused-submit error when the form is reset", async () => {
+    render(
+      <form>
+        <SearchableDropdown aria-label="Fruit" name="fruit" required options={fruitOptions} />
+      </form>,
+    );
+    const trigger = screen.getByRole("combobox");
+    const hidden = document.querySelector('input[name="fruit"]') as HTMLInputElement;
+    hidden.form?.checkValidity();
+    await waitFor(() => expect(trigger).toHaveAttribute("data-error"));
+
+    hidden.form?.reset();
+    await waitFor(() => expect(trigger).not.toHaveAttribute("data-error"));
+    expect(trigger).not.toHaveAttribute("aria-invalid");
+  });
+
+  it("returns focus without the keyboard ring after a pointer pick, and with it after a keyboard pick", async () => {
+    const user = userEvent.setup();
+    render(<SearchableDropdown aria-label="Fruit" options={fruitOptions} />);
+    const trigger = screen.getByRole("combobox");
+    const focus = vi.spyOn(trigger, "focus");
+
+    await user.click(trigger);
+    await user.click(await screen.findByRole("option", { name: "Banana" }));
+    await waitFor(() => expect(trigger).toHaveFocus());
+    expect(focus).toHaveBeenLastCalledWith(expect.objectContaining({ focusVisible: false }));
+
+    focus.mockClear();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(screen.getByLabelText("Search options")).toHaveFocus());
+    await user.keyboard("{ArrowDown}{Enter}");
+    await waitFor(() => expect(trigger).toHaveFocus());
+    expect(focus).toHaveBeenCalled();
+    expect(focus.mock.calls.at(-1)?.[0]).not.toHaveProperty("focusVisible");
+  });
+
+  it("opens on the current value, highlighted and scrolled to, so ArrowDown moves past it", async () => {
+    const user = userEvent.setup();
+    const scroll = vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(() => {});
+    try {
+      render(<SearchableDropdown aria-label="Fruit" options={fruitOptions} defaultValue="date" />);
+      await user.click(screen.getByRole("combobox"));
+      const search = screen.getByLabelText("Search options");
+      const date = await screen.findByRole("option", { name: "Date" });
+      await waitFor(() => expect(search).toHaveAttribute("aria-activedescendant", date.id));
+      expect(scroll.mock.contexts).toContain(date);
+
+      await user.keyboard("{ArrowDown}");
+      expect(search).toHaveAttribute("aria-activedescendant", screen.getByRole("option", { name: "Elderberry" }).id);
+    } finally {
+      scroll.mockRestore();
+    }
+  });
+
+  it("opens on the current value from the keyboard too", async () => {
+    const user = userEvent.setup();
+    render(<SearchableDropdown aria-label="Fruit" options={fruitOptions} defaultValue="cherry" />);
+    screen.getByRole("combobox").focus();
+    await user.keyboard("{ArrowDown}");
+    const search = await screen.findByLabelText("Search options");
+    expect(search).toHaveAttribute("aria-activedescendant", screen.getByRole("option", { name: "Cherry" }).id);
+    await user.keyboard("{Escape}");
+    await user.keyboard("{Enter}");
+    expect(await screen.findByLabelText("Search options")).toHaveAttribute(
+      "aria-activedescendant",
+      screen.getByRole("option", { name: "Cherry" }).id,
+    );
+  });
+
+  it("moves the highlight to the first match when the query changes, so Enter picks it and not an option the filter moved", async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    render(<SearchableDropdown aria-label="Fruit" options={fruitOptions} defaultValue="elderberry" onValueChange={onValueChange} />);
+    await user.click(screen.getByRole("combobox"));
+    const search = screen.getByLabelText("Search options");
+    await waitFor(() => expect(search).toHaveAttribute("aria-activedescendant"));
+    await user.type(search, "an");
+    expect(search).toHaveAttribute("aria-activedescendant", screen.getByRole("option", { name: "Banana" }).id);
+    await user.keyboard("{Enter}");
+    expect(onValueChange).toHaveBeenCalledWith("banana", expect.objectContaining({ value: "banana" }));
+  });
+
+  it("types 'germ' then Enter to pick Germany", async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    const countries = [
+      { value: "fr", label: "France" },
+      { value: "de", label: "Germany" },
+      { value: "gh", label: "Ghana" },
+    ];
+    render(<SearchableDropdown aria-label="Country" options={countries} onValueChange={onValueChange} />);
+    await user.click(screen.getByRole("combobox"));
+    await user.type(screen.getByLabelText("Search options"), "germ");
+    await user.keyboard("{Enter}");
+    expect(onValueChange).toHaveBeenCalledWith("de", expect.objectContaining({ value: "de" }));
+  });
+
+  it("leaves the status region empty on mount, and names the selection once the menu has been used", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<SearchableDropdown id="sd" aria-label="Fruit" options={fruitOptions} defaultValue="date" />);
+    const status = container.querySelector("#sd-status")!;
+    expect(status).toHaveTextContent("");
+    await user.click(screen.getByRole("combobox"));
+    await user.click(screen.getByRole("option", { name: "Banana" }));
+    expect(status).toHaveTextContent("Selected: Banana");
+  });
+
+  it("does not focus the search field when a touch opened the menu, and does after a mouse press", async () => {
+    const user = userEvent.setup();
+    render(<SearchableDropdown aria-label="Fruit" options={fruitOptions} />);
+    const trigger = screen.getByRole("combobox");
+    await user.pointer([{ keys: "[TouchA]", target: trigger }]);
+    await screen.findByRole("listbox");
+    expect(screen.getByLabelText("Search options")).not.toHaveFocus();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("listbox")).not.toBeInTheDocument());
+    await user.click(trigger);
+    await waitFor(() => expect(screen.getByLabelText("Search options")).toHaveFocus());
+  });
+
+  it("draws separatorBefore only while no search is typed, and never above the first row", async () => {
+    const user = userEvent.setup();
+    const opts: SearchableDropdownOption[] = [
+      { value: "us", label: "United States", separatorBefore: true },
+      { value: "gb", label: "United Kingdom" },
+      { value: "af", label: "Afghanistan", separatorBefore: true },
+    ];
+    render(<SearchableDropdown aria-label="Country" options={opts} />);
+    await user.click(screen.getByRole("combobox"));
+    expect(screen.getByRole("option", { name: "United States" })).not.toHaveAttribute("data-separator-before");
+    expect(screen.getByRole("option", { name: "Afghanistan" })).toHaveAttribute("data-separator-before");
+    expect(screen.queryByRole("separator")).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText("Search options"), "a");
+    expect(screen.getByRole("option", { name: "Afghanistan" })).not.toHaveAttribute("data-separator-before");
+  });
+});
+
+describe("SearchableDropdown - docs QA round 3", () => {
+  /**
+   * The trigger at `triggerTop`, the search row 44 px, each option 40 px, and
+   * the panel as tall as its rows — or its inline `min-height`, as CSS would.
+   */
+  function layOut(triggerTop: number) {
+    return vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const box = (top: number, height: number, width = 200) =>
+        ({ top, bottom: top + height, left: 0, right: width, width, height, x: 0, y: top, toJSON: () => ({}) }) as DOMRect;
+      if (this.getAttribute("role") === "combobox") return box(triggerTop, 38);
+      if (this.getAttribute("role") === "option") return box(0, 40);
+      if (this.hasAttribute("data-dropdown-id")) {
+        const rows = 44 + 40 * this.querySelectorAll('[role="option"]').length;
+        return box(0, Math.max(rows, parseFloat(this.style.minHeight) || 0));
+      }
+      if (this.parentElement?.hasAttribute("data-dropdown-id") && this.getAttribute("role") !== "listbox") return box(0, 44);
+      return box(0, 0, 0);
+    });
+  }
+
+  it("holds a top-side panel's height while a filter shortens its list, so the search field stays put", async () => {
+    const user = userEvent.setup();
+    const spy = layOut(600);
+    try {
+      render(<SearchableDropdown aria-label="Fruit" options={fruitOptions} defaultOpen forceDropdownSide dropdownSide="top" />);
+      const panel = document.querySelector("[data-dropdown-id]") as HTMLElement;
+      await waitFor(() => expect(panel).toHaveAttribute("data-position", "top"));
+      await waitFor(() => expect(panel.style.minHeight).toBe("244px"));
+
+      await user.type(screen.getByLabelText("Search options"), "zzz");
+      await screen.findByText("No results found");
+      expect(panel.style.minHeight).toBe("244px");
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("holds nothing on a bottom-side panel, whose top edge is already its anchor", async () => {
+    const user = userEvent.setup();
+    const spy = layOut(100);
+    try {
+      render(<SearchableDropdown aria-label="Fruit" options={fruitOptions} defaultOpen dropdownSide="bottom" />);
+      const panel = document.querySelector("[data-dropdown-id]") as HTMLElement;
+      await waitFor(() => expect(panel).toHaveAttribute("data-position", "bottom"));
+      await user.type(screen.getByLabelText("Search options"), "zzz");
+      await screen.findByText("No results found");
+      expect(panel.style.minHeight).toBe("");
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
+describe("SearchableDropdown - final regression pass", () => {
+  /** The trigger at `at.top` in jsdom's 768 px viewport, a 300 px panel, 40 px rows. */
+  function layOutMovable(at: { top: number }) {
+    return vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const box = (top: number, height: number, width = 200) =>
+        ({ top, bottom: top + height, left: 0, right: width, width, height, x: 0, y: top, toJSON: () => ({}) }) as DOMRect;
+      if (this.getAttribute("role") === "combobox") return box(at.top, 38);
+      if (this.getAttribute("role") === "option") return box(0, 40);
+      if (this.hasAttribute("data-dropdown-id")) return box(0, 300);
+      if (this.parentElement?.hasAttribute("data-dropdown-id") && this.getAttribute("role") !== "listbox") return box(0, 44);
+      return box(0, 0, 0);
+    });
+  }
+  const scroll = (target: EventTarget = document) =>
+    act(async () => {
+      target.dispatchEvent(new Event("scroll"));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+
+  it("decides the side again when the page scrolls, so a menu opened far off-screen comes back below its trigger", async () => {
+    const at = { top: 700 };
+    const spy = layOutMovable(at);
+    try {
+      render(<SearchableDropdown aria-label="Fruit" options={fruitOptions} defaultOpen />);
+      const panel = document.querySelector("[data-dropdown-id]") as HTMLElement;
+      await waitFor(() => expect(panel).toHaveAttribute("data-position", "top"));
+      at.top = 100;
+      await scroll();
+      await waitFor(() => expect(panel).toHaveAttribute("data-position", "bottom"));
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("does not decide the side again for a scroll inside the panel, or on a forced side", async () => {
+    const at = { top: 700 };
+    const spy = layOutMovable(at);
+    try {
+      render(
+        <>
+          <SearchableDropdown aria-label="Free" options={fruitOptions} defaultOpen />
+          <SearchableDropdown aria-label="Forced" options={fruitOptions} defaultOpen forceDropdownSide dropdownSide="top" />
+        </>,
+      );
+      const [free, forced] = Array.from(document.querySelectorAll<HTMLElement>("[data-dropdown-id]"));
+      await waitFor(() => expect(free).toHaveAttribute("data-position", "top"));
+      at.top = 100;
+      await scroll(free.querySelector('[role="listbox"]') as HTMLElement);
+      expect(free).toHaveAttribute("data-position", "top");
+      await scroll();
+      await waitFor(() => expect(free).toHaveAttribute("data-position", "bottom"));
+      expect(forced).toHaveAttribute("data-position", "top");
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("stops drawing the panel while its trigger is scrolled out of view, and draws it again when it returns", async () => {
+    const at = { top: 100 };
+    const spy = layOutMovable(at);
+    try {
+      render(<SearchableDropdown aria-label="Fruit" options={fruitOptions} defaultOpen />);
+      const panel = document.querySelector("[data-dropdown-id]") as HTMLElement;
+      await waitFor(() => expect(panel).toHaveAttribute("data-position", "bottom"));
+      // Past the positioner's invisible first frame.
+      await waitFor(() => expect(panel.style.opacity).toBe(""));
+      at.top = -200;
+      await scroll();
+      await waitFor(() => expect(panel.style.opacity).toBe("0"));
+      expect(panel.style.pointerEvents).toBe("none");
+      expect(screen.getByRole("combobox")).toHaveAttribute("aria-expanded", "true");
+      at.top = 100;
+      await scroll();
+      await waitFor(() => expect(panel.style.opacity).toBe(""));
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("shows the load's error in the panel, not emptyContent, after a search rejects, and clears it on the retry", async () => {
+    const user = userEvent.setup();
+    const searchOptions = async (query: string): Promise<SearchableDropdownOption[]> => {
+      if (query === "ber") throw new Error("down");
+      return [{ value: "berlin", label: "Berlin" }];
+    };
+    render(
+      <SearchableDropdown
+        aria-label="City"
+        searchOptions={searchOptions}
+        searchDebounce={0}
+        error
+        errorMessage="Couldn't search."
+        emptyContent="No cities match."
+      />,
+    );
+    await user.click(screen.getByRole("combobox"));
+    await user.type(screen.getByLabelText("Search options"), "ber");
+    const panel = document.querySelector("[data-dropdown-id]") as HTMLElement;
+    await waitFor(() => expect(panel.querySelector("[data-error]")).toHaveTextContent("Couldn't search."));
+    expect(panel).not.toHaveTextContent("No cities match.");
+    await user.type(screen.getByLabelText("Search options"), "l");
+    await screen.findByRole("option", { name: "Berlin" });
+    expect(panel.querySelector("[data-error]")).toBeNull();
+  });
+
+  it("says nothing was found only once an async field has searched", async () => {
+    const user = userEvent.setup();
+    render(
+      <SearchableDropdown aria-label="Country" searchOptions={async () => []} searchDebounce={0} emptyContent="No countries found" />,
+    );
+    await user.click(screen.getByRole("combobox"));
+    await waitForDropdownOpen();
+    expect(screen.queryByText("No countries found")).toBeNull();
+    await user.type(screen.getByLabelText("Search options"), "zz");
+    await screen.findByText("No countries found");
+  });
+
+  it("draws the touch-size rows, the keyboard highlight bar, a part row under the cap, the clear ring and RTL search text", () => {
+    render(<SearchableDropdown aria-label="Fruit" options={fruitOptions} defaultValue="apple" clearable defaultOpen />);
+    const classes = (el: Element | null) => (el as HTMLElement).className.split(" ");
+    expect(classes(screen.getByRole("combobox"))).toContain("pointer-coarse:min-h-11");
+    const row = screen.getAllByRole("option")[0];
+    expect(classes(row)).toEqual(
+      expect.arrayContaining([
+        "pointer-coarse:min-h-11",
+        "before:start-0",
+        "before:w-0.5",
+        "before:bg-cl-accent",
+        "data-[highlighted]:before:opacity-100",
+      ]),
+    );
+    expect(classes(screen.getByRole("listbox"))).toContain("max-h-[16.25rem]");
+    expect(classes(screen.getByRole("button", { name: "Clear selection" }))).toEqual(
+      expect.arrayContaining(["focus-visible:ring-2", "focus-visible:ring-inset", "focus-visible:ring-cl-accent"]),
+    );
+    expect(classes(screen.getByLabelText("Search options"))).toContain("rtl:text-right");
+  });
+
+  it("keeps a part row under the cap for 44 px touch rows (6.5 x 44 px)", () => {
+    render(<SearchableDropdown aria-label="Fruit" options={fruitOptions} defaultOpen />);
+    expect(screen.getByRole("listbox").className.split(" ")).toContain("pointer-coarse:max-h-[17.875rem]");
+  });
+
+  it("gives the search field no intrinsic width, so it cannot widen the panel past the trigger", () => {
+    render(<SearchableDropdown aria-label="Fruit" options={fruitOptions} defaultOpen />);
+    expect(screen.getByLabelText("Search options").className.split(" ")).toEqual(
+      expect.arrayContaining(["flex-1", "w-0", "min-w-0"]),
     );
   });
 });

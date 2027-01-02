@@ -20,7 +20,7 @@ export interface CheckboxClasses {
   control?: string;
   /** The check/indeterminate icon inside the indicator. */
   itemIndicator?: string;
-  /** Error message element. */
+  /** Error or success message element. */
   message?: string;
 }
 

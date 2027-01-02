@@ -7,7 +7,7 @@ export default function InputExample() {
       <Input
         label="Email"
         placeholder="you@example.com"
-        description="We'll never share your email"
+        description="We'll never share your email."
       />
       <Input label="Password" type="password" placeholder="Enter password..." required />
     </div>

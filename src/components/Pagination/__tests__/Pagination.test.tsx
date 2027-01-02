@@ -1,6 +1,6 @@
-import { StrictMode } from "react";
+import { StrictMode, useEffect, useState } from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Pagination } from "../index.js";
 import { DEFAULT_PAGINATION_CLASSES, UNSTYLED_PAGINATION_CLASSES } from "../utils/constants.js";
@@ -519,6 +519,182 @@ describe("Pagination", () => {
 
       expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
     });
+
+    /**
+     * A scroll closes the open menu. The listbox held focus, so unmounting it
+     * left focus on <body> and the next Tab started from the top of the page.
+     */
+    it("returns focus to the trigger when a scroll closes the menu", async () => {
+      const user = userEvent.setup();
+      renderWithDropdown();
+      const trigger = screen.getByRole("combobox", { name: "Show rows" });
+
+      await user.click(trigger);
+      expect(document.activeElement).toBe(screen.getByRole("listbox"));
+
+      fireEvent.scroll(window);
+
+      expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+      expect(document.activeElement).toBe(trigger);
+    });
+
+    it("leaves focus alone when a scroll closes the menu after focus moved elsewhere", async () => {
+      const user = userEvent.setup();
+      render(
+        <>
+          <Pagination value={1} totalPages={10} showRowsPerPage rowsPerPage={25} onValueChange={vi.fn()} />
+          <input aria-label="elsewhere" />
+        </>,
+      );
+      await user.click(screen.getByRole("combobox", { name: "Show rows" }));
+      const elsewhere = screen.getByRole("textbox", { name: "elsewhere" });
+      // Focus moved without a blur reaching the listbox's handler.
+      elsewhere.focus();
+      fireEvent.scroll(window);
+      expect(document.activeElement).toBe(elsewhere);
+    });
+
+    /**
+     * The close-on-scroll listener captures every scroll in the document, so a
+     * listbox that scrolls its own options (a long row list, or a content
+     * class with a max height) closed itself: the highlight's scrollIntoView
+     * scrolled the listbox, and that scroll shut the menu it came from.
+     */
+    it("stays open when the scroll happens inside the listbox", async () => {
+      const user = userEvent.setup();
+      renderWithDropdown();
+      await user.click(screen.getByRole("combobox", { name: "Show rows" }));
+      const listbox = screen.getByRole("listbox");
+
+      fireEvent.scroll(listbox);
+      fireEvent.scroll(screen.getAllByRole("option")[0]);
+
+      expect(screen.getByRole("listbox")).toBeInTheDocument();
+      expect(document.activeElement).toBe(listbox);
+    });
+
+    /**
+     * Focusing the listbox scrolled the page to it when it opened partly out of
+     * view, and that scroll closed the menu the moment it opened.
+     */
+    it("focuses the opened listbox without scrolling the page", async () => {
+      const user = userEvent.setup();
+      renderWithDropdown();
+      const focusSpy = vi.spyOn(HTMLElement.prototype, "focus");
+      try {
+        await user.click(screen.getByRole("combobox", { name: "Show rows" }));
+        const listbox = screen.getByRole("listbox");
+        const call = focusSpy.mock.contexts.findIndex((el) => el === listbox);
+        expect(call).toBeGreaterThanOrEqual(0);
+        expect(focusSpy.mock.calls[call][0]).toMatchObject({ preventScroll: true });
+      } finally {
+        focusSpy.mockRestore();
+      }
+    });
+
+    /**
+     * The listbox is portaled to the end of `<body>` and holds focus, so the
+     * browser's own Tab continued from the end of the document: Tab reached the
+     * page's first link and Shift+Tab its last element. Focus has to be on the
+     * trigger before the default action runs.
+     */
+    it("continues Tab from the trigger, not from the portaled listbox", async () => {
+      const user = userEvent.setup();
+      render(
+        <>
+          <button type="button">before</button>
+          <Pagination value={1} totalPages={10} showRowsPerPage rowsPerPage={25} onValueChange={vi.fn()} />
+          <button type="button">after</button>
+        </>,
+      );
+      const trigger = screen.getByRole("combobox", { name: "Show rows" });
+
+      await user.click(trigger);
+      const listbox = screen.getByRole("listbox");
+      expect(document.activeElement).toBe(listbox);
+      const tabbed = fireEvent.keyDown(listbox, { key: "Tab" });
+      expect(tabbed, "Tab must keep its default so it moves on from the trigger").toBe(true);
+      expect(document.activeElement).toBe(trigger);
+      expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+
+      await user.click(trigger);
+      const shifted = fireEvent.keyDown(screen.getByRole("listbox"), { key: "Tab", shiftKey: true });
+      expect(shifted, "Shift+Tab stops on the trigger").toBe(false);
+      expect(document.activeElement).toBe(trigger);
+      expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    });
+
+    it("returns focus without the keyboard ring after a pointer choice, and with it after Enter", async () => {
+      const user = userEvent.setup();
+      const { props } = renderWithDropdown();
+      const trigger = screen.getByRole("combobox", { name: "Show rows" });
+      const focus = vi.spyOn(trigger, "focus");
+
+      await user.click(trigger);
+      focus.mockClear();
+      await user.click(screen.getByRole("option", { name: "50" }));
+      expect(props.onRowsPerPageChange).toHaveBeenCalledWith(50);
+      expect(focus).toHaveBeenCalledWith(expect.objectContaining({ focusVisible: false }));
+
+      await user.keyboard("{ArrowDown}");
+      focus.mockClear();
+      await user.keyboard("{Enter}");
+      expect(focus).toHaveBeenCalled();
+      expect(focus.mock.calls.at(-1)?.[0]).not.toHaveProperty("focusVisible");
+    });
+
+    it("focuses the listbox without the keyboard ring after a pointer open, and with it after a key open", async () => {
+      const user = userEvent.setup();
+      renderWithDropdown();
+      const trigger = screen.getByRole("combobox", { name: "Show rows" });
+      const focus = vi.spyOn(HTMLElement.prototype, "focus");
+      try {
+        const listboxFocus = () =>
+          focus.mock.contexts.flatMap((el, i) => ((el as HTMLElement).getAttribute?.("role") === "listbox" ? [focus.mock.calls[i][0]] : []));
+
+        await user.click(trigger);
+        expect(document.activeElement).toBe(screen.getByRole("listbox"));
+        expect(listboxFocus().at(-1)).toEqual(expect.objectContaining({ focusVisible: false }));
+
+        await user.keyboard("{Escape}");
+        expect(document.activeElement).toBe(trigger);
+        focus.mockClear();
+        await user.keyboard("{ArrowDown}");
+        expect(document.activeElement).toBe(screen.getByRole("listbox"));
+        expect(listboxFocus().at(-1) ?? {}).not.toHaveProperty("focusVisible");
+
+        await user.keyboard("{Escape}");
+        focus.mockClear();
+        await user.keyboard("{Enter}");
+        expect(document.activeElement).toBe(screen.getByRole("listbox"));
+        expect(listboxFocus().at(-1) ?? {}).not.toHaveProperty("focusVisible");
+      } finally {
+        focus.mockRestore();
+      }
+    });
+
+    it("jumps to a row count by typing it", async () => {
+      const user = userEvent.setup();
+      renderWithDropdown({ rowsPerPage: 5 });
+      await user.click(screen.getByRole("combobox", { name: "Show rows" }));
+      const listbox = screen.getByRole("listbox");
+      await user.keyboard("1");
+      const active = document.getElementById(listbox.getAttribute("aria-activedescendant") ?? "");
+      expect(active).toHaveTextContent("10");
+    });
+  });
+
+  describe("default classes", () => {
+    it("keeps the browser's ring off the script-focused listbox", () => {
+      const content = (DEFAULT_PAGINATION_CLASSES.rowsPerPage as Record<string, string>).content;
+      expect(content.split(" ")).toContain("outline-none");
+    });
+
+    it("does not compound the arrows' dimming into a disabled root's", () => {
+      const tokens = DEFAULT_PAGINATION_CLASSES.navTrigger.split(" ");
+      expect(tokens, "0.4 times the root's 0.5 left the arrows at 0.2").not.toContain("disabled:opacity-40");
+      expect(tokens).toContain("not-in-data-[disabled]:disabled:opacity-40");
+    });
   });
 
   describe("Unique IDs", () => {
@@ -608,6 +784,38 @@ describe("Pagination", () => {
 
       expect(screen.getByTestId("pos-end")).toBeInTheDocument();
       expect(screen.queryByTestId("pos-start")).not.toBeInTheDocument();
+    });
+
+    it("keeps each ellipsis's state when the pages around it change", () => {
+      const Counter = ({ position }: { position: string }) => {
+        const [count, setCount] = useState(0);
+        return (
+          <button type="button" onClick={() => setCount((n) => n + 1)}>
+            {position} {count}
+          </button>
+        );
+      };
+      const { rerender } = render(
+        <Pagination
+          value={1}
+          totalPages={50}
+          siblingCount={1}
+          renderEllipsis={({ position }) => <Counter position={position} />}
+        />
+      );
+      fireEvent.click(screen.getByRole("button", { name: "end 0" }));
+      expect(screen.getByRole("button", { name: "end 1" })).toBeInTheDocument();
+
+      // Two more siblings move the end ellipsis from index 5 to index 7.
+      rerender(
+        <Pagination
+          value={1}
+          totalPages={50}
+          siblingCount={2}
+          renderEllipsis={({ position }) => <Counter position={position} />}
+        />
+      );
+      expect(screen.getByRole("button", { name: "end 1" })).toBeInTheDocument();
     });
   });
 
@@ -905,14 +1113,177 @@ describe("Pagination fits one row by showing fewer pages", () => {
     expect(page1().style.paddingInline).toBe("8px");
     expect(page1().style.minWidth).toBe("24px");
     expect(list().style.overflowX).toBe("");
+    expect(list().parentElement!.style.columnGap).toBe("");
   });
 
-  it("lets the list scroll when even compact padding overflows", () => {
+  /**
+   * At the last step the pages and the row tighten once more before anything
+   * is cut: a five-page set at 320 px had scrolled with page 5 a sliver
+   * beside Next, and "50" showed as "5(".
+   */
+  it("lets the list scroll when even compact padding overflows, tightening the row and pages first", () => {
     listWidth = 120;
     renderMiddle();
     expect(pages()).toEqual(["1", "5", "20"]);
-    expect(page1().style.paddingInline).toBe("8px");
+    expect(page1().style.paddingInline).toBe("6px");
+    expect(page1().style.minWidth).toBe("24px");
+    expect(list().parentElement!.style.columnGap).toBe("4px");
     expect(list().style.overflowX).toBe("auto");
+  });
+
+  /**
+   * A page cut at the edge of the scrolling list, with nothing saying the
+   * list scrolls, read as a broken button ("50" as "5(").
+   */
+  it("fades the edge the scrolling list hides pages behind, and follows the scroll", () => {
+    listWidth = 120;
+    renderMiddle();
+    const el = list();
+    expect(el.style.overflowX).toBe("auto");
+    // At the start: only the end hides pages.
+    // The far edge dims to 30%, not to nothing, so a page cut there stays
+    // visible as the cue rather than leaving a blank gap.
+    expect(el.style.maskImage).toMatch(/^linear-gradient\(to right, #000, #000 0px, #000 calc\(100% - 24px\), rgb\(0 0 0 \/ 0\.3\)\)$/);
+
+    let scrolled = 0;
+    const setter = vi.fn();
+    vi.spyOn(el, "scrollLeft", "get").mockImplementation(() => scrolled);
+    vi.spyOn(el, "scrollLeft", "set").mockImplementation(setter);
+    scrolled = el.scrollWidth - el.clientWidth;
+    fireEvent.scroll(el);
+    // At the end: only the start hides pages, and the re-render the fade
+    // needs did not centre the list back under the user.
+    expect(el.style.maskImage).toMatch(/^linear-gradient\(to right, rgb\(0 0 0 \/ 0\.3\), #000 24px, #000 calc\(100% - 0px\), #000\)$/);
+    expect(setter).not.toHaveBeenCalled();
+  });
+
+  /**
+   * Boxes for the scroll tests: the list at 0..listWidth, each child laid out
+   * from the widths the scrollWidth stand-in uses, shifted by the scroll.
+   */
+  const layOut = (el: HTMLElement, scrolled: () => number) => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const box = (left: number, width: number) => ({ left, right: left + width, width, top: 0, bottom: 0, height: 0, x: left, y: 0 }) as DOMRect;
+      if (this === el) return box(0, listWidth);
+      const items = Array.from(el.children) as HTMLElement[];
+      const index = items.indexOf(this);
+      if (index < 0) return box(0, 0);
+      const gap = parseFloat(el.style.columnGap) || 8;
+      const widths = items.map((item) =>
+        item.tagName === "BUTTON" ? (item.style.paddingInline ? 28 : 36) : item.style.paddingInline ? 22 : 30,
+      );
+      const left = widths.slice(0, index).reduce((a, w) => a + w + gap, 0);
+      return box(left - scrolled(), widths[index]);
+    });
+  };
+
+  /**
+   * The whole scroll range is narrower than the fade: the old end snap always
+   * went to the start there, leaving a current last page cut and faded.
+   */
+  it("scrolls a current page at the far end into view when the scroll range is narrower than the fade", () => {
+    // 1 … 18 19 20 compact: 28 + 22 + 28 * 3 + 4 gaps of 4 = 150 px; max 20.
+    listWidth = 130;
+    let scrolled = 0;
+    const setter = vi.fn((value: number) => {
+      scrolled = value;
+    });
+    vi.spyOn(HTMLElement.prototype, "scrollLeft", "get").mockImplementation(() => scrolled);
+    vi.spyOn(HTMLElement.prototype, "scrollLeft", "set").mockImplementation(setter);
+    const { rerender } = render(<Pagination value={1} totalPages={20} onValueChange={() => {}} />);
+    const el = list();
+    expect(el.style.overflowX).toBe("auto");
+    layOut(el, () => scrolled);
+    rerender(<Pagination value={20} totalPages={20} onValueChange={() => {}} />);
+    expect(pages()).toEqual(["1", "18", "19", "20"]);
+    expect(setter).toHaveBeenLastCalledWith(20);
+  });
+
+  /**
+   * The browser's focus scroll stops once any of the page shows, which left a
+   * page reached by Tab with its ring and half of it under the fade.
+   */
+  /**
+   * jsdom's answer for :focus-visible changes with test order, so these state
+   * the modality: keyboard focus matches, a mouse or touch press does not.
+   */
+  const focusModality = (modality: "keyboard" | "pointer") => {
+    const nativeMatches = Element.prototype.matches;
+    vi.spyOn(Element.prototype, "matches").mockImplementation(function (this: Element, selector: string) {
+      if (selector === ":focus-visible") return modality === "keyboard" && this === document.activeElement;
+      return nativeMatches.call(this, selector);
+    });
+  };
+
+  it("scrolls a focused page clear of the edge fade", () => {
+    // 1 2 3 … 20 compact: 28 * 4 + 22 + 16 = 150 px in 100; page 3 at 64–92.
+    listWidth = 100;
+    focusModality("keyboard");
+    let scrolled = 0;
+    const setter = vi.fn((value: number) => {
+      scrolled = value;
+    });
+    render(<Pagination defaultValue={1} totalPages={20} />);
+    const el = list();
+    expect(el.style.overflowX).toBe("auto");
+    vi.spyOn(el, "scrollLeft", "get").mockImplementation(() => scrolled);
+    vi.spyOn(el, "scrollLeft", "set").mockImplementation(setter);
+    layOut(el, () => scrolled);
+    act(() => screen.getByRole("button", { name: "Page 3" }).focus());
+    // Its end 24 px in from the list's edge: 92 - 100 + 24.
+    expect(setter).toHaveBeenLastCalledWith(16);
+  });
+
+  /**
+   * Chromium focuses a button on mousedown and on a tap. Scrolling it clear of
+   * the fade there moved it out from under the pointer mid-press, so the
+   * click landed on the list and did nothing.
+   */
+  it("leaves the list where it is when a press, not the keyboard, focuses a page", () => {
+    listWidth = 100;
+    focusModality("pointer");
+    const onValueChange = vi.fn();
+    render(<Pagination defaultValue={1} totalPages={20} onValueChange={onValueChange} />);
+    const el = list();
+    expect(el.style.overflowX).toBe("auto");
+    let scrolled = 0;
+    const setter = vi.fn((value: number) => {
+      scrolled = value;
+    });
+    vi.spyOn(el, "scrollLeft", "get").mockImplementation(() => scrolled);
+    vi.spyOn(el, "scrollLeft", "set").mockImplementation(setter);
+    layOut(el, () => scrolled);
+    const page3 = screen.getByRole("button", { name: "Page 3" });
+    act(() => page3.focus());
+    expect(setter).not.toHaveBeenCalled();
+    fireEvent.click(page3);
+    expect(onValueChange).toHaveBeenCalledWith(3);
+  });
+
+  /**
+   * overflow-x: auto clips the y axis too: a focused page's ring was cut flat
+   * top and bottom and pill shadows along the bottom.
+   */
+  it("gives the scrolling list room for focus rings and shadows without moving the row", () => {
+    listWidth = 120;
+    renderMiddle();
+    const el = list();
+    expect(el.style.overflowX).toBe("auto");
+    expect(el.style.paddingBlock).toBe("6px");
+    expect(el.style.marginBlock).toBe("-6px");
+  });
+
+  it("draws no edge fade while the list fits", () => {
+    listWidth = 150;
+    renderMiddle();
+    expect(list().style.maskImage).toBe("");
+  });
+
+  it("draws no edge fade unstyled", () => {
+    listWidth = 120;
+    render(<Pagination defaultValue={5} totalPages={20} unstyled />);
+    expect(list().style.overflowX).toBe("auto");
+    expect(list().style.maskImage).toBe("");
   });
 
   it("returns to the full set when its host grows", () => {
@@ -926,6 +1297,39 @@ describe("Pagination fits one row by showing fewer pages", () => {
     expect(pages()).toEqual(["1", "4", "5", "6", "20"]);
     expect(list().style.columnGap).toBe("");
     expect(page1().style.paddingInline).toBe("");
+  });
+
+  it("keeps a custom ellipsis mounted through a refit that moves it along the row", () => {
+    // A refit renders the full set, where the end ellipsis sits at index 5,
+    // then steps back down to 0 siblings, where it sits at index 3. The
+    // consumer's editing state must survive both renders.
+    let mounts = 0;
+    const Jump = () => {
+      const [editing, setEditing] = useState(false);
+      useEffect(() => {
+        mounts += 1;
+      }, []);
+      return editing ? (
+        <input aria-label="Jump to page" />
+      ) : (
+        <button type="button" onClick={() => setEditing(true)}>
+          Jump
+        </button>
+      );
+    };
+    listWidth = 250;
+    render(<Pagination defaultValue={1} totalPages={20} renderEllipsis={() => <Jump />} />);
+    expect(pages()).toEqual(["1", "2", "3", "20"]);
+    fireEvent.click(screen.getByRole("button", { name: "Jump" }));
+    const input = screen.getByRole("textbox", { name: "Jump to page" });
+    const mountsBefore = mounts;
+
+    hostWidth = 1060;
+    act(() => resize!());
+
+    expect(pages()).toEqual(["1", "2", "3", "20"]);
+    expect(screen.getByRole("textbox", { name: "Jump to page" })).toBe(input);
+    expect(mounts).toBe(mountsBefore);
   });
 });
 

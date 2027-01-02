@@ -3,8 +3,7 @@
 import { useState } from "react";
 import { Input } from "@chumlab/ui/input";
 
-const wrapperFor = (err: boolean, ok: boolean) =>
-    err ? "px-3.5 py-2.5 rounded-cl-lg border gap-2.5 transition-all duration-150 border-cl-error shadow-sm shadow-danger/0.04 focus-within:ring-2 focus-within:ring-cl-error/15" : ok ? "px-3.5 py-2.5 rounded-cl-lg border gap-2.5 transition-all duration-150 border-cl-success shadow-sm shadow-success/0.04 focus-within:ring-2 focus-within:ring-cl-success/15" : "px-3.5 py-2.5 rounded-cl-lg border gap-2.5 transition-all duration-150 text-cl-text-chrome border-cl-text/10 bg-cl-bg-input shadow-sm shadow-black/[0.04] focus-within:ring-2 focus-within:ring-cl-accent-halo focus-within:border-cl-border-input-focus";
+const isEmail = (v: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 
 const CheckIcon = ({ className = "" }: { className?: string }) => (
   <svg
@@ -63,7 +62,7 @@ const MailIcon = ({ className = "" }: { className?: string }) => (
 
 export default function InputExample() {
   const [email, setEmail] = useState("");
-  const emailOk = email.length > 0 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  const emailOk = email.length > 0 && isEmail(email);
   const emailBad = email.length > 0 && !emailOk;
   return (
     <div className="w-full sm:max-w-sm">
@@ -79,28 +78,24 @@ export default function InputExample() {
         error={emailBad}
         errorMessage={
           <>
-            <AlertIcon />
-            Enter a valid email address
+            <AlertIcon /> Enter a valid email address
           </>
         }
         success={emailOk}
         successMessage={
           <>
-            <CheckIcon />
-            Looks good!
+            <CheckIcon /> Looks good!
           </>
         }
-        classes={
-          { ...({
-            root: "flex flex-col data-[size=sm]:[&_[data-slot=wrapper]]:px-3 data-[size=sm]:[&_input]:text-xs data-[size=lg]:[&_[data-slot=wrapper]]:px-4 data-[size=lg]:[&_input]:text-base",
-            input: "w-full bg-transparent outline-none text-sm text-cl-text placeholder:text-cl-text-tertiary dark:[color-scheme:dark]",
-            label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
-            description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
-            prefix: "text-sm select-none text-cl-text-tertiary",
-            suffix: "text-sm select-none text-cl-text-tertiary",
-            count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary"
-          }), control: wrapperFor(emailBad, emailOk) }
-        }
+        classes={{
+          root: "flex flex-col",
+          input: "w-full bg-transparent outline-none text-cl-text placeholder:text-cl-text-tertiary dark:[color-scheme:dark]",
+          label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
+          description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
+          prefix: "select-none text-cl-text-tertiary",
+          suffix: "select-none text-cl-text-tertiary",
+          count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary data-[at-limit]:text-cl-error",
+        }}
       />
     </div>
   );

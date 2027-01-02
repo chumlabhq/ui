@@ -31,7 +31,7 @@ export interface DataAttributeDoc {
   name: string;
   /** The literal values it takes, when the source enumerates them. */
   values: string[];
-  /** `always`, `when <expression>`, or `varies` where sites disagree. */
+  /** When it is present, in a reader's words; where its elements disagree, each condition with the elements it is on. */
   when: string;
 }
 
@@ -149,7 +149,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
           "part": "Accordion",
           "slot": "content",
           "element": "div",
-          "description": "The animating panel. It is the grid whose row goes 0fr to 1fr."
+          "description": "The panel's inner element, inside the clipper whose `height` animates to `--cl-accordion-content-height`, wrapping `body`. It carries no padding — the size's padding is on `body` — so it can be animated itself, as the docs' custom-animation recipe does; keep it unpadded if you do. The clipper takes no class, so nothing here can stop it collapsing."
         },
         {
           "part": "Accordion",
@@ -179,7 +179,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
           "part": "Accordion",
           "slot": "triggerActions",
           "element": "span",
-          "description": "The slot after the label for controls that are not the trigger itself."
+          "description": "The wrapper around `rightSlot`, after the label. Decorative only: it sits inside the trigger's `<button>` and renders `inert` and `aria-hidden`, so a control placed there can be neither clicked nor reached. Put interactive controls beside the trigger instead."
         },
         {
           "part": "Accordion",
@@ -246,6 +246,20 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "description": "Selection mode: single or multiple expanded items."
       },
       {
+        "name": "collapsible",
+        "type": "boolean",
+        "required": false,
+        "default": "false",
+        "description": "`selectionMode=\"single\"` only. Whether the expanded item can be collapsed by clicking it again."
+      },
+      {
+        "name": "maxExpanded",
+        "type": "number",
+        "required": false,
+        "default": null,
+        "description": "`selectionMode=\"multiple\"` only. The most items that can be expanded at once."
+      },
+      {
         "name": "orientation",
         "type": "\"vertical\" | \"horizontal\"",
         "required": false,
@@ -292,7 +306,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": true,
         "default": null,
-        "description": "React.ReactNode — AccordionItem children."
+        "description": "AccordionItem children."
       },
       {
         "name": "asChild",
@@ -351,18 +365,25 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "description": "Expands all items on initial render."
       },
       {
+        "name": "value",
+        "type": "string | null | string[]",
+        "required": false,
+        "default": null,
+        "description": "Controlled expanded item(s): a string (or null) with `selectionMode=\"single\"`, a string[] with `\"multiple\"`."
+      },
+      {
         "name": "defaultValue",
-        "type": "—",
+        "type": "string | string[]",
         "required": false,
         "default": null,
         "description": "Initial expanded item for uncontrolled usage: a string with `selectionMode=\"single\"`, a string[] with `\"multiple\"`. Use `value` instead for controlled usage."
       },
       {
         "name": "onValueChange",
-        "type": "—",
+        "type": "((value: string | null) => void) | ((value: string[]) => void)",
         "required": false,
         "default": null,
-        "description": "Fires when the expanded items change: with a string, or null when the last item closes, for `selectionMode=\"single\"`; with a string[] for `\"multiple\"`. Not `onChange`."
+        "description": "Fires with the new expanded item(s): a string or null with `selectionMode=\"single\"`, a string[] with `\"multiple\"`."
       },
       {
         "name": "expandOnPrint",
@@ -380,17 +401,17 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onKeyDown",
-        "type": "((event: KeyboardEvent<HTMLDivElement>, itemValue: string | null) => void)",
+        "type": "(event: KeyboardEvent<HTMLDivElement>, itemValue: string | null) => void",
         "required": false,
         "default": null,
-        "description": "(event: KeyboardEvent, itemValue: string | null) => void"
+        "description": "Fires for key presses inside the accordion, with the value of the item the key was pressed on (null when not on an item)."
       },
       {
         "name": "preventClose",
-        "type": "((value: string) => boolean | Promise<boolean>)",
+        "type": "(value: string) => boolean | Promise<boolean>",
         "required": false,
         "default": null,
-        "description": "(value: string) => boolean | Promise<boolean>"
+        "description": "Called before an item closes, with its value. Return true (or a promise resolving to true) to keep it open; while a promise is pending the item carries `data-pending`, and it closes anyway after `preventCloseTimeout`."
       },
       {
         "name": "preventCloseTimeout",
@@ -401,17 +422,17 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onFocusCapture",
-        "type": "((event: FocusEvent<HTMLDivElement, Element>) => void)",
+        "type": "(event: FocusEvent<HTMLDivElement, Element>) => void",
         "required": false,
         "default": null,
-        "description": "(event: FocusEvent) => void"
+        "description": "Fires in the capture phase when focus moves to an element inside the accordion."
       },
       {
         "name": "onBlurCapture",
-        "type": "((event: FocusEvent<HTMLDivElement, Element>) => void)",
+        "type": "(event: FocusEvent<HTMLDivElement, Element>) => void",
         "required": false,
         "default": null,
-        "description": "(event: FocusEvent) => void"
+        "description": "Fires in the capture phase when focus leaves an element inside the accordion."
       },
       {
         "name": "aria-busy",
@@ -754,7 +775,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
             "name": "content",
             "type": "string",
             "required": false,
-            "description": "The animating panel. It is the grid whose row goes 0fr to 1fr."
+            "description": "The panel's inner element, inside the clipper whose `height` animates to `--cl-accordion-content-height`, wrapping `body`. It carries no padding — the size's padding is on `body` — so it can be animated itself, as the docs' custom-animation recipe does; keep it unpadded if you do. The clipper takes no class, so nothing here can stop it collapsing."
           },
           {
             "name": "icon",
@@ -784,7 +805,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
             "name": "triggerActions",
             "type": "string",
             "required": false,
-            "description": "The slot after the label for controls that are not the trigger itself."
+            "description": "The wrapper around `rightSlot`, after the label. Decorative only: it sits inside the trigger's `<button>` and renders `inert` and `aria-hidden`, so a control placed there can be neither clicked nor reached. Put interactive controls beside the trigger instead."
           },
           {
             "name": "header",
@@ -1027,7 +1048,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-disabled",
         "values": [],
-        "when": "varies"
+        "when": "when disabled"
       },
       {
         "name": "data-orientation",
@@ -1040,11 +1061,14 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-pending",
         "values": [],
-        "when": "when isPending"
+        "when": "while its preventClose promise is pending"
       },
       {
         "name": "data-selection-mode",
-        "values": [],
+        "values": [
+          "multiple",
+          "single"
+        ],
         "when": "always"
       },
       {
@@ -1069,7 +1093,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-value",
         "values": [],
-        "when": "always"
+        "when": "on AccordionItem"
       },
       {
         "name": "data-variant",
@@ -1239,7 +1263,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Custom fallback content when no image or name is available."
+        "description": "Custom fallback content when no image or name is available."
       },
       {
         "name": "autoColor",
@@ -1259,7 +1283,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "name": "bordered",
         "type": "boolean | string",
         "required": false,
-        "default": "groupCtx?.bordered",
+        "default": "inherits from AvatarGroup; none outside one",
         "description": "Adds a border ring. Pass true for default color or a CSS color string."
       },
       {
@@ -1302,7 +1326,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "CSSProperties",
         "required": false,
         "default": null,
-        "description": "CSSProperties — Inline styles for the initials text."
+        "description": "Inline styles for the initials text."
       },
       {
         "name": "loading",
@@ -1320,17 +1344,17 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onLoad",
-        "type": "((event: SyntheticEvent<HTMLImageElement, Event>) => void)",
+        "type": "(event: SyntheticEvent<HTMLImageElement, Event>) => void",
         "required": false,
         "default": null,
-        "description": "(event: SyntheticEvent<HTMLImageElement>) => void — Fires when the avatar image finishes loading, with the image's native load event."
+        "description": "Fires when the avatar image finishes loading, with the image's native load event."
       },
       {
         "name": "onError",
-        "type": "((event: SyntheticEvent<HTMLImageElement, Event>) => void)",
+        "type": "(event: SyntheticEvent<HTMLImageElement, Event>) => void",
         "required": false,
         "default": null,
-        "description": "(event: SyntheticEvent<HTMLImageElement>) => void — Fires when the avatar image fails to load, with the image's native error event."
+        "description": "Fires when the avatar image fails to load, with the image's native error event."
       },
       {
         "name": "asChild",
@@ -1398,7 +1422,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
             "type": "boolean",
             "required": false,
             "default": "false",
-            "description": "Shows a tooltip with the avatar's name on hover."
+            "description": "Gives the surplus count a tooltip listing the names of the avatars it hides, and makes it a Tab stop so keyboard users can open it. The visible avatars get no tooltip from this; pass `tooltip` on an `Avatar` for that."
           },
           {
             "name": "total",
@@ -1487,7 +1511,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
             "type": "number",
             "required": false,
             "default": null,
-            "description": "Maximum count before showing `max+`. Inside an `AvatarGroup` this defaults to 99 and renders as `+99`, because three digits do not fit an avatar-sized circle; standalone there is no ceiling unless you set one."
+            "description": "Maximum count before showing `max+`. Inside an `AvatarGroup` this defaults to 99, because three digits do not fit an avatar-sized circle; standalone there is no ceiling unless you set one. Past it the count reads `+99` with the `+` prefix (`showPlus`, the default) or `99+` without it, so the \"more than\" is said once. `AvatarBadge` has no prefix, so its cap reads `99+`."
           },
           {
             "name": "showPlus",
@@ -1576,7 +1600,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
             "type": "number",
             "required": false,
             "default": "99",
-            "description": "Maximum count before showing `max+`."
+            "description": "Highest count shown as a number. Past it the badge reads `max+`, which is `99+` with the default of 99. `AvatarGroupCount` puts its `+` in front instead (`+99`)."
           },
           {
             "name": "showZero",
@@ -1886,6 +1910,24 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
             "type": "string[]",
             "required": false,
             "description": "Text color pool."
+          },
+          {
+            "name": "darkBackgrounds",
+            "type": "string[]",
+            "required": false,
+            "description": "Dark-theme background pool. Omitted, a custom `backgrounds`/`text` palette keeps its own colours in dark; only the default palette swaps to its dark twin."
+          },
+          {
+            "name": "darkBorders",
+            "type": "string[]",
+            "required": false,
+            "description": "Dark-theme border pool. Falls back like `darkBackgrounds`."
+          },
+          {
+            "name": "darkText",
+            "type": "string[]",
+            "required": false,
+            "description": "Dark-theme text color pool. Falls back like `darkBackgrounds`."
           }
         ]
       },
@@ -2080,7 +2122,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-has-image",
         "values": [],
-        "when": "when showImage"
+        "when": "while a src is set and has not failed to load"
       },
       {
         "name": "data-shape",
@@ -2098,22 +2140,23 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       "--avatar-dark-bg",
       "--avatar-dark-border",
       "--avatar-dark-text",
-      "--avatar-text"
+      "--avatar-text",
+      "--cl-group-item-top"
     ],
     "accessibility": [
       "**`role=\"img\"`** with `aria-label` set to `name` or `alt` on the root element",
       "**Image alt text:** Falls through to `alt` prop, or `name` if `alt` not provided",
-      "**Status indicator:** Has `aria-label` describing the status (e.g., \"Status: online\")",
+      "**Status indicator:** Has `aria-label` describing the status (e.g., \"Liam Cole is online\" — `${name} is ${status}`)",
       "**AvatarBadge:** Supports `aria-live` for screen reader announcements when count changes",
       "**AvatarGroupCount:** Supports `aria-live` for dynamic surplus count updates",
       "**Reduced motion:** `reduceMotion` defaults to `\"auto\"`, which follows the OS `prefers-reduced-motion` setting. `true` always reduces motion. `false` always animates — **including for a user who has asked their OS for less motion**, so pass it only when you know more than the OS setting does. The value governs the decorative classes as well as the animation timings."
     ],
     "keyboard": {
-      "note": "Only an avatar with `onClick` is focusable, as `role=\"button\"`; a plain one is an image and takes no keyboard input.",
+      "note": "An avatar with `onClick` is focusable as `role=\"button\"`. An avatar with `tooltip` is a Tab stop too, so keyboard users can open the tooltip (its wrapper takes focus, not the image). A plain avatar is an image and takes no keyboard input.",
       "rows": [
         {
           "keys": "`Tab`",
-          "description": "Moves focus to a clickable avatar, and to the overflow count in an `AvatarGroup`."
+          "description": "Moves focus to a clickable avatar, an avatar with a `tooltip`, and the overflow count when it has `onClick`, `tooltip`, or the group sets `showTooltip`."
         },
         {
           "keys": "`Enter`, `Space`",
@@ -2203,7 +2246,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
     "props": [
       {
         "name": "items",
-        "type": "array",
+        "type": "BreadcrumbItem[]",
         "required": true,
         "default": null,
         "description": "List of breadcrumb items to render."
@@ -2220,14 +2263,14 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "ReactNode — Replaces the default chevron between items: text or an icon, rendered as given. `iconSize` sizes the default one."
+        "description": "Replaces the default chevron between items: text or an icon, rendered as given. `iconSize` sizes the default one."
       },
       {
         "name": "onItemClick",
-        "type": "((item: BreadcrumbItem) => void)",
+        "type": "(item: BreadcrumbItem) => void",
         "required": false,
         "default": null,
-        "description": "(item: BreadcrumbItem) => void — Called when a breadcrumb item is clicked."
+        "description": "Called when a breadcrumb item is clicked."
       },
       {
         "name": "aria-label",
@@ -2262,14 +2305,14 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "CSSProperties",
         "required": false,
         "default": null,
-        "description": "CSSProperties — Inline styles for the root element."
+        "description": "Inline styles for the root element."
       },
       {
         "name": "ellipsisIcon",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "ReactNode — Replaces the collapsed-items button's glyph. Rendered as given; `iconSize` sizes the default one."
+        "description": "Replaces the collapsed-items button's glyph. Rendered as given; `iconSize` sizes the default one."
       },
       {
         "name": "iconSize",
@@ -2311,7 +2354,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Tooltip content for the ellipsis button."
+        "description": "Tooltip content for the ellipsis button."
       },
       {
         "name": "ellipsisTooltipProps",
@@ -2339,7 +2382,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "HTMLElement | null",
         "required": false,
         "default": null,
-        "description": "HTMLElement | null — Portal container for the dropdown."
+        "description": "Portal container for the dropdown."
       },
       {
         "name": "keepMounted",
@@ -2357,10 +2400,10 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onDropdownOpenChange",
-        "type": "((open: boolean) => void)",
+        "type": "(open: boolean) => void",
         "required": false,
         "default": null,
-        "description": "(open: boolean) => void — Called when the dropdown open state changes."
+        "description": "Called when the dropdown open state changes."
       }
     ],
     "subComponents": [],
@@ -2434,7 +2477,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
     "shapes": [
       {
         "name": "BreadcrumbItem",
-        "description": "One step in the trail. Whether it renders as a link, a button or plain text follows from which of `href` and `onClick` are set.",
+        "description": "One step in the trail. The last item is the current page: plain text marked `aria-current=\"page\"`, or a link if it has `href`. Every other item is a link when it has `href` and a button when it does not, and a disabled button when it is `disabled`.",
         "members": [
           {
             "name": "id",
@@ -2452,13 +2495,13 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
             "name": "href",
             "type": "string",
             "required": false,
-            "description": "Renders the item as a link. Without it the item is a button, or plain text if it has no `onClick` either."
+            "description": "Renders the item as a link. Without it the item is a button, or plain text when it is the last item."
           },
           {
             "name": "onClick",
             "type": "() => void",
             "required": false,
-            "description": "Called when the item is activated. Combined with `href`, this runs and the navigation still happens."
+            "description": "Called when the item is activated. On an `href` item a plain click runs this instead of following the link, as `onItemClick` does; a Cmd/Ctrl, Shift or middle click still opens the link."
           },
           {
             "name": "icon",
@@ -2488,7 +2531,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
             "name": "tooltip",
             "type": "ReactNode",
             "required": false,
-            "description": "Text shown on hover or focus, for a label the trail had to truncate."
+            "description": "Text shown while the item is hovered or has keyboard focus, whether or not its label is truncated. `showTooltips={false}` turns every item's tooltip off."
           },
           {
             "name": "tooltipProps",
@@ -2508,21 +2551,26 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-clickable",
         "values": [],
-        "when": "when isClickable"
+        "when": "on a crumb that can be clicked (it has onClick, or onItemClick is set) and is not disabled"
       },
       {
         "name": "data-disabled",
         "values": [],
-        "when": "when isDisabled"
+        "when": "when disabled"
       },
       {
         "name": "data-dropdown-open",
         "values": [],
-        "when": "when isDropdownOpen"
+        "when": "while the menu is open"
       },
       {
         "name": "data-position",
-        "values": [],
+        "values": [
+          "bottom",
+          "left",
+          "right",
+          "top"
+        ],
         "when": "always"
       },
       {
@@ -2538,7 +2586,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-truncated",
         "values": [],
-        "when": "when shouldTruncate"
+        "when": "while the trail is collapsed behind the ellipsis"
       }
     ],
     "cssVariables": [],
@@ -2561,11 +2609,15 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         },
         {
           "keys": "`Enter`",
-          "description": "Follows a link crumb, as a native link does, and activates a button crumb."
+          "description": "Follows a link crumb, as a native link does."
         },
         {
           "keys": "`Enter`, `Space`",
-          "description": "Activates a button crumb, opens the collapsed-items menu from the ellipsis, and follows the focused item inside that menu. Focus then returns to the ellipsis."
+          "description": "Activates a button crumb; on the ellipsis, opens the collapsed-items menu; inside the menu, activates the focused item and returns focus to the ellipsis."
+        },
+        {
+          "keys": "`ArrowDown`",
+          "description": "On the ellipsis, opens the menu."
         },
         {
           "keys": "`ArrowDown`, `ArrowUp`",
@@ -2574,6 +2626,14 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         {
           "keys": "`Home`, `End`",
           "description": "Jumps to the first or last item in the menu."
+        },
+        {
+          "keys": "Printable characters",
+          "description": "Inside the menu, moves to the next item whose label starts with the typed text (typeahead)."
+        },
+        {
+          "keys": "`Tab`, `Shift+Tab`",
+          "description": "Inside the menu, closes it: `Tab` moves to the tab stop after the ellipsis, `Shift+Tab` returns to the ellipsis."
         },
         {
           "keys": "`Escape`",
@@ -2630,7 +2690,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Button content."
+        "description": "Button content."
       },
       {
         "name": "as",
@@ -2650,8 +2710,8 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "name": "size",
         "type": "\"sm\" | \"md\" | \"lg\"",
         "required": false,
-        "default": null,
-        "description": "Sets padding, type size, gap, icon box and loader together: 28, 40 and 52px tall. Also emits data-size on the root, so CSS can target it; the attribute is a hook, not the mechanism."
+        "default": "unset (paints md)",
+        "description": "Sets padding, type size, gap, icon box and loader together: 28, 40 and 52px tall. Also emits data-size on the root, so CSS can target it; the attribute is a hook, not the mechanism. Unset paints md (40px, loader 16); data-size is only emitted when size is set."
       },
       {
         "name": "disabled",
@@ -2665,14 +2725,14 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Icon rendered before the button label."
+        "description": "Icon rendered before the button label."
       },
       {
         "name": "endIcon",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Icon rendered after the button label."
+        "description": "Icon rendered after the button label."
       },
       {
         "name": "loading",
@@ -2686,7 +2746,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Text displayed alongside the loading spinner."
+        "description": "Text displayed alongside the loading spinner."
       },
       {
         "name": "loaderPosition",
@@ -2707,7 +2767,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Custom loader element replacing the default spinner."
+        "description": "Custom loader element replacing the default spinner."
       },
       {
         "name": "fullWidth",
@@ -2763,7 +2823,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Tooltip content shown on hover."
+        "description": "Tooltip content shown on hover."
       },
       {
         "name": "tooltipProps",
@@ -2851,7 +2911,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-disabled",
         "values": [],
-        "when": "when isDisabled"
+        "when": "when disabled or loading"
       },
       {
         "name": "data-full-width",
@@ -2861,27 +2921,35 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-loading",
         "values": [],
-        "when": "when loading"
+        "when": "while loading"
       },
       {
         "name": "data-orientation",
-        "values": [],
-        "when": "always"
+        "values": [
+          "horizontal",
+          "vertical"
+        ],
+        "when": "on ButtonGroup"
       },
       {
         "name": "data-size",
-        "values": [],
-        "when": "when size"
+        "values": [
+          "lg",
+          "md",
+          "sm"
+        ],
+        "when": "when size is set"
       }
     ],
     "cssVariables": [],
     "accessibility": [
-      "**Keyboard:** Enter/Space triggers click. When `as=\"span\"`, keyboard handling is added automatically.",
+      "**Keyboard:** Enter activates every element. Space activates buttons and `as=\"span\"` (handled automatically) but not `as=\"a\"`, matching native links.",
       "**Focus ring:** Default classes include `focus-visible:ring-2`. Always visible on keyboard navigation, hidden on mouse click.",
       "**Disabled:** Sets `disabled` (button), removes `href` (anchor), sets `tabIndex={-1}` (span). `aria-disabled=\"true\"` on all.",
       "**Loading:** Sets `aria-busy=\"true\"`. Button becomes non-interactive.",
       "**Icon-only:** Must have `aria-label`. Dev warning logged if missing when `as=\"span\"`.",
-      "**ButtonGroup:** `role=\"group\"` with `aria-orientation` for screen reader context.",
+      "**ButtonGroup:** `role=\"group\"` (name it with `aria-label`/`aria-labelledby`). No `aria-orientation`, because `group` does not support it; the orientation is exposed as `data-orientation=\"horizontal\" | \"vertical\"` for styling only.",
+      "**Touch target:** on a coarse pointer the root's `::after` extends the tap area to 44px tall (8px above and below `sm`, 2px for `md`, none for `lg`) and at most 2px sideways, so buttons `gap-1` apart never overlap. It paints nothing and moves no layout, so the painted 28/40/52px sizes hold; `unstyled` keeps it, and an ancestor's `overflow: hidden` clips it.",
       "**Reduced motion:** `reduceMotion` defaults to `\"auto\"`, which follows the OS `prefers-reduced-motion` setting. `true` always reduces motion. `false` always animates — **including for a user who has asked their OS for less motion**, so pass it only when you know more than the OS setting does. The value governs the decorative classes as well as the animation timings."
     ],
     "keyboard": {
@@ -2892,8 +2960,12 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
           "description": "Moves focus to the button. `disabled` and `loading` both remove it from the tab order."
         },
         {
-          "keys": "`Enter`, `Space`",
-          "description": "Activates it. With `as=\"span\"` the handler is added for you, since a span has no native activation."
+          "keys": "`Enter`",
+          "description": "Activates it: a button, a link (`as=\"a\"`, follows `href`) or a span."
+        },
+        {
+          "keys": "`Space`",
+          "description": "Activates a button and `as=\"span\"` (the handler is added for you, since a span has no native activation). On `as=\"a\"` it scrolls the page, like any native link."
         }
       ]
     },
@@ -2936,7 +3008,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
           "part": "CascadingDropdown",
           "slot": "value",
           "element": "span",
-          "description": "The trigger\\'s value/placeholder text."
+          "description": "The trigger's value/placeholder text."
         },
         {
           "part": "CascadingDropdown",
@@ -3049,7 +3121,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         {
           "part": "CascadingDropdown",
           "slot": "searchIcon",
-          "element": "svg",
+          "element": "svg, Slot",
           "description": "Search icon in the main menu search input."
         },
         {
@@ -3062,12 +3134,12 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
           "part": "CascadingDropdown",
           "slot": "subSearchInput",
           "element": "input",
-          "description": "The search `<input>` element in submenus. Falls back to `searchInputElement` if not set."
+          "description": "The search `<input>` element in submenus. Falls back to `searchInput` if not set."
         },
         {
           "part": "CascadingDropdown",
           "slot": "subSearchIcon",
-          "element": "svg",
+          "element": "svg, Slot",
           "description": "Search icon in submenu search inputs. Falls back to `searchIcon` if not set."
         }
       ]
@@ -3075,7 +3147,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
     "props": [
       {
         "name": "options",
-        "type": "array",
+        "type": "CascadingOption[]",
         "required": true,
         "default": "[]",
         "description": "Top-level options for the dropdown."
@@ -3085,7 +3157,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "CascadingValue",
         "required": false,
         "default": null,
-        "description": "Controlled selection value as { [parentValue]: string | string[] }."
+        "description": "Controlled selection value, as `{ [parentValue]: string | string[] }`."
       },
       {
         "name": "defaultValue",
@@ -3096,24 +3168,24 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onValueChange",
-        "type": "((value: CascadingValue, path: CascadingOption[]) => void)",
+        "type": "(value: CascadingValue, path: CascadingOption[]) => void",
         "required": false,
         "default": null,
-        "description": "(value: CascadingValue, path: CascadingOption[]) => void"
+        "description": "Called with the new value and the path of options from the root to the chosen one."
       },
       {
         "name": "loadChildren",
-        "type": "((parent: CascadingOption) => Promise<CascadingOption[]>)",
+        "type": "(parent: CascadingOption) => Promise<CascadingOption[]>",
         "required": false,
         "default": null,
-        "description": "(parent: CascadingOption) => Promise<CascadingOption[]> — Async child loader."
+        "description": "Async child loader."
       },
       {
         "name": "onLoadError",
-        "type": "((error: unknown) => void)",
+        "type": "(error: unknown) => void",
         "required": false,
         "default": null,
-        "description": "(error: unknown) => void — Called when async child loading fails."
+        "description": "Called when async child loading fails."
       },
       {
         "name": "open",
@@ -3131,37 +3203,37 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onOpenChange",
-        "type": "((open: boolean) => void)",
+        "type": "(open: boolean) => void",
         "required": false,
         "default": null,
-        "description": "(open: boolean) => void"
+        "description": "Called when the menu opens or closes."
       },
       {
         "name": "onBlur",
-        "type": "((event: FocusEvent<HTMLElement, Element>) => void)",
+        "type": "(event: FocusEvent<HTMLElement, Element>) => void",
         "required": false,
         "default": null,
-        "description": "(event: FocusEvent<HTMLElement>) => void — Fires when the trigger loses focus, with the native focus event."
+        "description": "Fires when the trigger loses focus, with the native focus event."
       },
       {
         "name": "onFocus",
-        "type": "((event: FocusEvent<HTMLElement, Element>) => void)",
+        "type": "(event: FocusEvent<HTMLElement, Element>) => void",
         "required": false,
         "default": null,
-        "description": "(event: FocusEvent<HTMLElement>) => void — Fires when the trigger takes focus, with the native focus event."
+        "description": "Fires when the trigger takes focus, with the native focus event."
       },
       {
         "name": "onKeyDown",
-        "type": "((event: KeyboardEvent<Element>) => void)",
+        "type": "(event: KeyboardEvent<Element>) => void",
         "required": false,
         "default": null,
-        "description": "(event: React.KeyboardEvent) => void"
+        "description": "Called for key presses on the trigger and menu, before the built-in handling."
       },
       {
         "name": "id",
         "type": "string",
         "required": false,
-        "default": "`${dropdownId}-trigger`",
+        "default": "generated",
         "description": "HTML id attribute."
       },
       {
@@ -3176,7 +3248,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": "\"Select an option\"",
-        "description": "React.ReactNode — Placeholder content when no value is selected."
+        "description": "Placeholder content when no value is selected."
       },
       {
         "name": "disabled",
@@ -3197,21 +3269,21 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Error message."
+        "description": "Error message."
       },
       {
         "name": "label",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Label above the trigger."
+        "description": "Label above the trigger."
       },
       {
         "name": "description",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Description text."
+        "description": "Description text."
       },
       {
         "name": "success",
@@ -3225,7 +3297,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Success message."
+        "description": "Success message."
       },
       {
         "name": "required",
@@ -3239,14 +3311,14 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": "\"No options found\"",
-        "description": "React.ReactNode — Content shown when no results match."
+        "description": "Content shown when no results match."
       },
       {
         "name": "loadingContent",
         "type": "ReactNode",
         "required": false,
         "default": "\"Loading...\"",
-        "description": "React.ReactNode — Text shown during async loading."
+        "description": "Text shown during async loading."
       },
       {
         "name": "shimmerCount",
@@ -3288,14 +3360,14 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Custom icon for selected items."
+        "description": "Custom icon for selected items."
       },
       {
         "name": "checkboxIcon",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Custom checkbox icon for multi-select."
+        "description": "Custom checkbox icon for multi-select."
       },
       {
         "name": "fullWidth",
@@ -3351,7 +3423,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "HTMLElement | null",
         "required": false,
         "default": null,
-        "description": "HTMLElement | null — Portal container for the dropdown."
+        "description": "Element the menu and submenus portal into; defaults to document.body."
       },
       {
         "name": "dropdownZIndex",
@@ -3386,21 +3458,21 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "CSSProperties",
         "required": false,
         "default": null,
-        "description": "CSSProperties — Inline styles."
+        "description": "Inline styles on the root."
       },
       {
         "name": "clearIcon",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "ReactNode — Replaces the clear button's glyph. Rendered as given."
+        "description": "Replaces the clear button's glyph. Rendered as given."
       },
       {
         "name": "renderTrigger",
-        "type": "((triggerProps: CascadingDropdownTriggerRenderProps, state: CascadingDropdownTriggerState) => ReactNode)",
+        "type": "(triggerProps: CascadingDropdownTriggerRenderProps, state: CascadingDropdownTriggerState) => ReactNode",
         "required": false,
         "default": null,
-        "description": "(triggerProps: CascadingDropdownTriggerRenderProps, state: CascadingDropdownTriggerState) => ReactNode - Custom render function for the trigger element. Spread triggerProps onto a <button>; draw from state (isOpen, displayValue, placeholder)."
+        "description": "Custom render function for the trigger element. Spread triggerProps onto a <button>; draw from state (isOpen, displayValue, placeholder)."
       },
       {
         "name": "showMenuSearch",
@@ -3435,14 +3507,14 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "(query: string) => Promise<CascadingOption[]>",
         "required": false,
         "default": null,
-        "description": "(query: string) => Promise<CascadingOption[]> — Async search for main menu."
+        "description": "Async search for main menu."
       },
       {
         "name": "searchSubmenu",
         "type": "(query: string, parent: CascadingOption) => Promise<CascadingOption[]>",
         "required": false,
         "default": null,
-        "description": "(query: string, parent: CascadingOption) => Promise<CascadingOption[]> — Async search for submenu."
+        "description": "Async search for submenu."
       },
       {
         "name": "searchDebounce",
@@ -3456,7 +3528,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "ReactNode — Replaces the search field's magnifier. Rendered as given; `classes.searchIcon` styles the default one."
+        "description": "Replaces the search field's magnifier. Rendered as given unless `classes.searchIcon` (menu) or `classes.subSearchIcon` (submenu) is set, whose classes are then merged onto it in that panel; either way those slots style the default one."
       },
       {
         "name": "menuSearchAriaLabel",
@@ -3521,7 +3593,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
             "name": "value",
             "type": "string",
             "required": false,
-            "description": "The trigger\\'s value/placeholder text."
+            "description": "The trigger's value/placeholder text."
           },
           {
             "name": "content",
@@ -3647,7 +3719,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
             "name": "subSearchInput",
             "type": "string",
             "required": false,
-            "description": "The search `<input>` element in submenus. Falls back to `searchInputElement` if not set."
+            "description": "The search `<input>` element in submenus. Falls back to `searchInput` if not set."
           },
           {
             "name": "subSearchIcon",
@@ -3716,26 +3788,29 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
     ],
     "dataAttributes": [
       {
+        "name": "data-cascading-menu",
+        "values": [],
+        "when": "always"
+      },
+      {
         "name": "data-cascading-submenu",
-        "values": [
-          ""
-        ],
+        "values": [],
         "when": "always"
       },
       {
         "name": "data-checked",
         "values": [],
-        "when": "when isSelected"
+        "when": "when selected"
       },
       {
         "name": "data-disabled",
         "values": [],
-        "when": "varies"
+        "when": "when disabled"
       },
       {
         "name": "data-error",
         "values": [],
-        "when": "varies"
+        "when": "when error is set (on the root and trigger); on the load-failure message in the menu"
       },
       {
         "name": "data-full-width",
@@ -3743,39 +3818,47 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "when": "when fullWidth"
       },
       {
+        "name": "data-has-selection",
+        "values": [],
+        "when": "while a value is selected"
+      },
+      {
         "name": "data-has-submenu",
         "values": [],
-        "when": "when hasSubmenu"
+        "when": "on an option that opens a submenu"
       },
       {
         "name": "data-highlighted",
         "values": [],
-        "when": "when isFocused"
+        "when": "on the highlighted option"
       },
       {
         "name": "data-invalid",
         "values": [],
-        "when": "when message"
+        "when": "while its message shows"
       },
       {
         "name": "data-open",
         "values": [],
-        "when": "varies"
+        "when": "while open"
       },
       {
         "name": "data-selected",
         "values": [],
-        "when": "when isSelected"
+        "when": "when selected"
       },
       {
         "name": "data-state",
-        "values": [],
+        "values": [
+          "checked",
+          "unchecked"
+        ],
         "when": "always"
       },
       {
         "name": "data-valid",
         "values": [],
-        "when": "varies"
+        "when": "when success is set and error is not"
       }
     ],
     "cssVariables": [],
@@ -3879,7 +3962,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
           "part": "Checkbox",
           "slot": "message",
           "element": "div",
-          "description": "Error message element."
+          "description": "Error or success message element."
         }
       ]
     },
@@ -3889,14 +3972,14 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Text label rendered beside the checkbox."
+        "description": "Text label rendered beside the checkbox."
       },
       {
         "name": "description",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Helper text rendered below the label."
+        "description": "Helper text rendered below the label."
       },
       {
         "name": "checked",
@@ -3921,24 +4004,24 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onCheckedChange",
-        "type": "((checked: boolean) => void)",
+        "type": "(checked: boolean) => void",
         "required": false,
         "default": null,
-        "description": "(checked: boolean) => void — Fires with the new `checked` state."
+        "description": "Fires with the new `checked` state."
       },
       {
         "name": "onFocus",
-        "type": "((event: FocusEvent<HTMLInputElement, Element>) => void)",
+        "type": "(event: FocusEvent<HTMLInputElement, Element>) => void",
         "required": false,
         "default": null,
-        "description": "(event: FocusEvent) => void"
+        "description": "Fires when the checkbox receives focus."
       },
       {
         "name": "onBlur",
-        "type": "((event: FocusEvent<HTMLInputElement, Element>) => void)",
+        "type": "(event: FocusEvent<HTMLInputElement, Element>) => void",
         "required": false,
         "default": null,
-        "description": "(event: FocusEvent) => void"
+        "description": "Fires when the checkbox loses focus."
       },
       {
         "name": "error",
@@ -3952,7 +4035,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Error message displayed below the checkbox."
+        "description": "Error message displayed below the checkbox."
       },
       {
         "name": "success",
@@ -3966,7 +4049,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Success message displayed below the checkbox."
+        "description": "Success message displayed below the checkbox."
       },
       {
         "name": "loading",
@@ -3994,21 +4077,21 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Custom icon for the checked state."
+        "description": "Custom icon for the checked state."
       },
       {
         "name": "uncheckedIcon",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Custom icon for the unchecked state."
+        "description": "Custom icon for the unchecked state."
       },
       {
         "name": "indeterminateIcon",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Custom icon for the indeterminate state."
+        "description": "Custom icon for the indeterminate state."
       },
       {
         "name": "classes",
@@ -4037,6 +4120,13 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "required": false,
         "default": "false",
         "description": "Disables the checkbox."
+      },
+      {
+        "name": "readOnly",
+        "type": "boolean",
+        "required": false,
+        "default": "false",
+        "description": "Shows the value but blocks changes: the box gets a dashed border and no hover, stays focusable, and sets aria-readonly."
       },
       {
         "name": "name",
@@ -4112,7 +4202,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
             "name": "message",
             "type": "string",
             "required": false,
-            "description": "Error message element."
+            "description": "Error or success message element."
           }
         ]
       }
@@ -4120,9 +4210,14 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
     "shapes": [],
     "dataAttributes": [
       {
+        "name": "data-checkbox-spinner",
+        "values": [],
+        "when": "while loading"
+      },
+      {
         "name": "data-checked",
         "values": [],
-        "when": "when isChecked"
+        "when": "when checked"
       },
       {
         "name": "data-disabled",
@@ -4132,7 +4227,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-error",
         "values": [],
-        "when": "when error"
+        "when": "when error is set"
       },
       {
         "name": "data-indeterminate",
@@ -4142,12 +4237,12 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-invalid",
         "values": [],
-        "when": "when message"
+        "when": "while its message shows"
       },
       {
         "name": "data-loading",
         "values": [],
-        "when": "when loading"
+        "when": "while loading"
       },
       {
         "name": "data-readonly",
@@ -4157,7 +4252,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-reduce-motion",
         "values": [],
-        "when": "when prefersReducedMotion"
+        "when": "when reduced motion applies"
       },
       {
         "name": "data-shape",
@@ -4166,25 +4261,31 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
           "rounded",
           "square"
         ],
-        "when": "when shape"
+        "when": "when shape is set"
       },
       {
         "name": "data-size",
         "values": [],
-        "when": "when typeof size === \"string\""
+        "when": "when size is a preset (sm, md or lg), not a number"
       },
       {
         "name": "data-state",
-        "values": [],
+        "values": [
+          "checked",
+          "indeterminate",
+          "unchecked"
+        ],
         "when": "always"
       },
       {
         "name": "data-valid",
         "values": [],
-        "when": "varies"
+        "when": "when success is set and error is not"
       }
     ],
-    "cssVariables": [],
+    "cssVariables": [
+      "--cl-checkbox-indent"
+    ],
     "accessibility": [
       "Uses native `<input type=\"checkbox\">`, so keyboard behaviour and accessibility-tree semantics come from the platform rather than from ARIA",
       "`<label>` wraps the input (implicit association)",
@@ -4265,13 +4366,13 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
           "part": "CountryFlagGroup",
           "slot": "count",
           "element": "div",
-          "description": "The `+N` disc closing the row when there are more flags than `maxVisible`."
+          "description": "The `+N` tile closing the row when there are more flags than `maxVisible`, the same 4:3 shape as the flags."
         },
         {
           "part": "CountryFlagShimmer",
           "slot": "root",
           "element": "span",
-          "description": "The placeholder disc shown in a flag's place while it loads."
+          "description": "The placeholder rectangle shown in a flag's place while it loads."
         }
       ]
     },
@@ -4287,7 +4388,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "name": "size",
         "type": "\"xs\" | \"sm\" | \"md\" | \"lg\" | \"xl\" | \"2xl\" | number",
         "required": false,
-        "default": null,
+        "default": "\"md\"",
         "description": "Flag size as a preset or numeric pixel value."
       },
       {
@@ -4295,7 +4396,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "number",
         "required": false,
         "default": "0.75",
-        "description": "Aspect ratio for the flag image."
+        "description": "Height-to-width ratio (height = size × aspectRatio)."
       },
       {
         "name": "alt",
@@ -4309,7 +4410,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Custom fallback content when the flag image fails to load."
+        "description": "Custom content shown when the code has no flag or the image fails to load."
       },
       {
         "name": "loading",
@@ -4323,7 +4424,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode | CountryFlagTooltipConfig",
         "required": false,
         "default": null,
-        "description": "Tooltip shown on hover. Pass a ReactNode or a config object."
+        "description": "Tooltip shown on hover, keyboard focus and tap; the flag becomes a Tab stop. Pass a ReactNode or a config object."
       },
       {
         "name": "basePath",
@@ -4355,17 +4456,17 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onLoad",
-        "type": "((event: SyntheticEvent<HTMLImageElement, Event>) => void)",
+        "type": "(event: SyntheticEvent<HTMLImageElement, Event>) => void",
         "required": false,
         "default": null,
-        "description": "(event: SyntheticEvent<HTMLImageElement>) => void — Fires when the flag image loads."
+        "description": "Fires when the flag image loads."
       },
       {
         "name": "onError",
-        "type": "((event: SyntheticEvent<HTMLImageElement, Event>) => void)",
+        "type": "(event: SyntheticEvent<HTMLImageElement, Event>) => void",
         "required": false,
         "default": null,
-        "description": "(event: SyntheticEvent<HTMLImageElement>) => void — Fires when the flag image fails to load."
+        "description": "Fires when the flag image fails to load."
       }
     ],
     "subComponents": [
@@ -4466,7 +4567,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
             "type": "number",
             "required": false,
             "default": "0.75",
-            "description": "Width-to-height ratio of the placeholder, matching the flag it stands in for."
+            "description": "Height-to-width ratio of the placeholder, matching the flag it stands in for: height is `size` times this, so 0.75 draws a 4:3 flag."
           },
           {
             "name": "animate",
@@ -4506,7 +4607,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
             "type": "number",
             "required": false,
             "default": "0.75",
-            "description": "Width-to-height ratio of each placeholder."
+            "description": "Height-to-width ratio of each placeholder: height is `size` times this, so 0.75 draws a 4:3 flag."
           },
           {
             "name": "animate",
@@ -4581,7 +4682,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
             "name": "count",
             "type": "string",
             "required": false,
-            "description": "The `+N` disc closing the row when there are more flags than `maxVisible`."
+            "description": "The `+N` tile closing the row when there are more flags than `maxVisible`, the same 4:3 shape as the flags."
           }
         ]
       },
@@ -4592,7 +4693,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
             "name": "root",
             "type": "string",
             "required": false,
-            "description": "The placeholder disc shown in a flag's place while it loads."
+            "description": "The placeholder rectangle shown in a flag's place while it loads."
           }
         ]
       }
@@ -4630,25 +4731,25 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
             "name": "side",
             "type": "\"top\" | \"right\" | \"bottom\" | \"left\"",
             "required": false,
-            "description": "Which side of the flag it opens on, before collision flipping."
+            "description": "Which side of the flag it opens on, before collision flipping. Default `\"top\"`."
           },
           {
             "name": "align",
             "type": "\"start\" | \"center\" | \"end\"",
             "required": false,
-            "description": "How it lines up along that side."
+            "description": "How it lines up along that side. Default `\"center\"`."
           },
           {
             "name": "sideOffset",
             "type": "number",
             "required": false,
-            "description": "Gap in pixels between the flag and the tooltip."
+            "description": "Gap in pixels between the flag and the tooltip. Default 6."
           },
           {
             "name": "delayDuration",
             "type": "number",
             "required": false,
-            "description": "Milliseconds of hover before it opens."
+            "description": "Milliseconds of hover or focus before it opens. Default 200."
           },
           {
             "name": "className",
@@ -4660,7 +4761,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
             "name": "showArrow",
             "type": "boolean",
             "required": false,
-            "description": "Draws the arrow pointing back at the flag."
+            "description": "Draws the arrow pointing back at the flag. Default true."
           }
         ]
       }
@@ -4669,17 +4770,17 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-code",
         "values": [],
-        "when": "when normalizedCode"
+        "when": "when code is set; holds it lower-cased"
       },
       {
         "name": "data-error",
         "values": [],
-        "when": "when hasError"
+        "when": "when the flag image fails to load"
       },
       {
         "name": "data-loading",
         "values": [],
-        "when": "when !showFallback && !isImageLoaded"
+        "when": "while the flag image loads"
       }
     ],
     "cssVariables": [],
@@ -4691,7 +4792,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       "**Reduced motion:** `reduceMotion` defaults to `\"auto\"`, which follows the OS `prefers-reduced-motion` setting. `true` always reduces motion. `false` always animates — **including for a user who has asked their OS for less motion**, so pass it only when you know more than the OS setting does. The value governs the decorative classes as well as the animation timings."
     ],
     "keyboard": {
-      "note": "Presentational: it renders an image and takes no keyboard input.\n\n---",
+      "note": "A plain flag is presentational: it renders an image and takes no keyboard input. A flag with `tooltip`, and the surplus count with `showCountTooltip` or `surplusTooltipContent`, is a `Tab` stop. Focusing it opens its tooltip, and `Escape` or moving focus away closes it. These keys belong to Tooltip; see its Keyboard Interactions.",
       "rows": []
     },
     "snippets": {
@@ -4786,7 +4887,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         {
           "part": "DatePicker",
           "slot": "navTrigger",
-          "element": "button",
+          "element": "span, button",
           "description": "Navigation button (prev/next month/year)"
         },
         {
@@ -4897,31 +4998,31 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "value",
-        "type": "—",
+        "type": "Date | null | DateRange | Date[]",
         "required": false,
         "default": null,
         "description": "Controlled selected value. Type depends on `selectionMode`: Date | null (single), DateRange | null (range), Date[] | null (multiple)."
       },
       {
         "name": "onValueChange",
-        "type": "((dates: Date[] | null, dateValues: DateValue[] | null) => void)",
+        "type": "((date: Date | null, dateValue: DateValue | null) => void) | ((range: DateRange | null, rangeValue: DateRangeValue | null) => void) | ((dates: Date[] | null, dateValues: DateValue[] | null) => void)",
         "required": false,
         "default": null,
         "description": "Callback when the selected value changes. Signature depends on `selectionMode`."
       },
       {
         "name": "onClear",
-        "type": "(() => void)",
+        "type": "() => void",
         "required": false,
         "default": null,
-        "description": "() => void — Called when the clear button is clicked."
+        "description": "Called when the clear button is clicked."
       },
       {
         "name": "onMonthChange",
-        "type": "((month: Date) => void)",
+        "type": "(month: Date) => void",
         "required": false,
         "default": null,
-        "description": "(month: Date) => void — Called when the displayed month changes."
+        "description": "Called when the displayed month changes."
       },
       {
         "name": "open",
@@ -4939,31 +5040,31 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "defaultValue",
-        "type": "—",
+        "type": "Date | null | DateRange | Date[]",
         "required": false,
         "default": null,
         "description": "Initial selection for uncontrolled usage. Type depends on `selectionMode`: Date | null (single), DateRange | null (range), Date[] | null (multiple). Use `value` instead for controlled usage."
       },
       {
         "name": "onOpenChange",
-        "type": "((open: boolean) => void)",
+        "type": "(open: boolean) => void",
         "required": false,
         "default": null,
-        "description": "(open: boolean) => void"
+        "description": "Called when the calendar opens or closes."
       },
       {
         "name": "minDate",
         "type": "Date",
         "required": false,
         "default": null,
-        "description": "Date — Earliest selectable date."
+        "description": "Earliest selectable date."
       },
       {
         "name": "maxDate",
         "type": "Date",
         "required": false,
         "default": null,
-        "description": "Date — Latest selectable date."
+        "description": "Latest selectable date."
       },
       {
         "name": "disabledDates",
@@ -4997,8 +5098,8 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "name": "dateFormat",
         "type": "string",
         "required": false,
-        "default": "\"MMM d, yyyy\"",
-        "description": "Date format string (date-fns format)."
+        "default": "\"PP\"",
+        "description": "Date format string (date-fns format). The default is the locale's medium date: `Jan 12, 2027` in English, `12 janv. 2027` with `fr`. A range joins its dates with an en dash and collapses to one date when both ends are the same day; a half-picked range shows `Jan 9, 2027 – …`; multiple dates show the first and a count, `Jan 12, 2027 +2 more`."
       },
       {
         "name": "showTodayIndicator",
@@ -5026,14 +5127,14 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "boolean",
         "required": false,
         "default": "false",
-        "description": "Shows week numbers in the calendar."
+        "description": "Shows ISO 8601 week numbers in the calendar. With a `weekStartsOn` other than Monday, a row shows the ISO week holding most of its days (the week of its Thursday)."
       },
       {
         "name": "showOutsideDays",
         "type": "boolean",
         "required": false,
-        "default": "true",
-        "description": "Shows days from adjacent months."
+        "default": "numberOfMonths === 1",
+        "description": "Shows days from adjacent months. Follows `numberOfMonths` when omitted: on with one month, off beside another, so no day appears twice."
       },
       {
         "name": "outsideDaysSelectable",
@@ -5058,14 +5159,14 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "presets",
-        "type": "array",
+        "type": "DatePreset[]",
         "required": false,
         "default": null,
         "description": "Array of date presets."
       },
       {
         "name": "markers",
-        "type": "array",
+        "type": "DateMarker[]",
         "required": false,
         "default": null,
         "description": "Array of date markers to display on the calendar. A month with marked days lists them under its grid as plain text, each day with its label (\"24 Release · 30 Freeze\"), so a label can be read without hover or long-press."
@@ -5124,21 +5225,21 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Error message."
+        "description": "Error message."
       },
       {
         "name": "label",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Label above the trigger."
+        "description": "Label above the trigger."
       },
       {
         "name": "description",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Description text."
+        "description": "Description text."
       },
       {
         "name": "success",
@@ -5152,7 +5253,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Success message."
+        "description": "Success message."
       },
       {
         "name": "loading",
@@ -5194,63 +5295,63 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Custom calendar icon."
+        "description": "Custom calendar icon."
       },
       {
         "name": "clearIcon",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Custom clear icon."
+        "description": "Custom clear icon."
       },
       {
         "name": "prevMonthIcon",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Custom previous month icon."
+        "description": "Custom previous month icon."
       },
       {
         "name": "nextMonthIcon",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Custom next month icon."
+        "description": "Custom next month icon."
       },
       {
         "name": "prevYearIcon",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Custom previous year icon."
+        "description": "Custom previous year icon."
       },
       {
         "name": "nextYearIcon",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Custom next year icon."
+        "description": "Custom next year icon."
       },
       {
         "name": "todayIcon",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Custom today button icon."
+        "description": "Custom today button icon."
       },
       {
         "name": "monthDropdownSelectedIcon",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Icon for selected month in dropdown."
+        "description": "Icon for selected month in dropdown."
       },
       {
         "name": "yearDropdownSelectedIcon",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Icon for selected year in dropdown."
+        "description": "Icon for selected year in dropdown."
       },
       {
         "name": "classes",
@@ -5271,7 +5372,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "HTMLElement | null",
         "required": false,
         "default": null,
-        "description": "HTMLElement | null — Portal container for the calendar popup."
+        "description": "Portal container for the calendar popup."
       },
       {
         "name": "lockScroll",
@@ -5745,42 +5846,47 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-active",
         "values": [],
-        "when": "when isActive"
+        "when": "on the preset matching the current value"
       },
       {
         "name": "data-disabled",
         "values": [],
-        "when": "varies"
+        "when": "on a day that cannot be picked; when disabled (on root, trigger); on the previous-month button, at the earliest month minDate allows; on the next-month button, at the latest month maxDate allows"
       },
       {
         "name": "data-error",
         "values": [],
-        "when": "when error"
+        "when": "when error is set"
       },
       {
         "name": "data-highlighted",
         "values": [],
-        "when": "when isFocused"
+        "when": "when highlighted"
       },
       {
         "name": "data-in-range",
         "values": [],
-        "when": "when day.isInRange"
+        "when": "on a day inside the selected range"
       },
       {
         "name": "data-invalid",
         "values": [],
-        "when": "when message"
+        "when": "while its message shows"
       },
       {
         "name": "data-loading",
         "values": [],
-        "when": "when loading"
+        "when": "while loading"
       },
       {
         "name": "data-marked",
         "values": [],
-        "when": "when day.isMarked"
+        "when": "on a day with a marker"
+      },
+      {
+        "name": "data-marker-entry",
+        "values": [],
+        "when": "always"
       },
       {
         "name": "data-marker-list",
@@ -5790,17 +5896,22 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-marker-type",
         "values": [],
-        "when": "when day.marker?.type"
+        "when": "on a day with a marker; holds its type"
       },
       {
         "name": "data-open",
         "values": [],
-        "when": "when isOpen"
+        "when": "while open"
       },
       {
         "name": "data-outside",
         "values": [],
-        "when": "when day.isOutside"
+        "when": "on a day from the previous or next month"
+      },
+      {
+        "name": "data-placeholder",
+        "values": [],
+        "when": "while empty"
       },
       {
         "name": "data-range",
@@ -5810,34 +5921,34 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-range-end",
         "values": [],
-        "when": "when day.isRangeEnd"
+        "when": "on the range's last day"
       },
       {
         "name": "data-range-start",
         "values": [],
-        "when": "when day.isRangeStart"
+        "when": "on the range's first day"
       },
       {
         "name": "data-selected",
         "values": [],
-        "when": "varies"
+        "when": "when selected"
       },
       {
         "name": "data-state",
         "values": [
           "active"
         ],
-        "when": "when isActive"
+        "when": "on the preset matching the current value"
       },
       {
         "name": "data-today",
         "values": [],
-        "when": "when (day.isToday && showTodayIndicator)"
+        "when": "on today, when showTodayIndicator is on"
       },
       {
         "name": "data-valid",
         "values": [],
-        "when": "varies"
+        "when": "when success is set and error is not"
       }
     ],
     "cssVariables": [],
@@ -5845,8 +5956,8 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       "**Keyboard:** Arrow keys navigate days, Home/End jump to the bounds of the week (honouring `weekStartsOn`), PageUp/PageDown change months, Shift+PageUp/PageDown change years, Enter/Space selects a day, Escape closes the calendar. Disabled days are stepped over rather than focused. The month and year menus are listboxes: arrows, Home/End, Enter to choose, Escape to close.",
       "**Naming:** the trigger is named by `label`, and falls back to the element showing the selected date or placeholder — `combobox` is not a name-from-content role. The clear control is a real `<button>` beside the trigger, not a `role=\"button\"` span inside it.",
       "**ARIA:** Trigger has `aria-expanded` + `aria-haspopup`, calendar grid uses `role=\"grid\"`, day cells use `role=\"gridcell\"` with `aria-selected`/`aria-disabled`/`aria-current=\"date\"`",
-      "**Focus management:** Focus moves to the selected day (or today) when the reader opens the calendar, follows the roving tabindex as you navigate, and returns to the trigger on close without scrolling the page. The panel is `role=\"dialog\"`, `aria-modal=\"true\"` once it holds the focus, and traps Tab in both directions. A calendar open at mount (`defaultOpen`, or `open` already true) takes no focus and does not scroll the page, like a native `<select>`; focus moves in the next time the reader opens it.",
-      "**Marked days:** each month with marked days lists them under its grid as plain text, day then label (`24 Release · 30 Freeze`), so a label is readable without hover or long-press and no focus stop is added. Each entry is `dir=\"auto\"`, so a label in another script keeps its digits in order in either page direction.",
+      "**Focus management:** Focus moves to the selected day (or today) when the reader opens the calendar — or, when that day is disabled or not in view, to the nearest enabled day in view — follows the roving tabindex as you navigate, and returns to the trigger on close without scrolling the page. Clearing with the clear button returns focus to the trigger. The panel is `role=\"dialog\"`, `aria-modal=\"true\"` once it holds the focus, and traps Tab in both directions. A calendar open at mount (`defaultOpen`, or `open` already true) takes no focus and does not scroll the page, like a native `<select>`; focus moves in the next time the reader opens it, or at once on ArrowDown from the trigger.",
+      "**Marked days:** each month with marked days lists them under its grid as plain text, day then label (`24 Release · 30 Freeze`), so a label is readable without hover or long-press and no focus stop is added. Each entry is `dir=\"auto\"`, so a label in another script keeps its digits in order in either page direction. Consecutive days with the same label and colour are one entry (`17–19 Vacation`), and each entry carries `data-marker-entry` and is an inline block, so the line wraps between entries rather than inside one.",
       "**Reduced motion:** `reduceMotion` defaults to `\"auto\"`, which follows the OS `prefers-reduced-motion` setting. `true` always reduces motion. `false` always animates — **including for a user who has asked their OS for less motion**, so pass it only when you know more than the OS setting does. The value governs the decorative classes as well as the animation timings."
     ],
     "keyboard": {
@@ -5946,7 +6057,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
           "part": "Drawer",
           "slot": "handle",
           "element": "div",
-          "description": "The drag handle's hit area at the panel's leading edge. Rendered only when `swipeable`."
+          "description": "The full-width row at the panel's leading edge that holds the handle. It takes no pointer events, so sizing it does not move the drag target: that is a 96x20 strip centred on the bar. Add `pointer-events-auto` here to make the whole row draggable. Rendered only when `swipeable`."
         },
         {
           "part": "Drawer",
@@ -5973,10 +6084,10 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onOpenChange",
-        "type": "((open: boolean) => void)",
+        "type": "(open: boolean) => void",
         "required": false,
         "default": null,
-        "description": "(open: boolean) => void — Callback when the drawer's open state changes."
+        "description": "Callback when the drawer's open state changes."
       },
       {
         "name": "zIndex",
@@ -5990,7 +6101,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Drawer content (DrawerHeader, DrawerBody, DrawerFooter)."
+        "description": "Drawer content (DrawerHeader, DrawerBody, DrawerFooter)."
       },
       {
         "name": "side",
@@ -6095,21 +6206,21 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "HTMLElement | null",
         "required": false,
         "default": "document.body",
-        "description": "HTMLElement | null — Portal container for the drawer."
+        "description": "Portal container for the drawer."
       },
       {
         "name": "initialFocus",
         "type": "RefObject<HTMLElement | null>",
         "required": false,
         "default": null,
-        "description": "RefObject<HTMLElement> — Element to receive focus when the drawer opens."
+        "description": "Element to receive focus when the drawer opens."
       },
       {
         "name": "onTransitionEnd",
-        "type": "((open: boolean) => void)",
+        "type": "(open: boolean) => void",
         "required": false,
         "default": null,
-        "description": "(open: boolean) => void — Called when the open/close transition completes."
+        "description": "Called when the open/close transition completes."
       },
       {
         "name": "keepMounted",
@@ -6141,7 +6252,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "snapPoints",
-        "type": "array",
+        "type": "number[]",
         "required": false,
         "default": null,
         "description": "Array of snap point positions (0-1) for the drawer panel."
@@ -6162,10 +6273,10 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onSnapPointIndexChange",
-        "type": "((index: number) => void)",
+        "type": "(index: number) => void",
         "required": false,
         "default": null,
-        "description": "(index: number) => void — Called when the active snap point changes."
+        "description": "Called when the active snap point changes."
       }
     ],
     "subComponents": [
@@ -6244,7 +6355,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
             "name": "handle",
             "type": "string",
             "required": false,
-            "description": "The drag handle's hit area at the panel's leading edge. Rendered only when `swipeable`."
+            "description": "The full-width row at the panel's leading edge that holds the handle. It takes no pointer events, so sizing it does not move the drag target: that is a 96x20 strip centred on the bar. Add `pointer-events-auto` here to make the whole row draggable. Rendered only when `swipeable`."
           },
           {
             "name": "handleBar",
@@ -6260,32 +6371,32 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-drawer-body",
         "values": [],
-        "when": "always"
+        "when": "on DrawerBody"
       },
       {
         "name": "data-drawer-close",
         "values": [],
-        "when": "always"
+        "when": "on DrawerCloseButton"
       },
       {
         "name": "data-drawer-footer",
         "values": [],
-        "when": "always"
+        "when": "on DrawerFooter"
       },
       {
         "name": "data-drawer-handle",
         "values": [],
-        "when": "always"
+        "when": "when swipeable"
       },
       {
         "name": "data-drawer-header",
         "values": [],
-        "when": "always"
+        "when": "on DrawerHeader"
       },
       {
         "name": "data-drawer-overlay",
         "values": [],
-        "when": "always"
+        "when": "when modal"
       },
       {
         "name": "data-drawer-panel",
@@ -6314,7 +6425,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
     "cssVariables": [],
     "accessibility": [
       "`role=\"dialog\"` with `aria-modal` when modal",
-      "Default `aria-label=\"Dialog\"` when no label/labelledby provided",
+      "Named by the `DrawerHeader` heading (via `aria-labelledby`) when there is one; otherwise pass `aria-label` or `aria-labelledby`. There is no fallback name, and a drawer without one warns in development.",
       "Focus trapped inside drawer when open (configurable)",
       "Focus restored to trigger on close",
       "Escape key closes drawer",
@@ -6335,8 +6446,8 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       ]
     },
     "snippets": {
-      "react": "import { Drawer, DrawerHeader, DrawerBody, DrawerFooter, DrawerCloseButton } from \"@chumlab/ui/drawer\";\nimport { useState } from \"react\";\n\nexport default function Example() {\n  const [open, setOpen] = useState(false);\n  return (\n    <>\n      <button onClick={() => setOpen(true)}>Open Drawer</button>\n      <Drawer open={open} onOpenChange={setOpen}>\n        <DrawerHeader>\n          <h2>Settings</h2>\n          <DrawerCloseButton />\n        </DrawerHeader>\n        <DrawerBody>\n          <p>Drawer content goes here.</p>\n        </DrawerBody>\n        <DrawerFooter>\n          <button onClick={() => setOpen(false)}>Close</button>\n        </DrawerFooter>\n      </Drawer>\n    </>\n  );\n}",
-      "next": "\"use client\";\n\nimport { Drawer, DrawerHeader, DrawerBody, DrawerFooter, DrawerCloseButton } from \"@chumlab/ui/drawer\";\nimport { useState } from \"react\";\n\nexport default function Example() {\n  const [open, setOpen] = useState(false);\n  return (\n    <>\n      <button onClick={() => setOpen(true)}>Open Drawer</button>\n      <Drawer open={open} onOpenChange={setOpen}>\n        <DrawerHeader>\n          <h2>Settings</h2>\n          <DrawerCloseButton />\n        </DrawerHeader>\n        <DrawerBody>\n          <p>Drawer content goes here.</p>\n        </DrawerBody>\n        <DrawerFooter>\n          <button onClick={() => setOpen(false)}>Close</button>\n        </DrawerFooter>\n      </Drawer>\n    </>\n  );\n}",
+      "react": "import { Drawer, DrawerHeader, DrawerBody, DrawerFooter, DrawerCloseButton } from \"@chumlab/ui/drawer\";\nimport { Button } from \"@chumlab/ui/button\";\nimport { useState } from \"react\";\n\nexport default function Example() {\n  const [open, setOpen] = useState(false);\n  return (\n    <>\n      <Button onClick={() => setOpen(true)}>Open Drawer</Button>\n      <Drawer\n        open={open}\n        onOpenChange={setOpen}\n        classes={{ content: \"flex flex-col bg-cl-bg text-cl-text border-e border-cl-border-input\" }}\n      >\n        <DrawerHeader className=\"flex items-center justify-between gap-3 px-6 py-4 border-b border-cl-border\">\n          <h2>Settings</h2>\n          <DrawerCloseButton className=\"inline-flex items-center justify-center w-9 h-9 pointer-coarse:w-11 pointer-coarse:h-11 rounded-cl-md hover:bg-cl-bg-hover\" />\n        </DrawerHeader>\n        <DrawerBody className=\"flex-1 px-6 py-5 text-sm text-cl-text-secondary\">\n          <p>Drawer content goes here.</p>\n        </DrawerBody>\n        <DrawerFooter className=\"flex justify-end gap-3 px-6 py-4 border-t border-cl-border\">\n          <Button onClick={() => setOpen(false)}>Close</Button>\n        </DrawerFooter>\n      </Drawer>\n    </>\n  );\n}",
+      "next": "\"use client\";\n\nimport { Drawer, DrawerHeader, DrawerBody, DrawerFooter, DrawerCloseButton } from \"@chumlab/ui/drawer\";\nimport { Button } from \"@chumlab/ui/button\";\nimport { useState } from \"react\";\n\nexport default function Example() {\n  const [open, setOpen] = useState(false);\n  return (\n    <>\n      <Button onClick={() => setOpen(true)}>Open Drawer</Button>\n      <Drawer\n        open={open}\n        onOpenChange={setOpen}\n        classes={{ content: \"flex flex-col bg-cl-bg text-cl-text border-e border-cl-border-input\" }}\n      >\n        <DrawerHeader className=\"flex items-center justify-between gap-3 px-6 py-4 border-b border-cl-border\">\n          <h2>Settings</h2>\n          <DrawerCloseButton className=\"inline-flex items-center justify-center w-9 h-9 pointer-coarse:w-11 pointer-coarse:h-11 rounded-cl-md hover:bg-cl-bg-hover\" />\n        </DrawerHeader>\n        <DrawerBody className=\"flex-1 px-6 py-5 text-sm text-cl-text-secondary\">\n          <p>Drawer content goes here.</p>\n        </DrawerBody>\n        <DrawerFooter className=\"flex justify-end gap-3 px-6 py-4 border-t border-cl-border\">\n          <Button onClick={() => setOpen(false)}>Close</Button>\n        </DrawerFooter>\n      </Drawer>\n    </>\n  );\n}",
       "needsClientBoundary": true
     }
   },
@@ -6452,7 +6563,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
     "props": [
       {
         "name": "options",
-        "type": "array",
+        "type": "DropdownOption[]",
         "required": false,
         "default": "[]",
         "description": "List of selectable options."
@@ -6473,10 +6584,10 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onValueChange",
-        "type": "((value: string | null, option: DropdownOption | null) => void)",
+        "type": "(value: string | null, option: DropdownOption | null) => void",
         "required": false,
         "default": null,
-        "description": "(value: string | null, option: DropdownOption | null) => void - Fires when the selected value changes."
+        "description": "Fires when the selected value changes."
       },
       {
         "name": "open",
@@ -6494,10 +6605,10 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onOpenChange",
-        "type": "((open: boolean) => void)",
+        "type": "(open: boolean) => void",
         "required": false,
         "default": null,
-        "description": "(open: boolean) => void - Fires when the open state changes."
+        "description": "Fires when the open state changes."
       },
       {
         "name": "id",
@@ -6518,7 +6629,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": "\"Select an option\"",
-        "description": "React.ReactNode - Content displayed when no option is selected."
+        "description": "Content displayed when no option is selected."
       },
       {
         "name": "disabled",
@@ -6539,21 +6650,21 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode - Error message displayed below the dropdown."
+        "description": "Error message displayed below the dropdown."
       },
       {
         "name": "label",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode - Label rendered above the dropdown."
+        "description": "Label rendered above the dropdown."
       },
       {
         "name": "description",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode - Description text rendered below the label."
+        "description": "Description text rendered below the label."
       },
       {
         "name": "success",
@@ -6567,7 +6678,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode - Success message displayed below the dropdown."
+        "description": "Success message displayed below the dropdown."
       },
       {
         "name": "required",
@@ -6588,7 +6699,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": "\"No options available\"",
-        "description": "React.ReactNode - Content shown when no options are available."
+        "description": "Content shown when no options are available."
       },
       {
         "name": "showChevron",
@@ -6609,7 +6720,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode - Custom icon for the selected option indicator."
+        "description": "Custom icon for the selected option indicator."
       },
       {
         "name": "fullWidth",
@@ -6630,7 +6741,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "() => Promise<DropdownOption[]>",
         "required": false,
         "default": null,
-        "description": "() => Promise<DropdownOption[]> - Async function to load options. Requires `loadOnOpen`; alone it never fires."
+        "description": "Async function to load options. Requires `loadOnOpen`; alone it never fires."
       },
       {
         "name": "loadOnOpen",
@@ -6641,10 +6752,10 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onLoadError",
-        "type": "((error: unknown) => void)",
+        "type": "(error: unknown) => void",
         "required": false,
         "default": null,
-        "description": "(error: unknown) => void - Called when async option loading fails."
+        "description": "Called when async option loading fails."
       },
       {
         "name": "shimmerCount",
@@ -6693,7 +6804,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "HTMLElement | null",
         "required": false,
         "default": null,
-        "description": "HTMLElement | null - Portal target for the dropdown popup."
+        "description": "Portal target for the dropdown popup."
       },
       {
         "name": "lockScroll",
@@ -6714,7 +6825,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "boolean",
         "required": false,
         "default": "false",
-        "description": "Locks the dropdown to the specified position without auto-flipping."
+        "description": "Holds the dropdown on dropdownSide instead of auto-flipping; a short side caps the menu, which scrolls inside. With less than two rows of room there it opens on the other side, when that has more."
       },
       {
         "name": "dropdownZIndex",
@@ -6760,52 +6871,52 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onBlur",
-        "type": "((event: FocusEvent<HTMLElement, Element>) => void)",
+        "type": "(event: FocusEvent<HTMLElement, Element>) => void",
         "required": false,
         "default": null,
-        "description": "(event: FocusEvent<HTMLElement>) => void - Fires when the trigger loses focus, with the native focus event."
+        "description": "Fires when the trigger loses focus, with the native focus event."
       },
       {
         "name": "onFocus",
-        "type": "((event: FocusEvent<HTMLElement, Element>) => void)",
+        "type": "(event: FocusEvent<HTMLElement, Element>) => void",
         "required": false,
         "default": null,
-        "description": "(event: FocusEvent<HTMLElement>) => void - Fires when the trigger takes focus, with the native focus event."
+        "description": "Fires when the trigger takes focus, with the native focus event."
       },
       {
         "name": "onKeyDown",
-        "type": "((event: KeyboardEvent<Element>) => void)",
+        "type": "(event: KeyboardEvent<Element>) => void",
         "required": false,
         "default": null,
-        "description": "(event: React.KeyboardEvent) => void - Fires on keydown events."
+        "description": "Fires on keydown events."
       },
       {
         "name": "renderTrigger",
-        "type": "((triggerProps: DropdownTriggerRenderProps, state: DropdownTriggerState) => ReactNode)",
+        "type": "(triggerProps: DropdownTriggerRenderProps, state: DropdownTriggerState) => ReactNode",
         "required": false,
         "default": null,
-        "description": "(triggerProps: DropdownTriggerRenderProps, state: DropdownTriggerState) => ReactNode - Custom render function for the trigger element. Spread triggerProps onto a <button>; draw from state (isOpen, selectedOption, placeholder)."
+        "description": "Custom render function for the trigger element. Spread triggerProps onto a <button>; draw from state (isOpen, selectedOption, placeholder)."
       },
       {
         "name": "chevronIcon",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "ReactNode — Replaces the trigger's chevron. Rendered inside a box carrying `classes.icon`, which turns it over while the menu is open."
+        "description": "Replaces the trigger's chevron. Rendered inside a box carrying `classes.icon`, which turns it over while the menu is open."
       },
       {
         "name": "clearIcon",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "ReactNode — Replaces the clear button's glyph. Rendered as given."
+        "description": "Replaces the clear button's glyph. Rendered as given."
       },
       {
         "name": "loadingContent",
         "type": "ReactNode",
         "required": false,
         "default": "\"Loading...\"",
-        "description": "React.ReactNode - Text shown during async loading."
+        "description": "Text shown during async loading."
       }
     ],
     "subComponents": [],
@@ -6978,7 +7089,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-disabled",
         "values": [],
-        "when": "varies"
+        "when": "on a disabled option; when disabled (on trigger, <div>)"
       },
       {
         "name": "data-dropdown-id",
@@ -6988,7 +7099,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-error",
         "values": [],
-        "when": "varies"
+        "when": "when error is set"
       },
       {
         "name": "data-full-width",
@@ -6998,22 +7109,22 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-highlighted",
         "values": [],
-        "when": "when isFocused"
+        "when": "when highlighted"
       },
       {
         "name": "data-invalid",
         "values": [],
-        "when": "when message"
+        "when": "while its message shows"
       },
       {
         "name": "data-open",
         "values": [],
-        "when": "varies"
+        "when": "while open"
       },
       {
         "name": "data-placeholder",
         "values": [],
-        "when": "always"
+        "when": "while no option is selected"
       },
       {
         "name": "data-position",
@@ -7023,7 +7134,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-selected",
         "values": [],
-        "when": "when isSelected"
+        "when": "when selected"
       },
       {
         "name": "data-state",
@@ -7036,7 +7147,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-valid",
         "values": [],
-        "when": "varies"
+        "when": "when success is set and error is not"
       },
       {
         "name": "data-value",
@@ -7070,7 +7181,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         },
         {
           "keys": "`Home`, `End`",
-          "description": "Jumps to the first or last option."
+          "description": "Jumps to the first or last enabled option, opening the list if it is closed."
         },
         {
           "keys": "`Escape`",
@@ -7091,8 +7202,8 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       ]
     },
     "snippets": {
-      "react": "import { useState } from \"react\";\nimport { Dropdown } from \"@chumlab/ui/dropdown\";\n\nconst options = [\n  { value: \"apple\", label: \"Apple\" },\n  { value: \"banana\", label: \"Banana\" },\n  { value: \"cherry\", label: \"Cherry\" },\n];\n\nexport default function Example() {\n  const [value, setValue] = useState<string | null>(null);\n  return (\n    <Dropdown\n      options={options}\n      value={value}\n      onValueChange={(v) => setValue(v)}\n      placeholder=\"Select a fruit...\"\n    />\n  );\n}",
-      "next": "\"use client\";\n\nimport { useState } from \"react\";\nimport { Dropdown } from \"@chumlab/ui/dropdown\";\n\nconst options = [\n  { value: \"apple\", label: \"Apple\" },\n  { value: \"banana\", label: \"Banana\" },\n  { value: \"cherry\", label: \"Cherry\" },\n];\n\nexport default function Example() {\n  const [value, setValue] = useState<string | null>(null);\n  return (\n    <Dropdown\n      options={options}\n      value={value}\n      onValueChange={(v) => setValue(v)}\n      placeholder=\"Select a fruit...\"\n    />\n  );\n}",
+      "react": "import { useState } from \"react\";\nimport { Dropdown } from \"@chumlab/ui/dropdown\";\n\nconst options = [\n  { value: \"apple\", label: \"Apple\" },\n  { value: \"banana\", label: \"Banana\" },\n  { value: \"cherry\", label: \"Cherry\" },\n];\n\nexport default function Example() {\n  const [value, setValue] = useState<string | null>(null);\n  return (\n    <Dropdown\n      label=\"Fruit\"\n      options={options}\n      value={value}\n      onValueChange={(v) => setValue(v)}\n      placeholder=\"Select a fruit...\"\n    />\n  );\n}",
+      "next": "\"use client\";\n\nimport { useState } from \"react\";\nimport { Dropdown } from \"@chumlab/ui/dropdown\";\n\nconst options = [\n  { value: \"apple\", label: \"Apple\" },\n  { value: \"banana\", label: \"Banana\" },\n  { value: \"cherry\", label: \"Cherry\" },\n];\n\nexport default function Example() {\n  const [value, setValue] = useState<string | null>(null);\n  return (\n    <Dropdown\n      label=\"Fruit\"\n      options={options}\n      value={value}\n      onValueChange={(v) => setValue(v)}\n      placeholder=\"Select a fruit...\"\n    />\n  );\n}",
       "needsClientBoundary": true
     }
   },
@@ -7169,14 +7280,14 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode - Label rendered above the input."
+        "description": "Label rendered above the input."
       },
       {
         "name": "description",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode - Helper text rendered below the label."
+        "description": "Helper text rendered below the label."
       },
       {
         "name": "error",
@@ -7190,7 +7301,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode - Error message displayed below the input."
+        "description": "Error message displayed below the input."
       },
       {
         "name": "success",
@@ -7204,7 +7315,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode - Success message displayed below the input."
+        "description": "Success message displayed below the input."
       },
       {
         "name": "size",
@@ -7225,42 +7336,42 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode - Inline text or element rendered before the input (e.g. '$', 'https://')."
+        "description": "Inline text or element rendered before the input (e.g. '$', 'https://')."
       },
       {
         "name": "suffix",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode - Inline text or element rendered after the input (e.g. 'USD', '.com')."
+        "description": "Inline text or element rendered after the input (e.g. 'USD', '.com')."
       },
       {
         "name": "startIcon",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode - Icon rendered before the input. Becomes a button when onStartIconClick is provided."
+        "description": "Icon rendered before the input. Becomes a button when onStartIconClick is provided."
       },
       {
         "name": "endIcon",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode - Icon rendered after the input. Becomes a button when onEndIconClick is provided."
+        "description": "Icon rendered after the input. Becomes a button when onEndIconClick is provided."
       },
       {
         "name": "onStartIconClick",
-        "type": "((event: MouseEvent<HTMLButtonElement, MouseEvent>) => void)",
+        "type": "(event: MouseEvent<HTMLButtonElement, MouseEvent>) => void",
         "required": false,
         "default": null,
-        "description": "(event: MouseEvent<HTMLButtonElement>) => void - Makes startIcon a clickable button, called with the native click event. Requires startIconAriaLabel for accessibility."
+        "description": "Makes startIcon a clickable button, called with the native click event. Requires startIconAriaLabel for accessibility."
       },
       {
         "name": "onEndIconClick",
-        "type": "((event: MouseEvent<HTMLButtonElement, MouseEvent>) => void)",
+        "type": "(event: MouseEvent<HTMLButtonElement, MouseEvent>) => void",
         "required": false,
         "default": null,
-        "description": "(event: MouseEvent<HTMLButtonElement>) => void - Makes endIcon a clickable button, called with the native click event. Requires endIconAriaLabel for accessibility."
+        "description": "Makes endIcon a clickable button, called with the native click event. Requires endIconAriaLabel for accessibility."
       },
       {
         "name": "startIconAriaLabel",
@@ -7278,24 +7389,24 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onValueChange",
-        "type": "((value: string) => void)",
+        "type": "(value: string) => void",
         "required": false,
         "default": null,
-        "description": "(value: string) => void - Fires with the current string value when the value changes."
+        "description": "Fires with the current string value when the value changes."
       },
       {
         "name": "clearable",
         "type": "boolean",
         "required": false,
         "default": "false",
-        "description": "Show a built-in clear button when the input has a value."
+        "description": "Show a built-in clear button when the input has a value. Escape also clears a non-empty field."
       },
       {
         "name": "onClear",
-        "type": "(() => void)",
+        "type": "() => void",
         "required": false,
         "default": null,
-        "description": "() => void - Callback when the clear button is clicked."
+        "description": "Called after the field is cleared, by the clear button or by Escape (after onChange fires with an empty value)."
       },
       {
         "name": "showCount",
@@ -7316,7 +7427,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode - Custom loader element to replace the default spinner."
+        "description": "Custom loader element to replace the default spinner."
       },
       {
         "name": "loaderSize",
@@ -7453,24 +7564,34 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
     "shapes": [],
     "dataAttributes": [
       {
+        "name": "data-at-limit",
+        "values": [],
+        "when": "when the length reaches maxLength"
+      },
+      {
         "name": "data-disabled",
         "values": [],
-        "when": "when isDisabled"
+        "when": "when disabled"
       },
       {
         "name": "data-error",
         "values": [],
-        "when": "when error"
+        "when": "when error is set"
       },
       {
         "name": "data-loading",
         "values": [],
-        "when": "when loading"
+        "when": "while loading"
+      },
+      {
+        "name": "data-near-limit",
+        "values": [],
+        "when": "at 90% of maxLength or more"
       },
       {
         "name": "data-readonly",
         "values": [],
-        "when": "varies"
+        "when": "when readOnly"
       },
       {
         "name": "data-size",
@@ -7479,7 +7600,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
           "md",
           "sm"
         ],
-        "when": "varies"
+        "when": "when size is set"
       },
       {
         "name": "data-slot",
@@ -7494,12 +7615,12 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
           "suffix",
           "wrapper"
         ],
-        "when": "varies"
+        "when": "always"
       },
       {
         "name": "data-valid",
         "values": [],
-        "when": "varies"
+        "when": "when success is set and error is not"
       }
     ],
     "cssVariables": [],
@@ -7510,14 +7631,18 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       "`aria-describedby` links error, success, description, and count",
       "`aria-required` set when required",
       "Icon buttons get `aria-label` via `startIconAriaLabel` / `endIconAriaLabel`",
-      "Character count has `role=\"status\"` and `aria-live=\"polite\"`"
+      "The visible character count is not a live region (it is already in `aria-describedby`, and announcing every keystroke was noise); a visually hidden `role=\"status\"` beside it stays empty until the length reaches `maxLength`, then announces the count (`N/N`) once"
     ],
     "keyboard": {
-      "note": "A native `<input>`: the browser owns text entry, selection and the clear affordance.",
+      "note": "A native `<input>`: the browser owns text entry and selection. With `clearable`, the component adds its own clear button and Escape-to-clear.",
       "rows": [
         {
           "keys": "`Tab`",
           "description": "Moves focus to the field. `disabled` removes it from the tab order; `readOnly` does not."
+        },
+        {
+          "keys": "`Escape`",
+          "description": "With `clearable` and a non-empty value, clears the field by the same path as the clear button (`onChange` with an empty value, then `onClear`) and stops the event there, so one press does not also close a dialog. Your `onKeyDown` runs first and can opt out with `preventDefault()`. An empty, disabled or read-only field lets Escape through."
         }
       ]
     },
@@ -7596,7 +7721,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
           "part": "InternationalPhoneInput",
           "slot": "triggerRow",
           "element": "div",
-          "description": "The selected country shown on the trigger."
+          "description": "The selected country shown on the trigger: flag and dial code."
         },
         {
           "part": "InternationalPhoneInput",
@@ -7608,7 +7733,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
           "part": "InternationalPhoneInput",
           "slot": "value",
           "element": "span",
-          "description": "The typed number inside the control."
+          "description": "The dial code (\"+1\") beside the flag on the country trigger. The typed number is styled by `input`."
         },
         {
           "part": "InternationalPhoneInput",
@@ -7624,28 +7749,28 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "PhoneNumberValue",
         "required": false,
         "default": null,
-        "description": "PhoneNumberValue - Controlled phone value with countryCode and phoneNumber fields."
+        "description": "Controlled phone value with countryCode and phoneNumber fields."
       },
       {
         "name": "defaultValue",
         "type": "PhoneNumberValue",
         "required": false,
         "default": null,
-        "description": "PhoneNumberValue - Default phone value for uncontrolled usage."
+        "description": "Default phone value for uncontrolled usage."
       },
       {
         "name": "onValueChange",
-        "type": "((data: PhoneNumberData) => void)",
+        "type": "(data: PhoneNumberData) => void",
         "required": false,
         "default": null,
-        "description": "(data: PhoneNumberData) => void - Fires when the phone number changes, providing full validation data."
+        "description": "Fires when the phone number changes, providing full validation data."
       },
       {
         "name": "onCountryChange",
-        "type": "((country: CountryOption) => void)",
+        "type": "(country: CountryOption) => void",
         "required": false,
         "default": null,
-        "description": "(country: CountryOption) => void - Fires when the selected country changes."
+        "description": "Fires when the selected country changes."
       },
       {
         "name": "defaultCountry",
@@ -7656,17 +7781,17 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "countries",
-        "type": "array",
+        "type": "CountryOption[]",
         "required": false,
         "default": "DEFAULT_COUNTRIES",
         "description": "Custom list of country options to display."
       },
       {
         "name": "preferredCountries",
-        "type": "array",
+        "type": "string[]",
         "required": false,
         "default": "DEFAULT_PREFERRED_COUNTRIES",
-        "description": "ISO country codes to show at the top of the country list."
+        "description": "ISO country codes to show at the top of the country list, set apart from the rest by a dividing line while no search is typed."
       },
       {
         "name": "id",
@@ -7687,14 +7812,14 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode - Label rendered above the input."
+        "description": "Label rendered above the input."
       },
       {
         "name": "description",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode - Helper text displayed below the label."
+        "description": "Helper text displayed below the label."
       },
       {
         "name": "loading",
@@ -7712,10 +7837,10 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onClear",
-        "type": "(() => void)",
+        "type": "() => void",
         "required": false,
         "default": null,
-        "description": "() => void - Called when the clear button is clicked."
+        "description": "Called when the clear button is clicked."
       },
       {
         "name": "required",
@@ -7750,7 +7875,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode - Error message displayed below the input."
+        "description": "Error message displayed below the input."
       },
       {
         "name": "success",
@@ -7764,7 +7889,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode - Success message displayed below the input."
+        "description": "Success message displayed below the input."
       },
       {
         "name": "placeholder",
@@ -7792,14 +7917,14 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode - Custom validation message shown on blur validation."
+        "description": "Custom validation message shown on blur validation."
       },
       {
         "name": "validate",
-        "type": "((data: PhoneNumberData) => boolean | { valid: boolean; message?: string | undefined; })",
+        "type": "(data: PhoneNumberData) => boolean | { valid: boolean; message?: string | undefined; }",
         "required": false,
         "default": null,
-        "description": "(data: PhoneNumberData) => boolean | { valid: boolean; message?: string } - Authoritative custom validator. Overrides the built-in length check for both the emitted isValid and the blur error. For real number validation, use createLibphonenumberValidator() from @chumlab/ui/phone-validators."
+        "description": "Authoritative custom validator. Overrides the built-in length check for both the emitted isValid and the blur error. For real number validation, use createLibphonenumberValidator() from @chumlab/ui/phone-validators."
       },
       {
         "name": "autoComplete",
@@ -7824,10 +7949,10 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onPasteDetect",
-        "type": "((data: PasteDetectedData) => void)",
+        "type": "(data: PasteDetectedData) => void",
         "required": false,
         "default": null,
-        "description": "(data: PasteDetectedData) => void - Fires when a pasted number is recognised, with what it was understood to be."
+        "description": "Fires when a pasted number is recognised, with what it was understood to be."
       },
       {
         "name": "countryDropdownPlaceholder",
@@ -7862,7 +7987,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode - Custom icon for the selected country indicator."
+        "description": "Custom icon for the selected country indicator."
       },
       {
         "name": "flagSize",
@@ -7873,31 +7998,31 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "renderCountryOption",
-        "type": "((props: CountryOptionRenderProps) => ReactNode)",
+        "type": "(props: CountryOptionRenderProps) => ReactNode",
         "required": false,
         "default": null,
-        "description": "(props: CountryOptionRenderProps) => ReactNode - Custom render function for country options."
+        "description": "Custom render function for country options."
       },
       {
         "name": "renderSelectedCountry",
-        "type": "((country: CountryOption) => ReactNode)",
+        "type": "(country: CountryOption) => ReactNode",
         "required": false,
         "default": null,
-        "description": "(country: CountryOption) => ReactNode - Custom render function for the selected country display."
+        "description": "Custom render function for the selected country display."
       },
       {
         "name": "formatPatterns",
         "type": "Record<string, PhoneFormatPattern>",
         "required": false,
         "default": null,
-        "description": "Record<string, PhoneFormatPattern> - Custom phone number formatting patterns by country."
+        "description": "Custom phone number formatting patterns by country."
       },
       {
         "name": "lengthRules",
         "type": "Record<string, PhoneLengthRule>",
         "required": false,
         "default": null,
-        "description": "Record<string, PhoneLengthRule> - Custom phone number length validation rules by country."
+        "description": "Custom phone number length validation rules by country."
       },
       {
         "name": "className",
@@ -7939,7 +8064,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "boolean",
         "required": false,
         "default": null,
-        "description": "Locks the country dropdown to the specified position without auto-flipping."
+        "description": "Holds the country dropdown on dropdownSide instead of auto-flipping; it opens on the other side only when the forced side cannot fit the search row and two options."
       },
       {
         "name": "dropdownZIndex",
@@ -7960,7 +8085,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "HTMLElement | null",
         "required": false,
         "default": null,
-        "description": "HTMLElement | null - Portal target for the country dropdown."
+        "description": "Portal target for the country dropdown."
       },
       {
         "name": "lockScroll",
@@ -8033,7 +8158,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
             "name": "triggerRow",
             "type": "string",
             "required": false,
-            "description": "The selected country shown on the trigger."
+            "description": "The selected country shown on the trigger: flag and dial code."
           },
           {
             "name": "flag",
@@ -8045,7 +8170,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
             "name": "value",
             "type": "string",
             "required": false,
-            "description": "The typed number inside the control."
+            "description": "The dial code (\"+1\") beside the flag on the country trigger. The typed number is styled by `input`."
           },
           {
             "name": "description",
@@ -8077,7 +8202,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
             "name": "flag",
             "type": "string",
             "required": true,
-            "description": "The flag emoji or asset for this country."
+            "description": "Lowercase ISO code (\"us\") naming the country's flag, matched against `preferredCountries`. Not an emoji: the flag is drawn from this code."
           },
           {
             "name": "dialCode",
@@ -8095,7 +8220,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "PasteDetectedData",
-        "description": "What a paste was understood to be, handed to `onPasteDetect` so a caller can accept or override the inference.",
+        "description": "What a paste was understood to be, handed to onPasteDetect so a caller can accept or override the inference.",
         "members": [
           {
             "name": "rawValue",
@@ -8113,7 +8238,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
             "name": "phoneNumber",
             "type": "string",
             "required": true,
-            "description": "The national part left after the detected prefix was removed."
+            "description": "The national part left after the detected prefix was removed; empty when the paste was refused (a code that matches no country)."
           }
         ]
       },
@@ -8158,16 +8283,28 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "description": "The parsed number in every form a caller is likely to need, so none has to be derived twice.",
         "members": [
           {
+            "name": "countryCode",
+            "type": "string",
+            "required": true,
+            "description": "ISO code of the selected country."
+          },
+          {
+            "name": "phoneNumber",
+            "type": "string",
+            "required": true,
+            "description": "The national number as typed, without the dial code."
+          },
+          {
             "name": "fullNumber",
             "type": "string",
             "required": true,
-            "description": "Dial code and national number joined, which is what most APIs want."
+            "description": "Dial code and national number joined (a typed trunk 0 dropped), which is what most APIs want."
           },
           {
             "name": "isValid",
             "type": "boolean",
             "required": true,
-            "description": "Whether the number satisfies its country's length rule."
+            "description": "Whether the number satisfies its country's length rule, or, when a `validate` prop is passed, that validator's verdict."
           },
           {
             "name": "nationalNumber",
@@ -8211,7 +8348,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-error",
         "values": [],
-        "when": "when displayError"
+        "when": "when error is set or the number fails validation"
       },
       {
         "name": "data-full-width",
@@ -8221,12 +8358,12 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-invalid",
         "values": [],
-        "when": "when message"
+        "when": "while its message shows"
       },
       {
         "name": "data-loading",
         "values": [],
-        "when": "when loading"
+        "when": "while loading"
       },
       {
         "name": "data-readonly",
@@ -8243,12 +8380,12 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
           "success",
           "wrapper"
         ],
-        "when": "varies"
+        "when": "always (on <div>, label, control, input); error, on the message while an error message shows; success, on the message while a success message shows"
       },
       {
         "name": "data-valid",
         "values": [],
-        "when": "varies"
+        "when": "when success is set and no error shows"
       }
     ],
     "cssVariables": [],
@@ -8286,7 +8423,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         },
         {
           "keys": "Printable characters",
-          "description": "Filters the country list by name or dial code."
+          "description": "Filters the country list by name (case and accents ignored), ISO code (`GB`) or dialling digits (`44`), and highlights the first match, so typing then `Enter` picks it."
         }
       ]
     },
@@ -8365,7 +8502,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
           "part": "PulseLoader",
           "slot": "range",
           "element": "span",
-          "description": "Core dot element."
+          "description": "The core dot and every ripple ring."
         }
       ]
     },
@@ -8400,7 +8537,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
             "type": "string",
             "required": false,
             "default": "\"currentColor\"",
-            "description": "Background track color. Default: currentColor at 20% opacity"
+            "description": "Background track color, painted as given. Default: currentColor, which the `track` slot fades to 20%; a passed colour is not faded, so pass one strong enough to read as a track."
           },
           {
             "name": "reduceMotion",
@@ -8440,7 +8577,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
             "type": "string | number",
             "required": false,
             "default": "\"100%\"",
-            "description": "Width of the bar (CSS value). Default: \"100%\""
+            "description": "Width of the bar as a CSS value; the bar fills its container by default. Default: \"100%\""
           },
           {
             "name": "animationDuration",
@@ -8454,7 +8591,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
             "type": "string",
             "required": false,
             "default": "\"color-mix(in srgb, currentColor 20%, transparent)\"",
-            "description": "Background track color. Default: currentColor at 20%, painted on the track only, so the bar keeps full strength"
+            "description": "Background track color, painted on the track only, so the bar keeps full strength. Default: currentColor at 20%."
           },
           {
             "name": "borderRadius",
@@ -8665,7 +8802,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
             "name": "range",
             "type": "string",
             "required": false,
-            "description": "Core dot element."
+            "description": "The core dot and every ripple ring."
           }
         ]
       }
@@ -8673,12 +8810,18 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
     "shapes": [],
     "dataAttributes": [
       {
+        "name": "data-default-track",
+        "values": [],
+        "when": "on CircularLoader's track circle, while no trackColor is passed"
+      },
+      {
         "name": "data-reduce-motion",
         "values": [],
-        "when": "when prefersReducedMotion"
+        "when": "while motion is reduced (reduceMotion or the OS setting; unstyled too, except on CircularLoader)"
       }
     ],
     "cssVariables": [
+      "--cl-linear-loader-dir",
       "--loader-duration",
       "--loader-size",
       "--loader-track"
@@ -8690,7 +8833,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       "**Reduced motion:** `reduceMotion` defaults to `\"auto\"`, which follows the OS `prefers-reduced-motion` setting. `true` always reduces motion. `false` always animates — **including for a user who has asked their OS for less motion**, so pass it only when you know more than the OS setting does. The value governs the decorative classes as well as the animation timings."
     ],
     "keyboard": {
-      "note": "Presentational: a loader is `role=\"status\"` and takes no keyboard input.\n\n---",
+      "note": "Presentational: a loader is `role=\"status\"` and takes no keyboard input.",
       "rows": []
     },
     "snippets": {
@@ -8809,10 +8952,10 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onOpenChange",
-        "type": "((open: boolean) => void)",
+        "type": "(open: boolean) => void",
         "required": false,
         "default": null,
-        "description": "(open: boolean) => void - Callback when the modal's open state changes."
+        "description": "Callback when the modal's open state changes."
       },
       {
         "name": "defaultOpen",
@@ -8826,28 +8969,28 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": true,
         "default": null,
-        "description": "React.ReactNode - Modal body content. Use ModalHeader, ModalBody, ModalFooter for structure."
+        "description": "Modal body content. Use ModalHeader, ModalBody, ModalFooter for structure."
       },
       {
         "name": "title",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode - Title rendered in the modal header."
+        "description": "Title rendered in the modal header."
       },
       {
         "name": "description",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode - Description rendered below the title in the header."
+        "description": "Description rendered below the title in the header."
       },
       {
         "name": "icon",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode - Icon rendered in the modal header."
+        "description": "Icon rendered in the modal header."
       },
       {
         "name": "showIcon",
@@ -8868,7 +9011,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode - Custom close button icon."
+        "description": "Custom close button icon."
       },
       {
         "name": "showHeader",
@@ -8924,7 +9067,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "RefObject<HTMLElement | null>",
         "required": false,
         "default": null,
-        "description": "RefObject<HTMLElement | null> - Element to focus when the modal opens."
+        "description": "Element to focus when the modal opens."
       },
       {
         "name": "keepMounted",
@@ -8979,15 +9122,15 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "name": "overlayColor",
         "type": "string",
         "required": false,
-        "default": "\"black\"",
-        "description": "Custom overlay background color."
+        "default": null,
+        "description": "Custom overlay background color. Setting it (or `overlayOpacity`) replaces the theme-aware default tint (black at 32% light / 60% dark) with an inline tint of this color, black when only `overlayOpacity` is set."
       },
       {
         "name": "overlayOpacity",
         "type": "number",
         "required": false,
-        "default": "0.32",
-        "description": "How strongly `overlayColor` tints the page (0-1), applied as the background's alpha; the overlay element stays opaque so its blur is not diluted."
+        "default": null,
+        "description": "How strongly `overlayColor` tints the page (0-1), applied as the background's alpha; the overlay element stays opaque so its blur is not diluted. While neither overlay prop is set the tint is theme-aware: 0.32 in light, 0.6 in dark. Once `overlayColor` is set it defaults to 0.32."
       },
       {
         "name": "animationDuration",
@@ -8998,7 +9141,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "reduceMotion",
-        "type": "boolean | string",
+        "type": "boolean | \"auto\"",
         "required": false,
         "default": "\"auto\"",
         "description": "Controls motion preferences. 'auto' respects the user's OS setting."
@@ -9275,12 +9418,12 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-open",
         "values": [],
-        "when": "when isOpen"
+        "when": "while open"
       },
       {
         "name": "data-reduce-motion",
         "values": [],
-        "when": "when prefersReducedMotion"
+        "when": "when reduced motion applies"
       }
     ],
     "cssVariables": [],
@@ -9296,7 +9439,6 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       "Body scroll locked when open",
       "Close button has `aria-label=\"Close modal\"`",
       "Nested modals: Escape only closes the topmost (open modals are tracked in a stack)",
-      "Supports `prefers-reduced-motion` via `reduceMotion=\"auto\"`",
       "**Reduced motion:** `reduceMotion` defaults to `\"auto\"`, which follows the OS `prefers-reduced-motion` setting. `true` always reduces motion. `false` always animates — **including for a user who has asked their OS for less motion**, so pass it only when you know more than the OS setting does. The value governs the decorative classes as well as the animation timings."
     ],
     "keyboard": {
@@ -9309,6 +9451,10 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         {
           "keys": "`Tab`",
           "description": "Cycles focus inside the dialog while `trapFocus` is on. Focus returns to the trigger on close."
+        },
+        {
+          "keys": "`Shift+Tab`",
+          "description": "Moves focus to the previous focusable element in the modal, wrapping from the first to the last."
         }
       ]
     },
@@ -9466,31 +9612,31 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
     "props": [
       {
         "name": "options",
-        "type": "array",
+        "type": "DropdownOption[]",
         "required": false,
         "default": "[]",
         "description": "List of selectable options."
       },
       {
         "name": "value",
-        "type": "array",
+        "type": "string[]",
         "required": false,
         "default": null,
         "description": "Controlled selected values."
       },
       {
         "name": "defaultValue",
-        "type": "array",
+        "type": "string[]",
         "required": false,
         "default": null,
         "description": "Initial selected values for uncontrolled usage."
       },
       {
         "name": "onValueChange",
-        "type": "((values: string[], options: DropdownOption[]) => void)",
+        "type": "(values: string[], options: DropdownOption[]) => void",
         "required": false,
         "default": null,
-        "description": "(values: string[], options: MultiSelectOption[]) => void - Fires when the selected values change."
+        "description": "Fires when the selected values change."
       },
       {
         "name": "id",
@@ -9511,7 +9657,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": "\"Select options...\"",
-        "description": "React.ReactNode - Placeholder when nothing is selected."
+        "description": "Placeholder when nothing is selected."
       },
       {
         "name": "disabled",
@@ -9532,21 +9678,21 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode - Error message displayed below the dropdown."
+        "description": "Error message displayed below the dropdown."
       },
       {
         "name": "label",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode - Label rendered above the dropdown."
+        "description": "Label rendered above the dropdown."
       },
       {
         "name": "description",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode - Description text rendered below the label."
+        "description": "Description text rendered below the label."
       },
       {
         "name": "success",
@@ -9560,7 +9706,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode - Success message displayed below the dropdown."
+        "description": "Success message displayed below the dropdown."
       },
       {
         "name": "required",
@@ -9574,7 +9720,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": "\"No options found\"",
-        "description": "React.ReactNode - Content shown when no options are available."
+        "description": "Content shown when no options are available."
       },
       {
         "name": "clearable",
@@ -9609,7 +9755,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "() => Promise<DropdownOption[]>",
         "required": false,
         "default": null,
-        "description": "() => Promise<MultiSelectOption[]> - Async function to load options. Requires `loadOnOpen`; alone it never fires."
+        "description": "Async function to load options. Requires `loadOnOpen`; alone it never fires."
       },
       {
         "name": "loadOnOpen",
@@ -9620,10 +9766,10 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onLoadError",
-        "type": "((error: unknown) => void)",
+        "type": "(error: unknown) => void",
         "required": false,
         "default": null,
-        "description": "(error: unknown) => void - Called when async option loading fails."
+        "description": "Called when async option loading fails."
       },
       {
         "name": "shimmerCount",
@@ -9637,7 +9783,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "number",
         "required": false,
         "default": "3",
-        "description": "Maximum number of selected chips displayed before showing a count. The chip strip WRAPS and does not clip: with this cap the strip cannot overflow, so clipping it bought nothing and cost hit area — a 24px remove target inside a 20px clipped row is only 24x20 to a pointer. Decided 2026-09-11; the two components diverged silently before that."
+        "description": "Maximum number of selected chips shown before the rest are summarised as +N. The chips wrap onto a new row rather than being clipped."
       },
       {
         "name": "showSelectedChips",
@@ -9651,7 +9797,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode - Custom checkbox icon for options."
+        "description": "Custom checkbox icon for options."
       },
       {
         "name": "unstyled",
@@ -9704,10 +9850,10 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onOpenChange",
-        "type": "((open: boolean) => void)",
+        "type": "(open: boolean) => void",
         "required": false,
         "default": null,
-        "description": "(open: boolean) => void - Fires when the open state changes."
+        "description": "Fires when the open state changes."
       },
       {
         "name": "keepMounted",
@@ -9721,7 +9867,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "HTMLElement | null",
         "required": false,
         "default": null,
-        "description": "HTMLElement | null - Portal target for the dropdown popup."
+        "description": "Portal target for the dropdown popup."
       },
       {
         "name": "dropdownSide",
@@ -9781,52 +9927,52 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onBlur",
-        "type": "((event: FocusEvent<HTMLElement, Element>) => void)",
+        "type": "(event: FocusEvent<HTMLElement, Element>) => void",
         "required": false,
         "default": null,
-        "description": "(event: FocusEvent<HTMLElement>) => void - Fires when the trigger loses focus, with the native focus event."
+        "description": "Fires when the trigger loses focus, with the native focus event."
       },
       {
         "name": "onFocus",
-        "type": "((event: FocusEvent<HTMLElement, Element>) => void)",
+        "type": "(event: FocusEvent<HTMLElement, Element>) => void",
         "required": false,
         "default": null,
-        "description": "(event: FocusEvent<HTMLElement>) => void - Fires when the trigger takes focus, with the native focus event."
+        "description": "Fires when the trigger takes focus, with the native focus event."
       },
       {
         "name": "onKeyDown",
-        "type": "((event: KeyboardEvent<Element>) => void)",
+        "type": "(event: KeyboardEvent<Element>) => void",
         "required": false,
         "default": null,
-        "description": "(event: React.KeyboardEvent) => void - Fires on keydown events."
+        "description": "Fires on keydown events."
       },
       {
         "name": "chevronIcon",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "ReactNode — Replaces the trigger's chevron. Rendered inside a box carrying `classes.icon`, which turns it over while the menu is open."
+        "description": "Replaces the trigger's chevron. Rendered inside a box carrying `classes.icon`, which turns it over while the menu is open."
       },
       {
         "name": "loadingContent",
         "type": "ReactNode",
         "required": false,
         "default": "\"Loading...\"",
-        "description": "React.ReactNode - Text shown during async loading."
+        "description": "Text shown during async loading."
       },
       {
         "name": "clearIcon",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "ReactNode — Replaces the clear button's glyph. Rendered as given."
+        "description": "Replaces the clear button's glyph. Rendered as given."
       },
       {
         "name": "renderTrigger",
-        "type": "((triggerProps: MultiSelectDropdownTriggerRenderProps, state: MultiSelectDropdownTriggerState) => ReactNode)",
+        "type": "(triggerProps: MultiSelectDropdownTriggerRenderProps, state: MultiSelectDropdownTriggerState) => ReactNode",
         "required": false,
         "default": null,
-        "description": "(triggerProps: MultiSelectDropdownTriggerRenderProps, state: MultiSelectDropdownTriggerState) => ReactNode - Custom render function for the trigger element. Spread triggerProps onto a <button>; draw from state (isOpen, selectedOptions, placeholder)."
+        "description": "Custom render function for the trigger element. Spread triggerProps onto a <button>; draw from state (isOpen, selectedOptions, placeholder)."
       }
     ],
     "subComponents": [],
@@ -9974,12 +10120,12 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-checked",
         "values": [],
-        "when": "when isSelected"
+        "when": "when selected"
       },
       {
         "name": "data-disabled",
         "values": [],
-        "when": "varies"
+        "when": "when disabled"
       },
       {
         "name": "data-dropdown-id",
@@ -9989,7 +10135,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-error",
         "values": [],
-        "when": "varies"
+        "when": "when error is set"
       },
       {
         "name": "data-full-width",
@@ -9999,22 +10145,22 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-highlighted",
         "values": [],
-        "when": "when isFocused"
+        "when": "when highlighted"
       },
       {
         "name": "data-invalid",
         "values": [],
-        "when": "when message"
+        "when": "while its message shows"
       },
       {
         "name": "data-open",
         "values": [],
-        "when": "varies"
+        "when": "while open"
       },
       {
         "name": "data-placeholder",
         "values": [],
-        "when": "always"
+        "when": "while nothing is selected"
       },
       {
         "name": "data-position",
@@ -10024,20 +10170,22 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-selected",
         "values": [],
-        "when": "when isSelected"
+        "when": "when selected"
       },
       {
         "name": "data-state",
         "values": [
+          "checked",
           "closed",
-          "open"
+          "open",
+          "unchecked"
         ],
         "when": "always"
       },
       {
         "name": "data-valid",
         "values": [],
-        "when": "varies"
+        "when": "when success is set and error is not"
       }
     ],
     "cssVariables": [],
@@ -10079,8 +10227,8 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       ]
     },
     "snippets": {
-      "react": "import { useState } from \"react\";\nimport { MultiSelectDropdown } from \"@chumlab/ui/multi-select-dropdown\";\n\nconst options = [\n  { value: \"apple\", label: \"Apple\" },\n  { value: \"banana\", label: \"Banana\" },\n  { value: \"cherry\", label: \"Cherry\" },\n];\n\nexport default function Example() {\n  const [selected, setSelected] = useState<string[]>([]);\n  return (\n    <MultiSelectDropdown\n      options={options}\n      value={selected}\n      onValueChange={(values) => setSelected(values)}\n      placeholder=\"Select fruits...\"\n    />\n  );\n}",
-      "next": "\"use client\";\n\nimport { useState } from \"react\";\nimport { MultiSelectDropdown } from \"@chumlab/ui/multi-select-dropdown\";\n\nconst options = [\n  { value: \"apple\", label: \"Apple\" },\n  { value: \"banana\", label: \"Banana\" },\n  { value: \"cherry\", label: \"Cherry\" },\n];\n\nexport default function Example() {\n  const [selected, setSelected] = useState<string[]>([]);\n  return (\n    <MultiSelectDropdown\n      options={options}\n      value={selected}\n      onValueChange={(values) => setSelected(values)}\n      placeholder=\"Select fruits...\"\n    />\n  );\n}",
+      "react": "import { useState } from \"react\";\nimport { MultiSelectDropdown } from \"@chumlab/ui/multi-select-dropdown\";\n\nconst options = [\n  { value: \"apple\", label: \"Apple\" },\n  { value: \"banana\", label: \"Banana\" },\n  { value: \"cherry\", label: \"Cherry\" },\n];\n\nexport default function Example() {\n  const [selected, setSelected] = useState<string[]>([]);\n  return (\n    <MultiSelectDropdown\n      label=\"Fruits\"\n      options={options}\n      value={selected}\n      onValueChange={(values) => setSelected(values)}\n      placeholder=\"Select fruits...\"\n    />\n  );\n}",
+      "next": "\"use client\";\n\nimport { useState } from \"react\";\nimport { MultiSelectDropdown } from \"@chumlab/ui/multi-select-dropdown\";\n\nconst options = [\n  { value: \"apple\", label: \"Apple\" },\n  { value: \"banana\", label: \"Banana\" },\n  { value: \"cherry\", label: \"Cherry\" },\n];\n\nexport default function Example() {\n  const [selected, setSelected] = useState<string[]>([]);\n  return (\n    <MultiSelectDropdown\n      label=\"Fruits\"\n      options={options}\n      value={selected}\n      onValueChange={(values) => setSelected(values)}\n      placeholder=\"Select fruits...\"\n    />\n  );\n}",
       "needsClientBoundary": true
     }
   },
@@ -10238,31 +10386,31 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
     "props": [
       {
         "name": "options",
-        "type": "array",
+        "type": "MultiSelectOption[]",
         "required": false,
         "default": "[]",
         "description": "List of selectable options. Mutually exclusive with `searchOptions`: the async branch never reads it."
       },
       {
         "name": "value",
-        "type": "array",
+        "type": "string[]",
         "required": false,
         "default": null,
         "description": "Controlled selected values."
       },
       {
         "name": "defaultValue",
-        "type": "array",
+        "type": "string[]",
         "required": false,
         "default": null,
         "description": "Initial selected values for uncontrolled usage."
       },
       {
         "name": "onValueChange",
-        "type": "((values: string[], options: MultiSelectOption[]) => void)",
+        "type": "(values: string[], options: MultiSelectOption[]) => void",
         "required": false,
         "default": null,
-        "description": "(values: string[], options: MultiSelectOption[]) => void - Fires when the selected values change."
+        "description": "Fires when the selected values change."
       },
       {
         "name": "id",
@@ -10283,7 +10431,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": "\"Select options...\"",
-        "description": "React.ReactNode - Placeholder when nothing is selected."
+        "description": "Placeholder when nothing is selected."
       },
       {
         "name": "disabled",
@@ -10304,21 +10452,21 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode - Error message displayed below the dropdown."
+        "description": "Error message displayed below the dropdown."
       },
       {
         "name": "label",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode - Label rendered above the dropdown."
+        "description": "Label rendered above the dropdown."
       },
       {
         "name": "description",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode - Description text rendered below the label."
+        "description": "Description text rendered below the label."
       },
       {
         "name": "success",
@@ -10332,7 +10480,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode - Success message displayed below the dropdown."
+        "description": "Success message displayed below the dropdown."
       },
       {
         "name": "required",
@@ -10360,14 +10508,14 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": "\"No options found\"",
-        "description": "React.ReactNode - Content shown when no options match the search."
+        "description": "Content shown when no options match the search."
       },
       {
         "name": "loadingContent",
         "type": "ReactNode",
         "required": false,
         "default": "\"Loading...\"",
-        "description": "React.ReactNode - Text shown during async loading."
+        "description": "Text shown during async loading."
       },
       {
         "name": "shimmerCount",
@@ -10409,7 +10557,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "(query: string) => Promise<MultiSelectOption[]>",
         "required": false,
         "default": null,
-        "description": "(query: string) => Promise<MultiSelectOption[]> - Async search callback for server-side filtering. Mutually exclusive with `options`."
+        "description": "Async search callback for server-side filtering. Mutually exclusive with `options`."
       },
       {
         "name": "searchDebounce",
@@ -10420,7 +10568,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "initialOptions",
-        "type": "array",
+        "type": "MultiSelectOption[]",
         "required": false,
         "default": "[]",
         "description": "Options to display before any search is performed. Async branch only (`searchOptions`)."
@@ -10430,28 +10578,28 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "() => Promise<MultiSelectOption[]>",
         "required": false,
         "default": null,
-        "description": "() => Promise<MultiSelectOption[]> - Async function to load initial options. Async branch only, and requires `loadInitialOnOpen`."
+        "description": "Async function to load initial options. Async branch only, and requires `loadInitialOnOpen`."
       },
       {
         "name": "loadInitialOnOpen",
         "type": "boolean",
         "required": false,
         "default": "false",
-        "description": "When true, calls loadInitialOptions each time the dropdown opens. Requires `loadInitialOptions`; alone it has nothing to load."
+        "description": "When true, calls loadInitialOptions the first time the dropdown opens; later opens reuse the results. Requires `loadInitialOptions`; alone it has nothing to load."
       },
       {
         "name": "onLoadError",
-        "type": "((error: unknown) => void)",
+        "type": "(error: unknown) => void",
         "required": false,
         "default": null,
-        "description": "(error: unknown) => void - Called when async loading or search fails."
+        "description": "Called when async loading or search fails."
       },
       {
         "name": "maxVisible",
         "type": "number",
         "required": false,
         "default": "3",
-        "description": "Maximum number of selected chips displayed before showing a count. The chip strip WRAPS and does not clip: with this cap the strip cannot overflow, so clipping it bought nothing and cost hit area — a 24px remove target inside a 20px clipped row is only 24x20 to a pointer. Decided 2026-09-11; the two components diverged silently before that."
+        "description": "Maximum number of selected chips shown before the rest collapse into a +N count. The chip row wraps rather than clipping."
       },
       {
         "name": "showSelectedChips",
@@ -10465,7 +10613,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode - Custom checkbox icon for options."
+        "description": "Custom checkbox icon for options."
       },
       {
         "name": "unstyled",
@@ -10518,17 +10666,17 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onOpenChange",
-        "type": "((open: boolean) => void)",
+        "type": "(open: boolean) => void",
         "required": false,
         "default": null,
-        "description": "(open: boolean) => void - Fires when the open state changes."
+        "description": "Fires when the open state changes."
       },
       {
         "name": "portalContainer",
         "type": "HTMLElement | null",
         "required": false,
         "default": null,
-        "description": "HTMLElement | null - Portal target for the dropdown popup."
+        "description": "Portal target for the dropdown popup."
       },
       {
         "name": "dropdownSide",
@@ -10595,38 +10743,38 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onBlur",
-        "type": "((event: FocusEvent<HTMLElement, Element>) => void)",
+        "type": "(event: FocusEvent<HTMLElement, Element>) => void",
         "required": false,
         "default": null,
-        "description": "(event: FocusEvent<HTMLElement>) => void - Fires when the trigger loses focus, with the native focus event."
+        "description": "Fires once when focus leaves the whole field: the trigger, the search field, the chips' remove buttons and the clear button count as one. Moving between them does not fire it, nor does a press on an unfocusable spot outside, which closes the menu and leaves focus on the trigger."
       },
       {
         "name": "onFocus",
-        "type": "((event: FocusEvent<HTMLElement, Element>) => void)",
+        "type": "(event: FocusEvent<HTMLElement, Element>) => void",
         "required": false,
         "default": null,
-        "description": "(event: FocusEvent<HTMLElement>) => void - Fires when the trigger takes focus, with the native focus event."
+        "description": "Fires once when focus enters the field from outside it: the trigger, the search field, the chips' remove buttons and the clear button count as one."
       },
       {
         "name": "onKeyDown",
-        "type": "((event: KeyboardEvent<Element>) => void)",
+        "type": "(event: KeyboardEvent<Element>) => void",
         "required": false,
         "default": null,
-        "description": "(event: React.KeyboardEvent) => void - Fires on keydown events."
+        "description": "Sees keys pressed on the trigger or in the search field, before the component handles them."
       },
       {
         "name": "clearIcon",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "ReactNode — Replaces the clear button's glyph. Rendered as given."
+        "description": "Replaces the clear button's glyph. Rendered as given."
       },
       {
         "name": "renderTrigger",
-        "type": "((triggerProps: MultiSelectSearchableDropdownTriggerRenderProps, state: MultiSelectSearchableDropdownTriggerState) => ReactNode)",
+        "type": "(triggerProps: MultiSelectSearchableDropdownTriggerRenderProps, state: MultiSelectSearchableDropdownTriggerState) => ReactNode",
         "required": false,
         "default": null,
-        "description": "(triggerProps: MultiSelectSearchableDropdownTriggerRenderProps, state: MultiSelectSearchableDropdownTriggerState) => ReactNode - Custom render function for the trigger element. Spread triggerProps onto a <button>; draw from state (isOpen, selectedOptions, placeholder)."
+        "description": "Custom render function for the trigger element. Spread triggerProps onto a <button>; draw from state (isOpen, selectedOptions, placeholder)."
       },
       {
         "name": "searchInputAriaLabel",
@@ -10824,12 +10972,12 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-checked",
         "values": [],
-        "when": "when isSelected"
+        "when": "when selected"
       },
       {
         "name": "data-disabled",
         "values": [],
-        "when": "varies"
+        "when": "when disabled"
       },
       {
         "name": "data-dropdown-id",
@@ -10839,7 +10987,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-error",
         "values": [],
-        "when": "varies"
+        "when": "when error is set"
       },
       {
         "name": "data-full-width",
@@ -10849,22 +10997,22 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-highlighted",
         "values": [],
-        "when": "when isFocused"
+        "when": "when highlighted"
       },
       {
         "name": "data-invalid",
         "values": [],
-        "when": "when message"
+        "when": "while its message shows"
       },
       {
         "name": "data-open",
         "values": [],
-        "when": "varies"
+        "when": "while open"
       },
       {
         "name": "data-placeholder",
         "values": [],
-        "when": "always"
+        "when": "while nothing is selected"
       },
       {
         "name": "data-position",
@@ -10874,20 +11022,22 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-selected",
         "values": [],
-        "when": "when isSelected"
+        "when": "when selected"
       },
       {
         "name": "data-state",
         "values": [
+          "checked",
           "closed",
-          "open"
+          "open",
+          "unchecked"
         ],
         "when": "always"
       },
       {
         "name": "data-valid",
         "values": [],
-        "when": "varies"
+        "when": "when success is set and error is not"
       }
     ],
     "cssVariables": [],
@@ -10898,7 +11048,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       "`aria-activedescendant` tracks keyboard focus **on the search input**, which takes the focus when the menu opens. It is not on the trigger, which by then has none.",
       "Named by `label`, then `aria-label`. With neither, the name falls back to the element showing the value or placeholder: `combobox` is not a name-from-content role, so the visible text alone gave the trigger no accessible name. A development warning still asks for a real label.",
       "Search input accessible with configurable `searchInputAriaLabel`",
-      "Arrow keys navigate, Enter/Space toggle, Escape closes",
+      "Arrow keys navigate, Enter toggles (Space too with `showSearch={false}`; in the search field Space types a space), Escape closes",
       "Chip remove buttons have `aria-label=\"Remove {label}\"`",
       "SR-only live region for selection announcements"
     ],
@@ -10906,8 +11056,12 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       "note": "",
       "rows": [
         {
-          "keys": "`Enter`, `Space`",
-          "description": "Opens the menu, and toggles the focused option without closing it."
+          "keys": "`Enter`",
+          "description": "Opens the menu, and toggles the highlighted option without closing it."
+        },
+        {
+          "keys": "`Space`",
+          "description": "Opens the menu from the trigger. With the search field open it types a space; with `showSearch={false}` it toggles the highlighted option."
         },
         {
           "keys": "`ArrowDown`, `ArrowUp`",
@@ -11022,24 +11176,24 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onValueChange",
-        "type": "((value: string) => void)",
+        "type": "(value: string) => void",
         "required": false,
         "default": null,
-        "description": "(value: string) => void - Fires when the OTP value changes."
+        "description": "Fires when the OTP value changes."
       },
       {
         "name": "onComplete",
-        "type": "((value: string) => void)",
+        "type": "(value: string) => void",
         "required": false,
         "default": null,
-        "description": "(value: string) => void - Fires when all fields are filled."
+        "description": "Fires when all fields are filled."
       },
       {
         "name": "label",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode - Label rendered above the input."
+        "description": "Label rendered above the input."
       },
       {
         "name": "id",
@@ -11067,7 +11221,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode - Helper text rendered below the label."
+        "description": "Helper text rendered below the label."
       },
       {
         "name": "error",
@@ -11081,7 +11235,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode - Error message displayed below the input."
+        "description": "Error message displayed below the input."
       },
       {
         "name": "success",
@@ -11095,7 +11249,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode - Success message displayed below the input."
+        "description": "Success message displayed below the input."
       },
       {
         "name": "loading",
@@ -11113,7 +11267,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "groups",
-        "type": "array",
+        "type": "number[]",
         "required": false,
         "default": null,
         "description": "Defines grouping of input fields (e.g. [3, 3] for two groups of 3)."
@@ -11123,7 +11277,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode - Content rendered between groups."
+        "description": "Content rendered between groups."
       },
       {
         "name": "allowPaste",
@@ -11155,7 +11309,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "inputClassNames",
-        "type": "array",
+        "type": "(string | undefined)[]",
         "required": false,
         "default": null,
         "description": "Per-input CSS class overrides."
@@ -11169,24 +11323,24 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "renderInput",
-        "type": "((props: OtpInputRenderProps) => ReactNode)",
+        "type": "(props: OtpInputRenderProps) => ReactNode",
         "required": false,
         "default": null,
-        "description": "(props: OtpInputRenderProps) => ReactNode - Custom render function for individual input fields."
+        "description": "Custom render function for individual input fields."
       },
       {
         "name": "validate",
-        "type": "((char: string) => boolean)",
+        "type": "(char: string) => boolean",
         "required": false,
         "default": null,
-        "description": "(char: string) => boolean - Custom validation function for each character."
+        "description": "Custom validation function for each character."
       },
       {
         "name": "inputAriaLabel",
-        "type": "((index: number, length: number) => string)",
+        "type": "(index: number, length: number) => string",
         "required": false,
         "default": null,
-        "description": "(index: number, length: number) => string - Function to generate aria-label for each input."
+        "description": "Function to generate aria-label for each input."
       },
       {
         "name": "classes",
@@ -11269,17 +11423,17 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-error",
         "values": [],
-        "when": "when error"
+        "when": "when error is set"
       },
       {
         "name": "data-filled",
         "values": [],
-        "when": "when valueArray[index]"
+        "when": "on a box holding a character"
       },
       {
         "name": "data-group",
         "values": [],
-        "when": "always"
+        "when": "on each group wrapper when groups is set; holds its index (0, 1, …)"
       },
       {
         "name": "data-index",
@@ -11289,27 +11443,27 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-invalid",
         "values": [],
-        "when": "when message"
+        "when": "while its message shows"
       },
       {
         "name": "data-loading",
         "values": [],
-        "when": "when loading"
+        "when": "while loading"
       },
       {
         "name": "data-valid",
         "values": [],
-        "when": "varies"
+        "when": "when success is set and error is not"
       }
     ],
     "cssVariables": [],
     "accessibility": [
-      "Each input has an `aria-label`: \"Digit N of M\" when `inputPattern` accepts only digits, \"Character N of M\" otherwise. `inputAriaLabel` replaces it.",
-      "Label associated via `id` / `htmlFor`",
+      "Each input has an `aria-label`: \"Digit N of M\" when the accepted characters (`validate`, else `inputPattern`) are digits only or `inputType=\"tel\"`, \"Character N of M\" otherwise. `inputAriaLabel` replaces it.",
+      "With a `label`, each input is named by `aria-labelledby` — the visible label, then its own `aria-label` — so a screen reader hears \"Verification code Digit 1 of 6\". The label's `htmlFor` points at the first input, so clicking it focuses the first box. The group is labelled by the same label unless you pass `aria-label`.",
       "`aria-invalid` set on error state",
       "`aria-describedby` links error/description",
       "Full keyboard navigation: Arrow keys, Backspace, Delete, Home, End. Tab also steps box to box — every box is focusable, not just the first.",
-      "Paste support fills all fields at once"
+      "Paste fills from the focused box, or from the first box when the code does not fit there (see Keyboard Interactions)"
     ],
     "keyboard": {
       "note": "",
@@ -11328,15 +11482,19 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         },
         {
           "keys": "`Backspace`",
-          "description": "Removes the current box's digit and steps back. On a box that is already empty it steps back and removes that digit instead. The value is one string, so later digits close up."
+          "description": "On a filled box, clears it and stays there, so the next key refills it. On an empty box, steps back and clears the previous box. Later boxes keep their characters; the emitted value closes the gap (boxes showing 12_456 emit \"12456\")."
         },
         {
           "keys": "`Delete`",
-          "description": "Removes the current box's digit without moving focus. The value is one string, so later digits close up."
+          "description": "Clears the current box without moving focus. Later boxes keep their characters."
         },
         {
           "keys": "Printable characters",
-          "description": "Fills the box and advances. A paste of the full code fills every box at once."
+          "description": "Fills the box and advances; on a filled box the character replaces it."
+        },
+        {
+          "keys": "Paste",
+          "description": "Fills from the focused box when the pasted code fits in the boxes from there to the end; a longer code — such as the full code pasted into a later box — fills from the first box. Characters the filter refuses are skipped."
         }
       ]
     },
@@ -11443,7 +11601,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "rowOptions",
-        "type": "array",
+        "type": "number[]",
         "required": false,
         "default": null,
         "description": "Available row-per-page options for the selector."
@@ -11457,10 +11615,10 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onValueChange",
-        "type": "((page: number) => void)",
+        "type": "(page: number) => void",
         "required": false,
         "default": null,
-        "description": "(page: number) => void - Fires when the user changes the page. A page clamped because `totalPages` fell is shown, not reported: keep your own `value` in range."
+        "description": "Fires when the user changes the page. A page clamped because `totalPages` fell is shown, not reported: keep your own `value` in range."
       },
       {
         "name": "value",
@@ -11478,10 +11636,10 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onRowsPerPageChange",
-        "type": "((rows: number) => void)",
+        "type": "(rows: number) => void",
         "required": false,
         "default": null,
-        "description": "(rows: number) => void - Fires when the rows-per-page value changes."
+        "description": "Fires when the rows-per-page value changes."
       },
       {
         "name": "showRowsPerPage",
@@ -11537,39 +11695,39 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "ReactNode — Replaces the rows-per-page select's chevron. Rendered as given; `classes.rowsPerPage.icon` styles the default one."
+        "description": "Replaces the rows-per-page select's chevron. Rendered as given; `classes.rowsPerPage.icon` styles the default one."
       },
       {
         "name": "prevIcon",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "ReactNode — Replaces the previous-page arrow. Rendered as given; `classes.navIcon` styles the default one."
+        "description": "Replaces the previous-page arrow. Rendered as given; `classes.navIcon` styles the default one."
       },
       {
         "name": "nextIcon",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "ReactNode — Replaces the next-page arrow. Rendered as given; `classes.navIcon` styles the default one."
+        "description": "Replaces the next-page arrow. Rendered as given; `classes.navIcon` styles the default one."
       },
       {
         "name": "renderEllipsis",
-        "type": "((props: EllipsisRenderProps) => ReactNode)",
+        "type": "(props: EllipsisRenderProps) => ReactNode",
         "required": false,
         "default": null,
-        "description": "(props: EllipsisRenderProps) => ReactNode - Custom render function for the ellipsis element."
+        "description": "Custom render function for the ellipsis element."
       },
       {
         "name": "renderPageInfo",
-        "type": "((props: PageInfoRenderProps) => ReactNode)",
+        "type": "(props: PageInfoRenderProps) => ReactNode",
         "required": false,
         "default": null,
-        "description": "(props: PageInfoRenderProps) => ReactNode - Custom render function for the page info display."
+        "description": "Custom render function for the page info display."
       },
       {
         "name": "sectionOrder",
-        "type": "array",
+        "type": "SectionName[]",
         "required": false,
         "default": "DEFAULT_SECTION_ORDER",
         "description": "Order of pagination sections."
@@ -11600,7 +11758,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "HTMLElement | null",
         "required": false,
         "default": null,
-        "description": "HTMLElement | null - Portal target for the rows-per-page dropdown."
+        "description": "Portal target for the rows-per-page dropdown."
       },
       {
         "name": "keepMounted",
@@ -11632,10 +11790,10 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "pageAriaLabel",
-        "type": "((page: number) => string)",
+        "type": "(page: number) => string",
         "required": false,
         "default": null,
-        "description": "(page: number) => string - Function to generate aria-label for each page button."
+        "description": "Function to generate aria-label for each page button."
       }
     ],
     "subComponents": [],
@@ -11711,32 +11869,35 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-active",
         "values": [],
-        "when": "when safeCurrentPage === item"
+        "when": "on the current page button"
       },
       {
         "name": "data-direction",
-        "values": [],
+        "values": [
+          "down",
+          "up"
+        ],
         "when": "always"
       },
       {
         "name": "data-disabled",
         "values": [],
-        "when": "varies"
+        "when": "on the previous button, when disabled or on the first page; on the next button, when disabled or on the last page; when disabled (on root)"
       },
       {
         "name": "data-highlighted",
         "values": [],
-        "when": "when activeOptionIndex === index"
+        "when": "on the highlighted option"
       },
       {
         "name": "data-reduce-motion",
         "values": [],
-        "when": "when prefersReducedMotion"
+        "when": "when reduced motion applies"
       },
       {
         "name": "data-selected",
         "values": [],
-        "when": "when selectedValue === option"
+        "when": "on the selected option"
       },
       {
         "name": "data-state",
@@ -11745,7 +11906,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
           "closed",
           "open"
         ],
-        "when": "varies"
+        "when": "always (on the rows-per-page menu); on the current page button"
       }
     ],
     "cssVariables": [],
@@ -11756,7 +11917,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       "Prev/next buttons properly disabled at boundaries, and with every other control when `disabled`: none of them takes focus or acts",
       "Ellipsis elements marked `aria-hidden=\"true\"`",
       "Rows dropdown: `role=\"listbox\"` with `aria-controls`, `aria-expanded`, `aria-activedescendant`",
-      "Keyboard: Tab between controls, Enter/Space to select, Arrow Up/Down in dropdown, Home/End for first/last, Escape to close",
+      "Keyboard: Tab between controls, Enter/Space to select, Arrow Up/Down in dropdown, Home/End for first/last, type a count to jump to it, Escape to close",
       "All text labels customizable for i18n",
       "`role=\"status\"` with `aria-live=\"polite\"` for state announcements",
       "Instance-scoped IDs via `useId()` prevent collisions",
@@ -11781,6 +11942,10 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         {
           "keys": "`Home`, `End`",
           "description": "Jumps to the first or last option in that menu."
+        },
+        {
+          "keys": "Printable characters",
+          "description": "In the open rows-per-page menu, moves the highlight to the first option whose count starts with what was typed: \"2\" lands on 25, \"8\" on 80, \"5\" from 100 on 5."
         },
         {
           "keys": "`Escape`",
@@ -11821,7 +11986,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         {
           "part": "RadioButton",
           "slot": "root",
-          "element": "div, label",
+          "element": "label",
           "description": "Root label container wrapping radio and text."
         },
         {
@@ -11851,7 +12016,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         {
           "part": "RadioGroup",
           "slot": "root",
-          "element": "div, label",
+          "element": "div",
           "description": "Root container."
         },
         {
@@ -11870,7 +12035,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
           "part": "RadioGroup",
           "slot": "message",
           "element": "div",
-          "description": "Error message element."
+          "description": "The message below the group: the error message, or the success message."
         }
       ]
     },
@@ -11887,14 +12052,14 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode - Text label rendered beside the radio."
+        "description": "Text label rendered beside the radio."
       },
       {
         "name": "description",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode - Helper text rendered below the label."
+        "description": "Helper text rendered below the label."
       },
       {
         "name": "disabled",
@@ -11915,14 +12080,14 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode - Custom icon for the checked state."
+        "description": "Custom icon for the checked state."
       },
       {
         "name": "uncheckedIcon",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode - Custom icon for the unchecked state."
+        "description": "Custom icon for the unchecked state."
       },
       {
         "name": "classes",
@@ -12154,7 +12319,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
             "name": "message",
             "type": "string",
             "required": false,
-            "description": "Error message element."
+            "description": "The message below the group: the error message, or the success message."
           }
         ]
       }
@@ -12164,37 +12329,40 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-checked",
         "values": [],
-        "when": "when isChecked"
+        "when": "when checked"
       },
       {
         "name": "data-disabled",
         "values": [],
-        "when": "varies"
+        "when": "when disabled (on root); when the radio or its group is disabled (on root, control)"
       },
       {
         "name": "data-error",
         "values": [],
-        "when": "varies"
+        "when": "when error is set"
       },
       {
         "name": "data-invalid",
         "values": [],
-        "when": "when message"
+        "when": "while its message shows"
       },
       {
         "name": "data-loading",
         "values": [],
-        "when": "varies"
+        "when": "while loading"
       },
       {
         "name": "data-orientation",
-        "values": [],
+        "values": [
+          "horizontal",
+          "vertical"
+        ],
         "when": "always"
       },
       {
         "name": "data-reduce-motion",
         "values": [],
-        "when": "when prefersReducedMotion"
+        "when": "when reduced motion applies"
       },
       {
         "name": "data-state",
@@ -12207,7 +12375,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-valid",
         "values": [],
-        "when": "varies"
+        "when": "when success is set and error is not (on root); when the group's success is set and error is not (on control); while its message shows (on message)"
       },
       {
         "name": "data-value",
@@ -12218,10 +12386,10 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
     "cssVariables": [],
     "accessibility": [
       "Native `<input type=\"radio\">` — browser handles arrow key navigation",
-      "`<div role=\"radiogroup\">` wrapper with `aria-label`",
+      "`<div role=\"radiogroup\">` wrapper, named by `aria-labelledby` pointing at the `label` when one is given, otherwise by the `aria-label` / `aria-labelledby` you pass",
       "Labels associated via `htmlFor` / `id`",
       "`aria-invalid`, `aria-describedby` for errors",
-      "Focus ring via `focus-visible:ring-2`",
+      "Focus ring on the circle via `has-[:focus-visible]:ring-2`: the native input is transparent, so the ring is drawn on the control that contains it",
       "**Reduced motion:** `reduceMotion` defaults to `\"auto\"`, which follows the OS `prefers-reduced-motion` setting. `true` always reduces motion. `false` always animates — **including for a user who has asked their OS for less motion**, so pass it only when you know more than the OS setting does. The value governs the decorative classes as well as the animation timings."
     ],
     "keyboard": {
@@ -12242,15 +12410,15 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       ]
     },
     "snippets": {
-      "react": "import { RadioGroup, RadioButton } from \"@chumlab/ui/radio-button\";\n\nexport default function Example() {\n  return (\n    <RadioGroup name=\"plan\" defaultValue=\"basic\">\n      <RadioButton value=\"basic\" label=\"Basic\" />\n      <RadioButton value=\"pro\" label=\"Pro\" />\n      <RadioButton value=\"enterprise\" label=\"Enterprise\" />\n    </RadioGroup>\n  );\n}",
-      "next": "import { RadioGroup, RadioButton } from \"@chumlab/ui/radio-button\";\n\nexport default function Example() {\n  return (\n    <RadioGroup name=\"plan\" defaultValue=\"basic\">\n      <RadioButton value=\"basic\" label=\"Basic\" />\n      <RadioButton value=\"pro\" label=\"Pro\" />\n      <RadioButton value=\"enterprise\" label=\"Enterprise\" />\n    </RadioGroup>\n  );\n}",
+      "react": "import { RadioGroup, RadioButton } from \"@chumlab/ui/radio-button\";\n\nexport default function Example() {\n  return (\n    <RadioGroup name=\"plan\" label=\"Plan\" defaultValue=\"basic\">\n      <RadioButton value=\"basic\" label=\"Basic\" />\n      <RadioButton value=\"pro\" label=\"Pro\" />\n      <RadioButton value=\"enterprise\" label=\"Enterprise\" />\n    </RadioGroup>\n  );\n}",
+      "next": "import { RadioGroup, RadioButton } from \"@chumlab/ui/radio-button\";\n\nexport default function Example() {\n  return (\n    <RadioGroup name=\"plan\" label=\"Plan\" defaultValue=\"basic\">\n      <RadioButton value=\"basic\" label=\"Basic\" />\n      <RadioButton value=\"pro\" label=\"Pro\" />\n      <RadioButton value=\"enterprise\" label=\"Enterprise\" />\n    </RadioGroup>\n  );\n}",
       "needsClientBoundary": false
     }
   },
   "ResizablePanel": {
     "name": "ResizablePanel",
     "subpath": "@chumlab/ui/resizable-panel",
-    "summary": "A draggable resizable panel with constraints, keyboard resizing, Escape to cancel, and WAI-ARIA separator semantics.",
+    "summary": "A draggable resizable panel with constraints, keyboard resizing, Escape to cancel a drag, and WAI-ARIA separator semantics.",
     "anatomy": "<ResizablePanel />",
     "parts": {
       "composing": false,
@@ -12289,24 +12457,24 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onValueChange",
-        "type": "((value: number) => void)",
+        "type": "(value: number) => void",
         "required": false,
         "default": null,
-        "description": "(value: number) => void — Callback fired when the panel size changes."
+        "description": "Callback fired when the panel size changes."
       },
       {
         "name": "onResizeStart",
-        "type": "((value: number) => void)",
+        "type": "(value: number) => void",
         "required": false,
         "default": null,
-        "description": "(value: number) => void — Fires when a drag starts moving, and before each keyboard step. A press with no movement fires neither this nor `onResizeEnd`."
+        "description": "Fires when a drag starts moving, and before each keyboard step. A press with no movement fires neither this nor `onResizeEnd`."
       },
       {
         "name": "onResizeEnd",
-        "type": "((value: number) => void)",
+        "type": "(value: number) => void",
         "required": false,
         "default": null,
-        "description": "(value: number) => void — Fires when a drag ends, with the restored size if Escape abandoned it, and after each keyboard step."
+        "description": "Fires when a drag ends, with the restored size if Escape abandoned it, and after each keyboard step."
       },
       {
         "name": "minValue",
@@ -12362,7 +12530,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Custom content rendered inside the resize handle."
+        "description": "Custom content rendered inside the resize handle."
       },
       {
         "name": "unstyled",
@@ -12396,7 +12564,12 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
     "dataAttributes": [
       {
         "name": "data-direction",
-        "values": [],
+        "values": [
+          "bottom",
+          "end",
+          "start",
+          "top"
+        ],
         "when": "always"
       },
       {
@@ -12407,12 +12580,12 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-reduce-motion",
         "values": [],
-        "when": "when prefersReducedMotion"
+        "when": "when reduced motion applies"
       },
       {
         "name": "data-resizing",
         "values": [],
-        "when": "when isResizing"
+        "when": "while dragging"
       }
     ],
     "cssVariables": [
@@ -12424,7 +12597,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       "`role=\"separator\"` on the drag handle",
       "`aria-valuenow`, `aria-valuemin`, `aria-valuemax` for current size",
       "`aria-orientation` for resize direction",
-      "Keyboard: Arrow keys to resize in steps, Home/End for min/max, Escape to cancel",
+      "Keyboard: Arrow keys to resize in steps (Shift for 5x), Home/End for min/max. Escape cancels an active pointer drag only; key steps are not undone",
       "`tabIndex={0}` on handle (removed when disabled)",
       "**Reduced motion:** `reduceMotion` defaults to `\"auto\"`, which follows the OS `prefers-reduced-motion` setting. `true` always reduces motion. `false` always animates — **including for a user who has asked their OS for less motion**, so pass it only when you know more than the OS setting does. The value governs the decorative classes as well as the animation timings."
     ],
@@ -12441,7 +12614,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         },
         {
           "keys": "`Home`, `End`",
-          "description": "Jumps to the minimum or maximum size."
+          "description": "Jumps to the minimum or maximum size, or to the largest size the layout lets the panel render if a CSS cap (`max-w-full`, a flex parent) stops it first. Arrow keys stop at that size too."
         },
         {
           "keys": "`Escape`",
@@ -12585,10 +12758,10 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
     "props": [
       {
         "name": "options",
-        "type": "array",
+        "type": "SearchableDropdownOption[]",
         "required": false,
         "default": "[]",
-        "description": "Array of dropdown options. Mutually exclusive with `searchOptions`: the async branch never reads it."
+        "description": "Array of dropdown options (`SearchableDropdownOption`: Dropdown's option plus `keywords` and `separatorBefore`). Search ignores case and accents and also matches `keywords`. Mutually exclusive with `searchOptions`: the async branch never reads it."
       },
       {
         "name": "value",
@@ -12606,10 +12779,10 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onValueChange",
-        "type": "((value: string | null, option: DropdownOption | null) => void)",
+        "type": "(value: string | null, option: SearchableDropdownOption | null) => void",
         "required": false,
         "default": null,
-        "description": "(value: string | null, option: SearchableDropdownOption | null) => void — Callback fired when the selected value changes."
+        "description": "Callback fired when the selected value changes."
       },
       {
         "name": "open",
@@ -12627,10 +12800,10 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onOpenChange",
-        "type": "((open: boolean) => void)",
+        "type": "(open: boolean) => void",
         "required": false,
         "default": null,
-        "description": "(open: boolean) => void — Callback fired when the open state changes."
+        "description": "Callback fired when the open state changes."
       },
       {
         "name": "id",
@@ -12651,7 +12824,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": "\"Select an option\"",
-        "description": "React.ReactNode — Placeholder content shown when no value is selected."
+        "description": "Placeholder content shown when no value is selected."
       },
       {
         "name": "disabled",
@@ -12672,21 +12845,21 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Error message displayed below the dropdown."
+        "description": "Error message displayed below the dropdown."
       },
       {
         "name": "label",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Label displayed above the dropdown."
+        "description": "Label displayed above the dropdown."
       },
       {
         "name": "description",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Description text displayed below the label."
+        "description": "Description text displayed below the label."
       },
       {
         "name": "success",
@@ -12700,7 +12873,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Success message displayed below the dropdown."
+        "description": "Success message displayed below the dropdown."
       },
       {
         "name": "required",
@@ -12742,7 +12915,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": "\"No results found\"",
-        "description": "React.ReactNode — Content shown when no search results are found."
+        "description": "Content shown when no search results are found. Shown once a search has run (or for sync options, when the list is empty). An async field waits for a query before showing it; after a load rejects, the panel shows errorMessage (when error is set) instead."
       },
       {
         "name": "showChevron",
@@ -12763,7 +12936,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Custom icon for the selected option."
+        "description": "Custom icon for the selected option."
       },
       {
         "name": "fullWidth",
@@ -12781,10 +12954,10 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "searchOptions",
-        "type": "(query: string) => Promise<DropdownOption[]>",
+        "type": "(query: string) => Promise<SearchableDropdownOption[]>",
         "required": false,
         "default": null,
-        "description": "(query: string) => Promise<SearchableDropdownOption[]> — Async search callback for server-side filtering. Mutually exclusive with `options`."
+        "description": "Async search callback for server-side filtering. Mutually exclusive with `options`."
       },
       {
         "name": "searchDebounce",
@@ -12795,17 +12968,17 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "initialOptions",
-        "type": "array",
+        "type": "SearchableDropdownOption[]",
         "required": false,
         "default": "[]",
         "description": "Initial options to display before any search is performed. Async branch only (`searchOptions`)."
       },
       {
         "name": "loadInitialOptions",
-        "type": "() => Promise<DropdownOption[]>",
+        "type": "() => Promise<SearchableDropdownOption[]>",
         "required": false,
         "default": null,
-        "description": "() => Promise<SearchableDropdownOption[]> — Async callback to load initial options. Async branch only, and requires `loadInitialOnOpen`."
+        "description": "Async callback to load initial options. Async branch only, and requires `loadInitialOnOpen`."
       },
       {
         "name": "loadInitialOnOpen",
@@ -12816,10 +12989,10 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onLoadError",
-        "type": "((error: unknown) => void)",
+        "type": "(error: unknown) => void",
         "required": false,
         "default": null,
-        "description": "(error: unknown) => void — Callback when async loading fails."
+        "description": "Callback when async loading fails."
       },
       {
         "name": "shimmerCount",
@@ -12861,7 +13034,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "HTMLElement | null",
         "required": false,
         "default": null,
-        "description": "HTMLElement | null — Custom container element for the dropdown portal."
+        "description": "Custom container element for the dropdown portal."
       },
       {
         "name": "dropdownSide",
@@ -12875,7 +13048,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "boolean",
         "required": false,
         "default": "false",
-        "description": "When true, locks the dropdown to the specified dropdownSide without auto-flipping."
+        "description": "When true, holds the dropdown on dropdownSide instead of auto-flipping; it opens on the other side only when the forced side cannot fit the search row and two options."
       },
       {
         "name": "dropdownZIndex",
@@ -12935,59 +13108,59 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onBlur",
-        "type": "((event: FocusEvent<HTMLElement, Element>) => void)",
+        "type": "(event: FocusEvent<HTMLElement, Element>) => void",
         "required": false,
         "default": null,
-        "description": "(event: FocusEvent<HTMLElement>) => void — Fires when the trigger loses focus, with the native focus event."
+        "description": "Fires when focus leaves the field: the trigger and the open panel both. Opening the menu moves focus into its search field without firing it."
       },
       {
         "name": "onFocus",
-        "type": "((event: FocusEvent<HTMLElement, Element>) => void)",
+        "type": "(event: FocusEvent<HTMLElement, Element>) => void",
         "required": false,
         "default": null,
-        "description": "(event: FocusEvent<HTMLElement>) => void — Fires when the trigger takes focus, with the native focus event."
+        "description": "Fires when focus enters the field (the trigger, or the open panel) from outside it."
       },
       {
         "name": "onKeyDown",
-        "type": "((event: KeyboardEvent<Element>) => void)",
+        "type": "(event: KeyboardEvent<Element>) => void",
         "required": false,
         "default": null,
-        "description": "(event: React.KeyboardEvent) => void — Callback fired on keydown events."
+        "description": "Callback fired on keydown events."
       },
       {
         "name": "renderTrigger",
-        "type": "((triggerProps: SearchableDropdownTriggerRenderProps, state: SearchableDropdownTriggerState) => ReactNode)",
+        "type": "(triggerProps: SearchableDropdownTriggerRenderProps, state: SearchableDropdownTriggerState) => ReactNode",
         "required": false,
         "default": null,
-        "description": "(triggerProps: SearchableDropdownTriggerRenderProps, state: SearchableDropdownTriggerState) => ReactNode - Custom render function for the trigger element. Spread triggerProps onto a <button>; draw from state (isOpen, selectedOption, placeholder)."
+        "description": "Custom render function for the trigger element. Spread triggerProps onto a <button>; draw from state (isOpen, selectedOption, placeholder)."
       },
       {
         "name": "chevronIcon",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "ReactNode — Replaces the trigger's chevron. Rendered inside a box carrying `classes.icon`, which turns it over while the menu is open."
+        "description": "Replaces the trigger's chevron. Rendered inside a box carrying `classes.icon`, which turns it over while the menu is open."
       },
       {
         "name": "clearIcon",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "ReactNode — Replaces the clear button's glyph. Rendered as given."
+        "description": "Replaces the clear button's glyph. Rendered as given."
       },
       {
         "name": "searchIcon",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "ReactNode — Replaces the search field's magnifier. Rendered as given; `classes.searchIcon` styles the default one."
+        "description": "Replaces the search field's magnifier. Rendered as given; `classes.searchIcon` styles the default one."
       },
       {
         "name": "loadingContent",
         "type": "ReactNode",
         "required": false,
         "default": "\"Loading...\"",
-        "description": "React.ReactNode — Text shown during loading state."
+        "description": "Text announced to screen readers (in the status live region) while a load runs; the panel shows the shimmer rows on screen."
       }
     ],
     "subComponents": [],
@@ -13114,6 +13287,24 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
     ],
     "shapes": [
       {
+        "name": "SearchableDropdownOption",
+        "description": "One selectable option: Dropdown's, plus what only a searchable list uses.",
+        "members": [
+          {
+            "name": "keywords",
+            "type": "string[]",
+            "required": false,
+            "description": "More terms the search matches, neither shown nor announced: an ISO code or a dialling code, so \"GB\" finds United Kingdom."
+          },
+          {
+            "name": "separatorBefore",
+            "type": "boolean",
+            "required": false,
+            "description": "Draws a dividing line above this option while no search is typed, to set apart a block such as preferred countries. Visual only: a listbox owns options and groups, not separators."
+          }
+        ]
+      },
+      {
         "name": "SearchableDropdownTriggerState",
         "description": "What a custom trigger draws from: the second argument to `renderTrigger`.",
         "members": [
@@ -13142,7 +13333,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-disabled",
         "values": [],
-        "when": "varies"
+        "when": "when disabled"
       },
       {
         "name": "data-dropdown-id",
@@ -13152,7 +13343,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-error",
         "values": [],
-        "when": "varies"
+        "when": "when error is set, or the native field is invalid (on the trigger); on the load-failure message in the list"
       },
       {
         "name": "data-full-width",
@@ -13162,22 +13353,22 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-highlighted",
         "values": [],
-        "when": "when isFocused"
+        "when": "when highlighted"
       },
       {
         "name": "data-invalid",
         "values": [],
-        "when": "when message"
+        "when": "while its message shows"
       },
       {
         "name": "data-open",
         "values": [],
-        "when": "varies"
+        "when": "while open"
       },
       {
         "name": "data-placeholder",
         "values": [],
-        "when": "always"
+        "when": "while no option is selected"
       },
       {
         "name": "data-position",
@@ -13187,7 +13378,12 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-selected",
         "values": [],
-        "when": "when isSelected"
+        "when": "when selected"
+      },
+      {
+        "name": "data-separator-before",
+        "values": [],
+        "when": "when the option sets separatorBefore"
       },
       {
         "name": "data-state",
@@ -13200,15 +13396,17 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-valid",
         "values": [],
-        "when": "varies"
+        "when": "when success is set and error is not"
       },
       {
         "name": "data-value",
         "values": [],
-        "when": "always"
+        "when": "on SearchableDropdownOption"
       }
     ],
-    "cssVariables": [],
+    "cssVariables": [
+      "--cl-anchor-width"
+    ],
     "accessibility": [
       "`role=\"combobox\"` on trigger with `aria-expanded`, `aria-haspopup=\"listbox\"`, `aria-controls`",
       "`role=\"listbox\"` with `aria-label`, `aria-busy` on option list",
@@ -13251,13 +13449,13 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         },
         {
           "keys": "Printable characters",
-          "description": "Filters the list. On a closed trigger, opens it and starts the search with that character."
+          "description": "Filters the list and highlights the first enabled match, so typing then `Enter` picks it. On a closed trigger, opens it and starts the search with that character."
         }
       ]
     },
     "snippets": {
-      "react": "import { useState } from \"react\";\nimport { SearchableDropdown } from \"@chumlab/ui/searchable-dropdown\";\n\nconst options = [\n  { value: \"apple\", label: \"Apple\" },\n  { value: \"banana\", label: \"Banana\" },\n  { value: \"cherry\", label: \"Cherry\" },\n];\n\nexport default function Example() {\n  const [value, setValue] = useState<string | null>(null);\n  return (\n    <SearchableDropdown\n      options={options}\n      value={value}\n      onValueChange={(v) => setValue(v)}\n      placeholder=\"Search fruits...\"\n    />\n  );\n}",
-      "next": "\"use client\";\n\nimport { useState } from \"react\";\nimport { SearchableDropdown } from \"@chumlab/ui/searchable-dropdown\";\n\nconst options = [\n  { value: \"apple\", label: \"Apple\" },\n  { value: \"banana\", label: \"Banana\" },\n  { value: \"cherry\", label: \"Cherry\" },\n];\n\nexport default function Example() {\n  const [value, setValue] = useState<string | null>(null);\n  return (\n    <SearchableDropdown\n      options={options}\n      value={value}\n      onValueChange={(v) => setValue(v)}\n      placeholder=\"Search fruits...\"\n    />\n  );\n}",
+      "react": "import { useState } from \"react\";\nimport { SearchableDropdown } from \"@chumlab/ui/searchable-dropdown\";\n\nconst options = [\n  { value: \"apple\", label: \"Apple\" },\n  { value: \"banana\", label: \"Banana\" },\n  { value: \"cherry\", label: \"Cherry\" },\n];\n\nexport default function Example() {\n  const [value, setValue] = useState<string | null>(null);\n  return (\n    <SearchableDropdown\n      label=\"Fruit\"\n      options={options}\n      value={value}\n      onValueChange={(v) => setValue(v)}\n      placeholder=\"Search fruits...\"\n    />\n  );\n}",
+      "next": "\"use client\";\n\nimport { useState } from \"react\";\nimport { SearchableDropdown } from \"@chumlab/ui/searchable-dropdown\";\n\nconst options = [\n  { value: \"apple\", label: \"Apple\" },\n  { value: \"banana\", label: \"Banana\" },\n  { value: \"cherry\", label: \"Cherry\" },\n];\n\nexport default function Example() {\n  const [value, setValue] = useState<string | null>(null);\n  return (\n    <SearchableDropdown\n      label=\"Fruit\"\n      options={options}\n      value={value}\n      onValueChange={(v) => setValue(v)}\n      placeholder=\"Search fruits...\"\n    />\n  );\n}",
       "needsClientBoundary": true
     }
   },
@@ -13336,38 +13534,38 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
           "part": "Slider",
           "slot": "message",
           "element": "div",
-          "description": "Error message"
+          "description": "The error or success message under the control"
         }
       ]
     },
     "props": [
       {
         "name": "value",
-        "type": "number | array",
+        "type": "number | [number, number]",
         "required": false,
         "default": null,
         "description": "Current value (number for single thumb, [number, number] for range)."
       },
       {
         "name": "defaultValue",
-        "type": "number | array",
+        "type": "number | [number, number]",
         "required": false,
         "default": null,
         "description": "Default uncontrolled value."
       },
       {
         "name": "onValueChange",
-        "type": "((value: SliderValue) => void)",
+        "type": "(value: SliderValue) => void",
         "required": false,
         "default": null,
-        "description": "(value: SliderValue) => void — Fires when the value changes."
+        "description": "Fires when the value changes."
       },
       {
         "name": "onValueCommit",
-        "type": "((value: SliderValue) => void)",
+        "type": "(value: SliderValue) => void",
         "required": false,
         "default": null,
-        "description": "(value: SliderValue) => void — Fires with the final value when a drag ends or a key moves a thumb, and only if the value changed."
+        "description": "Fires with the final value when a drag ends or a key moves a thumb, and only if the value changed."
       },
       {
         "name": "min",
@@ -13427,14 +13625,14 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "formatTooltip",
-        "type": "((value: number) => string)",
+        "type": "(value: number) => string",
         "required": false,
-        "default": "String",
-        "description": "(value: number) => string — Format the tooltip display value."
+        "default": "String(value)",
+        "description": "Formats the value the tooltip shows. Without it the tooltip shows the number as text."
       },
       {
         "name": "marks",
-        "type": "array",
+        "type": "SliderMark[]",
         "required": false,
         "default": null,
         "description": "Marks/ticks on the track."
@@ -13448,17 +13646,17 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "renderThumb",
-        "type": "((props: SliderThumbRenderProps) => ReactNode)",
+        "type": "(props: SliderThumbRenderProps) => ReactNode",
         "required": false,
         "default": null,
-        "description": "(props: SliderThumbRenderProps) => ReactNode — Custom thumb content renderer."
+        "description": "Custom thumb content renderer."
       },
       {
         "name": "renderMark",
-        "type": "((props: SliderMarkRenderProps) => ReactNode)",
+        "type": "(props: SliderMarkRenderProps) => ReactNode",
         "required": false,
         "default": null,
-        "description": "(props: SliderMarkRenderProps) => ReactNode — Custom mark dot renderer."
+        "description": "Custom mark dot renderer."
       },
       {
         "name": "markDotSize",
@@ -13493,14 +13691,14 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Label displayed above the slider."
+        "description": "Label displayed above the slider."
       },
       {
         "name": "description",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Description text."
+        "description": "Description text."
       },
       {
         "name": "disabled",
@@ -13528,7 +13726,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Error message displayed below the slider."
+        "description": "Error message displayed below the slider."
       },
       {
         "name": "success",
@@ -13542,7 +13740,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Success message displayed below the slider."
+        "description": "Success message displayed below the slider."
       },
       {
         "name": "loading",
@@ -13663,7 +13861,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
             "name": "message",
             "type": "string",
             "required": false,
-            "description": "Error message"
+            "description": "The error or success message under the control"
           }
         ]
       }
@@ -13697,12 +13895,17 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-dragging",
         "values": [],
-        "when": "when isDragging"
+        "when": "while dragging"
+      },
+      {
+        "name": "data-edge",
+        "values": [],
+        "when": "on a mark at the edge of the filled range"
       },
       {
         "name": "data-error",
         "values": [],
-        "when": "when error"
+        "when": "when error is set"
       },
       {
         "name": "data-index",
@@ -13712,12 +13915,12 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-invalid",
         "values": [],
-        "when": "when message"
+        "when": "when error is set"
       },
       {
         "name": "data-loading",
         "values": [],
-        "when": "when loading"
+        "when": "while loading"
       },
       {
         "name": "data-orientation",
@@ -13732,15 +13935,17 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "values": [
           "active"
         ],
-        "when": "varies"
+        "when": "while dragging (on <div>); on a mark inside the selected range"
       },
       {
         "name": "data-valid",
         "values": [],
-        "when": "varies"
+        "when": "when success is set and error is not"
       }
     ],
-    "cssVariables": [],
+    "cssVariables": [
+      "--cl-tip-shift"
+    ],
     "accessibility": [
       "`role=\"slider\"` on each thumb with `aria-valuenow`, `aria-valuemin`, `aria-valuemax`",
       "`aria-valuetext` for screen reader value announcement",
@@ -13759,7 +13964,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         },
         {
           "keys": "`ArrowRight`, `ArrowUp`",
-          "description": "Increases by `step`. `ArrowLeft`/`ArrowDown` decrease. Holding `Shift` uses the larger step."
+          "description": "Increases by `step`. `ArrowLeft`/`ArrowDown` decrease. Holding `Shift` uses the larger step. In RTL, `ArrowRight` decreases and `ArrowLeft` increases. `inverted` flips the arrows of its axis as well: on a horizontal slider `ArrowRight` then decreases in LTR and increases in RTL; on a vertical one `ArrowUp` decreases."
         },
         {
           "keys": "`PageUp`, `PageDown`",
@@ -13859,7 +14064,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
     "props": [
       {
         "name": "steps",
-        "type": "array",
+        "type": "Step[]",
         "required": true,
         "default": "[]",
         "description": "Array of step definitions."
@@ -13880,17 +14085,17 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onValueChange",
-        "type": "((stepId: string | number) => void)",
+        "type": "(stepId: string | number) => void",
         "required": false,
         "default": null,
-        "description": "(stepId: string | number) => void — Callback fired when the active step changes."
+        "description": "Callback fired when the active step changes."
       },
       {
         "name": "beforeStepChange",
-        "type": "((nextStepId: string | number, currentStepId: string | number) => boolean)",
+        "type": "(nextStepId: string | number, currentStepId: string | number) => boolean",
         "required": false,
         "default": null,
-        "description": "(nextStepId: string | number, currentStepId: string | number) => boolean — Guard callback invoked before changing steps. Return false to prevent the change."
+        "description": "Guard callback invoked before changing steps. Return false to prevent the change."
       },
       {
         "name": "orientation",
@@ -13915,17 +14120,17 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "isStepClickable",
-        "type": "((stepId: string | number, status: StepStatus) => boolean)",
+        "type": "(stepId: string | number, status: StepStatus) => boolean",
         "required": false,
         "default": null,
-        "description": "(stepId: string | number, status: StepStatus) => boolean — Determines whether a step is clickable."
+        "description": "Determines whether a step is clickable."
       },
       {
         "name": "getStepStatus",
-        "type": "((stepId: string | number, index: number, activeIndex: number) => StepStatus)",
+        "type": "(stepId: string | number, index: number, activeIndex: number) => StepStatus",
         "required": false,
         "default": null,
-        "description": "(stepId: string | number, index: number, activeIndex: number) => StepStatus — Custom function to determine step status."
+        "description": "Custom function to determine step status."
       },
       {
         "name": "showLabels",
@@ -13960,14 +14165,14 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "ReactNode — Replaces every step's completed check. Rendered as given; a step's own `completedIcon` wins."
+        "description": "Replaces every step's completed check. Rendered as given; a step's own `completedIcon` wins."
       },
       {
         "name": "errorIcon",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "ReactNode — Replaces every step's error mark. Rendered as given; a step's own `errorIcon` wins."
+        "description": "Replaces every step's error mark. Rendered as given; a step's own `errorIcon` wins."
       },
       {
         "name": "fullWidth",
@@ -14076,10 +14281,10 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "renderStep",
-        "type": "((props: StepRenderProps, defaultElement: ReactElement<unknown, string | JSXElementConstructor<any>>) => ReactNode)",
+        "type": "(props: StepRenderProps, defaultElement: ReactElement<unknown, string | JSXElementConstructor<any>>) => ReactNode",
         "required": false,
         "default": null,
-        "description": "(props: StepRenderProps, defaultElement: ReactElement) => ReactNode — Custom step render function."
+        "description": "Custom step render function."
       }
     ],
     "subComponents": [],
@@ -14392,29 +14597,34 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "values": [
           "bottom"
         ],
-        "when": "when isLabelBottom"
+        "when": "when labelPosition is bottom"
       },
       {
         "name": "data-clickable",
         "values": [
           "true"
         ],
-        "when": "varies"
+        "when": "on a step that can be clicked: its item and its trigger buttons"
       },
       {
         "name": "data-disabled",
         "values": [],
-        "when": "varies"
+        "when": "when disabled (on separator, root); when the Stepper or the step is disabled (on trigger, item, <div>)"
       },
       {
         "name": "data-invalid",
         "values": [],
-        "when": "when status === \"error\""
+        "when": "on a step whose status is error"
       },
       {
         "name": "data-next-status",
-        "values": [],
-        "when": "always"
+        "values": [
+          "active",
+          "completed",
+          "error",
+          "pending"
+        ],
+        "when": "on the connector after each step except the last; holds the next step's status"
       },
       {
         "name": "data-orientation",
@@ -14427,16 +14637,25 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-reduce-motion",
         "values": [],
-        "when": "when prefersReducedMotion"
+        "when": "when reduced motion applies"
       },
       {
         "name": "data-state",
-        "values": [],
+        "values": [
+          "active",
+          "completed",
+          "inactive"
+        ],
         "when": "always"
       },
       {
         "name": "data-status",
-        "values": [],
+        "values": [
+          "active",
+          "completed",
+          "error",
+          "pending"
+        ],
         "when": "always"
       },
       {
@@ -14491,8 +14710,8 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       ]
     },
     "snippets": {
-      "react": "import { useState } from \"react\";\nimport { Stepper } from \"@chumlab/ui/stepper\";\n\nconst steps = [\n  { id: 1, itemText: \"Account\" },\n  { id: 2, itemText: \"Profile\" },\n  { id: 3, itemText: \"Review\" },\n];\n\nexport default function Example() {\n  const [active, setActive] = useState<string | number>(1);\n  return (\n    <Stepper\n      steps={steps}\n      value={active}\n      onValueChange={setActive}\n      isStepClickable={() => true}\n    />\n  );\n}",
-      "next": "\"use client\";\n\nimport { useState } from \"react\";\nimport { Stepper } from \"@chumlab/ui/stepper\";\n\nconst steps = [\n  { id: 1, itemText: \"Account\" },\n  { id: 2, itemText: \"Profile\" },\n  { id: 3, itemText: \"Review\" },\n];\n\nexport default function Example() {\n  const [active, setActive] = useState<string | number>(1);\n  return (\n    <Stepper\n      steps={steps}\n      value={active}\n      onValueChange={setActive}\n      isStepClickable={() => true}\n    />\n  );\n}",
+      "react": "import { useState } from \"react\";\nimport { Stepper } from \"@chumlab/ui/stepper\";\n\nconst steps = [\n  { id: 1, label: \"Account\" },\n  { id: 2, label: \"Profile\" },\n  { id: 3, label: \"Review\" },\n];\n\nexport default function Example() {\n  const [active, setActive] = useState<string | number>(1);\n  return (\n    <Stepper\n      steps={steps}\n      value={active}\n      onValueChange={setActive}\n      isStepClickable={() => true}\n    />\n  );\n}",
+      "next": "\"use client\";\n\nimport { useState } from \"react\";\nimport { Stepper } from \"@chumlab/ui/stepper\";\n\nconst steps = [\n  { id: 1, label: \"Account\" },\n  { id: 2, label: \"Profile\" },\n  { id: 3, label: \"Review\" },\n];\n\nexport default function Example() {\n  const [active, setActive] = useState<string | number>(1);\n  return (\n    <Stepper\n      steps={steps}\n      value={active}\n      onValueChange={setActive}\n      isStepClickable={() => true}\n    />\n  );\n}",
       "needsClientBoundary": true
     }
   },
@@ -14559,7 +14778,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
           "part": "Switch",
           "slot": "loading",
           "element": "svg",
-          "description": "The spinner shown on the thumb while the change is in flight."
+          "description": "The spinner shown beside the track while the change is in flight."
         }
       ]
     },
@@ -14576,14 +14795,14 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Label displayed alongside the switch."
+        "description": "Label displayed alongside the switch."
       },
       {
         "name": "description",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Description text below the label."
+        "description": "Description text below the label."
       },
       {
         "name": "checked",
@@ -14601,10 +14820,10 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onCheckedChange",
-        "type": "((checked: boolean) => void)",
+        "type": "(checked: boolean) => void",
         "required": false,
         "default": null,
-        "description": "(checked: boolean) => void — Fires with the new `checked` state. The `value` prop is form data and is never reported here."
+        "description": "Fires with the new `checked` state. The `value` prop is form data and is never reported here."
       },
       {
         "name": "name",
@@ -14653,7 +14872,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Error message displayed below the switch."
+        "description": "Error message displayed below the switch."
       },
       {
         "name": "success",
@@ -14667,7 +14886,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Success message displayed below the switch."
+        "description": "Success message displayed below the switch."
       },
       {
         "name": "loading",
@@ -14681,7 +14900,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Custom loader element."
+        "description": "Custom loader element."
       },
       {
         "name": "loaderSize",
@@ -14695,14 +14914,14 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Icon displayed inside the thumb when checked."
+        "description": "Icon displayed inside the thumb when checked."
       },
       {
         "name": "uncheckedIcon",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Icon displayed inside the thumb when unchecked."
+        "description": "Icon displayed inside the thumb when unchecked."
       },
       {
         "name": "animationDuration",
@@ -14720,17 +14939,17 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "renderLabel",
-        "type": "((props: SwitchRenderProps) => ReactNode)",
+        "type": "(props: SwitchRenderProps) => ReactNode",
         "required": false,
         "default": null,
-        "description": "(props: SwitchRenderProps) => ReactNode — Custom label render function."
+        "description": "Custom label render function."
       },
       {
         "name": "renderDescription",
-        "type": "((props: SwitchRenderProps) => ReactNode)",
+        "type": "(props: SwitchRenderProps) => ReactNode",
         "required": false,
         "default": null,
-        "description": "(props: SwitchRenderProps) => ReactNode — Custom description render function."
+        "description": "Custom description render function."
       },
       {
         "name": "classes",
@@ -14818,7 +15037,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
             "name": "loading",
             "type": "string",
             "required": false,
-            "description": "The spinner shown on the thumb while the change is in flight."
+            "description": "The spinner shown beside the track while the change is in flight."
           }
         ]
       }
@@ -14828,7 +15047,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-checked",
         "values": [],
-        "when": "when isChecked"
+        "when": "when checked"
       },
       {
         "name": "data-disabled",
@@ -14838,22 +15057,22 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-error",
         "values": [],
-        "when": "when error"
+        "when": "when error is set"
       },
       {
         "name": "data-invalid",
         "values": [],
-        "when": "when message"
+        "when": "while its message shows"
       },
       {
         "name": "data-loading",
         "values": [],
-        "when": "when loading"
+        "when": "while loading"
       },
       {
         "name": "data-reduce-motion",
         "values": [],
-        "when": "when prefersReducedMotion"
+        "when": "when reduced motion applies"
       },
       {
         "name": "data-state",
@@ -14866,7 +15085,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-valid",
         "values": [],
-        "when": "varies"
+        "when": "when success is set and error is not"
       }
     ],
     "cssVariables": [
@@ -15124,7 +15343,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
           "part": "Table",
           "slot": "searchControl",
           "element": "div",
-          "description": "The box around the search field. It shared `searchInput` with the <input> inside it — the same split already made in CascadingDropdown, SearchableDropdown and MultiSelectSearchableDropdown."
+          "description": "The box around the search field above the table. The `<input>` inside it is styled by `searchInput` — the same split as in CascadingDropdown, SearchableDropdown and MultiSelectSearchableDropdown."
         },
         {
           "part": "Table",
@@ -15179,14 +15398,14 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
     "props": [
       {
         "name": "columns",
-        "type": "array",
+        "type": "ColumnDef<TData>[]",
         "required": false,
         "default": null,
         "description": "TanStack ColumnDef array defining table columns."
       },
       {
         "name": "data",
-        "type": "array",
+        "type": "TData[]",
         "required": false,
         "default": null,
         "description": "Array of row data objects."
@@ -15207,21 +15426,21 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "pinnedColumns",
-        "type": "array",
+        "type": "string[]",
         "required": false,
         "default": null,
         "description": "Column IDs to pin to the inline start: the left in a left-to-right page, the right in a right-to-left one."
       },
       {
         "name": "onPinnedColumnsChange",
-        "type": "((pinnedColumns: string[]) => void)",
+        "type": "(pinnedColumns: string[]) => void",
         "required": false,
         "default": null,
-        "description": "(pinnedColumns: string[]) => void — Fires when a pin button is pressed, with the full new `pinnedColumns` array: the column appended when pinned, removed when unpinned."
+        "description": "Fires when a pin button is pressed, with the full new `pinnedColumns` array: the column appended when pinned, removed when unpinned."
       },
       {
         "name": "pinnableColumns",
-        "type": "array",
+        "type": "string[]",
         "required": false,
         "default": null,
         "description": "Column IDs that are allowed to be pinned."
@@ -15235,24 +15454,24 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onCursorPositionChange",
-        "type": "((position: { x: number; y: number; } | null) => void)",
+        "type": "(position: { x: number; y: number; } | null) => void",
         "required": false,
         "default": null,
-        "description": "(position: { x: number; y: number } | null) => void — Fires as the pointer moves over the table, with its position relative to the root; `null` when it leaves."
+        "description": "Fires as the pointer moves over the table, with its position relative to the root; `null` when it leaves."
       },
       {
         "name": "onHeaderHoverChange",
-        "type": "((isOverHeader: boolean) => void)",
+        "type": "(isOverHeader: boolean) => void",
         "required": false,
         "default": null,
-        "description": "(isOverHeader: boolean) => void — Fires with whether the pointer is over the header row."
+        "description": "Fires with whether the pointer is over the header row."
       },
       {
         "name": "emptyContent",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Content shown when the table has no data."
+        "description": "Content shown when the table has no data."
       },
       {
         "name": "aria-label",
@@ -15291,10 +15510,10 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "getRowId",
-        "type": "((row: TData) => string)",
+        "type": "(row: TData) => string",
         "required": false,
         "default": null,
-        "description": "(row: TData) => string — Function to derive a unique row ID."
+        "description": "Function to derive a unique row ID."
       },
       {
         "name": "selectedRowId",
@@ -15305,24 +15524,24 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onRowClick",
-        "type": "((rowData: TData) => void)",
+        "type": "(rowData: TData) => void",
         "required": false,
         "default": null,
-        "description": "(rowData: TData) => void — Callback fired when a row is clicked."
+        "description": "Callback fired when a row is clicked."
       },
       {
         "name": "onRowHover",
-        "type": "((rowIndex: number | null, rowRef?: RefObject<HTMLTableRowElement> | undefined) => void)",
+        "type": "(rowIndex: number | null, rowRef?: RefObject<HTMLTableRowElement> | undefined) => void",
         "required": false,
         "default": null,
-        "description": "(rowIndex: number | null, rowRef?: React.RefObject) => void — Callback fired when a row is hovered."
+        "description": "Callback fired when a row is hovered."
       },
       {
         "name": "floatingActions",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Floating action elements displayed on row hover."
+        "description": "Floating action elements displayed on row hover."
       },
       {
         "name": "floatingActionsHovered",
@@ -15406,14 +15625,14 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "ReactNode — Replaces the pin button's glyph. Rendered as given; also used for pinned columns unless `pinnedIcon` is set."
+        "description": "Replaces the pin button's glyph. Rendered as given; also used for pinned columns unless `pinnedIcon` is set."
       },
       {
         "name": "pinnedIcon",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "ReactNode — Replaces the pin button's glyph on a pinned column. Rendered as given."
+        "description": "Replaces the pin button's glyph on a pinned column. Rendered as given."
       },
       {
         "name": "shimmerCount",
@@ -15434,7 +15653,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Child elements."
+        "description": "Child elements."
       },
       {
         "name": "sortable",
@@ -15445,14 +15664,14 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onSortingChange",
-        "type": "((sorting: SortingState) => void)",
+        "type": "(sorting: SortingState) => void",
         "required": false,
         "default": null,
-        "description": "(sorting: SortingState) => void — Callback when sorting state changes."
+        "description": "Callback when sorting state changes."
       },
       {
         "name": "sorting",
-        "type": "array",
+        "type": "SortingState",
         "required": false,
         "default": null,
         "description": "Controlled sorting state."
@@ -15473,17 +15692,17 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "selectedRowIds",
-        "type": "array",
+        "type": "string[]",
         "required": false,
         "default": null,
         "description": "Array of selected row IDs (controlled)."
       },
       {
         "name": "onSelectedRowIdsChange",
-        "type": "((selectedRowIds: string[]) => void)",
+        "type": "(selectedRowIds: string[]) => void",
         "required": false,
         "default": null,
-        "description": "(selectedRowIds: string[]) => void — Fires with the new `selectedRowIds` when selection changes."
+        "description": "Fires with the new `selectedRowIds` when selection changes."
       },
       {
         "name": "selectAllMode",
@@ -15501,24 +15720,24 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onGlobalFilterChange",
-        "type": "((value: string) => void)",
+        "type": "(value: string) => void",
         "required": false,
         "default": null,
-        "description": "(value: string) => void — Callback when global filter changes."
+        "description": "Callback when global filter changes."
       },
       {
         "name": "columnFilters",
-        "type": "array",
+        "type": "ColumnFiltersState",
         "required": false,
         "default": null,
         "description": "Controlled column filters state."
       },
       {
         "name": "onColumnFiltersChange",
-        "type": "((filters: ColumnFiltersState) => void)",
+        "type": "(filters: ColumnFiltersState) => void",
         "required": false,
         "default": null,
-        "description": "(filters: ColumnFiltersState) => void — Callback when column filters change."
+        "description": "Callback when column filters change."
       },
       {
         "name": "filterable",
@@ -15536,17 +15755,17 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "renderFilterIcon",
-        "type": "((state: { active: boolean; className: string; }) => ReactNode)",
+        "type": "(state: { active: boolean; className: string; }) => ReactNode",
         "required": false,
         "default": null,
-        "description": "(state: { active: boolean; className: string }) => ReactNode — Draws the column filter button's icon. `active` is true while the column has a filter applied."
+        "description": "Draws the column filter button's icon. `active` is true while the column has a filter applied."
       },
       {
         "name": "renderColumnFilter",
-        "type": "((columnId: string, currentValues: string[], setValues: (values: string[]) => void) => ReactNode)",
+        "type": "(columnId: string, currentValues: string[], setValues: (values: string[]) => void) => ReactNode",
         "required": false,
         "default": null,
-        "description": "(columnId: string, currentValues: string[], setValues: (values: string[]) => void) => ReactNode — Custom filter dropdown renderer."
+        "description": "Custom filter dropdown renderer."
       },
       {
         "name": "expandable",
@@ -15557,31 +15776,31 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "expandedRowIds",
-        "type": "array",
+        "type": "string[]",
         "required": false,
         "default": null,
         "description": "Array of expanded row IDs (controlled)."
       },
       {
         "name": "onExpandedRowIdsChange",
-        "type": "((expandedRowIds: string[]) => void)",
+        "type": "(expandedRowIds: string[]) => void",
         "required": false,
         "default": null,
-        "description": "(expandedRowIds: string[]) => void — Fires with the new `expandedRowIds` when a row expands or collapses."
+        "description": "Fires with the new `expandedRowIds` when a row expands or collapses."
       },
       {
         "name": "renderExpandedRow",
-        "type": "((row: TData) => ReactNode)",
+        "type": "(row: TData) => ReactNode",
         "required": false,
         "default": null,
-        "description": "(row: TData) => ReactNode — Render function for expanded row content."
+        "description": "Render function for expanded row content."
       },
       {
         "name": "renderExpandIcon",
-        "type": "((state: { expanded: boolean; className: string; }) => ReactNode)",
+        "type": "(state: { expanded: boolean; className: string; }) => ReactNode",
         "required": false,
         "default": null,
-        "description": "(state: { expanded: boolean; className: string }) => ReactNode — Draws the row expand button's icon, which can change with `expanded`."
+        "description": "Draws the row expand button's icon, which can change with `expanded`."
       },
       {
         "name": "expandColumnPosition",
@@ -15606,10 +15825,10 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onColumnVisibilityChange",
-        "type": "((visibility: Record<string, boolean>) => void)",
+        "type": "(visibility: Record<string, boolean>) => void",
         "required": false,
         "default": null,
-        "description": "(visibility: Record<string, boolean>) => void — The table renders no control for this. Fires when a column's `header` or `cell` render calls `column.toggleVisibility()`."
+        "description": "The table renders no control for this. Fires when a column's `header` or `cell` render calls `column.toggleVisibility()`."
       },
       {
         "name": "striped",
@@ -15634,7 +15853,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "pinnedEndColumns",
-        "type": "array",
+        "type": "string[]",
         "required": false,
         "default": null,
         "description": "Column IDs to pin to the inline end: the right in a left-to-right page, the left in a right-to-left one."
@@ -15648,17 +15867,17 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "editableColumns",
-        "type": "array",
+        "type": "string[]",
         "required": false,
         "default": null,
         "description": "Column IDs that are editable."
       },
       {
         "name": "onCellEdit",
-        "type": "((rowId: string, columnId: string, value: unknown) => void)",
+        "type": "(rowId: string, columnId: string, value: unknown) => void",
         "required": false,
         "default": null,
-        "description": "(rowId: string, columnId: string, value: unknown) => void — Fires when an edit commits a changed value. An edit ending on the value it started with is not reported."
+        "description": "Fires when an edit commits a changed value. An edit ending on the value it started with is not reported."
       },
       {
         "name": "resizable",
@@ -15676,10 +15895,10 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onColumnSizingChange",
-        "type": "((sizing: ColumnSizingState) => void)",
+        "type": "(sizing: ColumnSizingState) => void",
         "required": false,
         "default": null,
-        "description": "(sizing: ColumnSizingState) => void — Callback when column sizing changes."
+        "description": "Callback when column sizing changes."
       },
       {
         "name": "manualPagination",
@@ -15697,17 +15916,17 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "columnOrder",
-        "type": "array",
+        "type": "string[]",
         "required": false,
         "default": null,
         "description": "Controlled column order (array of column IDs)."
       },
       {
         "name": "onColumnOrderChange",
-        "type": "((order: string[]) => void)",
+        "type": "(order: string[]) => void",
         "required": false,
         "default": null,
-        "description": "(order: string[]) => void — The table renders no control for this. Fires when a column's `header` or `cell` render calls `table.setColumnOrder()`."
+        "description": "The table renders no control for this. Fires when a column's `header` or `cell` render calls `table.setColumnOrder()`."
       },
       {
         "name": "reorderable",
@@ -15718,10 +15937,10 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onRowReorder",
-        "type": "((fromIndex: number, toIndex: number) => void)",
+        "type": "(fromIndex: number, toIndex: number) => void",
         "required": false,
         "default": null,
-        "description": "(fromIndex: number, toIndex: number) => void — Callback when a row is reordered."
+        "description": "Callback when a row is reordered."
       },
       {
         "name": "dragColumnPosition",
@@ -15742,14 +15961,14 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Custom footer content for <tfoot>. Rows (a <tr>, a fragment of <tr>s, or an array of them) render directly in <tfoot>; anything else (text, or any other element) is placed in one full-width row."
+        "description": "Custom footer content for <tfoot>. Rows (a <tr>, a fragment of <tr>s, or an array of them) render directly in <tfoot>; anything else (text, or any other element) is placed in one full-width row."
       },
       {
         "name": "onContextMenu",
-        "type": "((event: MouseEvent<Element, MouseEvent>, row: TData) => void)",
+        "type": "(event: MouseEvent<Element, MouseEvent>, row: TData) => void",
         "required": false,
         "default": null,
-        "description": "(event: React.MouseEvent, row: TData) => void — Callback on right-click of a row."
+        "description": "Callback on right-click of a row."
       },
       {
         "name": "copyOnClick",
@@ -15760,10 +15979,10 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onCellCopy",
-        "type": "((value: string, rowId: string, columnId: string) => void)",
+        "type": "(value: string, rowId: string, columnId: string) => void",
         "required": false,
         "default": null,
-        "description": "(value: string, rowId: string, columnId: string) => void — Callback after a cell value is copied."
+        "description": "Callback after a cell value is copied."
       },
       {
         "name": "infiniteScroll",
@@ -15774,10 +15993,10 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onLoadMore",
-        "type": "(() => void)",
+        "type": "() => void",
         "required": false,
         "default": null,
-        "description": "() => void — Callback when user scrolls near the bottom."
+        "description": "Callback when user scrolls near the bottom."
       },
       {
         "name": "hasMore",
@@ -15798,7 +16017,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Content shown when all data is loaded."
+        "description": "Content shown when all data is loaded."
       },
       {
         "name": "responsiveBreakpoint",
@@ -15809,24 +16028,24 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "renderMobileCard",
-        "type": "((row: TData) => ReactNode)",
+        "type": "(row: TData) => ReactNode",
         "required": false,
         "default": null,
-        "description": "(row: TData) => ReactNode — Render function for mobile card layout."
+        "description": "Render function for mobile card layout."
       },
       {
         "name": "groupBy",
-        "type": "array",
+        "type": "string[]",
         "required": false,
         "default": null,
         "description": "Column IDs to group rows by."
       },
       {
         "name": "onGroupByChange",
-        "type": "((groupBy: string[]) => void)",
+        "type": "(groupBy: string[]) => void",
         "required": false,
         "default": null,
-        "description": "(groupBy: string[]) => void — The table renders no control for this. Fires when a column's `header` or `cell` render calls `column.toggleGrouping()`."
+        "description": "The table renders no control for this. Fires when a column's `header` or `cell` render calls `column.toggleGrouping()`."
       },
       {
         "name": "showSearch",
@@ -15851,10 +16070,10 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "renderCheckboxIcon",
-        "type": "((state: { checked: boolean; indeterminate: boolean; className?: string | undefined; }) => ReactNode)",
+        "type": "(state: { checked: boolean; indeterminate: boolean; className?: string | undefined; }) => ReactNode",
         "required": false,
         "default": null,
-        "description": "(state: { checked: boolean; indeterminate: boolean; className?: string }) => ReactNode — Draws the multi-row selection checkboxes in place of the native box."
+        "description": "Draws the multi-row selection checkboxes in place of the native box."
       },
       {
         "name": "checkboxColor",
@@ -15868,35 +16087,35 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "ReactNode — Replaces the drag handle's glyph. Rendered as given."
+        "description": "Replaces the drag handle's glyph. Rendered as given."
       },
       {
         "name": "searchIcon",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "ReactNode — Replaces the search field's magnifier. Rendered inside a box carrying `classes.searchIcon`, which positions it in the field."
+        "description": "Replaces the search field's magnifier. Rendered inside a box carrying `classes.searchIcon`, which positions it in the field."
       },
       {
         "name": "onSearchClear",
-        "type": "(() => void)",
+        "type": "() => void",
         "required": false,
         "default": null,
-        "description": "() => void — Callback when the search clear button is clicked."
+        "description": "Callback when the search clear button is clicked."
       },
       {
         "name": "loadingMoreContent",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Custom content for the loading more indicator."
+        "description": "Custom content for the loading more indicator."
       },
       {
         "name": "ref",
-        "type": "—",
+        "type": "Ref<HTMLDivElement>",
         "required": false,
         "default": null,
-        "description": "React.Ref<HTMLDivElement> — the table's outer container `<div>`, the element `className` and `style` land on."
+        "description": "The table's outer container `<div>`, the element `className` and `style` land on."
       }
     ],
     "subComponents": [],
@@ -16112,7 +16331,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
             "name": "searchControl",
             "type": "string",
             "required": false,
-            "description": "The box around the search field. It shared `searchInput` with the <input> inside it — the same split already made in CascadingDropdown, SearchableDropdown and MultiSelectSearchableDropdown."
+            "description": "The box around the search field above the table. The `<input>` inside it is styled by `searchInput` — the same split as in CascadingDropdown, SearchableDropdown and MultiSelectSearchableDropdown."
           },
           {
             "name": "searchIcon",
@@ -16170,12 +16389,12 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-active",
         "values": [],
-        "when": "varies"
+        "when": "while the column has a filter applied"
       },
       {
         "name": "data-clickable",
         "values": [],
-        "when": "when onRowClick"
+        "when": "when onRowClick is set"
       },
       {
         "name": "data-column-index",
@@ -16190,7 +16409,15 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-dragging",
         "values": [],
-        "when": "when dragRowIndex === rowIndex"
+        "when": "on the row being dragged"
+      },
+      {
+        "name": "data-drop-target",
+        "values": [
+          "after",
+          "before"
+        ],
+        "when": "on the row a dragged row would drop beside; holds which side"
       },
       {
         "name": "data-edit-input",
@@ -16198,14 +16425,19 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "when": "always"
       },
       {
+        "name": "data-editable",
+        "values": [],
+        "when": "on a cell that can be edited"
+      },
+      {
         "name": "data-editing",
         "values": [],
-        "when": "when isEditing"
+        "when": "while editing"
       },
       {
         "name": "data-expanded",
         "values": [],
-        "when": "when isExpanded"
+        "when": "on an expanded row"
       },
       {
         "name": "data-expanded-content",
@@ -16215,17 +16447,17 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-group-row",
         "values": [],
-        "when": "when isGroupRow"
+        "when": "on a group header row"
       },
       {
         "name": "data-grouped",
         "values": [],
-        "when": "when isGrouped"
+        "when": "on a cell in a grouped column"
       },
       {
         "name": "data-highlighted",
         "values": [],
-        "when": "when isFocused"
+        "when": "when highlighted"
       },
       {
         "name": "data-interactive",
@@ -16250,7 +16482,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-pinned",
         "values": [],
-        "when": "when isPinned"
+        "when": "while the column is pinned"
       },
       {
         "name": "data-resize-handle",
@@ -16260,19 +16492,20 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-resizing",
         "values": [],
-        "when": "when header.column.getIsResizing()"
+        "when": "on a header while its column is being resized"
       },
       {
         "name": "data-selected",
         "values": [],
-        "when": "varies"
+        "when": "when selected"
       },
       {
         "name": "data-side",
         "values": [
+          "end",
           "start"
         ],
-        "when": "varies"
+        "when": "always (on <div>); while the cell shows its icon (on <div>)"
       },
       {
         "name": "data-size",
@@ -16286,7 +16519,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-sorted",
         "values": [],
-        "when": "when sortDir"
+        "when": "while the column is sorted; holds asc or desc"
       },
       {
         "name": "data-state",
@@ -16295,12 +16528,12 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
           "closed",
           "open"
         ],
-        "when": "varies"
+        "when": "while the column is pinned (on <button>); always (on <tr>)"
       },
       {
         "name": "data-striped",
         "values": [],
-        "when": "varies"
+        "when": "on every second row, when striped; when striped (on <div>)"
       },
       {
         "name": "data-table-container",
@@ -16332,13 +16565,15 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
     ],
     "cssVariables": [
       "--cl-accent",
-      "--cl-border-input-focus"
+      "--cl-border-input-focus",
+      "--cl-table-checkbox"
     ],
     "accessibility": [
       "`role=\"columnheader\"` with `aria-sort` on sortable headers",
       "`role=\"gridcell\"` on body cells",
       "`role=\"checkbox\"` with `aria-checked` (including \"mixed\") on selection checkboxes",
       "`aria-label` on sort, filter, select, expand, and drag buttons",
+      "Pin buttons are named per column: `Pin <column> column`, `Unpin <column> column`, and, once `maxPinnedColumns` is reached, a disabled `Pin <column> column (limit of N reached)`",
       "`role=\"separator\"` on column resize handles",
       "Keyboard: Tab between interactive elements"
     ],
@@ -16351,7 +16586,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         },
         {
           "keys": "`ArrowLeft`, `ArrowRight`",
-          "description": "Moves the focused cell along a row. `ArrowUp`/`ArrowDown` move down a column."
+          "description": "Moves the focused cell along a row. `ArrowUp`/`ArrowDown` move up and down a column."
         },
         {
           "keys": "`Home`, `End`",
@@ -16453,7 +16688,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
     "props": [
       {
         "name": "tabs",
-        "type": "array",
+        "type": "Tab[]",
         "required": true,
         "default": null,
         "description": "Array of tab definitions."
@@ -16481,10 +16716,10 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onValueChange",
-        "type": "((tabId: string) => void)",
+        "type": "(tabId: string) => void",
         "required": false,
         "default": null,
-        "description": "(tabId: string) => void — Callback fired when the active tab changes."
+        "description": "Callback fired when the active tab changes."
       },
       {
         "name": "children",
@@ -16579,10 +16814,10 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "renderTab",
-        "type": "((props: TabRenderProps, defaultElement: ReactElement<unknown, string | JSXElementConstructor<any>>) => ReactNode)",
+        "type": "(props: TabRenderProps, defaultElement: ReactElement<unknown, string | JSXElementConstructor<any>>) => ReactNode",
         "required": false,
         "default": null,
-        "description": "(props: TabRenderProps, defaultElement: React.ReactElement) => ReactNode — Custom tab render function."
+        "description": "Custom tab render function."
       },
       {
         "name": "aria-label",
@@ -16782,7 +17017,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
             "name": "tooltip",
             "type": "ReactNode",
             "required": false,
-            "description": "Text shown on hover or focus, for a label the strip had to truncate."
+            "description": "A tooltip shown on hover or keyboard focus. While it is open it is also the tab's accessible description. Use it to add a hint, or to show the full name when an icon-only or long label is cut short."
           }
         ]
       },
@@ -16857,7 +17092,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-disabled",
         "values": [],
-        "when": "varies"
+        "when": "when disabled"
       },
       {
         "name": "data-orientation",
@@ -16868,9 +17103,18 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "when": "always"
       },
       {
+        "name": "data-overflow",
+        "values": [
+          "both",
+          "end",
+          "start"
+        ],
+        "when": "while a horizontal tab row overflows, naming the edge(s) with more tabs"
+      },
+      {
         "name": "data-reduce-motion",
         "values": [],
-        "when": "when prefersReducedMotion"
+        "when": "when reduced motion applies"
       },
       {
         "name": "data-state",
@@ -16983,14 +17227,14 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Label displayed above the textarea."
+        "description": "Label displayed above the textarea."
       },
       {
         "name": "description",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Description text below the label."
+        "description": "Description text below the label."
       },
       {
         "name": "error",
@@ -17004,7 +17248,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Error message displayed below the textarea."
+        "description": "Error message displayed below the textarea."
       },
       {
         "name": "success",
@@ -17018,13 +17262,13 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Success message displayed below the textarea."
+        "description": "Success message displayed below the textarea."
       },
       {
         "name": "size",
         "type": "\"sm\" | \"md\" | \"lg\"",
         "required": false,
-        "default": null,
+        "default": "unset (paints md)",
         "description": "Sets the control's padding and type size together: a 28, 40 and 52px field, 30/42/54 with its border. Also emits data-size on the root for CSS to target; the attribute is a hook beside the sizing, not the sizing itself."
       },
       {
@@ -17032,28 +17276,28 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Icon rendered before the textarea."
+        "description": "Icon rendered before the textarea."
       },
       {
         "name": "endIcon",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Icon rendered after the textarea."
+        "description": "Icon rendered after the textarea."
       },
       {
         "name": "onStartIconClick",
-        "type": "((event: MouseEvent<HTMLButtonElement, MouseEvent>) => void)",
+        "type": "(event: MouseEvent<HTMLButtonElement, MouseEvent>) => void",
         "required": false,
         "default": null,
-        "description": "(event: MouseEvent<HTMLButtonElement>) => void — Makes startIcon a clickable button, called with the native click event."
+        "description": "Makes startIcon a clickable button, called with the native click event."
       },
       {
         "name": "onEndIconClick",
-        "type": "((event: MouseEvent<HTMLButtonElement, MouseEvent>) => void)",
+        "type": "(event: MouseEvent<HTMLButtonElement, MouseEvent>) => void",
         "required": false,
         "default": null,
-        "description": "(event: MouseEvent<HTMLButtonElement>) => void — Makes endIcon a clickable button, called with the native click event."
+        "description": "Makes endIcon a clickable button, called with the native click event."
       },
       {
         "name": "startIconAriaLabel",
@@ -17071,10 +17315,10 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onValueChange",
-        "type": "((value: string) => void)",
+        "type": "(value: string) => void",
         "required": false,
         "default": null,
-        "description": "(value: string) => void — Fires with the current string value when the value changes."
+        "description": "Fires with the current string value when the value changes."
       },
       {
         "name": "clearable",
@@ -17085,10 +17329,10 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onClear",
-        "type": "(() => void)",
+        "type": "() => void",
         "required": false,
         "default": null,
-        "description": "() => void — Callback when the clear button is clicked."
+        "description": "Callback when the clear button is clicked."
       },
       {
         "name": "showCount",
@@ -17116,7 +17360,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Custom loader element."
+        "description": "Custom loader element."
       },
       {
         "name": "loaderSize",
@@ -17304,24 +17548,34 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
     "shapes": [],
     "dataAttributes": [
       {
+        "name": "data-at-limit",
+        "values": [],
+        "when": "when the length reaches maxLength"
+      },
+      {
         "name": "data-disabled",
         "values": [],
-        "when": "when isDisabled"
+        "when": "when disabled"
       },
       {
         "name": "data-error",
         "values": [],
-        "when": "when error"
+        "when": "when error is set"
       },
       {
         "name": "data-loading",
         "values": [],
-        "when": "when loading"
+        "when": "while loading"
+      },
+      {
+        "name": "data-near-limit",
+        "values": [],
+        "when": "at 90% of maxLength or more"
       },
       {
         "name": "data-readonly",
         "values": [],
-        "when": "varies"
+        "when": "when readOnly"
       },
       {
         "name": "data-size",
@@ -17330,7 +17584,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
           "md",
           "sm"
         ],
-        "when": "varies"
+        "when": "when size is set"
       },
       {
         "name": "data-slot",
@@ -17345,12 +17599,12 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
           "textarea",
           "wrapper"
         ],
-        "when": "varies"
+        "when": "always"
       },
       {
         "name": "data-valid",
         "values": [],
-        "when": "varies"
+        "when": "when success is set and error is not"
       }
     ],
     "cssVariables": [],
@@ -17361,7 +17615,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       "`aria-describedby` links error, success, description, and count",
       "`aria-required` set when required",
       "Icon buttons get `aria-label` via `startIconAriaLabel` / `endIconAriaLabel`",
-      "Character count has `role=\"status\"` and `aria-live=\"polite\"`"
+      "The visible character count is not a live region (it is already in `aria-describedby`, and announcing every keystroke was noise); a visually hidden `role=\"status\"` beside it stays empty until the length reaches `maxLength`, then announces the count (`N/N`) once"
     ],
     "keyboard": {
       "note": "A native `<textarea>`: the browser owns text entry and selection.",
@@ -17422,7 +17676,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         {
           "part": "TimePicker",
           "slot": "icon",
-          "element": "span, svg",
+          "element": "svg, span",
           "description": "End icon wrapper / chevron."
         },
         {
@@ -17588,17 +17842,17 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onValueChange",
-        "type": "((time: string | null, timeValue: TimeValue | null) => void)",
+        "type": "(time: string | null, timeValue: TimeValue | null) => void",
         "required": false,
         "default": null,
-        "description": "(time: string | null, timeValue: TimeValue | null) => void — Called when the selected time changes."
+        "description": "Called when the selected time changes."
       },
       {
         "name": "onBlur",
-        "type": "((event: FocusEvent<HTMLInputElement, Element>) => void)",
+        "type": "(event: FocusEvent<HTMLInputElement, Element>) => void",
         "required": false,
         "default": null,
-        "description": "(event: FocusEvent<HTMLInputElement>) => void — Fires once focus has left the whole time picker, with the input's native blur event."
+        "description": "Fires once focus has left the whole time picker, with the input's native blur event."
       },
       {
         "name": "format",
@@ -17661,14 +17915,14 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Error message displayed below the input."
+        "description": "Error message displayed below the input."
       },
       {
         "name": "description",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Helper text displayed below the label."
+        "description": "Helper text displayed below the label."
       },
       {
         "name": "success",
@@ -17682,7 +17936,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Success message text."
+        "description": "Success message text."
       },
       {
         "name": "loading",
@@ -17696,7 +17950,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Label displayed above the input."
+        "description": "Label displayed above the input."
       },
       {
         "name": "required",
@@ -17717,7 +17971,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Custom end icon element replacing the default chevron."
+        "description": "Custom end icon element replacing the default chevron."
       },
       {
         "name": "showSelectedIcon",
@@ -17731,14 +17985,14 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Custom selected icon element."
+        "description": "Custom selected icon element."
       },
       {
         "name": "renderOptionContent",
-        "type": "((time: string, isSelected: boolean) => ReactNode)",
+        "type": "(time: string, isSelected: boolean) => ReactNode",
         "required": false,
         "default": null,
-        "description": "(time: string, isSelected: boolean) => ReactNode — Custom renderer for dropdown option content."
+        "description": "Custom renderer for dropdown option content."
       },
       {
         "name": "fullWidth",
@@ -17763,10 +18017,10 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onClear",
-        "type": "(() => void)",
+        "type": "() => void",
         "required": false,
         "default": null,
-        "description": "() => void — Called when the clear button is clicked."
+        "description": "Called when the clear button is clicked."
       },
       {
         "name": "open",
@@ -17784,10 +18038,10 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onOpenChange",
-        "type": "((open: boolean) => void)",
+        "type": "(open: boolean) => void",
         "required": false,
         "default": null,
-        "description": "(open: boolean) => void — Called when the open state changes."
+        "description": "Called when the open state changes."
       },
       {
         "name": "lockScroll",
@@ -17836,7 +18090,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "HTMLElement | null",
         "required": false,
         "default": null,
-        "description": "HTMLElement | null — Custom container element for the dropdown portal."
+        "description": "Custom container element for the dropdown portal."
       },
       {
         "name": "classes",
@@ -17861,17 +18115,17 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onCancel",
-        "type": "(() => void)",
+        "type": "() => void",
         "required": false,
         "default": null,
-        "description": "() => void — Called when the clock cancel button is pressed."
+        "description": "Called when the clock cancel button is pressed."
       },
       {
         "name": "onConfirm",
-        "type": "(() => void)",
+        "type": "() => void",
         "required": false,
         "default": null,
-        "description": "() => void — Called when the clock confirm button is pressed."
+        "description": "Called when the clock confirm button is pressed."
       },
       {
         "name": "cancelText",
@@ -18178,64 +18432,77 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       {
         "name": "data-active",
         "values": [],
-        "when": "varies"
+        "when": "on the hours control while picking hours; on the minutes control while picking minutes; on the AM button while AM is selected; on the PM button while PM is selected"
       },
       {
         "name": "data-disabled",
         "values": [],
-        "when": "varies"
+        "when": "on a clock number outside minTime/maxTime; when disabled (on clockContent, root, label, trigger)"
       },
       {
         "name": "data-error",
         "values": [],
-        "when": "when error || rangeError"
+        "when": "when error is set, a typed time is out of range, or typed text that is not a time was reverted"
       },
       {
         "name": "data-highlighted",
         "values": [],
-        "when": "when isFocused"
+        "when": "when highlighted"
       },
       {
         "name": "data-inner",
         "values": [],
-        "when": "when isInner"
+        "when": "on an hour on the inner ring of the 24-hour clock"
       },
       {
         "name": "data-invalid",
         "values": [],
-        "when": "when message"
+        "when": "while its message shows"
       },
       {
         "name": "data-loading",
         "values": [],
-        "when": "when loading"
+        "when": "while loading"
+      },
+      {
+        "name": "data-loading-indicator",
+        "values": [],
+        "when": "on the spinner, while loading"
       },
       {
         "name": "data-open",
         "values": [],
-        "when": "when isOpen"
+        "when": "while open"
       },
       {
         "name": "data-position",
-        "values": [],
-        "when": "always"
+        "values": [
+          "bottom",
+          "top"
+        ],
+        "when": "on the list in dropdown mode: the side it opened on"
       },
       {
         "name": "data-selected",
         "values": [],
-        "when": "when isSelected"
+        "when": "when selected"
+      },
+      {
+        "name": "data-sheet",
+        "values": [],
+        "when": "while the clock opens as a sheet centred in the viewport"
       },
       {
         "name": "data-state",
         "values": [
           "active"
         ],
-        "when": "varies"
+        "when": "on the hours control while picking hours; on the minutes control while picking minutes; on the AM button while AM is selected; on the PM button while PM is selected"
       },
       {
         "name": "data-valid",
         "values": [],
-        "when": "varies"
+        "when": "when success is set and error is not"
       }
     ],
     "cssVariables": [],
@@ -18244,12 +18511,14 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       "`aria-activedescendant` tracks focused option in dropdown",
       "`aria-autocomplete=\"list\"` for dropdown variant",
       "`aria-required` when `required` is set",
-      "`aria-invalid` when `message` is set",
+      "`aria-invalid` when `error` is set, when a typed time outside `minTime`/`maxTime` is refused, or when typed text that is not a time is reverted (the field then says so: “25:00” is not a time. The time is still 09:07.); `errorMessage` without `error` does not set it",
       "`aria-describedby` connects description, error, and success messages",
       "`aria-pressed` on clock AM/PM and hours/minutes toggle buttons",
-      "Clock variant is a non-modal `role=\"dialog\"`: focus stays in the input, which points at it with `aria-haspopup=\"dialog\"`, `aria-expanded` and `aria-controls`",
-      "Clock face uses `role=\"slider\"`; it is a pointer surface that takes no keyboard focus, and the input is the keyboard path to every time it can set",
-      "Keyboard: type the time into the input; in the dropdown list, arrow keys move through the times and Enter picks one; Escape closes the panel",
+      "Clock variant is a `role=\"dialog\"` (not `aria-modal`) that the input points at with `aria-haspopup=\"dialog\"`, `aria-expanded` and `aria-controls`. Opening it leaves focus in the input, so typing still works; `Tab` moves focus into it, where `Tab` wraps, and OK, Cancel and `Escape` give focus back to the input",
+      "Clock face uses `role=\"slider\"` with `aria-valuemin`, `aria-valuemax` and `aria-valuenow`, labelled \"Select hours\" or \"Select minutes\"; it takes keyboard focus, and the arrow keys, `PageUp`, `PageDown`, `Home` and `End` set it",
+      "Keyboard: type the time into the input; in the dropdown list, arrow keys move through the times and Enter picks one; on the clock, `Tab` to the face, set the hour with the arrow keys, `Enter`, set the minutes, `Enter` to confirm; Escape closes the panel",
+      "Typing: the input holds at most 11 characters (the length of `hh:mm AM/PM`). A paste keeps the time the pasted text starts with (\"09:30 extra text\" pastes as \"09:30\"), otherwise it drops the characters the field refuses, and is then cut to fit. An AM/PM marker is read in both formats (\"4:45 pm\" is 16:45 in 24h, \"12 am\" is 00:00); a marker that contradicts the hour (\"14:30 AM\", \"0:30 PM\") is refused with a message, not guessed at",
+      "Clock placement keeps Cancel and OK reachable: the clock stays anchored to the input only when the room on the roomier side (measured past fixed headers and footers, the root's `scroll-padding`) would cut no more than the panel's bottom padding, never its Cancel/OK row; it then scrolls those few px. Otherwise it opens as a sheet centred in the viewport and capped to it (`data-sheet` on the surface), and re-checks on resize and when its content grows",
       "`prefers-reduced-motion` support via `reduceMotion` prop",
       "**Reduced motion:** `reduceMotion` defaults to `\"auto\"`, which follows the OS `prefers-reduced-motion` setting. `true` always reduces motion. `false` always animates — **including for a user who has asked their OS for less motion**, so pass it only when you know more than the OS setting does. The value governs the decorative classes as well as the animation timings."
     ],
@@ -18266,15 +18535,15 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         },
         {
           "keys": "`Enter`",
-          "description": "In the dropdown list, picks the highlighted time. Otherwise commits what was typed and closes the panel."
+          "description": "In the dropdown list, picks the highlighted time. Otherwise commits what was typed and closes the panel. On the clock's face, moves from hours to minutes, then confirms the time, as OK does (not while it is outside `minTime` and `maxTime`)."
         },
         {
           "keys": "`Tab`",
-          "description": "Commits what was typed, closes the panel and moves to the next control."
+          "description": "Commits what was typed. In the dropdown list, and on a closed clock, closes the panel and moves to the next control. On an open clock, moves focus into it, onto the face; inside the clock, `Tab` and `Shift+Tab` move through the hours, minutes, AM/PM, the face, Cancel and OK, and wrap rather than leave it. `Shift+Tab` from the input closes the panel and moves to the previous control."
         },
         {
           "keys": "`Escape`",
-          "description": "Closes the panel; focus stays in the input, which is where it was. Always: there is no prop to turn it off, because the APG combobox pattern requires Escape to close the popup."
+          "description": "Closes the panel; focus stays in the input. Text typed but not yet committed is dropped and the committed time comes back; an out-of-range or not-a-time message is cleared. Inside the clock, closes it without changing the time and gives focus back to the input. Always: there is no prop to turn it off, because the APG combobox pattern requires Escape to close the popup."
         },
         {
           "keys": "`ArrowDown`, `ArrowUp`",
@@ -18282,17 +18551,17 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         },
         {
           "keys": "`Home`, `End`",
-          "description": "Jumps to the first or last time in the dropdown list. On the clock variant they move the caret."
+          "description": "Jumps to the first or last time in the dropdown list. In the input on the clock variant they move the caret. On the clock's face, sets the first or last hour (12 and 11 on a 12-hour clock, 00 and 23 on a 24-hour one) or minute (00, and the last `minuteStep` of the hour)."
         },
         {
           "keys": "`ArrowLeft`, `ArrowRight`, `PageUp`, `PageDown`",
-          "description": "Move the caret in the input. The clock is a pointer affordance: focus stays in the input while it is open, its face takes no keyboard focus, and its own handling of the arrow keys, `PageUp`, `PageDown`, `Home` and `End` is not reachable from the keyboard. Every time the clock can set can be typed."
+          "description": "Move the caret in the input. On the clock's face, which is a slider `Tab` reaches: `ArrowUp` and `ArrowRight` add an hour or one `minuteStep`, `ArrowDown` and `ArrowLeft` take one away, wrapping round the face; `PageUp` and `PageDown` move two hours or three steps. AM and PM are buttons beside the time."
         }
       ]
     },
     "snippets": {
-      "react": "import { TimePicker } from \"@chumlab/ui/time-picker\";\nimport { useState } from \"react\";\n\nexport default function Example() {\n  const [time, setTime] = useState<string | null>(null);\n  return <TimePicker value={time} onValueChange={(t) => setTime(t)} />;\n}",
-      "next": "\"use client\";\n\nimport { TimePicker } from \"@chumlab/ui/time-picker\";\nimport { useState } from \"react\";\n\nexport default function Example() {\n  const [time, setTime] = useState<string | null>(null);\n  return <TimePicker value={time} onValueChange={(t) => setTime(t)} />;\n}",
+      "react": "import { TimePicker } from \"@chumlab/ui/time-picker\";\nimport { useState } from \"react\";\n\nexport default function Example() {\n  const [time, setTime] = useState<string | null>(null);\n  return <TimePicker label=\"Start time\" value={time} onValueChange={(t) => setTime(t)} />;\n}",
+      "next": "\"use client\";\n\nimport { TimePicker } from \"@chumlab/ui/time-picker\";\nimport { useState } from \"react\";\n\nexport default function Example() {\n  const [time, setTime] = useState<string | null>(null);\n  return <TimePicker label=\"Start time\" value={time} onValueChange={(t) => setTime(t)} />;\n}",
       "needsClientBoundary": true
     }
   },
@@ -18390,21 +18659,21 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Primary message content."
+        "description": "The main line, and the toast's accessible name."
       },
       {
         "name": "description",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Secondary description text."
+        "description": "A second line under the message."
       },
       {
         "name": "content",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Custom content that replaces message and description."
+        "description": "Custom content that replaces message and description."
       },
       {
         "name": "duration",
@@ -18432,7 +18701,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Custom icon replacing the variant's default icon."
+        "description": "Replaces the variant's default status glyph. Pass `null` to render no icon."
       },
       {
         "name": "showCloseButton",
@@ -18443,10 +18712,10 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onDismiss",
-        "type": "((id: string) => void)",
+        "type": "(id: string) => void",
         "required": false,
         "default": null,
-        "description": "(id: string) => void — Fires with the toast's `id` when it is dismissed: its close button, Escape, or its duration running out."
+        "description": "Fires with the toast's `id` when it is dismissed: its close button, Escape, its duration running out, or `maxToasts` pushing it out."
       },
       {
         "name": "role",
@@ -18661,13 +18930,13 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
     "shapes": [
       {
         "name": "ToastConfig",
-        "description": "Everything one toast can be told. `useToast()`'s methods take this minus the fields they fill in themselves.",
+        "description": "Everything one toast can be told. The useToast methods take it with the id optional, and fill in what they set themselves.",
         "members": [
           {
             "name": "id",
             "type": "string",
             "required": true,
-            "description": "Identifies the toast so it can be dismissed by name later; generated when omitted. Showing a toast with the id of one still on screen replaces it."
+            "description": "Every toast on screen has one. You never have to pass it: the useToast methods take it as optional and generate one when it is left out. Pass your own to dismiss the toast by name later; showing a toast with the id of one still on screen replaces it."
           },
           {
             "name": "variant",
@@ -18715,7 +18984,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
             "name": "icon",
             "type": "ReactNode",
             "required": false,
-            "description": "Replaces the variant's default status glyph."
+            "description": "Replaces the variant's default status glyph. Pass `null` to render no icon."
           },
           {
             "name": "showCloseButton",
@@ -18727,7 +18996,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
             "name": "onDismiss",
             "type": "(id: string) => void",
             "required": false,
-            "description": "Fires with the toast's `id` when it is dismissed: its close button, Escape, or its duration running out."
+            "description": "Fires with the toast's `id` when it is dismissed: its close button, Escape, its duration running out, or `maxToasts` pushing it out."
           },
           {
             "name": "role",
@@ -18769,7 +19038,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "ToastContextValue",
-        "description": "What `useToast()` returns: one method per status, plus the two dismissals.",
+        "description": "What useToast returns: one method per status, plus the two dismissals.",
         "members": [
           {
             "name": "toast",
@@ -18818,9 +19087,22 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
     ],
     "dataAttributes": [
       {
+        "name": "data-evicted",
+        "values": [],
+        "when": "while a toast pushed out by maxToasts fades out"
+      },
+      {
         "name": "data-toast-id",
         "values": [],
         "when": "always"
+      },
+      {
+        "name": "data-toast-region",
+        "values": [
+          "active",
+          "idle"
+        ],
+        "when": "on ToastProvider"
       },
       {
         "name": "data-variant",
@@ -18840,14 +19122,21 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       "`aria-atomic=\"true\"` — full toast announced on update",
       "Close button has configurable `aria-label` (default: \"Close notification\")",
       "Container has `role=\"region\"` with `aria-label`",
-      "Escape dismisses the newest toast, one per press, and yields to any open overlay"
+      "Escape dismisses the newest toast, one per press, and yields to any open overlay",
+      "The region carries `aria-keyshortcuts=\"F8\"`; it is focusable only while `F8` has moved focus there, so a click on a toast does not land focus on the region",
+      "Focus is restored only when it was inside the leaving toast (or on the region, once its last toast leaves): it goes back to the element that had it before the toast appeared or before `F8`. A user who has moved on keeps their place, and a toast timing out never pulls focus back",
+      "A leaving toast is `inert` while it fades. If focus was inside a toast that `maxToasts` pushes out, it returns straight away, not after `animationDuration`"
     ],
     "keyboard": {
-      "note": "A toast takes focus only when it has an action; otherwise it announces itself and stays out of the tab order.",
+      "note": "A toast never takes focus on its own: it announces itself and focus stays where it was. Its close button (shown by default) and any action in `content` are in the tab order while it is on screen; `F8` moves focus to the notifications region, and one `Tab` from there reaches them.",
       "rows": [
         {
           "keys": "`Escape`",
-          "description": "Dismisses the newest toast, and fires its `onDismiss`. An open Modal, Drawer, menu or tooltip takes the key first, and the toast is left alone. On by default; `closeOnEscape={false}` on the provider turns it off."
+          "description": "Dismisses the newest toast, and fires its `onDismiss`. An open Modal, Drawer, menu or tooltip takes the key first, and the toast is left alone. On by default; `closeOnEscape={false}` on the provider turns it off. With focus in a notifications region, Escape goes to that region's toasts only."
+        },
+        {
+          "keys": "`F8`",
+          "description": "Moves focus to the notifications region, while it shows a toast; one `Tab` from there reaches the newest toast's action or close button. With several providers showing toasts, each press moves to the next region. Escape or the close button then returns focus to where it was before `F8`."
         },
         {
           "keys": "`Tab`",
@@ -18902,14 +19191,14 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "ReactNode",
         "required": true,
         "default": null,
-        "description": "React.ReactNode — The trigger element that the tooltip is attached to."
+        "description": "The trigger element that the tooltip is attached to."
       },
       {
         "name": "content",
         "type": "ReactNode",
         "required": false,
         "default": null,
-        "description": "React.ReactNode — Content displayed inside the tooltip."
+        "description": "Content displayed inside the tooltip."
       },
       {
         "name": "side",
@@ -18930,7 +19219,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "type": "number",
         "required": false,
         "default": "6",
-        "description": "Distance in pixels from the trigger along the side axis."
+        "description": "Gap in pixels between the trigger and the tooltip, measured from the arrow's tip when `showArrow` is on."
       },
       {
         "name": "alignOffset",
@@ -18990,10 +19279,10 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "onOpenChange",
-        "type": "((open: boolean) => void)",
+        "type": "(open: boolean) => void",
         "required": false,
         "default": null,
-        "description": "(open: boolean) => void — Callback when the open state changes."
+        "description": "Callback when the open state changes."
       },
       {
         "name": "showArrow",
@@ -19006,8 +19295,8 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         "name": "arrowSize",
         "type": "number",
         "required": false,
-        "default": null,
-        "description": "Size of the tooltip arrow in pixels."
+        "default": "6",
+        "description": "Height of the arrow in pixels; it is twice as wide."
       },
       {
         "name": "arrowColor",
@@ -19060,10 +19349,10 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       },
       {
         "name": "portalContainer",
-        "type": "undefined",
+        "type": "HTMLElement | null",
         "required": false,
         "default": null,
-        "description": "HTMLElement | null — Custom container element for the tooltip portal. Read only when `portal` is true; with `portal={false}` it chooses nothing."
+        "description": "Custom container element for the tooltip portal. Read only when `portal` is true; with `portal={false}` it chooses nothing."
       },
       {
         "name": "asChild",
@@ -19184,7 +19473,26 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
       }
     ],
     "shapes": [],
-    "dataAttributes": [],
+    "dataAttributes": [
+      {
+        "name": "data-side",
+        "values": [
+          "bottom",
+          "left",
+          "right",
+          "top"
+        ],
+        "when": "on the content while open: the side it opened on, after any flip"
+      },
+      {
+        "name": "data-state",
+        "values": [
+          "closed",
+          "open"
+        ],
+        "when": "always on the trigger (open or closed); on the content (role=tooltip) it is open, while open"
+      }
+    ],
     "cssVariables": [],
     "accessibility": [
       "`role=\"tooltip\"` on the content element",
@@ -19202,7 +19510,7 @@ export const COMPONENT_DOCS: Record<string, ComponentDoc> = {
         },
         {
           "keys": "`Escape`",
-          "description": "Hides it while the trigger keeps focus. From a link inside the tooltip, focus returns to the trigger. Always: there is no prop to turn it off, because WCAG 1.4.13 requires hover or focus content to be dismissible."
+          "description": "Hides one tooltip per press, the newest open one that is on screen (one scrolled out of view lets the key through). Hides it while the trigger keeps focus. From a link inside the tooltip, focus returns to the trigger. Always: there is no prop to turn it off, because WCAG 1.4.13 requires hover or focus content to be dismissible."
         },
         {
           "keys": "`Tab`, `Shift+Tab` inside the tooltip",

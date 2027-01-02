@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { SearchableDropdown, SearchableDropdownOption } from "@chumlab/ui/searchable-dropdown";
+import { SearchableDropdown, type SearchableDropdownOption } from "@chumlab/ui/searchable-dropdown";
 
 const fruitOptions: SearchableDropdownOption[] = [
   { value: "apple", label: "Apple" },

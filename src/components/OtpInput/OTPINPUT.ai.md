@@ -47,10 +47,10 @@ export default function Example() {
 | Prop | Constraint |
 |------|-----------|
 | `length` | Defaults to 6. Controls number of input fields. |
-| `inputPattern` | Regex string restricting allowed characters, e.g. `"\\d*"` for digits only. The single source for what a slot accepts: it sets the `pattern` attribute, drives `inputMode`, names the slots "Digit" or "Character", **and filters typed and pasted characters**. |
+| `inputPattern` | Regex string restricting allowed characters, e.g. `"\\d*"` for digits only. Without `validate` it is what a slot accepts: it sets the `pattern` attribute, **filters typed and pasted characters**, and so decides `inputMode` and whether the slots are named "Digit" or "Character". With `validate`, the default `"\\d*"` is dropped (no `pattern` attribute); a pattern you pass explicitly is still written to the attribute. |
 | `inputType` | `"text"` (default), `"tel"`, or `"password"`. Use `"password"` to mask characters. |
 | `groups` | Array like `[3, 3]` to visually group inputs with separators. Sum must equal `length`. |
-| `validate` | Custom function `(char) => boolean`. Overrides `inputPattern` filtering. |
+| `validate` | Custom function `(char) => boolean`. Replaces `inputPattern` as the filter, and is what `inputMode` and the "Digit"/"Character" slot names are derived from. |
 
 ---
 
@@ -82,31 +82,31 @@ DOM nesting: `root > label + description + control > (group > input…) + separa
 | `length` | number | `6` | Number of OTP input fields. |
 | `value` | string | — | Controlled OTP value. |
 | `defaultValue` | string | — | Initial OTP value for uncontrolled usage. |
-| `onValueChange` | object | — | (value: string) => void - Fires when the OTP value changes. |
-| `onComplete` | object | — | (value: string) => void - Fires when all fields are filled. |
-| `label` | object | — | React.ReactNode - Label rendered above the input. |
+| `onValueChange` | `(value: string) => void` | — | Fires when the OTP value changes. |
+| `onComplete` | `(value: string) => void` | — | Fires when all fields are filled. |
+| `label` | `ReactNode` | — | Label rendered above the input. |
 | `id` | string | — | HTML id attribute. |
 | `name` | string | — | Form field name. |
 | `required` | boolean | `false` | Marks the field as required. |
-| `description` | object | — | React.ReactNode - Helper text rendered below the label. |
+| `description` | `ReactNode` | — | Helper text rendered below the label. |
 | `error` | boolean | `false` | Displays the input in an error state. |
-| `errorMessage` | object | — | React.ReactNode - Error message displayed below the input. |
+| `errorMessage` | `ReactNode` | — | Error message displayed below the input. |
 | `success` | boolean | `false` | Displays the input in a success state. |
-| `successMessage` | object | — | React.ReactNode - Success message displayed below the input. |
+| `successMessage` | `ReactNode` | — | Success message displayed below the input. |
 | `loading` | boolean | `false` | Shows a loading state. |
 | `disabled` | boolean | `false` | Disables all input fields. |
-| `groups` | array | — | Defines grouping of input fields (e.g. [3, 3] for two groups of 3). |
-| `separator` | object | — | React.ReactNode - Content rendered between groups. |
+| `groups` | `number[]` | — | Defines grouping of input fields (e.g. [3, 3] for two groups of 3). |
+| `separator` | `ReactNode` | — | Content rendered between groups. |
 | `allowPaste` | boolean | `true` | Enables pasting OTP values. |
 | `autoFocusFirst` | boolean | `false` | Automatically focuses the first input on mount. |
 | `inputType` | `"text"` \| `"password"` \| `"tel"` | `"text"` | HTML input type for each field. |
 | `inputPattern` | string | `"\\d*"` | HTML pattern attribute for input validation. |
-| `inputClassNames` | array | — | Per-input CSS class overrides. |
+| `inputClassNames` | `(string \| undefined)[]` | — | Per-input CSS class overrides. |
 | `fullWidth` | boolean | `false` | Makes the input span the full width of its container. |
-| `renderInput` | object | — | (props: OtpInputRenderProps) => ReactNode - Custom render function for individual input fields. |
-| `validate` | object | — | (char: string) => boolean - Custom validation function for each character. |
-| `inputAriaLabel` | object | — | (index: number, length: number) => string - Function to generate aria-label for each input. |
-| `classes` | object | — | CSS class overrides for sub-elements. |
+| `renderInput` | `(props: OtpInputRenderProps) => ReactNode` | — | Custom render function for individual input fields. |
+| `validate` | `(char: string) => boolean` | — | Custom validation function for each character. |
+| `inputAriaLabel` | `(index: number, length: number) => string` | — | Function to generate aria-label for each input. |
+| `classes` | `OtpInputClasses` | — | CSS class overrides for sub-elements. |
 | `unstyled` | boolean | `false` | Removes all default styling. |
 
 ## Styling Guide
@@ -175,7 +175,9 @@ filter is now derived from the same pattern, so all four agree.
   `inputPattern="[\\s\\S]"` or an explicit `validate`.
 - **Alphanumeric codes:** `inputPattern="[A-Za-z0-9]"`, which also widens
   `inputMode` to `"text"` and relabels the slots "Character N of M".
-- An explicit `validate` still wins outright.
+- An explicit `validate` still wins outright, and it removes the default
+  `pattern="\\d*"` attribute, so a letters-only `validate` is not flagged as a
+  pattern mismatch and does not get a number pad.
 - A pattern that will not compile falls back to accepting everything, matching
   what the browser does with the attribute.
 
@@ -188,6 +190,23 @@ filter is now derived from the same pattern, so all four agree.
 - **Required.** An empty `required` OtpInput blocks the form's submit, and the browser's validation moves focus to the first digit. A partly filled code counts as filled. The field shows an error state only when you pass `error` and `errorMessage`.
 - **Disabled.** A disabled OtpInput submits nothing.
 
+## The value has no gaps
+
+Clearing a middle box (Backspace or Delete) leaves the other characters in
+their boxes, and typing or pasting into a later box while earlier ones are
+empty fills that box. The boxes can therefore show gaps — `12_456`, `__123_` —
+but `value`, `onValueChange` and the submitted form entry are always the
+characters joined **without** the gaps: `"12456"` and `"123"`.
+
+- The positions live in the component's own state. They are kept only while
+  they still join to the current `value`. A `value` the component did not
+  produce (a reset, a Clear button, a parent that rewrites it) and any remount
+  lay the characters out from the first box: `"12456"` shows as `12456_`.
+- `onComplete` fires only when every box is filled, so a code with a gap never
+  completes, even when its length would fit another field.
+- Check `value.length === length` (or use `onComplete`) before submitting;
+  do not treat a short value as positional.
+
 ## Keyboard Interactions
 
 | Key | Behaviour |
@@ -195,22 +214,29 @@ filter is now derived from the same pattern, so all four agree.
 | `Tab` | Moves to the next box. Every box is in the tab order — there is no roving tabindex, so tabbing out of the field takes as many presses as it has boxes. |
 | `ArrowLeft`, `ArrowRight` | Moves between boxes. |
 | `Home`, `End` | Jumps to the first or last box. |
-| `Backspace` | Removes the current box's digit and steps back. On a box that is already empty it steps back and removes that digit instead. The value is one string, so later digits close up. |
-| `Delete` | Removes the current box's digit without moving focus. The value is one string, so later digits close up. |
-| Printable characters | Fills the box and advances. A paste of the full code fills every box at once. |
+| `Backspace` | On a filled box, clears it and stays there, so the next key refills it. On an empty box, steps back and clears the previous box. Later boxes keep their characters; the emitted value closes the gap (boxes showing 12_456 emit "12456"). |
+| `Delete` | Clears the current box without moving focus. Later boxes keep their characters. |
+| Printable characters | Fills the box and advances; on a filled box the character replaces it. |
+| Paste | Fills from the focused box when the pasted code fits in the boxes from there to the end; a longer code — such as the full code pasted into a later box — fills from the first box. Characters the filter refuses are skipped. |
 
 ---
 
 ## Accessibility
 
-- Each input has an `aria-label`: "Digit N of M" when `inputPattern` accepts
-  only digits, "Character N of M" otherwise. `inputAriaLabel` replaces it.
-- Label associated via `id` / `htmlFor`
+- Each input has an `aria-label`: "Digit N of M" when the accepted characters
+  (`validate`, else `inputPattern`) are digits only or `inputType="tel"`,
+  "Character N of M" otherwise. `inputAriaLabel` replaces it.
+- With a `label`, each input is named by `aria-labelledby` — the visible label,
+  then its own `aria-label` — so a screen reader hears "Verification code
+  Digit 1 of 6". The label's `htmlFor` points at the first input, so clicking
+  it focuses the first box. The group is labelled by the same label unless
+  you pass `aria-label`.
 - `aria-invalid` set on error state
 - `aria-describedby` links error/description
 - Full keyboard navigation: Arrow keys, Backspace, Delete, Home, End. Tab also
   steps box to box — every box is focusable, not just the first.
-- Paste support fills all fields at once
+- Paste fills from the focused box, or from the first box when the code does
+  not fit there (see Keyboard Interactions)
 
 ---
 

@@ -1,6 +1,22 @@
 import { useRef, useState } from "react";
 import { Button } from "@chumlab/ui/button";
-import { Tab, TabPanel } from "@chumlab/ui/tab-panel";
+import { type Tab, TabPanel } from "@chumlab/ui/tab-panel";
+
+const InboxIcon = (props: React.SVGProps<SVGSVGElement>) => (
+  <svg
+    {...props}
+    fill="none"
+    viewBox="0 0 24 24"
+    stroke="currentColor"
+    strokeWidth={2}
+  >
+    <path
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"
+    />
+  </svg>
+);
 
 const SettingsIcon = (props: React.SVGProps<SVGSVGElement>) => (
   <svg
@@ -55,6 +71,8 @@ const HomeIcon = (props: React.SVGProps<SVGSVGElement>) => (
   </svg>
 );
 
+const dynamicIcons = [HomeIcon, UsersIcon, SettingsIcon, InboxIcon];
+
 const TrashIcon = (props: React.SVGProps<SVGSVGElement>) => (
   <svg
     {...props}
@@ -95,33 +113,44 @@ export default function TabPanelExample() {
   ]);
   const [dynamicTab, setDynamicTab] = useState("tab-1");
   const nextDynamicId = useRef(4);
+  const dynamicRef = useRef<HTMLDivElement>(null);
   const addDynamicTab = () => {
     const num = nextDynamicId.current++;
+    const Icon = dynamicIcons[(num - 1) % dynamicIcons.length];
     setDynamicTabs((prev) => [
       ...prev,
-      { id: `tab-${num}`, label: `Tab ${num}` },
+      { id: `tab-${num}`, label: `Tab ${num}`, icon: <Icon className="w-5 h-5" /> },
     ]);
   };
   const removeDynamicTab = (tabId: string) => {
-    setDynamicTabs((prev) => prev.filter((t) => t.id !== tabId));
+    const index = dynamicTabs.findIndex((t) => t.id === tabId);
+    const remaining = dynamicTabs.filter((t) => t.id !== tabId);
+    const neighbour = remaining[Math.min(index, remaining.length - 1)];
+    setDynamicTabs(remaining);
+    if (neighbour) setDynamicTab(neighbour.id);
+    requestAnimationFrame(() => {
+      const root = dynamicRef.current;
+      const target = neighbour
+        ? root?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+        : root?.querySelector<HTMLElement>("button");
+      target?.focus();
+    });
   };
   return (
-    <div className="w-full space-y-4">
-      <div className="flex items-center gap-2">
+    <div ref={dynamicRef} className="w-full space-y-4">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <Button
           type="button"
           onClick={addDynamicTab}
-          className="px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-text text-cl-bg hover:opacity-90 cursor-pointer"
+          className="min-h-11 sm:min-h-0 px-4 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-text text-cl-bg hover:opacity-90 cursor-pointer"
         >
           <span className="inline-flex items-center gap-1.5">
             <PlusIcon className="w-4 h-4" />
             Add Tab
           </span>
         </Button>
-        <span className="text-sm text-cl-text-secondary">
-          {dynamicTabs.length}
-          tab
-          {dynamicTabs.length !== 1 && "s"}
+        <span className="text-sm text-cl-text-secondary" dir="auto">
+          {`${dynamicTabs.length} ${dynamicTabs.length === 1 ? "tab" : "tabs"}`}
         </span>
       </div>
       {
@@ -130,26 +159,24 @@ export default function TabPanelExample() {
             tabs={dynamicTabs}
             value={dynamicTab}
             onValueChange={setDynamicTab}
-            classes={
-              {
-                root: "w-full",
-                list: "flex items-center gap-1 border-b border-cl-border",
-                item: "relative flex items-center gap-2 px-4 py-3 text-sm font-medium transition-colors duration-200 cursor-pointer bg-transparent border-none outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg data-[state=active]:text-cl-accent data-[state=inactive]:text-cl-text-secondary data-[state=inactive]:hover:text-cl-text data-[disabled]:opacity-40 data-[disabled]:cursor-not-allowed",
-                itemIcon: "data-[state=active]:text-cl-accent data-[state=inactive]:text-cl-text-secondary",
-                /* The inactive fill is a wash, not a surface token: in the dark theme
-                   `--cl-bg-elevated` and `--cl-bg-hover` are both #0a0d12, the same
-                   colour as the card these tabs sit on, so either one rendered the
-                   badge as a bare number. Same idiom as the pill track above. */
-                count: "px-2 py-0.5 text-xs font-semibold rounded-full data-[state=active]:bg-cl-accent-surface data-[state=active]:text-cl-text data-[state=inactive]:bg-cl-bg-hover data-[state=inactive]:text-cl-text-secondary",
-                indicator: "absolute bottom-0 start-0 end-0 h-0.5 bg-cl-accent",
-                content: "p-4"
-              }
-            }
+            classes={{
+              root: "w-full",
+              list: "flex items-center gap-1 border-b border-cl-border",
+              item: "relative flex items-center gap-2 px-3 sm:px-4 py-3 text-sm font-medium transition-colors duration-200 cursor-pointer bg-transparent border-none outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cl-accent data-[state=active]:text-cl-accent data-[state=inactive]:text-cl-text-secondary data-[state=inactive]:hover:text-cl-text data-[disabled]:opacity-40 data-[disabled]:cursor-not-allowed",
+              itemIcon: "data-[state=active]:text-cl-accent data-[state=inactive]:text-cl-text-secondary",
+              /* The inactive fill is a wash, not a surface token: in the dark theme
+                 `--cl-bg-elevated` and `--cl-bg-hover` are both #0a0d12, the same
+                 colour as the card these tabs sit on, so either one rendered the
+                 badge as a bare number. Same idiom as the pill track above. */
+              count: "px-2 py-0.5 text-xs font-semibold rounded-full data-[state=active]:bg-cl-accent-surface data-[state=active]:text-cl-text data-[state=inactive]:bg-cl-bg-hover data-[state=inactive]:text-cl-text-secondary",
+              indicator: "absolute bottom-0 start-0 end-0 h-0.5 bg-cl-accent",
+              content: "p-4",
+            }}
           >
             {
               (tab) => (
-                <div className="flex items-center justify-between">
-                  <span className={"text-sm leading-relaxed text-cl-text-secondary"}>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <span className={"text-sm leading-relaxed text-cl-text-secondary rtl:text-right min-w-0"} dir="auto">
                     Active:{" "}
                     <strong className={"font-medium text-cl-text"}>{tab.label}</strong>
                   </span>
@@ -157,7 +184,7 @@ export default function TabPanelExample() {
                     size="md"
                     onClick={() => removeDynamicTab(tab.id)}
                     startIcon={<TrashIcon className="w-4 h-4" />}
-                    className="rounded-cl-md bg-cl-error/15 hover:bg-cl-error/25 text-cl-text border border-cl-error/30"
+                    className="shrink-0 whitespace-nowrap min-h-11 rounded-cl-md bg-cl-error/15 hover:bg-cl-error/25 text-cl-text border border-cl-error/30"
                   >
                     Remove this tab
                   </Button>

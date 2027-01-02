@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CascadingDropdown, CascadingOption, CascadingValue } from "@chumlab/ui/cascading-dropdown";
+import { CascadingDropdown, type CascadingOption, type CascadingValue } from "@chumlab/ui/cascading-dropdown";
 
 const searchableCategoryOptions: CascadingOption[] = [
   {
@@ -92,7 +92,7 @@ export default function CascadingDropdownExample() {
         options={searchableCategoryOptions}
         value={syncSearchValue}
         onValueChange={(val) => setSyncSearchValue(val)}
-        placeholder="Search categories & items..."
+        placeholder="Search categories..."
         showMenuSearch
         showSubmenuSearch
         menuSearchPlaceholder="Filter categories..."

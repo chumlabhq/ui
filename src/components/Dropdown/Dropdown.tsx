@@ -31,6 +31,7 @@ import { mergeSlot } from "../../utils/mergeSlot.js";
 import {
   DEFAULT_DROPDOWN_CLASSES,
   UNSTYLED_DROPDOWN_CLASSES,
+  CLEARABLE_VALUE_SPACE,
 } from "./utils/constants.js";
 import { SR_ONLY_STYLE } from "../../utils/srOnlyStyle.js";
 import { mergeRefs, setRef } from "../../utils/mergeRefs.js";
@@ -44,6 +45,36 @@ import MenuSurface from "../../utils/menu/MenuSurface.js";
 import { focusTriggerOnMouseDown } from "../../utils/menu/focusTriggerOnMouseDown.js";
 import { FormValue, SuccessStatus, ErrorAlert } from "../../utils/FormValue.js";
 import { pointerMoved, returnFocusAfterOutsidePress } from "../../utils/isBrowser.js";
+
+/** `focusVisible` is in the HTML spec and all three engines, not yet in lib.dom. */
+type FocusOptionsWithVisible = FocusOptions & { focusVisible?: boolean };
+/**
+ * Plain text in the trigger is isolated, so a Latin label in a right-to-left
+ * page keeps its trailing punctuation at its end ("Select a fruit...", not
+ * "...Select a fruit"). `<bdi>` rather than `dir="auto"` on the slot: the slot
+ * keeps the page's direction, so the text still sits at the inline start.
+ * Nodes are left as given; their author decides their direction.
+ */
+/**
+ * The `<bdi>` also carries the slot's truncation. Ellipsis is drawn at the
+ * inline end of the box that clips, and that box was the slot, in the page's
+ * direction: a long Latin label in a right-to-left page lost its beginning,
+ * the part that identifies it ("…going beyond the edge"). Clipped here instead,
+ * in the text's own direction, it keeps its start and ends in "…". Inline-block
+ * so a short label still sits where the slot aligns it; `inherit` so a slot
+ * that wraps instead of truncating still wraps.
+ */
+const ISOLATED_TEXT_STYLE: CSSProperties = {
+  display: "inline-block",
+  maxWidth: "100%",
+  verticalAlign: "top",
+  overflow: "inherit",
+  textOverflow: "inherit",
+};
+
+const isolateText = (content: ReactNode): ReactNode =>
+  typeof content === "string" ? <bdi style={ISOLATED_TEXT_STYLE}>{content}</bdi> : content;
+
 const DropdownOptionItem = memo(function DropdownOptionItem({
   option,
   isSelected,
@@ -85,6 +116,11 @@ const DropdownOptionItem = memo(function DropdownOptionItem({
       data-highlighted={isFocused || undefined}
       data-disabled={isDisabled || undefined}
       data-value={option.value}
+      // Pressing a row must not take focus off the trigger. The row is not
+      // focusable, so the press moved focus to <body>, and putting it back
+      // from script after the pick drew the keyboard focus ring on a mouse or
+      // touch selection (Chromium and WebKit both match :focus-visible there).
+      onMouseDown={(e) => e.preventDefault()}
       onClick={() => {
         if (!isDisabled) onSelect(option);
       }}
@@ -132,6 +168,12 @@ interface DropdownContentProps {
   children: ReactNode;
 }
 
+/**
+ * The least room, in px, a forced side must have for the menu to stay there:
+ * two 44px rows and the panel's border. See `forcedSideTooShort`.
+ */
+const FORCED_SIDE_MIN_HEIGHT = 90;
+
 const DropdownContent = memo(function DropdownContent({
   triggerElement,
   isOpen,
@@ -157,7 +199,32 @@ const DropdownContent = memo(function DropdownContent({
     side: preferredPosition,
     gap,
     forceSide: forcePosition,
+    // Same fit as the surface's own fitAvailableHeight, so data-position
+    // names the side the surface is actually on.
+    fit: true,
   });
+  // A forced side is honoured while it can show at least two rows. Below
+  // that, capped to the room there, the panel collapsed to its border (a
+  // trigger at the viewport's bottom edge, forced below) and, with
+  // `lockScroll`, nothing could bring the options into view. It then opens on
+  // the other side, when that has more room, capped the same way. Both rooms
+  // come from the trigger and the viewport alone: the panel's own height is
+  // the capped one, and deciding from it kept the collapsed panel where it was.
+  const forcedSideTooShort =
+    forcePosition && coords?.maxHeight !== undefined && coords.maxHeight < FORCED_SIDE_MIN_HEIGHT;
+  const oppositeSide = preferredPosition === "top" ? "bottom" : "top";
+  const opposite = useAnchoredPosition(triggerElement, dropdownRef, isOpen && forcedSideTooShort, {
+    side: oppositeSide,
+    gap,
+    forceSide: true,
+    fit: true,
+  });
+  const flipped =
+    forcedSideTooShort &&
+    opposite?.maxHeight !== undefined &&
+    coords?.maxHeight !== undefined &&
+    opposite.maxHeight > coords.maxHeight;
+  const side = flipped ? oppositeSide : preferredPosition;
 
   useEffect(() => {
     if (!isOpen || focusedIndex < 0) return;
@@ -174,15 +241,22 @@ const DropdownContent = memo(function DropdownContent({
       ref={mergeRefs(dropdownRef, contentRef)}
       trigger={triggerElement}
       isOpen={isOpen}
-      side={preferredPosition}
+      side={side}
       forceSide={forcePosition}
+      // Capped to the room on the side it opens on, and its list scrolls
+      // inside. A forced side is kept even when it is short (down to two
+      // rows, see above); an unforced panel that fits on neither side takes
+      // the roomier one. Uncapped, either ran off the viewport edge with its
+      // first or last options out of reach. A panel that fits is never
+      // shortened: the cap is the room, and the room holds it.
+      fitAvailableHeight
       gap={gap}
       zIndex={zIndex}
       portalContainer={portalContainer}
       keepMounted={keepMounted}
       className={classes.content || undefined}
       data-state={isOpen ? "open" : "closed"}
-      data-position={coords?.side ?? preferredPosition}
+      data-position={flipped ? oppositeSide : (coords?.side ?? preferredPosition)}
       data-dropdown-id={dropdownId}
     >
       {status}
@@ -367,12 +441,31 @@ const Dropdown = forwardRef<HTMLButtonElement, DropdownProps>(
 
     const loading = externalLoading || isLoadingOptions;
 
+    /**
+     * The list closed from a pointer pick. Focus going back to the trigger
+     * from script is drawn as keyboard focus by Chromium and WebKit unless it
+     * says otherwise, so a mouse or touch pick left the focus ring on the
+     * trigger. `focusVisible: false` is ignored where unsupported.
+     */
+    const pointerClosedRef = useRef(false);
+
     useEffect(() => {
       if (!isOpen && shouldRestoreFocusRef.current) {
-        triggerNode?.focus({ preventScroll: true });
+        const options: FocusOptionsWithVisible = { preventScroll: true };
+        if (pointerClosedRef.current) options.focusVisible = false;
+        triggerNode?.focus(options);
         shouldRestoreFocusRef.current = false;
       }
+      if (!isOpen) pointerClosedRef.current = false;
     }, [isOpen, shouldRestoreFocusRef, triggerNode]);
+
+    const handleOptionPointerSelect = useCallback(
+      (option: DropdownOption) => {
+        pointerClosedRef.current = true;
+        handleOptionSelect(option);
+      },
+      [handleOptionSelect],
+    );
 
     const dropdownContentRef = useRef<HTMLDivElement | null>(null);
     useEffect(() => {
@@ -491,6 +584,27 @@ const Dropdown = forwardRef<HTMLButtonElement, DropdownProps>(
     // One object for both triggers. The custom one was handed its own copy of
     // this list in three components, and the copies drifted: `type="button"`
     // and CascadingDropdown's `aria-controls` reached the default trigger only.
+    const showClear = clearable && !!selectedOption;
+
+    /**
+     * `focusTriggerOnMouseDown` focuses the trigger from script in the press,
+     * which both Chromium and WebKit treat as keyboard focus: a mouse click or
+     * a tap drew the focus ring on the trigger from the moment the list
+     * opened. Focusing it first with `focusVisible: false` says it was a
+     * pointer; the shared helper then finds it focused and only prevents the
+     * default that would take focus away again in WebKit.
+     */
+    const handleTriggerMouseDown = useCallback(
+      (event: React.MouseEvent<HTMLElement>) => {
+        const trigger = event.currentTarget;
+        if (event.button === 0 && trigger !== trigger.ownerDocument.activeElement) {
+          trigger.focus({ preventScroll: true, focusVisible: false } as FocusOptionsWithVisible);
+        }
+        focusTriggerOnMouseDown(event);
+      },
+      [],
+    );
+
     const triggerProps = {
       type: "button" as const,
       id: triggerId,
@@ -505,7 +619,7 @@ const Dropdown = forwardRef<HTMLButtonElement, DropdownProps>(
       ...comboboxNameProps({ valueId, labelId, hasLabel: !!label, ariaLabel, ariaLabelledBy, hasValueElement: !renderTrigger }),
       disabled,
       onClick: handleToggle,
-      onMouseDown: focusTriggerOnMouseDown,
+      onMouseDown: handleTriggerMouseDown,
       onKeyDown: handleKeyDownWithPassthrough,
       onFocus,
       onBlur,
@@ -533,7 +647,7 @@ const Dropdown = forwardRef<HTMLButtonElement, DropdownProps>(
             className={mergedClasses.label || undefined}
           >
             {label}
-            {required && <span aria-hidden="true">*</span>}
+            {required && <span aria-hidden="true"> *</span>}
           </label>
         )}
 
@@ -553,12 +667,23 @@ const Dropdown = forwardRef<HTMLButtonElement, DropdownProps>(
               {...triggerProps}
               className={mergedClasses.trigger || undefined}
             >
-              <span id={valueId} className={mergedClasses.value || undefined}>
-                {selectedOption
-                  ? selectedOption.selectedContent ||
-                    selectedOption.content ||
-                    selectedOption.label
-                  : placeholder}
+              <span
+                id={valueId}
+                className={
+                  // Room for the clear button drawn over the trigger's end;
+                  // merged like the slot, so a consumer's own pe-* wins.
+                  (showClear && !unstyled
+                    ? mergeSlot(`${baseClasses.value} ${CLEARABLE_VALUE_SPACE}`, classesProp?.value)
+                    : mergedClasses.value) || undefined
+                }
+              >
+                {isolateText(
+                  selectedOption
+                    ? selectedOption.selectedContent ||
+                        selectedOption.content ||
+                        selectedOption.label
+                    : placeholder,
+                )}
               </span>
               {showChevron && (
                 chevronIcon ? (
@@ -578,7 +703,7 @@ const Dropdown = forwardRef<HTMLButtonElement, DropdownProps>(
             </button>
           )}
 
-          {clearable && selectedOption && (
+          {showClear && (
             <button
               type="button"
               aria-label="Clear selection"
@@ -586,7 +711,11 @@ const Dropdown = forwardRef<HTMLButtonElement, DropdownProps>(
               onClick={(e) => {
                 e.stopPropagation();
                 handleClear();
-                triggerNode?.focus({ preventScroll: true });
+                // `detail` is 0 for Enter or Space on the button: only a
+                // pointer press keeps the ring off the trigger.
+                const options: FocusOptionsWithVisible = { preventScroll: true };
+                if (e.detail > 0) options.focusVisible = false;
+                triggerNode?.focus(options);
               }}
             >
               {clearIcon ?? <ClearIconDefault />}
@@ -636,7 +765,7 @@ const Dropdown = forwardRef<HTMLButtonElement, DropdownProps>(
                     classes={mergedClasses}
                     showSelectedIcon={showSelectedIcon}
                     selectedIcon={selectedIcon}
-                    onSelect={handleOptionSelect}
+                    onSelect={handleOptionPointerSelect}
                     onHover={setFocusedIndex}
                   />
                 ))}

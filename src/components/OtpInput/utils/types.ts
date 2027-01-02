@@ -4,6 +4,7 @@ export interface OtpInputLabelProps {
   label: ReactNode;
   required?: boolean;
   htmlFor?: string;
+  id?: string;
   className?: string;
 }
 

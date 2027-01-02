@@ -38,6 +38,7 @@ export default function Example() {
   const [value, setValue] = useState<string | null>(null);
   return (
     <Dropdown
+      label="Fruit"
       options={options}
       value={value}
       onValueChange={(v) => setValue(v)}
@@ -59,7 +60,7 @@ export default function Example() {
 | `clearable` | Only works when a value is selected. Adds a clear button and allows deselect via click. |
 | `loadOptions` | Requires `loadOnOpen={true}` to trigger. Returns `Promise<DropdownOption[]>`. |
 | `loadOnOpen` | Only works when `loadOptions` is provided. |
-| `forceDropdownSide` | Only meaningful with `dropdownSide`. Disables auto-flip. |
+| `forceDropdownSide` | Only meaningful with `dropdownSide`. Disables auto-flip; a short side caps the menu, which scrolls inside. Below two rows of room it opens on the other side instead, when that has more. |
 | `lockScroll` | Prevents body scroll while open. Default: `false`. |
 | `renderTrigger` | `renderTrigger(triggerProps, state)` replaces the default `<button>`. Spread `triggerProps` onto a `<button>`: it is exactly what the default trigger renders, ref and `type="button"` included. Draw from `state` (`isOpen`, `selectedOption`, `placeholder`), which never reaches the DOM. |
 | `name` | Renders a hidden `<input>` for native form submission. |
@@ -100,57 +101,57 @@ export default function Example() {
 
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
-| `options` | array | `[]` | List of selectable options. |
+| `options` | `DropdownOption[]` | `[]` | List of selectable options. |
 | `value` | string \| null | — | Controlled selected value. |
 | `defaultValue` | string | — | Initial selected value for uncontrolled usage. |
-| `onValueChange` | object | — | (value: string \| null, option: DropdownOption \| null) => void - Fires when the selected value changes. |
+| `onValueChange` | `(value: string \| null, option: DropdownOption \| null) => void` | — | Fires when the selected value changes. |
 | `open` | boolean | — | Controlled open state. |
 | `defaultOpen` | boolean | — | Whether the dropdown is initially open (uncontrolled). |
-| `onOpenChange` | object | — | (open: boolean) => void - Fires when the open state changes. |
+| `onOpenChange` | `(open: boolean) => void` | — | Fires when the open state changes. |
 | `id` | string | — | HTML id attribute for the trigger element. |
 | `name` | string | — | Form field name for the hidden input. |
-| `placeholder` | object | `"Select an option"` | React.ReactNode - Content displayed when no option is selected. |
+| `placeholder` | `ReactNode` | `"Select an option"` | Content displayed when no option is selected. |
 | `disabled` | boolean | `false` | Disables the dropdown. |
 | `error` | boolean | `false` | Displays the dropdown in an error state. |
-| `errorMessage` | object | — | React.ReactNode - Error message displayed below the dropdown. |
-| `label` | object | — | React.ReactNode - Label rendered above the dropdown. |
-| `description` | object | — | React.ReactNode - Description text rendered below the label. |
+| `errorMessage` | `ReactNode` | — | Error message displayed below the dropdown. |
+| `label` | `ReactNode` | — | Label rendered above the dropdown. |
+| `description` | `ReactNode` | — | Description text rendered below the label. |
 | `success` | boolean | `false` | Displays the dropdown in a success state. |
-| `successMessage` | object | — | React.ReactNode - Success message displayed below the dropdown. |
+| `successMessage` | `ReactNode` | — | Success message displayed below the dropdown. |
 | `required` | boolean | `false` | Marks the field as required. |
 | `clearable` | boolean | `false` | Shows a clear button to deselect the current value. |
-| `emptyContent` | object | `"No options available"` | React.ReactNode - Content shown when no options are available. |
+| `emptyContent` | `ReactNode` | `"No options available"` | Content shown when no options are available. |
 | `showChevron` | boolean | `true` | Whether to show the chevron icon in the trigger. |
 | `showSelectedIcon` | boolean | `true` | Whether to show a check icon next to the selected option. |
-| `selectedIcon` | object | — | React.ReactNode - Custom icon for the selected option indicator. |
+| `selectedIcon` | `ReactNode` | — | Custom icon for the selected option indicator. |
 | `fullWidth` | boolean | `false` | Makes the dropdown span the full width of its container. |
 | `loading` | boolean | — | Shows a loading/shimmer state. |
-| `loadOptions` | object | — | () => Promise<DropdownOption[]> - Async function to load options. Requires `loadOnOpen`; alone it never fires. |
+| `loadOptions` | `() => Promise<DropdownOption[]>` | — | Async function to load options. Requires `loadOnOpen`; alone it never fires. |
 | `loadOnOpen` | boolean | `false` | When true, calls loadOptions each time the dropdown opens. Requires `loadOptions`; alone it has nothing to load. |
-| `onLoadError` | object | — | (error: unknown) => void - Called when async option loading fails. |
+| `onLoadError` | `(error: unknown) => void` | — | Called when async option loading fails. |
 | `shimmerCount` | number | `5` | Number of shimmer placeholder items shown during loading. |
 | `unstyled` | boolean | `false` | Removes all default styling. |
-| `classes` | object | — | CSS class overrides for dropdown sub-elements. |
+| `classes` | `DropdownClasses` | — | CSS class overrides for dropdown sub-elements. |
 | `className` | string | — | Additional CSS class for the root element. |
-| `style` | object | — | Inline styles for the root element. |
+| `style` | `CSSProperties` | — | Inline styles for the root element. |
 | `keepMounted` | boolean | `false` | Keeps the dropdown DOM mounted when closed. |
-| `portalContainer` | object | — | HTMLElement \| null - Portal target for the dropdown popup. |
+| `portalContainer` | `HTMLElement \| null` | — | Portal target for the dropdown popup. |
 | `lockScroll` | boolean | `false` | Locks body scroll while the dropdown is open. |
 | `dropdownSide` | `"top"` \| `"bottom"` | `"bottom"` | Vertical placement of the dropdown relative to the trigger. |
-| `forceDropdownSide` | boolean | `false` | Locks the dropdown to the specified position without auto-flipping. |
+| `forceDropdownSide` | boolean | `false` | Holds the dropdown on dropdownSide instead of auto-flipping; a short side caps the menu, which scrolls inside. With less than two rows of room there it opens on the other side, when that has more. |
 | `dropdownZIndex` | number | `50` | Z-index of the dropdown popup. |
 | `dropdownOffset` | number | `4` | Gap in pixels between trigger and dropdown popup. |
 | `typeaheadTimeout` | number | `500` | Timeout in milliseconds for keyboard typeahead matching. |
 | `aria-label` | string | — | Accessible label for the dropdown. |
 | `aria-labelledby` | string | — | Names the field by another element, and wins over `label` and `aria-label`. Lands on the trigger. |
 | `aria-describedby` | string | — | Lands on the trigger, joined with the component's own error message. |
-| `onBlur` | object | — | (event: FocusEvent<HTMLElement>) => void - Fires when the trigger loses focus, with the native focus event. |
-| `onFocus` | object | — | (event: FocusEvent<HTMLElement>) => void - Fires when the trigger takes focus, with the native focus event. |
-| `onKeyDown` | object | — | (event: React.KeyboardEvent) => void - Fires on keydown events. |
-| `renderTrigger` | object | — | (triggerProps: DropdownTriggerRenderProps, state: DropdownTriggerState) => ReactNode - Custom render function for the trigger element. Spread triggerProps onto a <button>; draw from state (isOpen, selectedOption, placeholder). |
-| `chevronIcon` | object | — | ReactNode — Replaces the trigger's chevron. Rendered inside a box carrying `classes.icon`, which turns it over while the menu is open. |
-| `clearIcon` | object | — | ReactNode — Replaces the clear button's glyph. Rendered as given. |
-| `loadingContent` | object | `"Loading..."` | React.ReactNode - Text shown during async loading. |
+| `onBlur` | `(event: FocusEvent<HTMLElement, Element>) => void` | — | Fires when the trigger loses focus, with the native focus event. |
+| `onFocus` | `(event: FocusEvent<HTMLElement, Element>) => void` | — | Fires when the trigger takes focus, with the native focus event. |
+| `onKeyDown` | `(event: KeyboardEvent<Element>) => void` | — | Fires on keydown events. |
+| `renderTrigger` | `(triggerProps: DropdownTriggerRenderProps, state: DropdownTriggerState) => ReactNode` | — | Custom render function for the trigger element. Spread triggerProps onto a <button>; draw from state (isOpen, selectedOption, placeholder). |
+| `chevronIcon` | `ReactNode` | — | Replaces the trigger's chevron. Rendered inside a box carrying `classes.icon`, which turns it over while the menu is open. |
+| `clearIcon` | `ReactNode` | — | Replaces the clear button's glyph. Rendered as given. |
+| `loadingContent` | `ReactNode` | `"Loading..."` | Text shown during async loading. |
 
 ## Styling Guide
 
@@ -338,7 +339,7 @@ const [value, setValue] = useState<string | null>(null);
 |-----|-----------|
 | `Enter`, `Space` | Opens the menu from the trigger, and selects the focused option. |
 | `ArrowDown`, `ArrowUp` | Moves between options, opening the menu first if it is closed. |
-| `Home`, `End` | Jumps to the first or last option. |
+| `Home`, `End` | Jumps to the first or last enabled option, opening the list if it is closed. |
 | `Escape` | Closes the menu and returns focus to the trigger. Always: there is no prop to turn it off, because the APG combobox pattern requires Escape to close the popup. |
 | `Tab` | Closes the menu and moves focus on. |
 | `Backspace`, `Delete` | Clears the selection when the trigger has focus and `clearable` is set. |

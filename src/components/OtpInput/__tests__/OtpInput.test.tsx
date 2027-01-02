@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { useState } from "react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { OtpInput } from "../index.js";
 // Internal, not exported from the package: imported from the module it lives in.
@@ -1121,5 +1122,226 @@ describe("OtpInputLabel", () => {
     );
 
     expect(screen.getByTestId("custom-label")).toBeInTheDocument();
+  });
+});
+
+describe("OtpInput docs-page QA fixes", () => {
+  const cells = () => screen.getAllByRole("textbox") as HTMLInputElement[];
+  const shown = () => cells().map((el) => el.value || "_").join("");
+  const paste = (element: HTMLElement, text: string) => {
+    const pasteEvent = new Event("paste", { bubbles: true });
+    Object.defineProperty(pasteEvent, "clipboardData", { value: { getData: () => text } });
+    act(() => {
+      element.dispatchEvent(pasteEvent);
+    });
+  };
+
+  it("keeps a character typed into an empty cell in that cell", async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    render(<OtpInput onValueChange={onValueChange} />);
+
+    await user.click(cells()[3]);
+    await user.keyboard("5");
+
+    expect(shown()).toBe("___5__");
+    expect(onValueChange).toHaveBeenLastCalledWith("5");
+    expect(cells()[4]).toHaveFocus();
+  });
+
+  it("keeps positions in controlled mode when the parent echoes the value", async () => {
+    const user = userEvent.setup();
+    const Controlled = () => {
+      const [v, setV] = useState("42");
+      return <OtpInput value={v} onValueChange={setV} />;
+    };
+    render(<Controlled />);
+
+    await user.click(cells()[4]);
+    await user.keyboard("7");
+
+    expect(shown()).toBe("42__7_");
+    expect(cells()[5]).toHaveFocus();
+  });
+
+  it("Delete and Backspace clear only the cell, without shifting later digits", async () => {
+    const user = userEvent.setup();
+    render(<OtpInput defaultValue="123456" />);
+
+    await user.click(cells()[2]);
+    await user.keyboard("{Delete}");
+    expect(shown()).toBe("12_456");
+
+    await user.click(cells()[3]);
+    await user.keyboard("{Backspace}");
+    expect(shown()).toBe("12__56");
+  });
+
+  it("a value set from outside replaces the remembered positions", () => {
+    const { rerender } = render(<OtpInput value="" onValueChange={() => {}} />);
+    rerender(<OtpInput value="123456" onValueChange={() => {}} />);
+    expect(shown()).toBe("123456");
+    rerender(<OtpInput value="" onValueChange={() => {}} />);
+    expect(shown()).toBe("______");
+  });
+
+  it("overwrites a filled cell after a refused keystroke", async () => {
+    const user = userEvent.setup();
+    render(<OtpInput defaultValue="123456" />);
+
+    await user.click(cells()[3]);
+    await user.keyboard("x7");
+
+    expect(shown()).toBe("123756");
+    expect(cells()[4]).toHaveFocus();
+  });
+
+  it("Backspace on a filled cell keeps focus there, so the next key replaces it", async () => {
+    const user = userEvent.setup();
+    const onComplete = vi.fn();
+    render(<OtpInput onComplete={onComplete} />);
+
+    await user.click(cells()[0]);
+    await user.keyboard("123456");
+    expect(cells()[5]).toHaveFocus();
+    await user.keyboard("{Backspace}");
+    expect(cells()[5]).toHaveFocus();
+    await user.keyboard("7");
+
+    expect(shown()).toBe("123457");
+    expect(onComplete).toHaveBeenLastCalledWith("123457");
+  });
+
+  it("a letters-only validate drops the default digits pattern, keyboard and name", () => {
+    render(<OtpInput length={4} validate={(char) => /[a-zA-Z]/.test(char)} />);
+
+    const first = cells()[0];
+    expect(first).not.toHaveAttribute("pattern");
+    expect(first).toHaveAttribute("inputMode", "text");
+    expect(first).toHaveAttribute("aria-label", "Character 1 of 4");
+  });
+
+  it("a digits-only validate keeps the numeric keyboard", () => {
+    render(<OtpInput validate={(char) => /\d/.test(char)} />);
+    expect(cells()[0]).toHaveAttribute("inputMode", "numeric");
+  });
+
+  it("fullWidth stretches the row and its cells", () => {
+    render(<OtpInput fullWidth groups={[3, 3]} />);
+
+    expect(screen.getByRole("group")).toHaveClass("w-full");
+    expect(screen.getByRole("group")).not.toHaveClass("w-fit");
+    expect(cells()[0]).toHaveClass("flex-1");
+    expect(document.querySelector("[data-group]")).toHaveClass("flex-1");
+  });
+
+  it("the visible label names the group and every cell", () => {
+    render(<OtpInput label="Verification Code" length={4} />);
+
+    expect(screen.getByRole("group", { name: "Verification Code" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Verification Code Digit 1 of 4" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Verification Code Digit 4 of 4" })).toBeInTheDocument();
+  });
+
+  it("an explicit aria-label still names the group when there is a label", () => {
+    render(<OtpInput label="Code" aria-label="Verification code entry" />);
+    expect(screen.getByRole("group", { name: "Verification code entry" })).toBeInTheDocument();
+  });
+
+  it("renderInput is told the cells are disabled while loading", () => {
+    const seen: boolean[] = [];
+    render(
+      <OtpInput
+        loading
+        length={2}
+        renderInput={({ inputProps, disabled }) => {
+          seen.push(disabled);
+          return <input {...inputProps} />;
+        }}
+      />,
+    );
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every(Boolean)).toBe(true);
+  });
+
+  it("a short paste goes into the focused cell", async () => {
+    const user = userEvent.setup();
+    render(<OtpInput defaultValue="123456" />);
+
+    await user.click(cells()[3]);
+    paste(cells()[3], "9");
+
+    expect(shown()).toBe("123956");
+  });
+
+  it("a full-length paste from a later cell still fills from the first", async () => {
+    const user = userEvent.setup();
+    render(<OtpInput />);
+
+    await user.click(cells()[3]);
+    paste(cells()[3], " 65 43-21 ");
+
+    expect(shown()).toBe("654321");
+  });
+
+  it("the required asterisk is spaced from the label text", () => {
+    render(<OtpInputLabel label="Code" required htmlFor="otp" />);
+    expect(screen.getByText("Code").querySelector("[aria-hidden]")?.textContent).toBe(" *");
+  });
+});
+
+describe("OtpInput disabled and loading cues", () => {
+  it("a disabled cell holds its rest border on hover", () => {
+    render(<OtpInput disabled />);
+    const cell = screen.getAllByRole("textbox")[0];
+    // `hover:` brightened the border of a cell that cannot be used; the
+    // disabled reset sits after it in Tailwind's variant order and wins.
+    expect(cell.className).toContain("hover:border-cl-border-input-hover");
+    expect(cell.className).toContain("disabled:border-cl-border-input");
+  });
+
+  it("loading keeps a static cue when motion is reduced", () => {
+    setReducedMotion(true);
+    const { container } = render(<OtpInput loading />);
+    const cell = screen.getAllByRole("textbox")[0];
+    const group = container.querySelector('[role="group"]') as HTMLElement;
+    // The pulse is stripped under reduced motion, which left loading
+    // identical to disabled; the dashed border is not motion.
+    expect(group.className).not.toContain("animate-pulse");
+    expect(cell.className).toContain("in-data-[loading]:border-dashed");
+    expect(cell.className).toContain("in-data-[loading]:disabled:cursor-wait");
+  });
+});
+
+describe("OtpInput final regression pass", () => {
+  it("lets a per-field border colour replace the default hover and focus border colours", () => {
+    render(
+      <OtpInput
+        length={2}
+        inputClassNames={["border-cl-error focus-visible:border-cl-error", undefined as unknown as string]}
+      />,
+    );
+    const [coloured, plain] = screen.getAllByRole("textbox");
+    const tokens = coloured.className.split(/\s+/);
+    // The default variant colours outrank a plain consumer colour at paint time.
+    expect(tokens).not.toContain("hover:border-cl-border-input-hover");
+    expect(tokens).not.toContain("focus-visible:border-cl-border-input-focus");
+    expect(tokens).toContain("border-cl-error");
+    expect(tokens).toContain("focus-visible:border-cl-error");
+    // Non-colour defaults stay, and a cell without its own classes keeps every default.
+    expect(tokens).toContain("focus-visible:ring-2");
+    expect(plain.className.split(/\s+/)).toContain("hover:border-cl-border-input-hover");
+  });
+
+  it("lets the row narrow to its container instead of overflowing it", () => {
+    render(<OtpInput groups={[3, 3]} label="Code" />);
+    const control = screen.getByRole("group", { name: "Code" });
+    expect(control.className.split(/\s+/)).toContain("max-w-full");
+    for (const group of control.querySelectorAll("[data-group]")) {
+      expect(group.className.split(/\s+/)).toContain("min-w-0");
+    }
+    for (const cell of screen.getAllByRole("textbox")) {
+      expect(cell.className.split(/\s+/)).toContain("min-w-0");
+    }
   });
 });

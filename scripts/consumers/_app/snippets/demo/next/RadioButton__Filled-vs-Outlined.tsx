@@ -12,35 +12,29 @@ export default function RadioButtonExample() {
           aria-labelledby="radio-style-filled"
           defaultValue="a"
           size="lg"
-          classes={
-            {
-              root: "",
-              label: "text-sm font-medium text-cl-text",
-              description: "text-xs text-cl-text-secondary"
-            }
-          }
+          classes={{
+            root: "",
+            label: "text-sm font-medium text-cl-text",
+            description: "text-xs text-cl-text-secondary",
+          }}
         >
           <RadioButton
             value="a"
             label="Option A"
-            classes={
-              {
-                root: "flex items-center gap-2",
-                label: "text-sm font-medium text-cl-text",
-                description: "text-xs text-cl-text-secondary"
-              }
-            }
+            classes={{
+              root: "flex items-center gap-2",
+              label: "text-sm font-medium text-cl-text",
+              description: "text-xs text-cl-text-secondary",
+            }}
           />
           <RadioButton
             value="b"
             label="Option B"
-            classes={
-              {
-                root: "flex items-center gap-2",
-                label: "text-sm font-medium text-cl-text",
-                description: "text-xs text-cl-text-secondary"
-              }
-            }
+            classes={{
+              root: "flex items-center gap-2",
+              label: "text-sm font-medium text-cl-text",
+              description: "text-xs text-cl-text-secondary",
+            }}
           />
         </RadioGroup>
       </div>
@@ -53,24 +47,21 @@ export default function RadioButtonExample() {
           aria-labelledby="radio-style-outlined"
           defaultValue="a"
           size="lg"
-          classes={
-            {
-              root: "",
-              label: "text-sm font-medium text-cl-text",
-              description: "text-xs text-cl-text-secondary"
-            }
-          }
+          classes={{
+            root: "",
+            label: "text-sm font-medium text-cl-text",
+            description: "text-xs text-cl-text-secondary",
+          }}
         >
           <RadioButton
             value="a"
             label="Option A"
-            classes={
-              {
-                root: "flex items-center gap-2",
-                label: "text-sm font-medium text-cl-text",
-                description: "text-xs text-cl-text-secondary"
-              }
-            }
+            classes={{
+              root: "flex items-center gap-2",
+              label: "text-sm font-medium text-cl-text",
+              description: "text-xs text-cl-text-secondary",
+              control: "data-[state=checked]:bg-cl-bg-input data-[state=checked]:border-cl-accent",
+            }}
             checkedIcon={
               <span
                 style={{ width: 10, height: 10, borderRadius: "50%", display: "block" }}
@@ -81,13 +72,12 @@ export default function RadioButtonExample() {
           <RadioButton
             value="b"
             label="Option B"
-            classes={
-              {
-                root: "flex items-center gap-2",
-                label: "text-sm font-medium text-cl-text",
-                description: "text-xs text-cl-text-secondary"
-              }
-            }
+            classes={{
+              root: "flex items-center gap-2",
+              label: "text-sm font-medium text-cl-text",
+              description: "text-xs text-cl-text-secondary",
+              control: "data-[state=checked]:bg-cl-bg-input data-[state=checked]:border-cl-accent",
+            }}
             checkedIcon={
               <span
                 style={{ width: 10, height: 10, borderRadius: "50%", display: "block" }}

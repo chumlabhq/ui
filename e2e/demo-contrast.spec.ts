@@ -651,7 +651,17 @@ type Row = {
   unmeasurable?: boolean;
 };
 
-test("every demo page clears AA on the text it paints", async ({ page }) => {
+/**
+ * One test per theme, each walking every route in both directions. As one
+ * test it ran out its 10 minutes on CI: release-gates 53164278733's chromium
+ * 1/4 was killed at 600 s mid-walk and passed on its retry (390 s on an earlier
+ * run), so a slow runner alone reached the limit. Per theme, each test does
+ * half the loads under the same timeout. Everything the scan asserts holds per
+ * theme: coverage and floors are per route, and a RECORDED key names its
+ * theme, so each test judges the recorded entries of its own theme.
+ */
+for (const scanTheme of ["light", "dark"] as const) {
+test(`every demo page clears AA on the text it paints (${scanTheme})`, async ({ page }) => {
   // Scaled with the throttle: the run is CPU-bound, 55s unthrottled, 2m at 6×.
   test.setTimeout(600_000 * CPU_THROTTLE);
   await page.setViewportSize({ width: 1280, height: 1200 });
@@ -731,7 +741,7 @@ test("every demo page clears AA on the text it paints", async ({ page }) => {
 
   for (const route of ROUTES) {
     for (const dir of DIRECTIONS) {
-    for (const theme of ["light", "dark"] as const) {
+    for (const theme of [scanTheme] as const) {
       /**
        * Set the way a user sets it, then load.
        *
@@ -817,7 +827,7 @@ test("every demo page clears AA on the text it paints", async ({ page }) => {
     );
   }
   console.log(
-    `DEMO_CONTRAST pages=${ROUTES.length} directions=${DIRECTIONS.length} measured=${measured} findings=${findings.length} ` +
+    `DEMO_CONTRAST pages=${ROUTES.length} theme=${scanTheme} directions=${DIRECTIONS.length} measured=${measured} findings=${findings.length} ` +
       `| page-files=${pages.length} exempt=${Object.keys(EXEMPT).length} covered=${covered - uncovered.length}/${covered}` +
       (CPU_THROTTLE !== 1 ? ` cpu-throttle=${CPU_THROTTLE}x` : ""),
   );
@@ -866,6 +876,7 @@ test("every demo page clears AA on the text it paints", async ({ page }) => {
 
   // Down only: a recorded selector that no longer fails is deleted, not left
   // standing, or the list becomes a place where fixed things hide.
-  const stale = [...RECORDED].filter((k) => !findings.some((f) => key(f) === k));
+  const stale = [...RECORDED].filter((k) => k.split(" ")[1] === scanTheme && !findings.some((f) => key(f) === k));
   expect(stale.sort(), "recorded as failing and no longer failing — delete the entry").toEqual([]);
 });
+}

@@ -14,17 +14,15 @@ export default function InputExample() {
           aria-labelledby="input-size-sm"
           placeholder="Small size"
           size="sm"
-          classes={
-            {
-              root: "flex flex-col data-[size=sm]:[&_[data-slot=wrapper]]:px-3 data-[size=sm]:[&_input]:text-xs data-[size=lg]:[&_[data-slot=wrapper]]:px-4 data-[size=lg]:[&_input]:text-base",
-              input: "w-full bg-transparent outline-none text-sm text-cl-text placeholder:text-cl-text-tertiary dark:[color-scheme:dark]",
-              label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
-              description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
-              prefix: "text-sm select-none text-cl-text-tertiary",
-              suffix: "text-sm select-none text-cl-text-tertiary",
-              count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary"
-            }
-          }
+          classes={{
+            root: "flex flex-col",
+            input: "w-full bg-transparent outline-none text-cl-text placeholder:text-cl-text-tertiary dark:[color-scheme:dark]",
+            label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
+            description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
+            prefix: "select-none text-cl-text-tertiary",
+            suffix: "select-none text-cl-text-tertiary",
+            count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary data-[at-limit]:text-cl-error",
+          }}
         />
       </div>
       <div className="space-y-1.5">
@@ -38,17 +36,15 @@ export default function InputExample() {
           aria-labelledby="input-size-md"
           placeholder="Medium size"
           size="md"
-          classes={
-            {
-              root: "flex flex-col data-[size=sm]:[&_[data-slot=wrapper]]:px-3 data-[size=sm]:[&_input]:text-xs data-[size=lg]:[&_[data-slot=wrapper]]:px-4 data-[size=lg]:[&_input]:text-base",
-              input: "w-full bg-transparent outline-none text-sm text-cl-text placeholder:text-cl-text-tertiary dark:[color-scheme:dark]",
-              label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
-              description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
-              prefix: "text-sm select-none text-cl-text-tertiary",
-              suffix: "text-sm select-none text-cl-text-tertiary",
-              count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary"
-            }
-          }
+          classes={{
+            root: "flex flex-col",
+            input: "w-full bg-transparent outline-none text-cl-text placeholder:text-cl-text-tertiary dark:[color-scheme:dark]",
+            label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
+            description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
+            prefix: "select-none text-cl-text-tertiary",
+            suffix: "select-none text-cl-text-tertiary",
+            count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary data-[at-limit]:text-cl-error",
+          }}
         />
       </div>
       <div className="space-y-1.5">
@@ -62,17 +58,15 @@ export default function InputExample() {
           aria-labelledby="input-size-lg"
           placeholder="Large size"
           size="lg"
-          classes={
-            {
-              root: "flex flex-col data-[size=sm]:[&_[data-slot=wrapper]]:px-3 data-[size=sm]:[&_input]:text-xs data-[size=lg]:[&_[data-slot=wrapper]]:px-4 data-[size=lg]:[&_input]:text-base",
-              input: "w-full bg-transparent outline-none text-sm text-cl-text placeholder:text-cl-text-tertiary dark:[color-scheme:dark]",
-              label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
-              description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
-              prefix: "text-sm select-none text-cl-text-tertiary",
-              suffix: "text-sm select-none text-cl-text-tertiary",
-              count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary"
-            }
-          }
+          classes={{
+            root: "flex flex-col",
+            input: "w-full bg-transparent outline-none text-cl-text placeholder:text-cl-text-tertiary dark:[color-scheme:dark]",
+            label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
+            description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
+            prefix: "select-none text-cl-text-tertiary",
+            suffix: "select-none text-cl-text-tertiary",
+            count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary data-[at-limit]:text-cl-error",
+          }}
         />
       </div>
     </div>

@@ -24,7 +24,7 @@ function ToastTrigger() {
                     </p>
                     <div className="flex gap-2 mt-1">
                       <Button
-                        className="px-3 py-1 bg-white text-[#213f70] text-xs font-medium rounded hover:bg-cl-text/90 cursor-pointer"
+                        className="px-3 py-1 bg-white text-[#213f70] text-xs font-medium rounded hover:bg-white/90 cursor-pointer"
                         onClick={() => {
                           if (updateToastId.current) toast.dismiss(updateToastId.current);
                           toast.success("Updated to version 2.0 (demo)");
@@ -33,7 +33,7 @@ function ToastTrigger() {
                         Update Now
                       </Button>
                       <Button
-                        className="px-3 py-1 bg-cl-text/20 text-white text-xs rounded hover:bg-cl-text/30 cursor-pointer"
+                        className="px-3 py-1 bg-white/20 text-white text-xs rounded hover:bg-white/30 cursor-pointer"
                         onClick={() => {
                           if (updateToastId.current) toast.dismiss(updateToastId.current);
                         }}
@@ -56,9 +56,11 @@ function ToastTrigger() {
             () =>
             toast.toast({
               variant: "success",
+              // The trophy is this layout's icon; null drops the default one.
+              icon: null,
               content: (
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-full bg-cl-text/20 flex items-center justify-center">
+                  <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center">
                     <span className="text-lg">🏆</span>
                   </div>
                   <div>
@@ -81,10 +83,11 @@ function ToastTrigger() {
             () =>
             toast.toast({
               variant: "info",
+              icon: null,
               content: (
                 <div>
                   <p className="font-medium">Download Progress</p>
-                  <div className="mt-2 h-2 bg-cl-text/20 rounded-full overflow-hidden">
+                  <div className="mt-2 h-2 bg-white/20 rounded-full overflow-hidden">
                     <div className="h-full bg-white w-3/4 animate-pulse" />
                   </div>
                   <p className="text-xs mt-1 opacity-70">
@@ -99,21 +102,6 @@ function ToastTrigger() {
         >
           Progress Content
         </Button>
-      </div>
-      <div
-        className="mt-3 p-3 rounded-cl-md text-xs bg-cl-bg-elevated border border-cl-border text-cl-accent"
-      >
-        <strong>Note:</strong>
-        When using
-        {" "}
-        <code className="font-mono">content</code>
-        , the
-        {" "}
-        <code className="font-mono">message</code>
-        and
-        {" "}
-        <code className="font-mono">description</code>
-        props are ignored.
       </div>
     </div>
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Tab, TabPanel } from "@chumlab/ui/tab-panel";
+import { type Tab, TabPanel } from "@chumlab/ui/tab-panel";
 
 const SettingsIcon = (props: React.SVGProps<SVGSVGElement>) => (
   <svg
@@ -73,17 +73,16 @@ export default function TabPanelExample() {
       tabs={tabsWithIcons}
       value={gradientTab}
       onValueChange={setGradientTab}
-      classes={
-        {
-          root: "w-full rounded-cl-lg p-3 bg-linear-to-r from-cl-accent-surface to-cl-accent-surface",
-          list: "inline-flex items-center gap-2 p-1.5 backdrop-blur rounded-cl-lg bg-cl-bg-elevated/60",
-          item: "flex items-center gap-2 px-4 py-2.5 text-sm font-medium transition-all duration-200 cursor-pointer bg-transparent border-none rounded-cl-md data-[state=active]:bg-cl-bg-panel data-[state=active]:text-cl-text data-[state=active]:shadow-sm data-[state=inactive]:text-cl-text-secondary data-[state=inactive]:hover:text-cl-text",
-          content: "p-4 mt-3 rounded-cl-lg shadow-sm bg-cl-bg-elevated"
-        }
-      }
+      classes={{
+        root: "w-full rounded-cl-lg p-3 bg-linear-to-r from-cl-accent-surface to-cl-success-bg",
+        list: "inline-flex max-w-full overflow-x-auto items-center gap-1 sm:gap-2 p-1 sm:p-1.5 backdrop-blur rounded-cl-lg bg-cl-bg-elevated/60",
+        indicator: "hidden",
+        item: "flex items-center gap-2 min-h-11 sm:min-h-0 px-2.5 sm:px-4 py-2.5 text-sm font-medium transition-all duration-200 cursor-pointer bg-transparent border-none rounded-cl-md outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg data-[state=active]:bg-cl-bg-panel data-[state=active]:text-cl-text data-[state=active]:shadow-sm data-[state=inactive]:text-cl-text-secondary data-[state=inactive]:hover:text-cl-text",
+        content: "p-4 mt-3 rounded-cl-lg shadow-sm bg-cl-bg-elevated",
+      }}
     >
-      <div className="text-sm leading-relaxed text-cl-text-secondary">
-        Custom styled tabs with gradient background (notice the purple focus ring)
+      <div className="text-sm leading-relaxed text-cl-text-secondary rtl:text-right" dir="auto">
+        Custom styled tabs on a gradient background. Use the arrow keys to see the focus ring.
       </div>
     </TabPanel>
   );

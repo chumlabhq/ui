@@ -6,12 +6,12 @@
   "properties": {
     "children": {
       "type": "object",
-      "description": "React.ReactNode — The trigger element that the tooltip is attached to.",
+      "description": "The trigger element that the tooltip is attached to.",
       "x-tsType": "ReactNode"
     },
     "content": {
       "type": "object",
-      "description": "React.ReactNode — Content displayed inside the tooltip.",
+      "description": "Content displayed inside the tooltip.",
       "x-tsType": "ReactNode"
     },
     "side": {
@@ -37,7 +37,7 @@
     },
     "sideOffset": {
       "type": "number",
-      "description": "Distance in pixels from the trigger along the side axis.",
+      "description": "Gap in pixels between the trigger and the tooltip, measured from the arrow's tip when `showArrow` is on.",
       "default": 6
     },
     "alignOffset": {
@@ -89,7 +89,7 @@
     },
     "onOpenChange": {
       "type": "object",
-      "description": "(open: boolean) => void — Callback when the open state changes.",
+      "description": "Callback when the open state changes.",
       "x-tsType": "((open: boolean) => void) | undefined"
     },
     "showArrow": {
@@ -99,7 +99,8 @@
     },
     "arrowSize": {
       "type": "number",
-      "description": "Size of the tooltip arrow in pixels."
+      "description": "Height of the arrow in pixels; it is twice as wide.",
+      "default": 6
     },
     "arrowColor": {
       "type": "string",
@@ -139,8 +140,8 @@
     },
     "portalContainer": {
       "type": "object",
-      "description": "HTMLElement | null — Custom container element for the tooltip portal. Read only when `portal` is true; with `portal={false}` it chooses nothing.",
-      "x-tsType": "undefined"
+      "description": "Custom container element for the tooltip portal. Read only when `portal` is true; with `portal={false}` it chooses nothing.",
+      "x-tsType": "HTMLElement | null | undefined"
     },
     "asChild": {
       "type": "boolean",

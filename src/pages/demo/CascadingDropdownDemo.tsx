@@ -395,10 +395,10 @@ const getClasses = () => ({
   cascading: {
     root: "",
     control: "",
- trigger: `flex items-center justify-between gap-2 w-full px-3 py-2 text-start rounded-cl-md transition-colors border border-cl-border-input bg-cl-bg-panel text-cl-text hover:border-cl-border-input-hover focus:outline-none focus:ring-2 focus:ring-cl-accent focus:border-transparent data-[error]:border-cl-error has-[[data-error]]:border-cl-error data-[valid]:border-cl-success has-[[data-valid]]:border-cl-success`,
- content: `rounded-cl-md shadow-lg overflow-visible bg-cl-bg-panel border border-cl-border`,
+    trigger: `flex items-center justify-between gap-2 w-full px-3 py-2 text-start rounded-cl-md transition-colors border border-cl-border-input bg-cl-bg-panel text-cl-text hover:border-cl-border-input-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:border-transparent data-[error]:border-cl-error has-[[data-error]]:border-cl-error data-[valid]:border-cl-success has-[[data-valid]]:border-cl-success`,
+    content: `rounded-cl-md shadow-lg overflow-visible bg-cl-bg-panel border border-cl-border`,
     item: `flex items-center justify-between px-3 py-2 cursor-pointer hover:bg-cl-bg-hover data-[highlighted]:bg-cl-bg-hover data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed text-cl-text first:rounded-t-cl-md last:rounded-b-cl-md`,
- subContent: `min-w-[180px] rounded-cl-md shadow-lg ms-1 bg-cl-bg-panel border border-cl-border`,
+    subContent: `min-w-[180px] rounded-cl-md shadow-lg ms-1 bg-cl-bg-panel border border-cl-border`,
     subPositioner: "",
     subItem: `flex items-center gap-2 px-3 py-2 cursor-pointer hover:bg-cl-bg-hover data-[highlighted]:bg-cl-bg-hover data-[selected]:bg-cl-accent/10 data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed text-cl-text first:rounded-t-cl-md last:rounded-b-cl-md`,
     label: `block text-sm font-medium mb-1 text-cl-text-secondary`,
@@ -410,11 +410,11 @@ const getClasses = () => ({
     empty: `px-3 py-4 text-sm text-center text-cl-text-secondary`,
     loading: `px-3 py-4 text-sm text-center text-cl-text-secondary`,
   } satisfies CascadingDropdownClasses,
- card: `rounded-cl-lg p-5 bg-cl-bg-elevated`,
- kbd: `px-2 py-1 rounded-cl-md text-[11px] font-mono min-w-[2.5rem] text-center font-medium bg-cl-bg-elevated border border-cl-border text-cl-text-secondary`,
+  card: `rounded-cl-lg p-5 bg-cl-bg-elevated`,
+  kbd: `px-2 py-1 rounded-cl-md text-[11px] font-mono min-w-[2.5rem] text-center font-medium bg-cl-bg-elevated border border-cl-border text-cl-text-secondary`,
   label: `text-xs font-medium text-cl-text-tertiary`,
   btn: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover cursor-pointer`,
- note: `mt-3 p-3 rounded-cl-md text-xs bg-cl-bg-elevated border border-cl-border text-cl-accent`,
+  note: `mt-3 p-3 rounded-cl-md text-xs bg-cl-bg-elevated border border-cl-border text-cl-accent`,
   valueBox: `mt-3 p-3 rounded-cl-md w-full bg-cl-bg-hover border border-cl-border`,
   valueLabel: `text-xs font-medium mb-1 text-cl-text-secondary`,
   valuePre: `text-xs overflow-x-auto text-cl-text-chrome`,
@@ -423,15 +423,17 @@ const getClasses = () => ({
 });
 
 const getBlueClasses = (): CascadingDropdownClasses => ({
-  trigger: `flex items-center justify-between gap-2 w-full px-3 py-2 text-start border rounded-cl-md transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-cl-accent border-cl-accent bg-cl-accent/10 text-cl-text hover:bg-cl-accent/15`,
+  trigger: `flex items-center justify-between gap-2 w-full px-3 py-2 text-start border rounded-cl-md transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent border-cl-accent bg-cl-accent/10 text-cl-text hover:bg-cl-accent/15`,
   content: `rounded-cl-md shadow-cl-md bg-cl-bg-elevated border border-cl-accent`,
-  item: `flex items-center justify-between px-3 py-2 cursor-pointer text-cl-text hover:bg-cl-accent/10 data-[disabled]:cursor-not-allowed first:rounded-t-cl-md last:rounded-b-cl-md`,
+  item: `flex items-center justify-between px-3 py-2 cursor-pointer text-cl-text hover:bg-cl-accent/10 data-[highlighted]:bg-cl-accent/10 data-[selected]:bg-cl-accent/15 data-[disabled]:cursor-not-allowed first:rounded-t-cl-md last:rounded-b-cl-md`,
   subContent: `min-w-[180px] rounded-cl-md shadow-cl-md ms-1 max-h-[320px] overflow-y-auto bg-cl-bg-elevated border border-cl-accent`,
-  subItem: `flex items-center gap-2 px-3 py-2 cursor-pointer text-cl-text hover:bg-cl-accent/10 data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed first:rounded-t-cl-md last:rounded-b-cl-md`,
+  subItem: `flex items-center gap-2 px-3 py-2 cursor-pointer text-cl-text hover:bg-cl-accent/10 data-[highlighted]:bg-cl-accent/10 data-[selected]:bg-cl-accent/15 data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed first:rounded-t-cl-md last:rounded-b-cl-md`,
   icon: `w-4 h-4 shrink-0 transition-transform duration-200 text-cl-accent`,
   itemIcon: `w-4 h-4 shrink-0 text-cl-accent`,
-  itemIndicator: `w-4 h-4 shrink-0 text-cl-on-accent`,
-  itemControl: `w-4 h-4 shrink-0 border rounded-cl-sm flex items-center justify-center border-cl-accent`,
+  // text-cl-accent, not text-cl-on-accent: the check sits on the elevated
+  // surface, not on an accent fill, and on-accent vanished into it.
+  itemIndicator: `w-4 h-4 shrink-0 text-cl-accent`,
+  itemControl: `w-4 h-4 shrink-0 border rounded-cl-sm flex items-center justify-center border-cl-accent data-[checked]:bg-cl-accent data-[checked]:text-cl-on-accent`,
   empty: `px-3 py-4 text-sm text-center text-cl-text-secondary`,
 });
 
@@ -466,6 +468,10 @@ const CascadingDropdownDemo = () => {
   const [descriptionValue, setDescriptionValue] = useState<CascadingValue>({});
   const [successValue, setSuccessValue] = useState<CascadingValue>({});
   const [errorValue, setErrorValue] = useState<CascadingValue>({});
+  /** Set once the field has been opened and closed, or left: no error on a field nobody has touched yet. */
+  const [errorTouched, setErrorTouched] = useState(false);
+  const [errorOpen, setErrorOpen] = useState(false);
+  const showRequiredError = errorTouched && Object.keys(errorValue).length === 0;
   const [leftPositionValue, setLeftPositionValue] = useState<CascadingValue>(
     {},
   );
@@ -491,6 +497,9 @@ const CascadingDropdownDemo = () => {
   const [customSelectedIconValue, setCustomSelectedIconValue] =
     useState<CascadingValue>({});
   const [uncontrolledDefaultValue] = useState<CascadingValue>({
+    electronics: "laptops",
+  });
+  const [clearableDefaultValue] = useState<CascadingValue>({
     electronics: "laptops",
   });
 
@@ -560,6 +569,9 @@ const CascadingDropdownDemo = () => {
           setHasLoadOnOpenLoaded(true);
         } catch (error) {
           console.error("Failed to load regions:", error);
+          // Back to "not loaded", so the next open tries again — left set,
+          // the effect would retry in a loop and the menu stay loading.
+          setLoadOnOpenDropdownClicked(false);
         } finally {
           setIsLoadOnOpenLoading(false);
         }
@@ -590,19 +602,19 @@ const CascadingDropdownDemo = () => {
 
   const themedSurfaceClasses: CascadingDropdownClasses = {
     trigger:
-      "flex items-center justify-between gap-2 w-full px-3 py-2 text-start border border-cl-border rounded-cl-md bg-cl-bg-elevated text-cl-text hover:border-cl-border-input-hover focus:outline-none focus:ring-2 focus:ring-cl-accent",
+      "flex items-center justify-between gap-2 w-full px-3 py-2 text-start border border-cl-border-input rounded-cl-md bg-cl-bg-elevated text-cl-text hover:border-cl-border-input-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent",
     content: "bg-cl-bg-elevated border border-cl-border rounded-cl-md shadow-cl-md overflow-visible",
     item:
-      "flex items-center justify-between px-3 py-2 cursor-pointer text-cl-text hover:bg-cl-bg-hover data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed first:rounded-t-cl-md last:rounded-b-cl-md",
+      "flex items-center justify-between px-3 py-2 cursor-pointer text-cl-text hover:bg-cl-bg-hover data-[highlighted]:bg-cl-bg-hover data-[selected]:bg-cl-accent/10 data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed first:rounded-t-cl-md last:rounded-b-cl-md",
     subContent:
       "min-w-[180px] bg-cl-bg-elevated border border-cl-border rounded-cl-md shadow-cl-md ms-1",
     subItem:
-      "flex items-center gap-2 px-3 py-2 cursor-pointer text-cl-text hover:bg-cl-bg-hover data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed first:rounded-t-cl-md last:rounded-b-cl-md",
+      "flex items-center gap-2 px-3 py-2 cursor-pointer text-cl-text hover:bg-cl-bg-hover data-[highlighted]:bg-cl-bg-hover data-[selected]:bg-cl-accent/10 data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed first:rounded-t-cl-md last:rounded-b-cl-md",
     icon: "w-4 h-4 shrink-0 transition-transform duration-200 text-cl-text-tertiary",
     itemIcon: "w-4 h-4 shrink-0 text-cl-text-tertiary",
-    itemIndicator: "w-4 h-4 shrink-0 text-cl-on-accent",
+    itemIndicator: "w-4 h-4 shrink-0 text-cl-accent",
     itemControl:
-      "w-4 h-4 shrink-0 border border-cl-border-input rounded-cl-sm flex items-center justify-center",
+      "w-4 h-4 shrink-0 border border-cl-border-input rounded-cl-sm flex items-center justify-center data-[checked]:bg-cl-accent data-[checked]:border-cl-accent data-[checked]:text-cl-on-accent",
     empty: "px-3 py-4 text-sm text-cl-text-tertiary text-center",
   };
   const darkOnlyClasses = themedSurfaceClasses;
@@ -749,27 +761,33 @@ const CascadingDropdownDemo = () => {
       {/* ─── Fully Async - Load on Open ─────────────────────────────────── */}
       <Section
         title="Fully Async - Load on Open"
-        description="Main menu options are fetched only when you click the dropdown, and resolve after a simulated delay, so the loading state shows."
+        description="Main menu options are fetched only when the dropdown first opens (by click or keyboard), and resolve after a simulated delay, so the loading state shows."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
-          <div
-            className="w-full sm:max-w-96"
-            onClick={() => setLoadOnOpenDropdownClicked(true)}
-          >
+          <div className="w-full sm:max-w-96">
             <CascadingDropdown
               options={loadOnOpenOptions}
               value={loadOnOpenValue}
               onValueChange={(val) => setLoadOnOpenValue(val)}
+              // onOpenChange, not a click on a wrapper: Enter, Space and
+              // ArrowDown open the menu too, and never click anything.
+              onOpenChange={(open) => {
+                if (open) setLoadOnOpenDropdownClicked(true);
+              }}
               loadChildren={handleLoadChildrenAsync}
-              placeholder="Click to load regions..."
-              loading={isLoadOnOpenLoading}
-              loadingContent="Loading regions..."
-              emptyContent={
-                hasLoadOnOpenLoaded
-                  ? "No regions found"
-                  : "Click to load regions"
+              placeholder="Open to load regions..."
+              // Loading from the first frame the menu is open, not from the
+              // effect's re-render a frame later.
+              loading={
+                isLoadOnOpenLoading ||
+                (loadOnOpenDropdownClicked && !hasLoadOnOpenLoaded)
               }
+              loadingContent="Loading regions..."
+              // The text is the loading state; the default bars under it
+              // drew a second one in the same panel.
+              shimmerCount={0}
+              emptyContent="No regions found"
               classes={{
                 ...c.cascading,
                 subContent: `${c.cascading.subContent} max-h-64 overflow-y-auto`,
@@ -783,15 +801,17 @@ const CascadingDropdownDemo = () => {
                 ? "Loading..."
                 : hasLoadOnOpenLoaded
                   ? `${loadOnOpenOptions.length} regions loaded`
-                  : "Not loaded yet - click dropdown"}
+                  : "Not loaded yet - open the dropdown"}
             </span>
             {hasLoadOnOpenLoaded && (
               <button
+                type="button"
                 onClick={(e) => {
                   e.stopPropagation();
                   resetLoadOnOpenDemo();
                 }}
-                className={`text-xs underline text-cl-accent hover:text-cl-text cursor-pointer`}
+                // min-h-6 and the padding: a 24px target (WCAG 2.5.8), 44px for a finger.
+                className={`inline-flex items-center min-h-6 px-2 -mx-1 pointer-coarse:min-h-11 rounded-cl-sm text-xs underline text-cl-accent hover:text-cl-text cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent`}
               >
                 Reset
               </button>
@@ -909,7 +929,7 @@ const CascadingDropdownDemo = () => {
       {/* ─── With Description ──────────────────────────────────────────── */}
       <Section
         title="With Description"
-        description="Add helper text below the label using the description prop."
+        description="Add helper text below the label using the `description` prop."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
@@ -951,7 +971,7 @@ const CascadingDropdownDemo = () => {
                 ...c.cascading,
                 trigger: `${c.cascading.trigger} ${
                   Object.keys(successValue).length > 0
-                    ? "border border-cl-success focus:ring-cl-success"
+                    ? "border border-cl-success focus-visible:ring-cl-success"
                     : ""
                 }`,
               }}
@@ -963,7 +983,7 @@ const CascadingDropdownDemo = () => {
       {/* ─── Required Field ─────────────────────────────────────────────── */}
       <Section
         title="Required Field"
-        description="Required validation with error state."
+        description="Required validation with error state, shown once the field has been opened and closed (or left) without a choice."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
@@ -975,17 +995,24 @@ const CascadingDropdownDemo = () => {
               value={errorValue}
               onValueChange={(val) => setErrorValue(val)}
               placeholder="Select category..."
-              error={Object.keys(errorValue).length === 0}
+              onOpenChange={(open) => {
+                setErrorOpen(open);
+                if (!open) setErrorTouched(true);
+              }}
+              // Leaving a closed field counts as touching it; the blur that
+              // focus moving into the open menu causes does not.
+              onBlur={() => {
+                if (!errorOpen) setErrorTouched(true);
+              }}
+              error={showRequiredError}
               errorMessage={
-                Object.keys(errorValue).length === 0
-                  ? "Please select a category"
-                  : undefined
+                showRequiredError ? "Please select a category" : undefined
               }
               classes={{
                 ...c.cascading,
                 trigger: `${c.cascading.trigger} ${
-                  Object.keys(errorValue).length === 0
-                    ? "border border-cl-error focus:ring-cl-error"
+                  showRequiredError
+                    ? "border border-cl-error focus-visible:ring-cl-error"
                     : ""
                 }`,
               }}
@@ -1096,10 +1123,30 @@ const CascadingDropdownDemo = () => {
         </DemoWrapper>
       </Section>
 
+      {/* ─── Clearable ──────────────────────────────────────────────────── */}
+      <Section
+        title="Clearable"
+        description="`clearable` adds a button inside the field that empties the whole selection. It shows only while something is selected; `clearIcon` swaps its icon and the `clearTrigger` slot styles it."
+        isDarkMode={dark}
+      >
+        <DemoWrapper isDarkMode={dark}>
+          <div className="w-full sm:max-w-72">
+            <CascadingDropdown
+              label="Category"
+              options={categoryOptions}
+              defaultValue={clearableDefaultValue}
+              clearable
+              placeholder="Select category..."
+              classes={c.cascading}
+            />
+          </div>
+        </DemoWrapper>
+      </Section>
+
       {/* ─── Client-Side Search ─────────────────────────────────────────── */}
       <Section
         title="Client-Side Search"
-        description="Instant filtering in both menu and submenu. No server call — options are filtered by label match."
+        description="Instant filtering in both menu and submenu. No server call — the menu's field filters categories by label, and each submenu's field filters that category's items."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
@@ -1108,7 +1155,7 @@ const CascadingDropdownDemo = () => {
               options={searchableCategoryOptions}
               value={syncSearchValue}
               onValueChange={(val) => setSyncSearchValue(val)}
-              placeholder="Search categories & items..."
+              placeholder="Search categories..."
               showMenuSearch
               showSubmenuSearch
               menuSearchPlaceholder="Filter categories..."
@@ -1134,7 +1181,8 @@ const CascadingDropdownDemo = () => {
               placeholder="Search regions & countries..."
               showMenuSearch
               showSubmenuSearch
-              menuSearchPlaceholder="Search regions..."
+              menuSearchPlaceholder="Search by country..."
+              menuSearchAriaLabel="Search regions by country name"
               submenuSearchPlaceholder="Search countries..."
               searchMenu={asyncSearchRegions}
               searchSubmenu={asyncSearchCountries}
@@ -1147,7 +1195,7 @@ const CascadingDropdownDemo = () => {
       {/* ─── Custom Search Styling: Teal (Different Menu vs Submenu) ──────── */}
       <Section
         title="Custom Search Styling: Teal"
-        description="Menu uses a teal border-bottom search bar with large icon. Submenu uses a compact teal pill-style input — demonstrating independent styling via the subSearchControl/subSearchInput/subSearchIcon slots."
+        description="Menu uses a teal border-bottom search bar with large icon. Submenu uses a compact teal pill-style input — demonstrating independent styling via the `subSearchControl`, `subSearchInput` and `subSearchIcon` slots."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
@@ -1162,7 +1210,7 @@ const CascadingDropdownDemo = () => {
               menuSearchPlaceholder="Search categories..."
               submenuSearchPlaceholder="Filter items..."
               searchIcon={
-                <svg viewBox="0 0 20 20" fill="currentColor" className="w-5 h-5 shrink-0 text-cl-accent">
+                <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" className="w-5 h-5 shrink-0">
                   <path
                     fillRule="evenodd"
                     d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z"
@@ -1171,12 +1219,12 @@ const CascadingDropdownDemo = () => {
                 </svg>
               }
               classes={{
-                searchControl: `flex items-center gap-2 px-3 py-2.5 border-b-2 border border-cl-border-input-focus bg-cl-accent-surface`,
+                searchControl: `flex items-center gap-2 px-3 py-2.5 border-b-2 border-teal-600 bg-teal-500/10`,
                 searchInput: `flex-1 bg-transparent text-sm focus:outline-none text-cl-text placeholder:text-cl-text-tertiary`,
-                searchIcon: `w-5 h-5 shrink-0 text-cl-accent`,
-                subSearchControl: `flex items-center gap-1.5 mx-2 my-1.5 px-2.5 py-1 rounded-full bg-cl-accent-surface ring-1 ring-cl-accent`,
-                subSearchInput: `flex-1 bg-transparent text-xs focus:outline-none text-cl-accent placeholder:text-cl-text-tertiary`,
-                subSearchIcon: `w-3 h-3 shrink-0 text-cl-accent`,
+                searchIcon: `w-5 h-5 shrink-0 text-[color-mix(in_srgb,#0d9488_70%,var(--cl-text))]`,
+                subSearchControl: `flex items-center gap-1.5 mx-2 my-1.5 px-2.5 py-1 rounded-full bg-teal-500/10 ring-1 ring-teal-600`,
+                subSearchInput: `flex-1 bg-transparent text-xs focus:outline-none text-cl-text placeholder:text-cl-text-tertiary`,
+                subSearchIcon: `w-3 h-3 shrink-0 text-[color-mix(in_srgb,#0d9488_70%,var(--cl-text))]`,
               }}
             />
           </div>
@@ -1186,7 +1234,7 @@ const CascadingDropdownDemo = () => {
       {/* ─── Custom Search Styling: Purple with Filter Icon ───────────────── */}
       <Section
         title="Custom Search Styling: Purple with Filter Icon"
-        description="Menu uses a wide purple search bar. Submenu uses a different icon (filter) and a compact underline style — each panel is fully independent."
+        description="Menu uses a wide purple search bar. Submenu uses a compact underline style and a smaller icon — the filter icon comes from `searchIcon`, and each panel sizes and colours it through its own `searchIcon` or `subSearchIcon` slot."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
@@ -1201,21 +1249,22 @@ const CascadingDropdownDemo = () => {
               menuSearchPlaceholder="Search categories..."
               submenuSearchPlaceholder="Filter items..."
               searchIcon={
-                <svg viewBox="0 0 20 20" fill="currentColor" className="w-4 h-4 shrink-0 text-cl-accent">
+                <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" className="w-4 h-4 shrink-0">
+                  {/* A funnel: the filter icon the title promises. */}
                   <path
                     fillRule="evenodd"
-                    d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z"
+                    d="M2.628 1.601C5.028 1.206 7.49 1 10 1s4.973.206 7.372.601a.75.75 0 01.628.74v2.288a2.25 2.25 0 01-.659 1.59l-4.682 4.683a2.25 2.25 0 00-.659 1.59v3.037c0 .684-.31 1.33-.844 1.757l-1.937 1.55A.75.75 0 018 18.25v-5.757a2.25 2.25 0 00-.659-1.591L2.659 6.22A2.25 2.25 0 012 4.629V2.34a.75.75 0 01.628-.74z"
                     clipRule="evenodd"
                   />
                 </svg>
               }
               classes={{
-                searchControl: `flex items-center gap-2 px-3 py-2.5 bg-cl-accent-surface border-b border-cl-border-input-focus`,
-                searchInput: `flex-1 bg-transparent text-sm focus:outline-none text-cl-accent placeholder:text-cl-text-tertiary`,
-                searchIcon: `w-4 h-4 shrink-0 text-cl-accent`,
-                subSearchControl: `flex items-center gap-1.5 mx-2 mt-1.5 mb-1 px-1 py-1 border-b border-cl-border-input-focus`,
-                subSearchInput: `flex-1 bg-transparent text-xs focus:outline-none text-cl-accent placeholder:text-cl-text-tertiary`,
-                subSearchIcon: `w-3 h-3 shrink-0 text-cl-accent`,
+                searchControl: `flex items-center gap-2 px-3 py-2.5 bg-violet-500/10 border-b border-violet-500`,
+                searchInput: `flex-1 bg-transparent text-sm focus:outline-none text-[color-mix(in_srgb,#7c3aed_45%,var(--cl-text))] placeholder:text-cl-text-tertiary`,
+                searchIcon: `w-4 h-4 shrink-0 text-[color-mix(in_srgb,#7c3aed_65%,var(--cl-text))]`,
+                subSearchControl: `flex items-center gap-1.5 mx-2 mt-1.5 mb-1 px-1 py-1 border-b border-violet-500`,
+                subSearchInput: `flex-1 bg-transparent text-xs focus:outline-none text-[color-mix(in_srgb,#7c3aed_45%,var(--cl-text))] placeholder:text-cl-text-tertiary`,
+                subSearchIcon: `w-3 h-3 shrink-0 text-[color-mix(in_srgb,#7c3aed_65%,var(--cl-text))]`,
               }}
             />
           </div>
@@ -1317,8 +1366,10 @@ const CascadingDropdownDemo = () => {
               classes={{
                 ...c.cascading,
                 itemIndicator: "w-4 h-4 shrink-0 text-cl-success",
+                // itemIndicator is the single-select check; a multi-select
+                // box is itemControl, so the green goes on its checked state.
                 itemControl:
-                  "w-4 h-4 shrink-0 border border-cl-border-input rounded-full flex items-center justify-center",
+                  "w-4 h-4 shrink-0 border border-cl-border-input rounded-full flex items-center justify-center data-[checked]:border-cl-success data-[checked]:bg-cl-success-bg data-[checked]:text-cl-success",
               }}
             />
           </div>
@@ -1343,7 +1394,7 @@ const CascadingDropdownDemo = () => {
                 ...c.cascading,
                 itemIndicator: "w-4 h-4 shrink-0 text-cl-warning",
                 itemControl:
-                  "w-5 h-5 shrink-0 border-2 border-cl-warning rounded-cl-sm flex items-center justify-center",
+                  "w-5 h-5 shrink-0 border-2 border-cl-warning rounded-cl-sm flex items-center justify-center data-[checked]:text-cl-warning",
               }}
             />
           </div>
@@ -1420,7 +1471,7 @@ const CascadingDropdownDemo = () => {
       {/* ─── Full Width ─────────────────────────────────────────────────── */}
       <Section
         title="Full Width"
-        description="Dropdown takes full width of its container."
+        description="`fullWidth` makes the dropdown take the full width of its container. With no room beside a row, a submenu opens under it rather than on the far side of the menu."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
@@ -1442,21 +1493,19 @@ const CascadingDropdownDemo = () => {
       {/* ─── Scroll Lock ──────────────────────────────────────────────── */}
       <Section
         title="Scroll Lock"
-        description="By default, the page remains scrollable when the dropdown is open. Set lockScroll to lock body scroll while open."
+        description="By default, the page remains scrollable when the dropdown is open. Set `lockScroll` to lock body scroll while open."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
           <CascadingDropdown
+            label="Category (page scrolls)"
             options={categoryOptions}
-            value={{}}
-            onValueChange={() => {}}
             placeholder="Select a category"
             classes={c.cascading}
           />
           <CascadingDropdown
+            label="Category (page stays put)"
             options={categoryOptions}
-            value={{}}
-            onValueChange={() => {}}
             placeholder="Select a category"
             lockScroll
             classes={c.cascading}
@@ -1467,16 +1516,17 @@ const CascadingDropdownDemo = () => {
       {/* ─── Loading State (Parent) ─────────────────────────────────────── */}
       <Section
         title="Loading State (Parent)"
-        description="Show a loading indicator in the main menu while options are fetched. Uses the loading prop and custom loadingContent."
+        description="Show a loading indicator in the main menu while options are fetched. Uses the `loading` prop and custom `loadingContent`."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
           <CascadingDropdown
             options={[]}
-            value={{}}
-            onValueChange={() => {}}
             loading
             loadingContent="Fetching categories..."
+            // The text is the whole loading state here; the default skeleton
+            // bars would be a second one under it.
+            shimmerCount={0}
             placeholder="Loading example..."
             classes={{
               ...c.cascading,
@@ -1489,15 +1539,16 @@ const CascadingDropdownDemo = () => {
       {/* ─── Shimmer Loading ──────────────────────────────────────────────── */}
       <Section
         title="Shimmer Loading (Custom Content)"
-        description="Use loadingContent with ReactNode to render a shimmer skeleton inside the menu."
+        description="Pass a ReactNode to `loadingContent` to render a shimmer skeleton inside the menu, and set `shimmerCount` to 0 to drop the built-in bars."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
           <CascadingDropdown
             options={[]}
-            value={{}}
-            onValueChange={() => {}}
             loading
+            // The custom skeleton replaces the built-in bars, rather than
+            // stacking a second skeleton under it.
+            shimmerCount={0}
             loadingContent={
               <div className="space-y-3 p-3">
                 {/* Skeleton bars sit on top of the menu surface, so they need
@@ -1531,8 +1582,6 @@ const CascadingDropdownDemo = () => {
             <p className={`mb-2 ${c.label}`}>Default (bordered)</p>
             <CascadingDropdown
               options={categoryOptions}
-              value={{}}
-              onValueChange={() => {}}
               placeholder="Select..."
               classes={c.cascading}
             />
@@ -1541,8 +1590,6 @@ const CascadingDropdownDemo = () => {
             <p className={`mb-2 ${c.label}`}>Borderless</p>
             <CascadingDropdown
               options={categoryOptions}
-              value={{}}
-              onValueChange={() => {}}
               placeholder="Select..."
               classes={{
                 ...c.cascading,
@@ -1554,12 +1601,10 @@ const CascadingDropdownDemo = () => {
             <p className={`mb-2 ${c.label}`}>Bottom border only</p>
             <CascadingDropdown
               options={categoryOptions}
-              value={{}}
-              onValueChange={() => {}}
               placeholder="Select..."
               classes={{
                 ...c.cascading,
-                trigger: `flex items-center justify-between gap-2 w-full px-1 py-2 text-sm border-0 border-b-2 rounded-none transition-colors cursor-pointer border-cl-border text-cl-text hover:border-cl-border-input-focus`,
+                trigger: `flex items-center justify-between gap-2 w-full px-1 py-2 text-sm border-0 border-b-2 rounded-none transition-colors cursor-pointer border-cl-border-input text-cl-text hover:border-cl-border-input-focus`,
               }}
             />
           </div>
@@ -1567,8 +1612,6 @@ const CascadingDropdownDemo = () => {
             <p className={`mb-2 ${c.label}`}>Ghost</p>
             <CascadingDropdown
               options={categoryOptions}
-              value={{}}
-              onValueChange={() => {}}
               placeholder="Select..."
               classes={{
                 ...c.cascading,
@@ -1580,12 +1623,10 @@ const CascadingDropdownDemo = () => {
             <p className={`mb-2 ${c.label}`}>Pill</p>
             <CascadingDropdown
               options={categoryOptions}
-              value={{}}
-              onValueChange={() => {}}
               placeholder="Select..."
               classes={{
                 ...c.cascading,
- trigger: `flex items-center justify-between gap-2 w-full px-4 py-2 text-sm rounded-full transition-colors cursor-pointer border border-cl-border bg-cl-bg-panel text-cl-text hover:border-cl-border-input-hover shadow-sm`,
+                trigger: `flex items-center justify-between gap-2 w-full px-4 py-2 text-sm rounded-full transition-colors cursor-pointer border border-cl-border-input bg-cl-bg-panel text-cl-text hover:border-cl-border-input-hover shadow-sm`,
               }}
             />
           </div>
@@ -1601,8 +1642,6 @@ const CascadingDropdownDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <CascadingDropdown
             options={categoryOptions}
-            value={{}}
-            onValueChange={() => {}}
             placeholder="Styled menus..."
             classes={{
               ...c.cascading,
@@ -1625,16 +1664,15 @@ const CascadingDropdownDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <CascadingDropdown
             options={categoryOptions}
-            value={{}}
-            onValueChange={() => {}}
             placeholder="Compact..."
             classes={{
               ...c.cascading,
- trigger: `flex items-center justify-between gap-1.5 w-full px-2.5 py-1.5 text-xs rounded-cl-md transition-colors cursor-pointer border border-cl-border bg-cl-bg-panel text-cl-text-chrome hover:border-cl-border-input-hover`,
- content: `rounded-cl-md shadow-lg overflow-visible bg-cl-bg-elevated border border-cl-border`,
-              item: `flex items-center justify-between px-2.5 py-1.5 cursor-pointer text-xs hover:bg-cl-bg-hover text-cl-text-secondary first:rounded-t-cl-md last:rounded-b-cl-md`,
- subContent: `rounded-cl-md shadow-lg ms-0.5 bg-cl-bg-elevated border border-cl-border`,
-              subItem: `flex items-center gap-1.5 px-2.5 py-1.5 cursor-pointer text-xs hover:bg-cl-bg-hover text-cl-text-secondary first:rounded-t-cl-md last:rounded-b-cl-md`,
+              // pointer-coarse:min-h-11: compact for a mouse, a 44px target for a finger.
+              trigger: `flex items-center justify-between gap-1.5 w-full px-2.5 py-1.5 pointer-coarse:min-h-11 text-xs rounded-cl-md transition-colors cursor-pointer border border-cl-border-input bg-cl-bg-panel text-cl-text-chrome hover:border-cl-border-input-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent`,
+              content: `rounded-cl-md shadow-lg overflow-visible bg-cl-bg-elevated border border-cl-border`,
+              item: `flex items-center justify-between px-2.5 py-1.5 pointer-coarse:min-h-11 cursor-pointer text-xs hover:bg-cl-bg-hover data-[highlighted]:bg-cl-bg-hover text-cl-text-secondary first:rounded-t-cl-md last:rounded-b-cl-md`,
+              subContent: `rounded-cl-md shadow-lg ms-0.5 bg-cl-bg-elevated border border-cl-border`,
+              subItem: `flex items-center gap-1.5 px-2.5 py-1.5 pointer-coarse:min-h-11 cursor-pointer text-xs hover:bg-cl-bg-hover data-[highlighted]:bg-cl-bg-hover data-[selected]:bg-cl-accent/10 text-cl-text-secondary first:rounded-t-cl-md last:rounded-b-cl-md`,
               icon: "w-3 h-3",
               itemIcon: "w-3 h-3",
               itemControl: `w-3.5 h-3.5 rounded border flex items-center justify-center border-cl-border-input`,
@@ -1652,8 +1690,6 @@ const CascadingDropdownDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <CascadingDropdown
             options={categoryOptions}
-            value={{}}
-            onValueChange={() => {}}
             placeholder="Minimal..."
             showChevron={false}
             showSelectedIcon={false}
@@ -1665,7 +1701,7 @@ const CascadingDropdownDemo = () => {
       {/* ─── Custom Option Content ─────────────────────────────────────── */}
       <Section
         title="Custom Option Content"
-        description="Use the content field on CascadingOption to render rich content in menu items — icons, badges, descriptions."
+        description="Use the `content` field on `CascadingOption` to render rich content in menu items — icons, badges, descriptions."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
@@ -1735,8 +1771,6 @@ const CascadingDropdownDemo = () => {
                 ],
               },
             ]}
-            value={{}}
-            onValueChange={() => {}}
             placeholder="Select department..."
             classes={{
               ...c.cascading,
@@ -1831,30 +1865,33 @@ const CascadingDropdownDemo = () => {
                 ],
               },
             ]}
-            value={{}}
-            onValueChange={() => {}}
             placeholder="Select technologies..."
+            // The menu takes the field's width, so fixing the field is what
+            // fixes the menu at 260px.
+            className="w-[260px] max-w-full"
             classes={{
               ...c.cascading,
- content: `rounded-cl-md shadow-lg overflow-visible w-full max-w-[260px] bg-cl-bg-panel border border-cl-border`,
-              item: `flex items-center justify-between px-3 py-2.5 cursor-pointer text-sm leading-snug hover:bg-cl-bg-hover text-cl-text first:rounded-t-cl-md last:rounded-b-cl-md`,
- subContent: `rounded-cl-md shadow-lg ms-1 w-full max-w-[280px] max-h-[260px] overflow-y-auto bg-cl-bg-panel border border-cl-border`,
-              subItem: `flex items-center gap-2 px-3 py-2.5 cursor-pointer text-sm leading-snug hover:bg-cl-bg-hover text-cl-text-secondary first:rounded-t-cl-md last:rounded-b-cl-md`,
+    content: `rounded-cl-md shadow-lg overflow-visible bg-cl-bg-panel border border-cl-border`,
+              // *:whitespace-normal: the label span truncates by default, and
+              // this lets it wrap instead.
+              item: `flex items-center justify-between gap-2 px-3 py-2.5 cursor-pointer text-sm leading-snug hover:bg-cl-bg-hover data-[highlighted]:bg-cl-bg-hover text-cl-text first:rounded-t-cl-md last:rounded-b-cl-md *:whitespace-normal`,
+    subContent: `rounded-cl-md shadow-lg ms-1 w-[280px] max-w-full max-h-[260px] overflow-y-auto bg-cl-bg-panel border border-cl-border`,
+              subItem: `flex items-center gap-2 px-3 py-2.5 cursor-pointer text-sm leading-snug hover:bg-cl-bg-hover data-[highlighted]:bg-cl-bg-hover data-[selected]:bg-cl-accent/10 text-cl-text-secondary first:rounded-t-cl-md last:rounded-b-cl-md *:whitespace-normal`,
             }}
           />
         </DemoWrapper>
         <div className={c.note}>
-          The parent menu is fixed at 260px and the submenu at 280px. The parent
-          uses overflow-visible so submenus aren't clipped. The submenu has
-          max-height with overflow-y-auto for scrolling long lists. Long labels
-          wrap naturally using leading-snug.
+          The field, and so the parent menu, is fixed at 260px and the submenu at
+          280px. The submenu has max-height with overflow-y-auto for scrolling
+          long lists. Long labels wrap (whitespace-normal on the row's label)
+          with leading-snug.
         </div>
       </Section>
 
       {/* ─── In a form ───────────────────────────────────────────────────── */}
       <Section
         title="In a form"
-        description="A real form: the field with name and required, Submit and Reset, and the FormData the browser built, read back."
+        description="A real form: the field with `name` and `required`, Submit and Reset, and the `FormData` the browser built, read back."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
@@ -1867,11 +1904,12 @@ const CascadingDropdownDemo = () => {
       {/* ─── When loading fails ──────────────────────────────────────────── */}
       <Section
         title="When loading fails"
-        description="A loadChildren that rejects reaches onLoadError, which sets error and errorMessage; the field announces the message. Pointing at the department again loads again. Make the next load fail, be slow (loadingContent shows) or return nothing (emptyContent shows); each applies to one load."
+        description="A `loadChildren` that rejects reaches `onLoadError`, which sets `error` and `errorMessage`; the field announces the message, and the department's submenu shows it in place of its teams. Pointing at the department again loads again. Make the next load fail, be slow (`loadingContent` shows) or return nothing (`emptyContent` shows); each applies to one load."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
-          <div className="w-full sm:max-w-sm space-y-4">
+          {/* max-w-md: at max-w-sm the load control's three buttons wrapped. */}
+          <div className="w-full sm:max-w-md space-y-4">
             <CascadingDropdown
               label="Team"
               placeholder="Choose a team"
@@ -1891,11 +1929,13 @@ const CascadingDropdownDemo = () => {
       {/* ─── Starts open ─────────────────────────────────────────────────── */}
       <Section
         title="Starts open"
-        description="defaultOpen opens it when it mounts; after that it opens and closes on its own, with no state in the page holding it. Open on load, it takes no focus and does not scroll the page: focus moves into it once you use it."
+        description="`defaultOpen` opens it when it mounts; after that it opens and closes on its own, with no state in the page holding it. Open on load, it takes no focus and does not scroll the page: focus moves into it once you use it."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
-          <div className="w-full sm:max-w-xs">
+          {/* Room under the field for the menu it opens with: without it the
+              open menu covered this section's "Show code" button. */}
+          <div className="w-full sm:max-w-xs pb-28">
             <CascadingDropdown
               label="Category"
               options={[

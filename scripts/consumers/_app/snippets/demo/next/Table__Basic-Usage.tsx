@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { Table } from "@chumlab/ui/table";
-import { ColumnDef } from "@tanstack/react-table";
+import type { ColumnDef } from "@tanstack/react-table";
 
 interface User {
   id: string;
@@ -13,6 +13,14 @@ interface User {
   department: string;
   joinDate: string;
 }
+
+const formatDate = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
 
 const StatusBadge = ({
   status,
@@ -122,7 +130,13 @@ export default function TableExample() {
       {
         accessorKey: "email",
         header: () => <span>Email</span>,
-        cell: ({ row }) => row.getValue("email"),
+        // An address reads left to right in any page; truncated, it keeps its
+        // start (the part naming the person) in a right-to-left table too.
+        cell: ({ row }) => (
+          <span dir="ltr" className="inline-block max-w-full truncate align-top">
+            {row.getValue("email")}
+          </span>
+        ),
       },
       {
         accessorKey: "role",
@@ -144,14 +158,7 @@ export default function TableExample() {
       {
         accessorKey: "joinDate",
         header: () => <span>Join Date</span>,
-        cell: ({ row }) => {
-          const date = new Date(row.getValue("joinDate"));
-          return date.toLocaleDateString("en-US", {
-            year: "numeric",
-            month: "short",
-            day: "numeric",
-          });
-        },
+        cell: ({ row }) => formatDate(row.getValue("joinDate")),
       },
     ],
     [],

@@ -20,6 +20,7 @@ import {
   isDateDisabled,
   sortDates,
   addMonths,
+  weeksInMonth,
 } from "./utils.js";
 import { startOfWeek, endOfWeek } from "date-fns";
 import { useControllableState } from "../../utils/useControllableState.js";
@@ -73,13 +74,36 @@ export function useDatePicker(props: UseDatePickerProps) {
     ? (onValueChange as ((dates: Date[] | null, dateValues: import("./utils/types.js").DateValue[] | null) => void) | undefined)
     : undefined;
 
+  /**
+   * The first and last months holding a selectable day, from every rule that
+   * bounds the calendar as a whole rather than day by day. The month and year
+   * lists offered every month of a hundred years regardless, and picking one
+   * past `maxDate` landed on a grid with nothing in it to choose.
+   */
+  const monthBounds = useMemo(() => {
+    const today = startOfDay(new Date());
+    const lower = [minDate, disabledDates?.before, disabledDates?.disablePast ? today : undefined]
+      .filter((d): d is Date => !!d)
+      .reduce<Date | null>((a, d) => (a && isAfter(a, d) ? a : d), null);
+    const upper = [maxDate, disabledDates?.after, disabledDates?.disableFuture ? today : undefined]
+      .filter((d): d is Date => !!d)
+      .reduce<Date | null>((a, d) => (a && isBefore(a, d) ? a : d), null);
+    return {
+      min: lower ? startOfMonth(lower) : null,
+      max: upper ? startOfMonth(upper) : null,
+    };
+  }, [minDate, maxDate, disabledDates]);
+
   const getInitialMonth = () => {
     if (selectionMode === "single" && singleValue) return startOfMonth(singleValue);
     if (selectionMode === "range" && rangeValue?.start)
       return startOfMonth(rangeValue.start);
     if (selectionMode === "multiple" && multipleValue?.length)
       return startOfMonth(multipleValue[0]);
-    return startOfMonth(new Date());
+    const thisMonth = startOfMonth(new Date());
+    if (monthBounds.min && isBefore(thisMonth, monthBounds.min)) return monthBounds.min;
+    if (monthBounds.max && isAfter(thisMonth, monthBounds.max)) return monthBounds.max;
+    return thisMonth;
   };
 
   const [isOpen, setIsOpen] = useControllableState<boolean>({
@@ -112,6 +136,11 @@ export function useDatePicker(props: UseDatePickerProps) {
 
   const calendarMonths: CalendarMonth[] = useMemo(() => {
     const months: CalendarMonth[] = [];
+    // Months side by side share a height: a five-row month beside a six-row
+    // one left the shorter grid floating above an empty band.
+    const minWeeks = numberOfMonths > 1
+      ? Math.max(...Array.from({ length: numberOfMonths }, (_, i) => weeksInMonth(addMonths(displayMonth, i), weekStartsOn)))
+      : 0;
     for (let i = 0; i < numberOfMonths; i++) {
       const monthDate = addMonths(displayMonth, i);
       months.push(
@@ -128,6 +157,7 @@ export function useDatePicker(props: UseDatePickerProps) {
           maxDate,
           showWeekNumbers,
           markers,
+          minWeeks,
         }),
       );
     }
@@ -151,13 +181,19 @@ export function useDatePicker(props: UseDatePickerProps) {
 
   const displayMonthRef = useRef(displayMonth);
   const showMonth = useCallback(
-    (month: Date) => {
+    (target: Date) => {
+      // Kept inside the bounds, so every way of moving — the lists, the
+      // arrows, a year step — stops at the last month with a day to pick.
+      let month = target;
+      const lastFirstMonth = monthBounds.max && addMonths(monthBounds.max, 1 - numberOfMonths);
+      if (lastFirstMonth && isAfter(month, lastFirstMonth)) month = lastFirstMonth;
+      if (monthBounds.min && isBefore(month, monthBounds.min)) month = monthBounds.min;
       if (month.getTime() === displayMonthRef.current.getTime()) return;
       displayMonthRef.current = month;
       setDisplayMonth(month);
       onMonthChange?.(month);
     },
-    [onMonthChange],
+    [onMonthChange, monthBounds, numberOfMonths],
   );
 
   const handleOpen = useCallback(() => {
@@ -173,6 +209,39 @@ export function useDatePicker(props: UseDatePickerProps) {
     }
   }, [disabled, selectionMode, singleValue, rangeValue, multipleValue, setIsOpen, showMonth]);
 
+  const isDisabledDate = useCallback(
+    (date: Date) => isDateDisabled(date, disabledDates, minDate, maxDate),
+    [disabledDates, minDate, maxDate],
+  );
+
+  const addDays = (date: Date, days: number): Date => {
+    const next = new Date(date);
+    next.setDate(date.getDate() + days);
+    return next;
+  };
+
+  /**
+   * The nearest focusable day at or after `target`, travelling in `direction`.
+   *
+   * A disabled day renders as a disabled `<button>`, which cannot take focus.
+   * Landing the roving tabindex on one would move `tabIndex={0}` to a cell the
+   * browser refuses to focus, leaving DOM focus on the previous cell and every
+   * subsequent arrow key computing from a stale date — the grid would appear to
+   * freeze. Stepping over them keeps state and focus on the same element.
+   */
+  const nextFocusable = useCallback(
+    (target: Date, direction: 1 | -1): Date | null => {
+      for (let offset = 0; offset <= 366; offset++) {
+        const candidate = addDays(target, direction * offset);
+        if (minDate && isBefore(candidate, minDate)) return null;
+        if (maxDate && isAfter(candidate, maxDate)) return null;
+        if (!isDisabledDate(candidate)) return candidate;
+      }
+      return null;
+    },
+    [minDate, maxDate, isDisabledDate],
+  );
+
   /**
    * The grid's roving tabindex needs a starting cell, and every way the panel
    * can open has to produce one — `handleOpen`, `defaultOpen`, and a controlled
@@ -184,17 +253,29 @@ export function useDatePicker(props: UseDatePickerProps) {
    * focus effect downstream would run against the render that had none.
    *
    * APG's date picker opens on the selected day, or on today when there is no
-   * selection.
+   * selection. Either can be a day the grid cannot focus — today on a weekend
+   * when weekends are disabled, or a month the reader has paged away from —
+   * and a seed on a disabled `<button>` left focus on the panel with no cell
+   * tabbable, so no key did anything. The seed then falls to the nearest
+   * enabled day in view, later days first, and failing that the first one.
    */
   const seededFocusDate = useMemo(() => {
     if (!isOpen) return null;
-    return startOfDay(
+    const preferred = startOfDay(
       (selectionMode === "single" ? singleValue : undefined) ??
         (selectionMode === "range" ? rangeValue?.start : undefined) ??
         (selectionMode === "multiple" ? multipleValue?.[0] : undefined) ??
         new Date(),
     );
-  }, [isOpen, selectionMode, singleValue, rangeValue, multipleValue]);
+    const inView = calendarMonths.flatMap((m) => m.weeks.flat().filter((d) => !d.isOutside && !d.isDisabled));
+    const focusable = (date: Date | null) => !!date && inView.some((d) => isSameDay(d.date, date));
+    if (focusable(preferred)) return preferred;
+    const after = nextFocusable(preferred, 1);
+    if (focusable(after)) return after;
+    const before = nextFocusable(preferred, -1);
+    if (focusable(before)) return before;
+    return inView[0]?.date ?? preferred;
+  }, [isOpen, selectionMode, singleValue, rangeValue, multipleValue, calendarMonths, nextFocusable]);
 
   const effectiveFocusedDate = focusedDate ?? seededFocusDate;
 
@@ -391,39 +472,6 @@ export function useDatePicker(props: UseDatePickerProps) {
     [disabled, isOpen, handleOpen, handleClose],
   );
 
-  const isDisabledDate = useCallback(
-    (date: Date) => isDateDisabled(date, disabledDates, minDate, maxDate),
-    [disabledDates, minDate, maxDate],
-  );
-
-  const addDays = (date: Date, days: number): Date => {
-    const next = new Date(date);
-    next.setDate(date.getDate() + days);
-    return next;
-  };
-
-  /**
-   * The nearest focusable day at or after `target`, travelling in `direction`.
-   *
-   * A disabled day renders as a disabled `<button>`, which cannot take focus.
-   * Landing the roving tabindex on one would move `tabIndex={0}` to a cell the
-   * browser refuses to focus, leaving DOM focus on the previous cell and every
-   * subsequent arrow key computing from a stale date — the grid would appear to
-   * freeze. Stepping over them keeps state and focus on the same element.
-   */
-  const nextFocusable = useCallback(
-    (target: Date, direction: 1 | -1): Date | null => {
-      for (let offset = 0; offset <= 366; offset++) {
-        const candidate = addDays(target, direction * offset);
-        if (minDate && isBefore(candidate, minDate)) return null;
-        if (maxDate && isAfter(candidate, maxDate)) return null;
-        if (!isDisabledDate(candidate)) return candidate;
-      }
-      return null;
-    },
-    [minDate, maxDate, isDisabledDate],
-  );
-
   /**
    * The calendar grid's keyboard model, deliberately not `useMenuNavigation`.
    *
@@ -547,5 +595,7 @@ export function useDatePicker(props: UseDatePickerProps) {
     handleKeyDown,
     handleCalendarKeyDown,
     resetValue,
+    monthBounds,
+    showMonth,
   };
 }

@@ -30,13 +30,23 @@ export const DEFAULT_PAGINATION_CLASSES: Required<PaginationClasses> = {
    */
   item:
     "px-3 py-1 rounded-cl-md border transition-colors cursor-pointer border-cl-border hover:bg-cl-bg-hover text-cl-text-chrome data-[active]:bg-cl-accent-bg data-[active]:text-cl-accent-hover data-[active]:border-cl-accent data-[active]:hover:bg-cl-accent-bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cl-bg",
+  /**
+   * The arrow dims itself only when the whole control is not disabled.
+   *
+   * A disabled root already paints at 0.5, and the arrow's own 0.4 multiplied
+   * into it: prev/next ended at 0.2 with the chevrons almost gone, while the
+   * page buttons beside them sat at 0.5.
+   */
   navTrigger:
-    "p-2 rounded-cl-md border transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer border-cl-border hover:bg-cl-bg-hover text-cl-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cl-bg",
+    "p-2 rounded-cl-md border transition-colors not-in-data-[disabled]:disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer border-cl-border hover:bg-cl-bg-hover text-cl-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cl-bg",
   ellipsis: "px-2 select-none text-cl-text-tertiary",
   rowsPerPage: {
     root: "flex items-center gap-2",
     trigger: "flex items-center gap-2 px-3 py-1.5 rounded-cl-md border transition-colors cursor-pointer border-cl-border-input bg-cl-bg-panel hover:bg-cl-bg-item-hover text-cl-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cl-bg",
-    content: "rounded-cl-md shadow-lg py-1 border min-w-[64px] bg-cl-bg-panel border-cl-border",
+    // `outline-none`: the listbox takes focus from script to carry
+    // `aria-activedescendant`, and the highlighted option is the indicator.
+    // Left alone, a mouse or touch open painted the browser's own ring on it.
+    content: "rounded-cl-md shadow-lg py-1 border min-w-[64px] bg-cl-bg-panel border-cl-border outline-none",
     positioner: "relative",
     /**
      * Selected owns the background and the text colour; highlight deepens the

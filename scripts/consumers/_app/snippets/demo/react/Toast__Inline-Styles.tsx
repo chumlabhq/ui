@@ -28,9 +28,10 @@ function ToastTrigger() {
           toast.toast({
             variant: "success",
             message: "Custom width",
-            description: "This toast has a wider minimum width",
+            description: "This toast is 36rem wide, or the screen's width where that is less",
             style: {
-              minWidth: "400px"
+              width: "36rem",
+              maxWidth: "100%"
             }
           })
         }
@@ -45,11 +46,14 @@ function ToastTrigger() {
             variant: "warning",
             message: "Gradient background",
             description: "Using style for gradient",
+            // Deep ambers, so the white text keeps a 4.5:1 contrast
+            // across the whole gradient.
             style: {
               background:
-                "linear-gradient(135deg, #f59e0b 0%, #d97706 100%)",
+                "linear-gradient(135deg, #92400e 0%, #78350f 100%)",
               border: "none"
-            }
+            },
+            progressColor: "#fde68a"
           })
         }
       >

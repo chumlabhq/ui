@@ -42,7 +42,7 @@ const CARDS: Array<{
   },
   {
     title: "Built for speed",
-    body: "Zero runtime dependencies. Tree-shakeable imports. Components average 2.1 KB gzipped. Your bundle stays small, your Lighthouse score stays green, and your users never wait.",
+    body: "Tree-shakeable ESM imports, so the components you don't use never reach your bundle. Your bundle stays small, your Lighthouse score stays green, and your users never wait.",
     icon: (
       <svg viewBox="0 0 24 24" fill="currentColor" className="w-full h-full" aria-hidden>
         <path d="M16.5 11h-4l3-7H8.4a1 1 0 0 0-.99.86L6.04 14.86a1 1 0 0 0 .99 1.14H11l-1.5 6 7.79-9.39a1 1 0 0 0-.79-1.61Z" />
@@ -111,14 +111,20 @@ export function WhyChumlabSection() {
             500ms so the late cards are still visible quickly enough that
             a fast scroller doesn't see a blank lower row. */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 bg-cl-bg-hover gap-px overflow-hidden rounded-md">
+          {/* The opaque card background sits on the article, outside the
+              Reveal: on the Reveal it faded with the content, and until a card
+              revealed the grid's hairline colour showed through as a solid
+              grey slab across the whole row. */}
           {CARDS.map((card, i) => (
-            <Reveal
+            <article
               key={card.title}
-              as="article"
+              className="group bg-cl-bg hover:bg-cl-bg-elevated transition-colors"
+            >
+            <Reveal
               delay={i * 20}
               translateY={16}
               duration={200}
-              className="group bg-cl-bg hover:bg-cl-bg-elevated p-7 sm:p-8 md:p-9 flex flex-col gap-4 transition-colors"
+              className="h-full p-7 sm:p-8 md:p-9 flex flex-col gap-4"
             >
               <div className="w-7 h-7 sm:w-8 sm:h-8 text-cl-accent">
                 {card.icon}
@@ -130,6 +136,7 @@ export function WhyChumlabSection() {
                 {card.body}
               </p>
             </Reveal>
+            </article>
           ))}
         </div>
       </div>

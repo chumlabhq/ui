@@ -4,7 +4,7 @@ export default function AccordionExample() {
   return (
     <div className="grid gap-8 md:grid-cols-2">
       <div>
-        <div className="eyebrow mb-2">loop</div>
+        <p className="text-xs font-medium mb-2 text-cl-text-tertiary">loop (default)</p>
         <Accordion selectionMode="single" collapsible loop>
           <AccordionItem value="loop-1">
             <AccordionTrigger>First</AccordionTrigger>
@@ -17,11 +17,7 @@ export default function AccordionExample() {
         </Accordion>
       </div>
       <div>
-        <div className="eyebrow mb-2">
-          loop=
-          {"{false}"}
-          (default)
-        </div>
+        <p className="text-xs font-medium mb-2 text-cl-text-tertiary">loop={"{false}"}</p>
         <Accordion selectionMode="single" collapsible loop={false}>
           <AccordionItem value="noloop-1">
             <AccordionTrigger>First</AccordionTrigger>

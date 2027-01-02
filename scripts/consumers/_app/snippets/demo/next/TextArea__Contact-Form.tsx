@@ -9,7 +9,7 @@ export default function TextAreaExample() {
   const [contactSubmit, setContactSubmit] = useState("not fired yet");
   const [feedback2, setFeedback2] = useState("");
   return (
-    <>
+    <div className="mx-auto w-full max-w-md">
       <form
         onSubmit={
           (e) => {
@@ -30,12 +30,10 @@ export default function TextAreaExample() {
             id="contact-name"
             placeholder="John Doe"
             required
-            classes={
-              {
-                root: "flex flex-col",
-                label: "block text-[13px] font-medium mb-1.5 text-cl-text-chrome"
-              }
-            }
+            classes={{
+              root: "flex flex-col",
+              label: "block text-[13px] font-medium mb-1.5 text-cl-text-chrome",
+            }}
           />
           <Input
             name="email"
@@ -44,12 +42,10 @@ export default function TextAreaExample() {
             type="email"
             placeholder="you@example.com"
             required
-            classes={
-              {
-                root: "flex flex-col",
-                label: "block text-[13px] font-medium mb-1.5 text-cl-text-chrome"
-              }
-            }
+            classes={{
+              root: "flex flex-col",
+              label: "block text-[13px] font-medium mb-1.5 text-cl-text-chrome",
+            }}
           />
         </div>
         <TextArea
@@ -64,20 +60,14 @@ export default function TextAreaExample() {
           value={feedback2}
           onChange={(e) => setFeedback2(e.target.value)}
           onClear={() => setFeedback2("")}
-          classes={
-            {
-              control: "rounded-cl-lg border gap-2.5 transition-all duration-150 text-cl-text-chrome border-cl-text/10 bg-cl-bg-input shadow-sm shadow-black/[0.04] focus-within:ring-2 focus-within:ring-cl-accent-halo focus-within:border-cl-border-input-focus",
-              input: "w-full bg-transparent outline-none text-sm resize-y text-cl-text placeholder:text-cl-text-tertiary",
-              label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
-              description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
-              /* No colour here on purpose. The library paints this slot
-                 `data-[invalid]:text-cl-error data-[valid]:text-cl-success`; a plain
-                 colour token drops both variants and then only the last one survives,
-                 which is how every error message on this page rendered green. */
-              message: "text-xs mt-1.5 flex items-center gap-1.5",
-              count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary"
-            }
-          }
+          classes={{
+            control: "rounded-cl-lg border gap-2.5 transition-all duration-150 text-cl-text-chrome border-cl-border-input bg-cl-bg-input shadow-sm shadow-black/[0.04] focus-within:ring-2 focus-within:ring-cl-accent-halo focus-within:border-cl-border-input-focus",
+            input: "w-full bg-transparent outline-none resize-y disabled:resize-none text-cl-text placeholder:text-cl-text-tertiary",
+            label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
+            description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
+            message: "text-xs mt-1.5 flex items-center gap-1.5",
+            count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary data-[at-limit]:font-medium data-[at-limit]:text-cl-text-secondary",
+          }}
           className="flex flex-col"
         />
         <Button type="submit" fullWidth className="bg-cl-text text-cl-bg hover:opacity-90">
@@ -85,12 +75,12 @@ export default function TextAreaExample() {
         </Button>
       </form>
       <div
-        className="mt-3 rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary"
-        data-demo-action
+        className="mt-3 rounded-cl-md border border-cl-border bg-cl-bg-elevated px-3 py-2 text-xs font-mono text-cl-text-tertiary [overflow-wrap:anywhere]"
       >
-        onSubmit:
-        {contactSubmit}
+        <span dir="ltr">
+          {`onSubmit: ${contactSubmit}`}
+        </span>
       </div>
-    </>
+    </div>
   );
 }

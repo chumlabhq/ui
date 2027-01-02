@@ -1,8 +1,8 @@
-import { forwardRef, useMemo } from "react";
+import { forwardRef, useMemo, type KeyboardEvent } from "react";
 import type { AvatarGroupCountProps, AvatarTooltipConfig } from "../utils/types.js";
 import { Tooltip } from "../../Tooltip/index.js";
 import { Slot } from "../../../utils/Slot.js";
-import { DEFAULT_SIZE, DEFAULT_SHAPE } from "../utils/constants.js";
+import { DEFAULT_SIZE, DEFAULT_SHAPE, AVATAR_TOOLTIP_TRIGGER } from "../utils/constants.js";
 import {
   getNumericSize,
   getFontSize,
@@ -137,14 +137,17 @@ export const AvatarGroupCount = forwardRef<
 
     const displayCount = useMemo(() => {
       if (format) return format(count);
-      // Standalone keeps the `99+` it always showed; only the group form, which
-      // has to live inside a circle, takes the default ceiling.
-      if (groupCtx && max === undefined) {
-        const value = Math.min(count, GROUP_MAX_COUNT);
-        return showPlus ? `+${value}` : String(value);
+      // Only the group form, which has to live inside a circle, takes a default
+      // ceiling; standalone there is none unless the caller sets `max`.
+      const ceiling = max ?? (groupCtx ? GROUP_MAX_COUNT : undefined);
+      if (ceiling === undefined || count <= ceiling) {
+        return showPlus ? `+${count}` : String(count);
       }
-      const displayValue = max !== undefined && count > max ? `${max}+` : count;
-      return showPlus ? `+${displayValue}` : String(displayValue);
+      // Capped, the "more than" is said once: by the `+` prefix when there is
+      // one (`+99`), by a trailing `+` when there is not (`99+`). Standalone
+      // with a `max` rendered `+99+`, saying it twice; a group without the
+      // prefix rendered a bare `99`, not saying it at all.
+      return showPlus ? `+${ceiling}` : `${ceiling}+`;
     }, [count, max, format, showPlus, groupCtx]);
 
     const tooltipConfig = useMemo(() => {
@@ -165,7 +168,7 @@ export const AvatarGroupCount = forwardRef<
           "shrink-0 inline-flex items-center justify-center",
           variantClassNames[variant],
           isGroupSolid && GROUP_SOLID_CLASSES,
-          onClick && "cursor-pointer hover:opacity-80 transition-opacity",
+          onClick && cn("cursor-pointer hover:opacity-80 transition-opacity", AVATAR_TOOLTIP_TRIGGER),
           className,
         )}
         style={{
@@ -202,7 +205,22 @@ export const AvatarGroupCount = forwardRef<
         aria-label={ariaLabel}
         aria-live={ariaLive}
         onClick={onClick}
+        // A `role="button"` that Tab never reached: keyboard users could not
+        // fire `onClick` or open the tooltip. Focusable and activated by
+        // Enter/Space like a native button, as the clickable Avatar already is.
+        tabIndex={onClick ? 0 : undefined}
         {...rest}
+        onKeyDown={
+          onClick
+            ? (event: KeyboardEvent<HTMLDivElement>) => {
+                rest.onKeyDown?.(event);
+                if (!event.defaultPrevented && (event.key === "Enter" || event.key === " ")) {
+                  event.preventDefault();
+                  event.currentTarget.click();
+                }
+              }
+            : rest.onKeyDown
+        }
       >
         <span className={textClassName} style={textStyle} dir="auto">
           {displayCount}
@@ -221,6 +239,11 @@ export const AvatarGroupCount = forwardRef<
           delayDuration={tooltipConfig.delayDuration ?? 200}
           classes={tooltipConfig.className ? { content: tooltipConfig.className } : undefined}
           showArrow={tooltipConfig.showArrow ?? true}
+          // Without `onClick` the count is not focusable and the tooltip's
+          // trigger is the Tab stop: give it the avatar's ring, not the
+          // browser's square outline.
+          className={AVATAR_TOOLTIP_TRIGGER}
+          style={{ borderRadius }}
         >
           {countElement}
         </Tooltip>

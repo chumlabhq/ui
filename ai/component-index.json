@@ -110,7 +110,9 @@
       "states": [
         "chumlab",
         "has-image",
-        "shape"
+        "shape",
+        "side",
+        "state"
       ],
       "a11y": {
         "role": null,
@@ -170,7 +172,7 @@
         "dropdown-open",
         "position",
         "side",
-        "state=active|closed|inactive|open",
+        "state",
         "truncated"
       ],
       "a11y": {
@@ -232,12 +234,15 @@
         "rel"
       ],
       "states": [
+        "default-track",
         "disabled",
         "full-width",
         "loading",
         "orientation",
         "reduce-motion",
-        "size"
+        "side",
+        "size",
+        "state"
       ],
       "a11y": {
         "role": null,
@@ -325,11 +330,13 @@
         "aria-label"
       ],
       "states": [
+        "cascading-menu",
         "cascading-submenu",
         "checked",
         "disabled",
         "error",
         "full-width",
+        "has-selection",
         "has-submenu",
         "highlighted",
         "invalid",
@@ -416,6 +423,7 @@
         "required"
       ],
       "states": [
+        "checkbox-spinner",
         "checked",
         "disabled",
         "error",
@@ -476,7 +484,9 @@
       "states": [
         "code",
         "error",
-        "loading"
+        "loading",
+        "side",
+        "state"
       ],
       "a11y": {
         "role": null,
@@ -576,6 +586,7 @@
       ],
       "states": [
         "active",
+        "default-track",
         "disabled",
         "error",
         "highlighted",
@@ -583,10 +594,13 @@
         "invalid",
         "loading",
         "marked",
+        "marker-entry",
         "marker-list",
         "marker-type",
         "open",
         "outside",
+        "placeholder",
+        "pointer-opened",
         "range-end",
         "range-start",
         "range=end|middle|start",
@@ -857,10 +871,13 @@
         "unstyled"
       ],
       "states": [
+        "at-limit",
+        "default-track",
         "disabled",
         "error",
         "invalid",
         "loading",
+        "near-limit",
         "readonly",
         "reduce-motion",
         "size",
@@ -947,6 +964,7 @@
       ],
       "states": [
         "code",
+        "default-track",
         "disabled",
         "dropdown-id",
         "error",
@@ -960,8 +978,9 @@
         "readonly",
         "reduce-motion",
         "selected",
+        "separator-before",
         "side",
-        "state=closed|open",
+        "state",
         "valid",
         "value"
       ],
@@ -997,6 +1016,7 @@
       "description": "Loading indicator components in four variants: CircularLoader, LinearLoader, DotLoader, and PulseLoader.",
       "props": [],
       "states": [
+        "default-track",
         "reduce-motion"
       ],
       "a11y": {
@@ -1471,7 +1491,7 @@
       ],
       "states": [
         "active",
-        "direction",
+        "direction=down|up",
         "disabled",
         "highlighted",
         "reduce-motion",
@@ -1518,6 +1538,7 @@
       ],
       "states": [
         "checked",
+        "default-track",
         "disabled",
         "error",
         "invalid",
@@ -1677,6 +1698,7 @@
         "placeholder",
         "position",
         "selected",
+        "separator-before",
         "side",
         "state=closed|open",
         "valid",
@@ -1765,6 +1787,7 @@
       "states": [
         "disabled",
         "dragging",
+        "edge",
         "error",
         "index",
         "invalid",
@@ -1848,7 +1871,8 @@
         "next-status",
         "orientation",
         "reduce-motion",
-        "state=active|completed|inactive",
+        "side",
+        "state",
         "status",
         "variant"
       ],
@@ -2069,13 +2093,16 @@
       ],
       "states": [
         "active",
+        "checkbox-spinner",
         "checked",
         "clickable",
         "column-index",
         "disabled",
         "drag-handle",
         "dragging",
+        "drop-target",
         "edit-input",
+        "editable",
         "editing",
         "error",
         "expanded",
@@ -2195,8 +2222,10 @@
       "states": [
         "disabled",
         "orientation",
+        "overflow",
         "reduce-motion",
-        "state=active|inactive"
+        "side",
+        "state"
       ],
       "a11y": {
         "role": null,
@@ -2267,10 +2296,13 @@
         "defaultValue"
       ],
       "states": [
+        "at-limit",
+        "default-track",
         "disabled",
         "error",
         "invalid",
         "loading",
+        "near-limit",
         "readonly",
         "reduce-motion",
         "size",
@@ -2358,9 +2390,11 @@
         "inner",
         "invalid",
         "loading",
+        "loading-indicator",
         "open",
         "position",
         "selected",
+        "sheet",
         "side",
         "state=active",
         "valid"
@@ -2440,7 +2474,9 @@
         "unstyled"
       ],
       "states": [
+        "evicted",
         "toast-id",
+        "toast-region=active|idle",
         "variant"
       ],
       "a11y": {
@@ -2509,7 +2545,10 @@
         "arrowStyle",
         "baseArrowStyle"
       ],
-      "states": [],
+      "states": [
+        "side",
+        "state"
+      ],
       "a11y": {
         "role": null,
         "keyboard": []

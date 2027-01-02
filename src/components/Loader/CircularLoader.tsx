@@ -59,6 +59,11 @@ const CircularLoader = forwardRef<HTMLDivElement, CircularLoaderProps>(
     // declaration, which is why LinearLoader's `trackColor` recorded
     // "currentColor" and this one recorded nothing.
     const trackBg = trackColor ?? "currentColor";
+    // The default track is the arc's colour faded to 20%. A `trackColor` is
+    // painted as given: the fade used to apply to every track, so a passed
+    // colour could never show at full strength. Passing the default itself
+    // keeps the default look.
+    const isDefaultTrack = trackBg === "currentColor";
 
     const loaderStyle: CSSProperties = {
       "--loader-size": `${size}px`,
@@ -91,6 +96,7 @@ const CircularLoader = forwardRef<HTMLDivElement, CircularLoaderProps>(
             r={radius}
             stroke="var(--loader-track)"
             strokeWidth={thickness}
+            data-default-track={isDefaultTrack || undefined}
             className={mergedClasses.track || undefined}
           />
           <circle

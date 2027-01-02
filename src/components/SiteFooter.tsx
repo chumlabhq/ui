@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useBuyMeCoffee } from "./useBuyMeCoffee.js";
 import { useTheme } from "../contexts/ThemeContext.js";
 import logoLight from "../assets/images/logo-light.png";
@@ -33,9 +33,23 @@ const STARS: Array<{ x: string; y: string; size: string; opacity: number }> = [
   { x: "47%", y: "42%", size: "0.5px", opacity: 0.16 },
 ];
 
+/**
+ * The footer lines up with the column of the page it closes. FAQ and the blog
+ * lay out in a 1280px column inset 20/32px; Home, its sections and 404 in a
+ * 1200px one inset 16-32px. One fixed column put the footer's logo 40px off
+ * the FAQ and blog content edge at 1440, and the other column would only move
+ * the misalignment to Home.
+ */
+const WIDE_COLUMN = "max-w-[1280px] px-5 sm:px-8";
+const HOME_COLUMN = "max-w-[1200px] px-4 sm:px-5 md:px-6 lg:px-8";
+const usesWideColumn = (pathname: string) =>
+  pathname === "/faq" || pathname === "/blog" || pathname.startsWith("/blog/");
+
 export function SiteFooter() {
   const { open: openBuyCoffee } = useBuyMeCoffee();
   const { theme } = useTheme();
+  const { pathname } = useLocation();
+  const column = usesWideColumn(pathname) ? WIDE_COLUMN : HOME_COLUMN;
 
   return (
     // A full-width rule, and no background of its own.
@@ -75,7 +89,7 @@ export function SiteFooter() {
         ))}
       </div>
 
-      <div className="relative mx-auto max-w-[1200px] px-4 sm:px-5 md:px-6 lg:px-8 py-6 sm:py-8">
+      <div className={`relative mx-auto ${column} py-6 sm:py-8`}>
         <div className="mb-6">
           <Link
             to="/"
@@ -149,7 +163,7 @@ export function SiteFooter() {
               <button
                 type="button"
                 onClick={openBuyCoffee}
-                className={`cursor-pointer text-left ${LINK_CLASS}`}
+                className={`cursor-pointer text-start ${LINK_CLASS}`}
                 data-track-event="nav_click"
                 data-track-location="footer"
                 data-track-target="support"
@@ -173,14 +187,17 @@ export function SiteFooter() {
             </FooterLink>
           </FooterColumn>
 
-          {/* Connect */}
+          {/* Connect. An items-center inline-flex takes its baseline from the
+              svg's bottom edge (it has no text baseline), so these rows sat
+              2px above the text-only columns. items-baseline lets the label
+              set the baseline; the icon alone is centred with self-center. */}
           <FooterColumn title="Connect">
             <FooterLink>
               <a
                 href="https://github.com/chumlabhq/ui"
                 target="_blank"
                 rel="noopener noreferrer"
-                className={`${LINK_CLASS} inline-flex items-center gap-2`}
+                className={`${LINK_CLASS} inline-flex items-baseline gap-2`}
                 data-track-event="external_link_click"
                 data-track-location="footer"
                 data-track-target="github"
@@ -189,7 +206,7 @@ export function SiteFooter() {
                 <svg
                   viewBox="0 0 16 16"
                   fill="currentColor"
-                  className="w-3.5 h-3.5"
+                  className="w-3.5 h-3.5 self-center"
                   aria-hidden
                 >
                   <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z" />
@@ -200,7 +217,7 @@ export function SiteFooter() {
             <FooterLink>
               <a
                 href="mailto:hello@chumlab.com?subject=Question%20about%20Chumlab&body=Hi%20Chumlab%20team%2C%0A%0A"
-                className={`${LINK_CLASS} inline-flex items-center gap-2`}
+                className={`${LINK_CLASS} inline-flex items-baseline gap-2`}
                 data-track-event="email_click"
                 data-track-location="footer"
                 data-track-target="hello"
@@ -208,7 +225,7 @@ export function SiteFooter() {
                 <svg
                   viewBox="0 0 24 24"
                   fill="currentColor"
-                  className="w-3.5 h-3.5"
+                  className="w-3.5 h-3.5 self-center"
                   aria-hidden
                 >
                   <path d="M22 6c0-1.1-.9-2-2-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6Zm-2 0-8 5-8-5h16Zm0 12H4V8l8 5 8-5v10Z" />
@@ -223,7 +240,7 @@ export function SiteFooter() {
         <div className="border-t border-cl-border pt-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <p className="font-sans text-[12px] text-cl-text-secondary leading-relaxed">
-              © 2026 Chumlab
+              © {new Date().getFullYear()} Chumlab
               <span aria-hidden className="text-cl-text-disabled mx-1.5">
                 ·
               </span>

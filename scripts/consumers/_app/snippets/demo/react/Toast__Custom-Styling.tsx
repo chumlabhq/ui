@@ -12,15 +12,19 @@ function ToastTrigger() {
           toast.toast({
             variant: "info",
             message: "Light themed toast",
-            description: "Using classes.container to override styles",
+            description: "Using classes.root to override styles",
             classes: {
               // bg is hardcoded white, so the text needs to be
               // hardcoded dark too — text-cl-text would invert to
               // near-white in dark mode and disappear on the white
               // surface. Using the light-mode --cl-text hex value.
-              root: "bg-white border border-[#e5e7eb] text-[#0f1218]",
-              description: "text-[#0f1218]/70",
-              icon: "text-cl-accent",
+              root: "bg-white border border-[#c9ccd1] text-[#0f1218] shadow-xl",
+              // opacity-100 lifts the slot's default opacity-80, which
+              // would fade this grey to 4.4:1. Alone it is 7.6:1.
+              description: "opacity-100 text-[#4b5563]",
+              // Fixed, like the surface: the theme's accent turns light
+              // in dark mode (2.8:1 on white). This blue is 5.2:1.
+              icon: "text-[#2563eb]",
               closeTrigger: "text-[#0f1218]/60 hover:text-[#0f1218] hover:bg-black/5"
             }
           })
@@ -52,9 +56,12 @@ function ToastTrigger() {
             variant: "info",
             message: "Custom message style",
             description: "Description with custom styling",
+            // Fixed light tints, not theme tokens: the info fill is the
+            // same navy in both themes, and text-cl-accent is a navy blue
+            // in light mode (1.76:1 on it).
             classes: {
-              title: "text-lg font-bold text-cl-warning",
-              description: "text-xs italic text-cl-accent"
+              title: "text-lg font-bold text-[#fcd34d]",
+              description: "text-xs italic text-[#bae6fd]"
             }
           })
         }
@@ -68,9 +75,9 @@ function ToastTrigger() {
           toast.toast({
             variant: "success",
             message: "Custom content wrapper",
-            description: "Using classes.content for padding",
+            description: "Using classes.body for padding",
             classes: {
-              root: "p-6 bg-cl-text/10 rounded-cl-md"
+              body: "p-6 gap-4"
             }
           })
         }

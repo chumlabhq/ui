@@ -9,7 +9,10 @@ export interface CountryOption {
   value: string;
   /** The country's display name in the list. */
   label: string;
-  /** The flag emoji or asset for this country. */
+  /**
+   * Lowercase ISO code ("us") naming the country's flag, matched against
+   * `preferredCountries`. Not an emoji: the flag is drawn from this code.
+   */
   flag: string;
   /** International dialling prefix, with its leading plus. */
   dialCode: string;
@@ -31,9 +34,16 @@ export interface PhoneNumberValue {
  * The parsed number in every form a caller is likely to need, so none has to be derived twice.
  */
 export interface PhoneNumberData extends PhoneNumberValue {
-  /** Dial code and national number joined, which is what most APIs want. */
+  /** ISO code of the selected country. */
+  countryCode: string;
+  /** The national number as typed, without the dial code. */
+  phoneNumber: string;
+  /** Dial code and national number joined (a typed trunk 0 dropped), which is what most APIs want. */
   fullNumber: string;
-  /** Whether the number satisfies its country's length rule. */
+  /**
+   * Whether the number satisfies its country's length rule, or, when a
+   * `validate` prop is passed, that validator's verdict.
+   */
   isValid: boolean;
   /** Digits without the dial code. */
   nationalNumber?: string;
@@ -44,14 +54,14 @@ export interface PhoneNumberData extends PhoneNumberValue {
 export type CopyFormat = "e164" | "international" | "national";
 
 /**
- * What a paste was understood to be, handed to `onPasteDetect` so a caller can accept or override the inference.
+ * What a paste was understood to be, handed to onPasteDetect so a caller can accept or override the inference.
  */
 export interface PasteDetectedData {
   /** Exactly what was pasted, before any parsing. */
   rawValue: string;
   /** The country inferred from the pasted prefix, or null when nothing matched. */
   detectedCountry: CountryOption | null;
-  /** The national part left after the detected prefix was removed. */
+  /** The national part left after the detected prefix was removed; empty when the paste was refused (a code that matches no country). */
   phoneNumber: string;
 }
 
@@ -106,12 +116,14 @@ export interface InternationalPhoneInputClasses {
   itemIcon?: string;
   /** Country name and dial code inside one row. */
   itemText?: string;
-  /** A row inside the country list: flag + name + dial code. */
-  /** The selected country shown on the trigger. */
+  /** The selected country shown on the trigger: flag and dial code. */
   triggerRow?: string;
   /** The flag shown in the control itself, for the selected country. */
   flag?: string;
-  /** The typed number inside the control. */
+  /**
+   * The dial code ("+1") beside the flag on the country trigger. The typed
+   * number is styled by `input`.
+   */
   value?: string;
   /** The helper line under the label, above the control. */
   description?: string;
@@ -205,7 +217,7 @@ export interface InternationalPhoneInputProps
 
   /** Vertical placement of the country dropdown relative to the trigger. */
   dropdownSide?: "top" | "bottom";
-  /** When true, locks the country dropdown to the specified dropdownSide without auto-flipping. */
+  /** When true, holds the country dropdown on dropdownSide instead of auto-flipping; it opens on the other side only when the forced side cannot fit the search row and two options. */
   forceDropdownSide?: boolean;
   /** Z-index of the country dropdown popup. */
   dropdownZIndex?: number;

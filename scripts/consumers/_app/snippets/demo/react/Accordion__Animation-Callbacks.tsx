@@ -11,14 +11,12 @@ export default function AccordionExample() {
       <Accordion
         selectionMode="single"
         collapsible
-        classes={
-          {
-            root: "w-full",
-            item: "border-b border-cl-border last:border-b-0",
-            trigger: "flex w-full items-center justify-between px-4 py-4 text-start text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 text-cl-text hover:bg-cl-bg-hover focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg",
-            icon: "h-4 w-4 shrink-0 transition-transform duration-200 text-cl-text-secondary"
-          }
-        }
+        classes={{
+          root: "w-full",
+          item: "border-b border-cl-border last:border-b-0",
+          trigger: "flex w-full items-center justify-between px-4 py-4 text-start text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 text-cl-text hover:bg-cl-bg-hover focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg",
+          icon: "h-4 w-4 shrink-0 transition-transform duration-200 text-cl-text-secondary",
+        }}
       >
         <AccordionItem value="cb-1">
           <AccordionTrigger>Toggle to fire the callbacks</AccordionTrigger>
@@ -33,24 +31,19 @@ export default function AccordionExample() {
         </AccordionItem>
       </Accordion>
       <div
-        className="rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary"
-        data-demo-action
+        className="mt-3 rounded-cl-md px-4 py-2 text-xs font-mono space-y-1 bg-cl-bg-hover text-cl-text-tertiary"
       >
         <div>
-          onOpenStart:
-          {openStartCount ? `fired ${openStartCount}×` : "not fired yet"}
+          {`onOpenStart: ${openStartCount ? `fired ${openStartCount}×` : "not fired yet"}`}
         </div>
         <div>
-          onOpenEnd:
-          {openEndCount ? `fired ${openEndCount}×` : "not fired yet"}
+          {`onOpenEnd: ${openEndCount ? `fired ${openEndCount}×` : "not fired yet"}`}
         </div>
         <div>
-          onCloseStart:
-          {closeStartCount ? `fired ${closeStartCount}×` : "not fired yet"}
+          {`onCloseStart: ${closeStartCount ? `fired ${closeStartCount}×` : "not fired yet"}`}
         </div>
         <div>
-          onCloseEnd:
-          {closeEndCount ? `fired ${closeEndCount}×` : "not fired yet"}
+          {`onCloseEnd: ${closeEndCount ? `fired ${closeEndCount}×` : "not fired yet"}`}
         </div>
       </div>
     </>

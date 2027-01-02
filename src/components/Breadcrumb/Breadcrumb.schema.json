@@ -24,11 +24,11 @@
           },
           "onClick": {
             "type": "object",
-            "description": "() => void — Click handler."
+            "description": "Click handler."
           },
           "icon": {
             "type": "object",
-            "description": "React.ReactNode — Icon rendered beside the label."
+            "description": "Icon rendered beside the label."
           },
           "iconPosition": {
             "type": "string",
@@ -45,11 +45,11 @@
           },
           "content": {
             "type": "object",
-            "description": "React.ReactNode — Custom content replacing the label."
+            "description": "Custom content replacing the label."
           },
           "tooltip": {
             "type": "object",
-            "description": "React.ReactNode — Tooltip content."
+            "description": "Tooltip content."
           },
           "tooltipProps": {
             "type": "object",
@@ -105,7 +105,8 @@
           "id",
           "label"
         ]
-      }
+      },
+      "x-tsType": "BreadcrumbItem[]"
     },
     "maxVisible": {
       "type": "number",
@@ -114,12 +115,12 @@
     },
     "separator": {
       "type": "object",
-      "description": "ReactNode — Replaces the default chevron between items: text or an icon, rendered as given. `iconSize` sizes the default one.",
+      "description": "Replaces the default chevron between items: text or an icon, rendered as given. `iconSize` sizes the default one.",
       "x-tsType": "ReactNode"
     },
     "onItemClick": {
       "type": "object",
-      "description": "(item: BreadcrumbItem) => void — Called when a breadcrumb item is clicked.",
+      "description": "Called when a breadcrumb item is clicked.",
       "x-tsType": "((item: BreadcrumbItem) => void) | undefined"
     },
     "aria-label": {
@@ -174,12 +175,12 @@
     },
     "style": {
       "type": "object",
-      "description": "CSSProperties — Inline styles for the root element.",
+      "description": "Inline styles for the root element.",
       "x-tsType": "CSSProperties | undefined"
     },
     "ellipsisIcon": {
       "type": "object",
-      "description": "ReactNode — Replaces the collapsed-items button's glyph. Rendered as given; `iconSize` sizes the default one.",
+      "description": "Replaces the collapsed-items button's glyph. Rendered as given; `iconSize` sizes the default one.",
       "x-tsType": "ReactNode"
     },
     "iconSize": {
@@ -267,7 +268,7 @@
     },
     "ellipsisTooltip": {
       "type": "object",
-      "description": "React.ReactNode — Tooltip content for the ellipsis button.",
+      "description": "Tooltip content for the ellipsis button.",
       "x-tsType": "ReactNode"
     },
     "ellipsisTooltipProps": {
@@ -293,7 +294,7 @@
     },
     "portalContainer": {
       "type": "object",
-      "description": "HTMLElement | null — Portal container for the dropdown.",
+      "description": "Portal container for the dropdown.",
       "x-tsType": "HTMLElement | null | undefined"
     },
     "keepMounted": {
@@ -308,7 +309,7 @@
     },
     "onDropdownOpenChange": {
       "type": "object",
-      "description": "(open: boolean) => void — Called when the dropdown open state changes.",
+      "description": "Called when the dropdown open state changes.",
       "x-tsType": "((open: boolean) => void) | undefined"
     }
   },

@@ -278,10 +278,37 @@ const dropUndefined = (type) =>
     .filter((part) => part !== "undefined")
     .join(" | ") || type;
 
+/**
+ * `((value: number) => void)` — parentheses around the whole type, which the
+ * declaration needed only to sit in a union with `undefined`.
+ */
+function outerParens(t) {
+  if (!t.startsWith("(") || !t.endsWith(")")) return false;
+  let depth = 0;
+  for (let i = 0; i < t.length; i += 1) {
+    if (t[i] === "(") depth += 1;
+    else if (t[i] === ")") { depth -= 1; if (depth === 0 && i < t.length - 1) return false; }
+  }
+  return true;
+}
+
 function renderType(schema) {
-  // The types carry a name where JSON Schema only has "object".
-  if (schema["x-tsType"]) return dropUndefined(schema["x-tsType"]);
   if (!schema) return "—";
+  // The types carry a name where JSON Schema only has "object".
+  if (schema["x-tsType"]) {
+    const type = dropUndefined(schema["x-tsType"]);
+    return outerParens(type) ? type.slice(1, -1) : type;
+  }
+  // `array` names nothing a reader can build; the item type does.
+  if (schema.type === "array" && schema.items) {
+    const item = renderType(schema.items);
+    if (item === "—") return "array";
+    // `minItems` = `maxItems` is a tuple: Slider's range value is
+    // `[number, number]`, and `number[]` would invite a third thumb.
+    const n = schema.minItems;
+    if (Number.isInteger(n) && n > 0 && n === schema.maxItems && n <= 4) return `[${Array(n).fill(item).join(", ")}]`;
+    return `${/\s/.test(item) ? `(${item})` : item}[]`;
+  }
   if (schema.enum) return schema.enum.map((v) => JSON.stringify(v)).join(" | ");
   if (schema.const !== undefined) return JSON.stringify(schema.const);
   if (schema.oneOf) {
@@ -355,7 +382,10 @@ function keyboardOf(name) {
     .filter((c) => !(/^keys?$/i.test(c[0]) && /^(behaviour|behavior|action|description)$/i.test(c[1])))
     .map(([keys, description]) => ({ keys, description }));
 
-  const note = body.split(/\n\|/)[0].trim();
+  // Up to the table, or to the `---` that closes a section with no table: a
+  // prose-only note (CountryFlag's, Loader's) carried the rule as its last
+  // line, and the page printed "---" under it.
+  const note = body.split(/\n\|/)[0].replace(/\n\s*(?:-{3,}|\*{3,}|_{3,})\s*$/, "").trim();
   return { note: note.startsWith("|") ? "" : note, rows };
 }
 
@@ -534,7 +564,32 @@ function shapesOf(name) {
  * table printed an em dash for a prop with a fixed set. Where a data attribute
  * is named after a prop that the schema enumerates, those are its values.
  */
+/** `type StepStatus = "pending" | …` across the component being read, by name. */
+let literalAliases = new Map();
+function literalAliasesOf(name) {
+  const out = new Map();
+  for (const file of walkSource(join(SRC, name))) {
+    const sf = parse(file);
+    ts.forEachChild(sf, (node) => {
+      if (!ts.isTypeAliasDeclaration(node)) return;
+      const lit = literalUnion(node.type.getText(sf));
+      if (lit) out.set(node.name.text, lit);
+    });
+  }
+  return out;
+}
+
+/** A type's literals, through one alias: `StepStatus` or `StepStatus | undefined`. */
+function literalsOfType(text) {
+  const direct = literalUnion(text);
+  if (direct) return direct;
+  const named = text.split("|").map((p) => p.trim()).filter((p) => p && p !== "undefined" && p !== "null");
+  if (named.length !== 1) return null;
+  return literalAliases.get(named[0]) ?? null;
+}
+
 function dataAttributesOf(name, schema) {
+  literalAliases = literalAliasesOf(name);
   const enums = new Map();
   for (const props of [
     schema?.properties,
@@ -542,9 +597,17 @@ function dataAttributesOf(name, schema) {
   ]) {
     for (const [prop, def] of Object.entries(props ?? {})) {
       if (Array.isArray(def?.enum) && def.enum.length) enums.set(prop, def.enum);
+      // A sub-component prop's type is the declaration's text, and
+      // `"vertical" | "horizontal" | undefined` names its values as plainly
+      // as an `enum` does (ButtonGroup's `data-orientation`).
+      else if (typeof def?.type === "string") {
+        const literals = literalUnion(def.type);
+        if (literals) enums.set(prop, literals);
+      }
     }
   }
-  const found = new Map();
+  /** attribute → every site that sets it, each with its own reading. */
+  const sites = new Map();
   /**
    * The shared parts a component renders from `src/utils` (`<ErrorAlert>`,
    * `<SuccessStatus>` from FormValue.tsx): the attributes those put on the
@@ -581,7 +644,26 @@ function dataAttributesOf(name, schema) {
     };
     v(sf);
   };
-  const scan = (sf, root) => {
+
+  /**
+   * One site, read. The two emission shapes carry their own answer —
+   * `x || undefined` is present while `x` holds, and a ternary of literals is
+   * an enumerated value — and anything else reports as always present. The
+   * same reading for a JSX attribute and for a quoted `"data-x"` key in an
+   * object spread onto an element: Button writes `"data-loading": loading ||
+   * undefined` in a props object, and that branch recorded no condition.
+   */
+  const scan = (sf, root, where) => {
+    const declarations = declarationsOf(sf);
+    const record = (attribute, expr, element) => {
+      const reading = readEmission(expr, sf, declarations);
+      if (!reading.values.length) {
+        reading.values =
+          (reading.identifier && enums.get(reading.identifier)) ?? enums.get(attribute.replace(/^data-/, "")) ?? [];
+      }
+      if (!sites.has(attribute)) sites.set(attribute, []);
+      sites.get(attribute).push({ ...reading, ...where, element: where.element ?? element ?? null });
+    };
     const visit = (node) => {
       /**
        * A `data-` key written as a quoted property in an object literal that is
@@ -591,72 +673,12 @@ function dataAttributesOf(name, schema) {
        * absent from this list, and invisible to `doc-truth` because it checks
        * the docs against this same extraction.
        */
-      if (
-        ts.isPropertyAssignment(node) &&
-        ts.isStringLiteral(node.name) &&
-        /^data-/.test(node.name.text)
-      ) {
-        const attribute = node.name.text;
-        const expr = node.initializer;
-        let when = "always";
-        if (
-          ts.isBinaryExpression(expr) &&
-          expr.operatorToken.kind === ts.SyntaxKind.BarBarToken &&
-          expr.right.getText(sf) === "undefined"
-        ) {
-          when = `when ${expr.left.getText(sf)}`;
-        } else if (
-          ts.isConditionalExpression(expr) &&
-          expr.whenFalse.getText(sf) === "undefined"
-        ) {
-          when = `when ${expr.condition.getText(sf)}`;
-        }
-        const existing = found.get(attribute);
-        found.set(attribute, {
-          name: attribute,
-          values: existing?.values ?? [],
-          when: existing && existing.when !== when ? "varies" : when,
-        });
+      if (ts.isPropertyAssignment(node) && ts.isStringLiteral(node.name) && /^data-/.test(node.name.text)) {
+        record(node.name.text, node.initializer, propsObjectLabel(node, sf));
       }
       if (ts.isJsxAttribute(node) && /^data-/.test(node.name.getText(sf))) {
-        const attribute = node.name.getText(sf);
         const init = node.initializer;
-        let values = [];
-        let when = "always";
-        if (init && ts.isJsxExpression(init) && init.expression) {
-          const expr = init.expression;
-          if (ts.isConditionalExpression(expr)) {
-            const whenTrue = expr.whenTrue.getText(sf);
-            const whenFalse = expr.whenFalse.getText(sf);
-            const literals = [whenTrue, whenFalse].filter((t) => /^["'].*["']$/.test(t));
-            if (literals.length === 2) values = literals.map((t) => t.slice(1, -1));
-            else if (whenFalse === "undefined") {
-              when = `when ${expr.condition.getText(sf)}`;
-              // `cond ? "error" : undefined`: one value, present while cond
-              // holds. InternationalPhoneInput's error slot is written so
-              // since run H, and the slot table lost "error" without this.
-              if (literals.length === 1) values = [literals[0].slice(1, -1)];
-            }
-          } else if (
-            ts.isBinaryExpression(expr) &&
-            expr.operatorToken.kind === ts.SyntaxKind.BarBarToken &&
-            expr.right.getText(sf) === "undefined"
-          ) {
-            when = `when ${expr.left.getText(sf)}`;
-          }
-        } else if (init && ts.isStringLiteral(init)) {
-          values = [init.text];
-        }
-        if (values.length === 0) {
-          values = enums.get(attribute.replace(/^data-/, "")) ?? [];
-        }
-        const existing = found.get(attribute);
-        const merged = {
-          name: attribute,
-          values: [...new Set([...(existing?.values ?? []), ...values])].sort(),
-          when: existing && existing.when !== when ? "varies" : when,
-        };
-        found.set(attribute, merged);
+        record(node.name.getText(sf), init && ts.isJsxExpression(init) ? init.expression : init, elementLabel(node.parent.parent, sf));
       }
       ts.forEachChild(node, visit);
     };
@@ -665,7 +687,10 @@ function dataAttributesOf(name, schema) {
   for (const file of walkSource(join(SRC, name))) {
     if (!/\.tsx$/.test(file)) continue;
     const sf = parse(file);
-    scan(sf, sf);
+    // A file under `components/` is a part the consumer places (DrawerHeader):
+    // an attribute set there is on that part, not on every render.
+    const part = /\/components\/(\w+)\.tsx$/.exec(file)?.[1] ?? null;
+    scan(sf, sf, { util: false, part });
     queueUtilParts(sf);
   }
   for (let i = 0; i < utilParts.length; i += 1) {
@@ -676,9 +701,502 @@ function dataAttributesOf(name, schema) {
         (ts.isFunctionDeclaration(st) && st.name?.text === exported) ||
         (ts.isVariableStatement(st) && st.declarationList.declarations.some((d) => ts.isIdentifier(d.name) && d.name.text === exported)),
     );
-    if (decl) scan(sf, decl);
+    // A shared part is named for what a reader sees: FormValue's ErrorAlert
+    // and SuccessStatus are the field's message.
+    if (decl) scan(sf, decl, { util: true, part: null, element: /Alert|Status|Message/.test(exported) ? "message" : exported });
   }
-  return [...found.values()].sort((a, b) => a.name.localeCompare(b.name));
+
+  const out = [];
+  for (const [attribute, all] of sites) {
+    // The component's own sites decide the condition. A shared part's
+    // (FormValue's `message ? true : undefined` for `data-valid`) is a second
+    // element carrying the same name, and letting it disagree turned every
+    // form field's `data-valid` into "varies".
+    const own = all.filter((x) => !x.util);
+    const deciding = own.length ? own : all;
+    const phrases = [...new Set(deciding.map((x) => presentPhrase(x, name)))];
+    let when;
+    if (phrases.length === 1) when = phrases[0];
+    else if (deciding.every((x) => !x.condition)) {
+      const parts = phrases.filter((p) => p.startsWith("on ")).map((p) => p.slice(3));
+      when = phrases.includes("always") ? "always" : `on ${parts.join(", ")}`;
+    } else when = perElement(all, name);
+    out.push({
+      name: attribute,
+      values: [...new Set(all.flatMap((x) => x.values))].filter((v) => v !== "").sort(),
+      when,
+    });
+  }
+  for (const [attribute, fact] of Object.entries(DATA_ATTRIBUTE_FACTS[name] ?? {})) {
+    const row = out.find((r) => r.name === attribute);
+    if (!row) {
+      problems.push(`${name}: DATA_ATTRIBUTE_FACTS names ${attribute}, which the component no longer renders`);
+      continue;
+    }
+    Object.assign(row, fact);
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** `"a" | "b" | undefined` → ["a", "b"]; anything that is not only literals → null. */
+function literalUnion(text) {
+  const parts = text.split("|").map((p) => p.trim()).filter((p) => p && p !== "undefined" && p !== "null");
+  if (!parts.length || !parts.every((p) => /^"[^"]*"$|^'[^']*'$/.test(p))) return null;
+  return parts.map((p) => p.slice(1, -1));
+}
+
+/** `const x = …` and `const [x] = useState<…>(…)` in a file, by name. */
+function declarationsOf(sf) {
+  const out = new Map();
+  const visit = (node) => {
+    if (ts.isVariableDeclaration(node)) {
+      if (ts.isIdentifier(node.name)) {
+        if (!out.has(node.name.text)) out.set(node.name.text, node);
+      } else if (ts.isArrayBindingPattern(node.name)) {
+        const first = node.name.elements[0];
+        if (first && !ts.isOmittedExpression(first) && ts.isIdentifier(first.name) && !out.has(first.name.text)) {
+          out.set(first.name.text, node);
+        }
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  return out;
+}
+
+/** Parentheses, `as` casts, `!` and `satisfies` removed. */
+function bare(expr) {
+  let e = expr;
+  while (
+    e && (ts.isParenthesizedExpression(e) || ts.isAsExpression(e) || ts.isNonNullExpression(e) ||
+      ts.isSatisfiesExpression?.(e) || ts.isTypeAssertionExpression?.(e))
+  ) e = e.expression;
+  return e;
+}
+
+const isUndefined = (e) => !!e && (e.kind === ts.SyntaxKind.UndefinedKeyword || (ts.isIdentifier(e) && e.text === "undefined"));
+
+/** Every literal a value can take: `a ? "x" : b ? "y" : "z"` → x, y, z; null if any branch is not one. */
+function literalLeaves(expr) {
+  const e = bare(expr);
+  if (!e) return null;
+  if (ts.isStringLiteral(e) || ts.isNoSubstitutionTemplateLiteral(e)) return [e.text];
+  if (ts.isConditionalExpression(e)) {
+    const a = literalLeaves(e.whenTrue);
+    const b = literalLeaves(e.whenFalse);
+    return a && b ? [...a, ...b] : null;
+  }
+  return null;
+}
+
+/**
+ * A destructured prop's literals, from the props interface, often through an
+ * alias (`status: StepStatus`). Stepper's `data-status` printed an em dash for
+ * an attribute with four fixed values.
+ */
+function propertyLiterals(id, sf) {
+  let found = null;
+  const visit = (node) => {
+    if (found) return;
+    if (ts.isPropertySignature(node) && node.name?.getText(sf) === id && node.type) {
+      found = literalsOfType(node.type.getText(sf));
+      if (found) return;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  return found;
+}
+
+/** The literals a function declared in the file says it returns. */
+function returnLiterals(callee, sf) {
+  let found = null;
+  const visit = (node) => {
+    if (found) return;
+    const named =
+      (ts.isFunctionDeclaration(node) && node.name?.text === callee) ||
+      (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === callee);
+    if (named) {
+      const fn = ts.isVariableDeclaration(node) ? bare(node.initializer) : node;
+      if (fn?.type) found = literalsOfType(fn.type.getText(sf));
+      if (found) return;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sf);
+  return found;
+}
+
+/**
+ * The literal values an identifier can hold, read from where the file declares
+ * it: a union in its annotation or in `useState<…>`, a ternary of literals, or
+ * another identifier that does. TabPanel's `data-overflow={overflowingEdge ||
+ * undefined}` holds `"start" | "end" | "both"` two declarations away, and the
+ * table printed an em dash for it.
+ */
+function valuesOfIdentifier(id, declarations, sf, depth = 0) {
+  if (depth > 3) return null;
+  const decl = declarations.get(id);
+  const fromProps = () => propertyLiterals(id, sf);
+  if (!decl) return fromProps();
+  if (decl.type) {
+    const lit = literalsOfType(decl.type.getText(sf));
+    if (lit) return lit;
+  }
+  const init = bare(decl.initializer);
+  if (!init) return fromProps();
+  if (ts.isCallExpression(init) && /(^|\.)useState$/.test(init.expression.getText(sf)) && init.typeArguments?.length) {
+    return literalUnion(init.typeArguments[0].getText(sf));
+  }
+  if (ts.isCallExpression(init) && ts.isIdentifier(init.expression)) {
+    const returned = returnLiterals(init.expression.text, sf);
+    if (returned) return returned;
+  }
+  const leaves = literalLeaves(init);
+  if (leaves) return leaves;
+  if (ts.isConditionalExpression(init)) {
+    const branch = isUndefined(bare(init.whenFalse)) ? bare(init.whenTrue) : isUndefined(bare(init.whenTrue)) ? bare(init.whenFalse) : null;
+    if (branch && ts.isIdentifier(branch)) return valuesOfIdentifier(branch.text, declarations, sf, depth + 1);
+    const lit = branch && literalLeaves(branch);
+    if (lit) return lit;
+  }
+  if (ts.isIdentifier(init)) return valuesOfIdentifier(init.text, declarations, sf, depth + 1) ?? fromProps();
+  return fromProps();
+}
+
+/** What one emission site says: its literal values, and the condition it is present under. */
+function readEmission(expr, sf, declarations) {
+  const e = bare(expr);
+  const reading = { values: [], condition: null, conditionAlias: null, identifier: null };
+  if (!e) return reading;
+  const leaves = literalLeaves(e);
+  if (leaves) { reading.values = leaves; return reading; }
+  const conditionOf = (c) => {
+    const inner = bare(c);
+    reading.condition = inner.getText(sf).replace(/\s+/g, " ");
+    // `isValid` where the file says `const isValid = !error && success`: the
+    // expression it names, so two sites that say one thing two ways agree.
+    if (ts.isIdentifier(inner)) {
+      const d = declarations.get(inner.text);
+      const init = d && ts.isIdentifier(d.name) ? bare(d.initializer) : null;
+      // Not through a call or a string fallback: `code?.toLowerCase() || ""`
+      // reads worse than the name it was given.
+      const computes = (n) => ts.isCallExpression(n) || ts.forEachChild(n, computes) === true || undefined;
+      const stringFallback = init && ts.isBinaryExpression(init)
+        && [ts.SyntaxKind.BarBarToken, ts.SyntaxKind.QuestionQuestionToken].includes(init.operatorToken.kind)
+        && ts.isStringLiteral(bare(init.right));
+      if (init && !computes(init) && !stringFallback && !ts.isArrowFunction(init) && !ts.isFunctionExpression(init)) {
+        const text = init.getText(sf).replace(/\s+/g, " ");
+        if (text.length <= 48 && !text.includes("\n")) reading.conditionAlias = text;
+      }
+    }
+  };
+  if (ts.isConditionalExpression(e)) {
+    const t = bare(e.whenTrue);
+    const f = bare(e.whenFalse);
+    if (isUndefined(f)) {
+      conditionOf(e.condition);
+      reading.values = literalLeaves(t) ?? (ts.isIdentifier(t) ? valuesOfIdentifier(t.text, declarations, sf) ?? [] : []);
+    } else if (isUndefined(t)) {
+      reading.condition = `!(${bare(e.condition).getText(sf)})`;
+      reading.values = literalLeaves(f) ?? [];
+    }
+    return reading;
+  }
+  if (ts.isBinaryExpression(e) && e.operatorToken.kind === ts.SyntaxKind.BarBarToken && isUndefined(bare(e.right))) {
+    conditionOf(e.left);
+    const left = bare(e.left);
+    if (ts.isIdentifier(left)) {
+      reading.values = valuesOfIdentifier(left.text, declarations, sf) ?? [];
+      reading.identifier = left.text;
+    }
+    return reading;
+  }
+  if (ts.isIdentifier(e)) {
+    // `data-error={invalid}` where `const invalid = error || rangeError || undefined`:
+    // the declaration is the emission shape, one name away. Read as written it
+    // reported "always" for an attribute that is absent most of the time.
+    const d = declarations.get(e.text);
+    const init = d && ts.isIdentifier(d.name) ? bare(d.initializer) : null;
+    const optional = init && (
+      (ts.isBinaryExpression(init) && init.operatorToken.kind === ts.SyntaxKind.BarBarToken && isUndefined(bare(init.right))) ||
+      (ts.isConditionalExpression(init) && (isUndefined(bare(init.whenTrue)) || isUndefined(bare(init.whenFalse)))));
+    if (optional) {
+      const inner = readEmission(init, sf, declarations);
+      if (inner.condition) return { ...inner, conditionAlias: inner.conditionAlias ?? null, identifier: inner.identifier ?? e.text };
+    }
+    reading.values = valuesOfIdentifier(e.text, declarations, sf) ?? [];
+    reading.identifier = e.text;
+  }
+  return reading;
+}
+
+/**
+ * Conditions in the words a reader uses. The extraction reads a condition off
+ * the JSX, which names the component's locals — `when atOrNearLimit`, `when
+ * isResizing`, `when prefersReducedMotion` — and a consumer has none of those.
+ * Keyed by the expression as written (after an alias is followed), so a
+ * condition not listed here still prints as the expression it is rather than
+ * as a guess.
+ */
+const PRESENT_PROSE = {
+  "!error && success": "when success is set and error is not",
+  "message": "while its message shows",
+  "Boolean(message)": "while its message shows",
+  "prefersReducedMotion": "when reduced motion applies",
+  "loading": "while loading",
+  "isLoading": "while loading",
+  "disabled": "when disabled",
+  "disabled || loading": "when disabled or loading",
+  "readOnly": "when readOnly",
+  "error": "when error is set",
+  "isResizing": "while dragging",
+  "isDragging": "while dragging",
+  "isSelected": "when selected",
+  "isFocused": "when highlighted",
+  "isOpen": "while open",
+  "isDropdownOpen": "while the menu is open",
+  "isChecked": "when checked",
+  "indeterminate": "when indeterminate",
+  "isActive": "when active",
+  "isExpanded": "when expanded",
+  "isEditing": "while editing",
+  "!hasValue": "while empty",
+  "!selectedOption": "while no option is selected",
+  "fullWidth": "when fullWidth",
+  "fullScreen": "when fullScreen",
+  "swipeable": "when swipeable",
+  "modal": "when modal",
+  "centered": "when centered",
+  "expandOnPrint": "when expandOnPrint",
+  "maxLength != null && currentLength >= maxLength": "when the length reaches maxLength",
+  "maxLength != null && currentLength >= maxLength * 0.9": "at 90% of maxLength or more",
+  "atOrNearLimit": "at 90% of maxLength or more",
+  "isDisabled": "when disabled",
+  "size": "when size is set",
+  "shape": "when shape is set",
+  "highlighted": "on the highlighted option",
+  "hasSelection": "while a value is selected",
+  "separatorBefore": "when the option sets separatorBefore",
+  "invalid": "when error is set",
+  "error || nativeInvalid": "when error is set or the native field is invalid",
+  "showError": "when error is set",
+  "striped": "when striped",
+  "selectedOptions.length === 0": "while nothing is selected",
+};
+
+/** Per component, where one name means something narrower than the shared reading. */
+const PRESENT_PROSE_BY_COMPONENT = {
+  TabPanel: { overflowingEdge: "while a horizontal tab row overflows, naming the edge(s) with more tabs" },
+  Accordion: { "context.pendingItem === value": "while its preventClose promise is pending" },
+  Loader: {
+    'trackBg === "currentColor"': "on CircularLoader's track circle, while no trackColor is passed",
+    prefersReducedMotion: "while motion is reduced (reduceMotion or the OS setting; unstyled too, except on CircularLoader)",
+  },
+  Table: {
+    isGroupRow: "on a group header row",
+    "getColumnFilterValues(columnId).length > 0": "while the column has a filter applied",
+    active: "while the column has a filter applied",
+    isPinned: "while the column is pinned",
+    pinned: "while the column is pinned",
+    'iconPos !== "none"': "while the cell shows its icon",
+    isStriped: "on every second row, when striped",
+    "striped && rowIndex % 2 === 1": "on every second row, when striped",
+    sortDir: "while the column is sorted; holds asc or desc",
+    canEdit: "on a cell that can be edited",
+    isExpanded: "on an expanded row",
+    expanded: "on an expanded row",
+    isGrouped: "on a cell in a grouped column",
+    onRowClick: "when onRowClick is set",
+    "dragRowIndex === rowIndex": "on the row being dragged",
+    "header.column.getIsResizing()": "on a header while its column is being resized",
+    "dragRowIndex !== null && dropRowIndex === rowIndex && dragRowIndex !== rowIndex": "on the row a dragged row would drop beside; holds which side",
+  },
+  Checkbox: { 'typeof size === "string"': "when size is a preset (sm, md or lg), not a number" },
+  OtpInput: { "valueArray[index]": "on a box holding a character", "!!valueArray[index]": "on a box holding a character", filled: "on a box holding a character" },
+  Avatar: { "src && !imageError": "while a src is set and has not failed to load" },
+  Toast: { "toast.evicted": "while a toast pushed out by maxToasts fades out" },
+  Breadcrumb: {
+    shouldTruncate: "while the trail is collapsed behind the ellipsis",
+    "!isDisabled && (!!item.onClick || !!onItemClick)": "on a crumb that can be clicked (it has onClick, or onItemClick is set) and is not disabled",
+  },
+  CascadingDropdown: {
+    isFocused: "on the highlighted option",
+    "children.length > 0 || option.hasChildren": "on an option that opens a submenu",
+  },
+  CountryFlag: {
+    normalizedCode: "when code is set; holds it lower-cased",
+    hasError: "when the flag image fails to load",
+    "!showFallback && !isImageLoaded": "while the flag image loads",
+  },
+  DatePicker: {
+    isActive: "on the preset matching the current value",
+    isDisabled: "on a day that cannot be picked",
+    "day.isDisabled": "on a day that cannot be picked",
+    atFirstMonth: "on the previous-month button, at the earliest month minDate allows",
+    atLastMonth: "on the next-month button, at the latest month maxDate allows",
+    isInRange: "on a day inside the selected range",
+    isMarked: "on a day with a marker",
+    "marker?.type": "on a day with a marker; holds its type",
+    isOutside: "on a day from the previous or next month",
+    isRangeEnd: "on the range's last day",
+    isRangeStart: "on the range's first day",
+    "isToday && showTodayIndicator": "on today, when showTodayIndicator is on",
+  },
+  Dropdown: { isDisabled: "on a disabled option", "option.disabled": "on a disabled option" },
+  InternationalPhoneInput: {
+    "error || hasValidationError": "when error is set or the number fails validation",
+    "success && !displayError": "when success is set and no error shows",
+    "displayError && displayErrorMessage": "error, on the message while an error message shows",
+    "displaySuccess && displaySuccessMessage": "success, on the message while a success message shows",
+  },
+  Pagination: {
+    "activeOptionIndex === index": "on the highlighted option",
+    "selectedValue === option": "on the selected option",
+    "safeCurrentPage === item": "on the current page button",
+    "disabled || isFirstPage": "on the previous button, when disabled or on the first page",
+    "disabled || isLastPage": "on the next button, when disabled or on the last page",
+  },
+  RadioButton: {
+    isDisabled: "when the radio or its group is disabled",
+    "disabledProp || ctx.disabled": "when the radio or its group is disabled",
+    valid: "when the group's success is set and error is not",
+  },
+  Slider: {
+    inRange: "on a mark inside the selected range",
+    onFillEdge: "on a mark at the edge of the filled range",
+  },
+  Stepper: {
+    'status === "error"': "on a step whose status is error",
+    'labelPosition === "bottom"': "when labelPosition is bottom",
+    rootDisabled: "when disabled",
+    isDisabled: "when the Stepper or the step is disabled",
+    isClickable: "on a step that can be clicked",
+  },
+  TimePicker: {
+    "error || rangeError || !!revertedText": "when error is set, a typed time is out of range, or typed text that is not a time was reverted",
+    "clockSheet !== null": "while the clock opens as a sheet centred in the viewport",
+    isInner: "on an hour on the inner ring of the 24-hour clock",
+    isDisabled: "on a clock number outside minTime/maxTime",
+    'selectionMode === "hours"': "on the hours control while picking hours",
+    'selectionMode === "minutes"': "on the minutes control while picking minutes",
+    'displayValue.period === "AM"': "on the AM button while AM is selected",
+    'displayValue.period === "PM"': "on the PM button while PM is selected",
+  },
+};
+
+/**
+ * `item.disabled` in AccordionTrigger and `disabled` in AccordionItem are one
+ * condition read through a different object: the context or the option a part
+ * was handed. Compared as written they disagreed and the row said "varies".
+ */
+const OWNER = /^(!?)(?:item|context|ctx|config|props|state|group|groupCtx|groupContext|option|opt|step|tab|cell|row|column|day)(?:\?)?\./;
+const withoutOwner = (text) => text?.replace(OWNER, "$1") ?? null;
+
+function presentPhrase(site, component) {
+  if (!site.condition) return site.part ? `on ${site.part}` : "always";
+  const local = PRESENT_PROSE_BY_COMPONENT[component] ?? {};
+  // The component's own wording first, whatever form it is keyed on. In the
+  // shared table the alias wins: Button's `isDisabled` is `disabled || loading`,
+  // and the generic reading of the name would drop the loading half.
+  const asWritten = [site.condition, withoutOwner(site.condition)];
+  const aliased = [site.conditionAlias, withoutOwner(site.conditionAlias)];
+  for (const key of [...asWritten, ...aliased]) if (key && local[key]) return local[key];
+  for (const key of [...aliased, ...asWritten]) if (key && PRESENT_PROSE[key]) return PRESENT_PROSE[key];
+  return `when ${withoutOwner(site.conditionAlias ?? site.condition).replace(/^!!/, "")}`;
+}
+
+/**
+ * Where the sites of one attribute disagree, each condition with the elements
+ * it is on — "when disabled (on trigger); while open (on content)" — rather
+ * than "varies", which told a reader there was an answer and withheld it.
+ * Tooltip's `data-state` is on the trigger always and on the content only
+ * while it is open; that is two facts, and both fit in the cell.
+ */
+function perElement(all, component) {
+  const groups = new Map();
+  for (const site of all) {
+    const phrase = site.condition ? presentPhrase(site, component) : "always";
+    const label = ELEMENT_NAMES[component]?.[site.part ?? site.element] ?? site.part ?? site.element;
+    if (!groups.has(phrase)) groups.set(phrase, new Set());
+    if (label) groups.get(phrase).add(label);
+  }
+  // Fewer labels first reads worse than the order the source has; keep it.
+  return [...groups.entries()]
+    .map(([phrase, labels]) => (labels.size && !/^on |, on /.test(phrase) ? `${phrase} (on ${[...labels].join(", ")})` : phrase))
+    .join("; ");
+}
+
+/**
+ * What the syntax cannot show, said once with its reason. Each entry names an
+ * attribute the extraction must still find: one the component stops emitting
+ * is a problem, not a row that quietly lives on.
+ */
+const DATA_ATTRIBUTE_FACTS = {
+  Tooltip: {
+    // The content element mounts only while open, so its literal `data-state="open"`
+    // and its `data-side` read as "always" to a walk of the JSX.
+    "data-state": { when: "always on the trigger (open or closed); on the content (role=tooltip) it is open, while open" },
+    "data-side": { when: "on the content while open: the side it opened on, after any flip" },
+  },
+  Stepper: {
+    // Both sites are connectors, rendered only between steps.
+    "data-next-status": { when: "on the connector after each step except the last; holds the next step's status" },
+    // The literal `data-clickable="true"` sites are the trigger buttons, which
+    // render only for a step that can be clicked.
+    "data-clickable": { when: "on a step that can be clicked: its item and its trigger buttons" },
+  },
+  OtpInput: {
+    "data-group": { when: "on each group wrapper when groups is set; holds its index (0, 1, …)" },
+  },
+  TimePicker: {
+    "data-position": { values: ["bottom", "top"], when: "on the list in dropdown mode: the side it opened on" },
+    "data-loading-indicator": { when: "on the spinner, while loading" },
+  },
+  SearchableDropdown: {
+    "data-error": { when: "when error is set, or the native field is invalid (on the trigger); on the load-failure message in the list" },
+  },
+  CascadingDropdown: {
+    "data-error": { when: "when error is set (on the root and trigger); on the load-failure message in the menu" },
+  },
+};
+
+/** Where a tag says less than the part it draws. */
+const ELEMENT_NAMES = {
+  Pagination: { MenuSurface: "the rows-per-page menu" },
+};
+
+/** What an element is called on the page: its `classes` slot, else its tag. */
+function elementLabel(element, sf) {
+  if (!element || !(ts.isJsxOpeningElement(element) || ts.isJsxSelfClosingElement(element))) return null;
+  for (const attr of element.attributes.properties) {
+    if (!ts.isJsxAttribute(attr) || attr.name.getText(sf) !== "className" || !attr.initializer) continue;
+    let slot = null;
+    const find = (n) => {
+      if (slot) return;
+      if (ts.isPropertyAccessExpression(n) && ts.isIdentifier(n.name) && /(^|\.)(\w*[cC]lasses|cls)$/.test(n.expression.getText(sf))) {
+        slot = n.name.text;
+        return;
+      }
+      ts.forEachChild(n, find);
+    };
+    find(attr.initializer);
+    if (slot) return slot;
+  }
+  const tag = element.tagName.getText(sf);
+  return /^[a-z]/.test(tag) ? `<${tag}>` : tag;
+}
+
+/** `const triggerProps = { "data-state": … }` is the trigger's. */
+function propsObjectLabel(node, sf) {
+  let n = node.parent;
+  while (n && !ts.isVariableDeclaration(n) && !ts.isReturnStatement(n) && !ts.isSourceFile(n)) n = n.parent;
+  if (n && ts.isVariableDeclaration(n) && ts.isIdentifier(n.name)) {
+    const label = n.name.text.replace(/(Props|Attrs|Attributes|DataAttrs)$/, "");
+    return label && label !== n.name.text ? label : null;
+  }
+  return null;
 }
 
 /** CSS custom properties the component sets on its own elements. */
@@ -698,6 +1216,9 @@ function cssVariablesOf(name) {
     // no CSS custom properties at all — while its own demo page has a section
     // theming the component with them.
     for (const m of text.matchAll(/:\s*["'](--[a-z][a-z0-9-]*)["']/g)) found.add(m[1]);
+    // …and a name held in a constant: `const DIR_VAR = "--cl-linear-loader-dir"`,
+    // which LinearLoader writes through a computed key the patterns above miss.
+    for (const m of text.matchAll(/\bconst\s+[A-Z_a-z$][\w$]*\s*=\s*["'](--[a-z][a-z0-9-]*)["']/g)) found.add(m[1]);
   }
   return [...found].sort();
 }
@@ -816,7 +1337,7 @@ export interface DataAttributeDoc {
   name: string;
   /** The literal values it takes, when the source enumerates them. */
   values: string[];
-  /** \`always\`, \`when <expression>\`, or \`varies\` where sites disagree. */
+  /** When it is present, in a reader's words; where its elements disagree, each condition with the elements it is on. */
   when: string;
 }
 
@@ -1093,6 +1614,11 @@ function auditDocs(docs, opts = {}) {
         const at = `${sub ? sub + "." : ""}${p.name}`;
         if (p.type === "object")
           add(6, doc.name, `${at} renders as "object" — a JSON-Schema word that names nothing a reader can import`);
+        // An em dash in the Type column says nothing about what to pass, and
+        // "array" says only half. build-subcomponent-schemas fills both from
+        // the declaration; one left means the schema has no type to read.
+        if (p.type === "—" || p.type === "array" || /\barray\b/.test(p.type))
+          add(6, doc.name, `${at} renders "${p.type}" as its type — give the schema a type or an x-tsType`);
         // Only a top-level `| undefined`, which is what the renderer strips.
         // A nested one inside a function or component type is part of that
         // type's own shape and is not this rule's business.
@@ -1155,6 +1681,32 @@ function auditSelfCheck() {
     { pageTitles: new Map(), rtlUnsupported: true, record: null },
   ).map((f) => f.n);
   for (const n of five) bit.add(n);
+
+  // Rule 6's type half on its own: the ARIA plant above already sets bit 6,
+  // so a Type column reading an em dash or "array" is planted separately.
+  for (const type of ["—", "array", "number | array"]) {
+    const typed = run({ props: [{ name: "value", type, required: false, default: null, description: "x" }] });
+    if (!typed.has(6)) {
+      console.error(`✗ self-check: a prop typed "${type}" was not reported`);
+      process.exit(1);
+    }
+  }
+
+  // A DATA_ATTRIBUTE_FACTS entry for an attribute the component no longer
+  // renders must be a problem, or the override outlives what it describes.
+  {
+    const saved = DATA_ATTRIBUTE_FACTS.Accordion;
+    const before = problems.length;
+    DATA_ATTRIBUTE_FACTS.Accordion = { "data-planted-gone": { when: "never" } };
+    dataAttributesOf("Accordion", {});
+    const caught = problems.length > before;
+    problems.length = before;
+    if (saved) DATA_ATTRIBUTE_FACTS.Accordion = saved; else delete DATA_ATTRIBUTE_FACTS.Accordion;
+    if (!caught) {
+      console.error("✗ self-check: a DATA_ATTRIBUTE_FACTS entry for an attribute the component does not render was not reported");
+      process.exit(1);
+    }
+  }
 
   const missed = [1, 2, 3, 4, 5, 6, 7, 8].filter((n) => !bit.has(n));
   if (missed.length) {

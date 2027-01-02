@@ -25,11 +25,18 @@ import {
   wordWrapStyles,
   DEFAULT_TOOLTIP_CLASSES,
   UNSTYLED_TOOLTIP_CLASSES,
+  TOOLTIP_WRAPPER_CLASSES,
+  TOOLTIP_FOCUS_RING,
+  TRUNCATE_ALIGN,
+  TRUNCATE_ALIGN_PREFIXED,
 } from "./utils/constants.js";
 import {
   mergeTooltipRefs,
   hasInteractiveChild,
   calculatePosition,
+  getViewportSize,
+  VIEWPORT_PADDING,
+  isBlockLevelDisplay,
   type Position,
 } from "./utils/helpers.js";
 import { TooltipAsChildTrigger } from "./components/TooltipAsChildTrigger.js";
@@ -55,6 +62,18 @@ const isFocusVisible = (element: EventTarget): boolean => {
     return true;
   }
 };
+
+/**
+ * Every open tooltip, oldest first. Escape closes one tooltip per press — the
+ * newest one the reader can see. Each open tooltip listens for Escape on window,
+ * and `stopPropagation` does not stop sibling listeners on the same target, so
+ * one press closed every open tooltip on the page, including a `defaultOpen`
+ * one scrolled thousands of pixels away that the reader never saw.
+ */
+type OpenTooltip = { onScreen: () => boolean };
+const openTooltips: OpenTooltip[] = [];
+/** The Escape presses a tooltip already took, so a second one does not take it too. */
+const takenEscapes = new WeakSet<Event>();
 
 /**
  * Component: Tooltip
@@ -88,7 +107,7 @@ const Tooltip = forwardRef<HTMLDivElement, TooltipProps>(
       defaultOpen = false,
       onOpenChange,
       showArrow = true,
-      arrowSize: arrowSizeProp = 6,
+      arrowSize = 6,
       arrowColor,
       disabled = false,
       truncate = false,
@@ -126,7 +145,13 @@ const Tooltip = forwardRef<HTMLDivElement, TooltipProps>(
       content: mergeSlot(baseClasses.content, classesProp?.content),
       arrow: mergeSlot(baseClasses.arrow, classesProp?.arrow),
       baseArrow: mergeSlot(baseClasses.arrow, classesProp?.arrow),
-    }), [classesProp, baseClasses]);
+      wrapper: mergeSlot(
+        isBlockLevelDisplay(triggerDisplay)
+          ? unstyled ? TOOLTIP_WRAPPER_CLASSES.blockLevelUnstyled : TOOLTIP_WRAPPER_CLASSES.blockLevel
+          : unstyled ? TOOLTIP_WRAPPER_CLASSES.unstyled : TOOLTIP_WRAPPER_CLASSES.default,
+        classesProp?.trigger,
+      ),
+    }), [classesProp, baseClasses, unstyled, triggerDisplay]);
 
     const [triggerNode, setTriggerNode] = useState<HTMLElement | null>(null);
     const tooltipRef = useRef<HTMLDivElement>(null);
@@ -144,6 +169,21 @@ const Tooltip = forwardRef<HTMLDivElement, TooltipProps>(
     const [isTruncated, setIsTruncated] = useState(false);
     const [position, setPosition] = useState<Position>({ top: 0, inlineStart: 0 });
     const [isPositioned, setIsPositioned] = useState(false);
+    /**
+     * An open tooltip whose trigger is out of sight — scrolled off, or wholly
+     * under a fixed header — is not drawn, and stays open. Under chumlab.com's
+     * sticky header the `defaultOpen` Save tooltip flipped below its hidden
+     * trigger and covered the next control, pointing at nothing. Opacity, not
+     * visibility: a hidden focused link in the bubble would drop the focus.
+     * Scrolling back shows it again. Read by the Escape owner through a ref,
+     * so a tooltip the reader cannot see does not take the key.
+     */
+    const triggerHidden = isPositioned && position.triggerHidden === true;
+    const triggerHiddenRef = useRef(false);
+    useIsomorphicLayoutEffect(() => {
+      triggerHiddenRef.current = triggerHidden;
+    }, [triggerHidden]);
+    const [viewportWidth, setViewportWidth] = useState(0);
     const hydrated = useHydrated();
 
     const childIsInteractiveElement = useMemo(() => {
@@ -181,6 +221,33 @@ const Tooltip = forwardRef<HTMLDivElement, TooltipProps>(
       return false;
     }, [childIsInteractiveElement, triggerNode, asChild]);
 
+    /**
+     * The wrapper's focus ring follows the corners of the one element it wraps.
+     *
+     * The span has no radius of its own, so its outline was drawn square, 2px
+     * outside a rounded card or a round avatar — unlike the rounded ring on
+     * every button trigger. The span paints nothing but that outline (no
+     * background, no clip), so taking the child's radius changes nothing else.
+     * A radius the consumer gave the span through `className`, `classes` or
+     * `style` is theirs and is left alone.
+     */
+    const ringRadiusRef = useRef<string | null>(null);
+    useIsomorphicLayoutEffect(() => {
+      const span = triggerNode;
+      if (!span || asChild || truncate || unstyled || triggerIsInteractive) return;
+      const child = span.children.length === 1 ? span.children[0] : null;
+      const radius = child ? getComputedStyle(child).borderRadius : "";
+      const ours = ringRadiusRef.current !== null && span.style.borderRadius === ringRadiusRef.current;
+      if (!ours && !/^(0px\s*)*$/.test(getComputedStyle(span).borderRadius.trim())) return;
+      if (!radius || /^(0px\s*)*$/.test(radius.trim())) {
+        if (ours) span.style.removeProperty("border-radius");
+        ringRadiusRef.current = null;
+        return;
+      }
+      span.style.setProperty("border-radius", radius);
+      ringRadiusRef.current = span.style.borderRadius;
+    }, [triggerNode, asChild, truncate, unstyled, triggerIsInteractive, children]);
+
     const setOpen = useCallback(
       (value: boolean) => {
         setOpenState(value);
@@ -207,12 +274,21 @@ const Tooltip = forwardRef<HTMLDivElement, TooltipProps>(
         const tooltip = tooltipRef.current;
         const triggerRect = triggerNode.getBoundingClientRect();
         const tooltipRect = tooltip.getBoundingClientRect();
+        // `sideOffset` is the gap between the trigger and the nearest thing the
+        // tooltip paints, so a visible arrow's reach is added to it. The arrow
+        // was drawn inside the gap instead: at `sideOffset={0}` it cut 5px into
+        // the trigger's border, a 10px arrow overlapped the trigger by 3px at the
+        // default offset, and the default 6/6 left about 1px between the tip and
+        // the trigger. The arrow starts inside the bubble's border (its offsets
+        // are from the padding box), so its reach past the bubble is its height
+        // less that border.
+        const arrowReach = showArrow ? Math.max(0, arrowSize - tooltip.clientTop) : 0;
         const newPosition = calculatePosition(
           triggerRect,
           tooltipRect,
           side,
           align,
-          sideOffset,
+          sideOffset + arrowReach,
           alignOffset,
           isRtl(triggerNode),
           isRtl(tooltip),
@@ -222,11 +298,12 @@ const Tooltip = forwardRef<HTMLDivElement, TooltipProps>(
           arrowLeft: newPosition.arrowLeft === undefined ? undefined : newPosition.arrowLeft - tooltip.clientLeft,
           arrowTop: newPosition.arrowTop === undefined ? undefined : newPosition.arrowTop - tooltip.clientTop,
         });
+        setViewportWidth(getViewportSize().width);
         setIsPositioned(true);
       } else {
         setIsPositioned(false);
       }
-    }, [isOpen, triggerNode, side, align, sideOffset, alignOffset]);
+    }, [isOpen, triggerNode, side, align, sideOffset, alignOffset, showArrow, arrowSize]);
 
     useIsomorphicLayoutEffect(() => {
       updatePosition();
@@ -335,12 +412,23 @@ const Tooltip = forwardRef<HTMLDivElement, TooltipProps>(
 
     const touchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+    // A tap on the trigger of an open tooltip closes it. Before, only a tap
+    // elsewhere did: the tap's emulated mouseenter had opened it, and a second
+    // tap fires no mouseenter on an element that is already hovered.
     const handleTouchStart = useCallback(() => {
       if (disabled) return;
+      if (isOpen) {
+        if (delayTimeoutRef.current) {
+          clearTimeout(delayTimeoutRef.current);
+          delayTimeoutRef.current = null;
+        }
+        setOpen(false);
+        return;
+      }
       touchTimeoutRef.current = setTimeout(() => {
         setOpen(true);
       }, 500);
-    }, [disabled, setOpen]);
+    }, [disabled, isOpen, setOpen]);
 
     const handleTouchEnd = useCallback(() => {
       if (touchTimeoutRef.current) {
@@ -445,8 +533,23 @@ const Tooltip = forwardRef<HTMLDivElement, TooltipProps>(
     // Escape through to whatever is underneath.
     useEffect(() => {
       if (!isOpen || !isBrowser) return;
+      const self: OpenTooltip = {
+        onScreen: () => {
+          if (triggerHiddenRef.current) return false;
+          const rect = tooltipRef.current?.getBoundingClientRect();
+          // Not laid out (no rect yet, or an environment with no layout): it
+          // counts as seen rather than letting the key through.
+          if (!rect || (rect.width === 0 && rect.height === 0)) return true;
+          return rect.bottom > 0 && rect.right > 0 &&
+            rect.top < window.innerHeight && rect.left < window.innerWidth;
+        },
+      };
+      openTooltips.push(self);
       const handleEscape = (event: KeyboardEvent) => {
-        if (event.key !== "Escape") return;
+        if (event.key !== "Escape" || takenEscapes.has(event)) return;
+        const owner = [...openTooltips].reverse().find((entry) => entry.onScreen());
+        if (owner !== self) return;
+        takenEscapes.add(event);
         event.preventDefault();
         event.stopPropagation();
         if (focusIsInBubble()) focusTrigger();
@@ -459,13 +562,20 @@ const Tooltip = forwardRef<HTMLDivElement, TooltipProps>(
       window.addEventListener("keydown", handleEscape, true);
       window.addEventListener("mousedown", handlePress, true);
       return () => {
+        const index = openTooltips.indexOf(self);
+        if (index !== -1) openTooltips.splice(index, 1);
         window.removeEventListener("keydown", handleEscape, true);
         window.removeEventListener("mousedown", handlePress, true);
       };
     }, [isOpen, setOpen, focusIsInBubble, focusTrigger, triggerControl]);
 
+    // A number is capped to the viewport less its padding on each side: a
+    // 400px tooltip on a 390px phone was clamped to x=8 and shrink-wrapped to
+    // the 382px left, so it sat flush against the right edge of the screen.
     const computedMaxWidth =
-      typeof maxWidth === "number" ? `${maxWidth}px` : maxWidth;
+      typeof maxWidth === "number"
+        ? `${viewportWidth > 0 ? Math.min(maxWidth, viewportWidth - VIEWPORT_PADDING * 2) : maxWidth}px`
+        : maxWidth;
     const shouldShowTooltip = !disabled && (!truncate || isTruncated);
 
     const truncateStyle: React.CSSProperties | undefined =
@@ -477,10 +587,22 @@ const Tooltip = forwardRef<HTMLDivElement, TooltipProps>(
         : undefined;
 
     const triggerContent = truncate ? (
+      // `dir="auto"` takes the text's own direction for the line, so an ellipsis
+      // cuts the end of the text: an English label on an RTL page showed its
+      // last words behind a leading ellipsis, the least useful part of it.
+      // `dir` also moves where `text-align: start` points, so without
+      // `match-parent` every English value in an RTL table sat at the left of its
+      // cell under right-aligned headers. `match-parent` resolves the alignment
+      // against the container's direction; `dir` still picks the ellipsis end.
+      // A consumer's own `text-*` alignment still wins: it sorts later in the CSS.
+      // Chromium only knows the prefixed value and Firefox only the plain one, so
+      // both ship; the prefixed one sits outside `cn`, whose merge keeps only the
+      // last `[text-align:...]`.
       <span
         ref={textRef}
-        className={cn(mergedClasses.trigger)}
+        className={`${TRUNCATE_ALIGN_PREFIXED} ${cn(mergedClasses.trigger, TRUNCATE_ALIGN)}`}
         style={truncateStyle}
+        dir="auto"
       >
         {children}
       </span>
@@ -511,8 +633,8 @@ const Tooltip = forwardRef<HTMLDivElement, TooltipProps>(
     const finalContentClassName = mergedClasses.content;
 
     const resolvedSide = position.resolvedSide ?? side;
-    const svgWidth = arrowSizeProp * 2;
-    const svgHeight = arrowSizeProp;
+    const svgWidth = arrowSize * 2;
+    const svgHeight = arrowSize;
 
     /**
      * The rotation moves the arrow's footprint, so the rotated sides need it
@@ -620,6 +742,8 @@ const Tooltip = forwardRef<HTMLDivElement, TooltipProps>(
         ref={tooltipRef}
         id={tooltipId}
         role="tooltip"
+        data-state="open"
+        data-side={resolvedSide}
         className={finalContentClassName}
         style={{
           position: "fixed",
@@ -628,8 +752,8 @@ const Tooltip = forwardRef<HTMLDivElement, TooltipProps>(
           maxWidth: computedMaxWidth,
           ...wordWrapStyles[wordWrap],
           visibility: isPositioned ? "visible" : "hidden",
-          opacity: isPositioned ? 1 : 0,
-          pointerEvents: isPositioned ? "auto" : "none",
+          opacity: isPositioned && !triggerHidden ? 1 : 0,
+          pointerEvents: isPositioned && !triggerHidden ? "auto" : "none",
           zIndex,
           ...shadowStyle,
           ...contentStyle,
@@ -677,7 +801,13 @@ const Tooltip = forwardRef<HTMLDivElement, TooltipProps>(
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
           naming={naming((children as ReactElement<Naming>).props)}
-          triggerClassName={mergedClasses.trigger}
+          // Only the consumer's `classes.trigger`: the element is the
+          // consumer's own, and the default's `block truncate` forced
+          // display:block and overflow:hidden onto it — an inline-flex button
+          // stretched to its row, and the clip cut its touch-area ::after and
+          // focus ring. The truncating span is the library's, and keeps them.
+          triggerClassName={classesProp?.trigger || undefined}
+          dataState={isOpen ? "open" : "closed"}
           tooltipContent={tooltipContent}
         />
       );
@@ -692,7 +822,12 @@ const Tooltip = forwardRef<HTMLDivElement, TooltipProps>(
             setTriggerNode,
             forwardedRef as Ref<HTMLElement>,
           )}
-          className={cn(mergedClasses.trigger, className) || undefined}
+          className={cn(
+            triggerIsInteractive || unstyled ? undefined : TOOLTIP_FOCUS_RING,
+            truncate ? mergedClasses.trigger : mergedClasses.wrapper,
+            className,
+          ) || undefined}
+          data-state={isOpen ? "open" : "closed"}
           onMouseEnter={handleMouseEnter}
           onMouseLeave={handleMouseLeave}
           onFocus={handleFocus}

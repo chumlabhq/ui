@@ -17,7 +17,7 @@ export default function CountryFlagExample() {
             </span>
           }
         />
-        <p className="text-xs mt-2 text-xs font-medium text-cl-text-tertiary">invalid code</p>
+        <p className="mt-2 text-xs font-medium text-cl-text-tertiary">invalid code</p>
       </div>
       <div className="text-center">
         <CountryFlag
@@ -33,7 +33,7 @@ export default function CountryFlagExample() {
             </span>
           }
         />
-        <p className="text-xs mt-2 text-xs font-medium text-cl-text-tertiary">empty code</p>
+        <p className="mt-2 text-xs font-medium text-cl-text-tertiary">empty code</p>
       </div>
       <div className="text-center">
         <CountryFlag
@@ -62,7 +62,7 @@ export default function CountryFlagExample() {
             </span>
           }
         />
-        <p className="text-xs mt-2 text-xs font-medium text-cl-text-tertiary">icon fallback</p>
+        <p className="mt-2 text-xs font-medium text-cl-text-tertiary">icon fallback</p>
       </div>
     </>
   );

@@ -6,7 +6,7 @@ export default function DatePickerExample() {
   return (
     <div className="w-full sm:max-w-xs">
       <DatePicker
-        label="Event Date"
+        label="Event date"
         value={successDate}
         onValueChange={(d) => setSuccessDate(d)}
         success={!!successDate}

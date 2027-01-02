@@ -39,6 +39,15 @@ const DECLARED = new Map([
       "220px width estimate, then corrected by its measured width. It moved " +
       "here from Table's click handler in A2b so a resize places it again.",
   ],
+  [
+    // CascadingDropdown review: predicts which side a submenu will open on, so
+    // the rows can show it before one is open.
+    "CascadingDropdown/CascadingDropdown.tsx:frame",
+    "CascadingDropdown's submenu-side prediction, in a requestAnimationFrame " +
+      "callback. No submenu exists yet to measure, so it calls the shared " +
+      "computeAnchoredPosition with a placeholder rect of the last measured (or " +
+      "guessed) submenu width and keeps only the side; it yields no coordinates.",
+  ],
 ]);
 
 const walk = (dir: string): string[] =>

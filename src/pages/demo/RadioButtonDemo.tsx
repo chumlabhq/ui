@@ -57,36 +57,55 @@ const getClasses = () => ({
     label: `text-sm font-medium text-cl-text`,
     description: `text-xs text-cl-text-secondary`,
   } satisfies RadioGroupClasses,
+  // A box as tall as the largest circle, so the Sizes captions share a line.
+  // On touch the option carries `pointer-coarse:py-3`, so the box grows by
+  // those 24px and the hit areas stay inside it instead of reaching the caption.
+  sizeGroup: {
+    root: "h-9 pointer-coarse:h-15 flex items-center",
+  } satisfies RadioGroupClasses,
   radio: {
     root: "flex items-center gap-2",
     label: `text-sm font-medium text-cl-text`,
     description: `text-xs text-cl-text-secondary`,
   } satisfies RadioButtonClasses,
-  // Outlined variant — border only, no fill
+  // Label + description: the default `items-start` keeps the circle on the
+  // label's line, as Basic Usage does, and stays put when a description wraps.
+  radioDescribed: {
+    label: `text-sm font-medium text-cl-text`,
+    description: `text-xs text-cl-text-secondary`,
+  } satisfies RadioButtonClasses,
+  // Outlined variant — border only, no fill; the checkedIcon draws the dot.
   radioOutlined: {
     root: "flex items-center gap-2",
     label: `text-sm font-medium text-cl-text`,
     description: `text-xs text-cl-text-secondary`,
+    control: "data-[state=checked]:bg-cl-bg-input data-[state=checked]:border-cl-accent",
   } satisfies RadioButtonClasses,
+  // Colours go on `control`, scoped to the checked state. `text-white` colours
+  // the default dot (it paints `currentColor`) and any checkedIcon that uses it.
   radioGreen: {
     root: "flex items-center gap-2",
     label: `text-sm font-medium text-cl-text`,
     description: "",
+    control: "data-[state=checked]:bg-green-600 data-[state=checked]:border-green-600 data-[state=checked]:text-white",
   } satisfies RadioButtonClasses,
   radioAmber: {
     root: "flex items-center gap-2",
     label: `text-sm font-medium text-cl-text`,
     description: "",
+    control: "data-[state=checked]:bg-amber-600 data-[state=checked]:border-amber-600 data-[state=checked]:text-white",
   } satisfies RadioButtonClasses,
   radioRose: {
     root: "flex items-center gap-2",
     label: `text-sm font-medium text-cl-text`,
     description: "",
+    control: "data-[state=checked]:bg-rose-600 data-[state=checked]:border-rose-600 data-[state=checked]:text-white",
   } satisfies RadioButtonClasses,
   radioPurple: {
     root: "flex items-center gap-2",
     label: `text-sm font-medium text-cl-text`,
     description: "",
+    control: "data-[state=checked]:bg-purple-600 data-[state=checked]:border-purple-600 data-[state=checked]:text-white",
   } satisfies RadioButtonClasses,
  card: `rounded-cl-lg p-5 bg-cl-bg-elevated`,
  kbd: `px-2 py-1 rounded-cl-md text-[11px] font-mono min-w-[2.5rem] text-center font-medium bg-cl-bg-elevated border border-cl-border text-cl-text-secondary`,
@@ -100,6 +119,7 @@ const RadioButtonDemo = () => {
   const c = getClasses();
 
   const [controlled, setControlled] = useState("option-a");
+  const [role, setRole] = useState("");
 
   return (
     <div className="space-y-10">
@@ -119,7 +139,6 @@ const RadioButtonDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
-          {}
           <RadioGroup
             name="basic"
             defaultValue="email"
@@ -151,19 +170,19 @@ const RadioButtonDemo = () => {
               value="email"
               label="Email notifications"
               description="Receive updates via email"
-              classes={c.radio}
+              classes={c.radioDescribed}
             />
             <RadioButton
               value="sms"
               label="SMS notifications"
               description="Receive updates via text message"
-              classes={c.radio}
+              classes={c.radioDescribed}
             />
             <RadioButton
               value="none"
               label="No notifications"
               description="Opt out of all notifications"
-              classes={c.radio}
+              classes={c.radioDescribed}
             />
           </RadioGroup>
         </DemoWrapper>
@@ -216,32 +235,39 @@ const RadioButtonDemo = () => {
         description="Presets: xs, sm, md, lg, xl. Also supports a custom number."
         isDarkMode={dark}
       >
-        <DemoWrapper isDarkMode={dark} layout="inline">
-          {(["xs", "sm", "md", "lg", "xl"] as const).map((s) => (
-            <div key={s} className="text-center">
+        <DemoWrapper isDarkMode={dark} layout="block">
+          {/* On touch each label-less radio is a 44px-wide target, so six of
+              them and the wrapper's 16px gaps overflowed a 390px phone and
+              36px dropped to a second row; 8px keeps them on one line. */}
+          <div className="flex flex-row flex-wrap items-center gap-4 pointer-coarse:gap-2">
+            {/* Each circle sits centred in a box as tall as the largest, so the
+                captions share one line instead of stepping down with the size. */}
+            {(["xs", "sm", "md", "lg", "xl"] as const).map((s) => (
+              <div key={s} className="flex flex-col items-center">
+                <RadioGroup
+                  name={`size-${s}`}
+                  aria-label={s}
+                  defaultValue="selected"
+                  size={s}
+                  classes={c.sizeGroup}
+                >
+                  <RadioButton value="selected" classes={c.radio} />
+                </RadioGroup>
+                <p className={`mt-2 ${c.label}`}>{s}</p>
+              </div>
+            ))}
+            <div className="flex flex-col items-center">
               <RadioGroup
-                name={`size-${s}`}
-                aria-label={s}
+                name="size-custom"
+                aria-labelledby="radio-size-custom"
                 defaultValue="selected"
-                size={s}
-                classes={c.group}
+                size={36}
+                classes={c.sizeGroup}
               >
                 <RadioButton value="selected" classes={c.radio} />
               </RadioGroup>
-              <p className={`text-xs mt-2 ${c.label}`}>{s}</p>
+              <p id="radio-size-custom" className={`mt-2 ${c.label}`}>36px</p>
             </div>
-          ))}
-          <div className="text-center">
-            <RadioGroup
-              name="size-custom"
-              aria-labelledby="radio-size-custom"
-              defaultValue="selected"
-              size={28}
-              classes={c.group}
-            >
-              <RadioButton value="selected" classes={c.radio} />
-            </RadioGroup>
-            <p id="radio-size-custom" className={`text-xs mt-2 ${c.label}`}>28px</p>
           </div>
         </DemoWrapper>
       </Section>
@@ -307,33 +333,35 @@ const RadioButtonDemo = () => {
       {/* ─── Custom Colors ────────────────────────────────────────────── */}
       <Section
         title="Custom Colors"
-        description="Override the checked class to use any color."
+        description="Pass checked-state classes to the control slot (data-[state=checked]:bg-…) to use any color."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
+          {/* One group per swatch so every colour shows checked; each gets
+              its own name so a screen reader doesn't hear five "Color" groups. */}
           <div className="space-y-1.5 text-center">
-            <RadioGroup name="color-green" aria-label="Color" defaultValue="a" size="lg" classes={c.group}>
+            <RadioGroup name="color-green" aria-label="Green color example" defaultValue="a" size="lg" classes={c.group}>
               <RadioButton value="a" label="Green" classes={c.radioGreen} />
             </RadioGroup>
           </div>
           <div className="space-y-1.5 text-center">
-            <RadioGroup name="color-amber" aria-label="Color" defaultValue="a" size="lg" classes={c.group}>
+            <RadioGroup name="color-amber" aria-label="Amber color example" defaultValue="a" size="lg" classes={c.group}>
               <RadioButton value="a" label="Amber" classes={c.radioAmber} />
             </RadioGroup>
           </div>
           <div className="space-y-1.5 text-center">
-            <RadioGroup name="color-rose" aria-label="Color" defaultValue="a" size="lg" classes={c.group}>
+            <RadioGroup name="color-rose" aria-label="Rose color example" defaultValue="a" size="lg" classes={c.group}>
               <RadioButton value="a" label="Rose" classes={c.radioRose} />
             </RadioGroup>
           </div>
           <div className="space-y-1.5 text-center">
-            <RadioGroup name="color-purple" aria-label="Color" defaultValue="a" size="lg" classes={c.group}>
+            <RadioGroup name="color-purple" aria-label="Purple color example" defaultValue="a" size="lg" classes={c.group}>
               <RadioButton value="a" label="Purple" classes={c.radioPurple} />
             </RadioGroup>
           </div>
           <div className="space-y-1.5 text-center">
-            <RadioGroup name="color-default" aria-label="Color" defaultValue="a" size="lg" classes={c.group}>
-              <RadioButton value="a" label="Indigo" classes={c.radio} />
+            <RadioGroup name="color-default" aria-label="Default color example" defaultValue="a" size="lg" classes={c.group}>
+              <RadioButton value="a" label="Default" classes={c.radio} />
             </RadioGroup>
           </div>
         </DemoWrapper>
@@ -359,14 +387,14 @@ const RadioButtonDemo = () => {
                 <RadioButton
                   value="a"
                   label="Selected with checkmark"
-                  checkedIcon={<CheckCircleIcon className="w-3.5 h-3.5 text-white" />}
+                  checkedIcon={<CheckCircleIcon className="w-3.5 h-3.5 text-cl-on-accent" />}
                   uncheckedIcon={<EmptyCircleIcon className="w-3.5 h-3.5 text-cl-text-tertiary" />}
                   classes={c.radio}
                 />
                 <RadioButton
                   value="b"
                   label="Another option"
-                  checkedIcon={<CheckCircleIcon className="w-3.5 h-3.5 text-white" />}
+                  checkedIcon={<CheckCircleIcon className="w-3.5 h-3.5 text-cl-on-accent" />}
                   uncheckedIcon={<EmptyCircleIcon className="w-3.5 h-3.5 text-cl-text-tertiary" />}
                   classes={c.radio}
                 />
@@ -454,7 +482,7 @@ const RadioButtonDemo = () => {
 
       <Section
         title="Classes System"
-        description="Override individual slots (root, label, description, radio, checked, unchecked, icon) for full control."
+        description="Override individual slots (root, label, description, control, itemIndicator) for full control."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
@@ -476,9 +504,9 @@ const RadioButtonDemo = () => {
                     key={opt.value}
                     value={opt.value}
                     label={opt.label}
-                    description={opt.desc}
+                    description={<bdi>{opt.desc}</bdi>}
                     classes={{
-                      root: `flex items-center gap-3 px-4 py-3 rounded-cl-lg border-2 transition-colors border-cl-border`,
+                      root: `flex w-full items-center gap-3 px-4 py-3 rounded-cl-lg border-2 transition-colors border-cl-border hover:border-cl-border-input-hover data-[checked]:border-cl-accent data-[checked]:bg-cl-accent-bg`,
                       label: `text-sm font-semibold text-cl-text`,
                       description: `text-xs text-cl-text-secondary`,
                       control: `inline-flex items-center justify-center rounded-full border-2 transition-colors`,
@@ -503,7 +531,11 @@ const RadioButtonDemo = () => {
                     value={t.toLowerCase()}
                     label={t}
                     classes={{
-                      root: `flex items-center gap-2 pb-2 border-b border-cl-border`,
+                      // `pointer-coarse:pb-2`: the library's touch padding would
+                      // otherwise replace this recipe's 8px underline gap with 12px.
+                      // `pointer-coarse:pt-[15px]` gives those 4px back on top so
+                      // the touch row stays 44px (15 + 21 label + 8).
+                      root: `flex w-full items-center gap-2 pb-2 pointer-coarse:pt-[15px] pointer-coarse:pb-2 border-b border-cl-border`,
                       label: `text-sm text-cl-text-secondary`,
                       description: "",
                       control: `inline-flex items-center justify-center rounded-full border-2 transition-colors`,
@@ -587,8 +619,9 @@ const RadioButtonDemo = () => {
           <RadioGroup
             name="error"
             label="Select a role"
-            defaultValue=""
-            error
+            value={role}
+            onValueChange={setRole}
+            error={!role}
             errorMessage="You must select a role to continue"
             size="md"
             classes={c.group}
@@ -631,14 +664,14 @@ const RadioButtonDemo = () => {
         <DemoWrapper isDarkMode={dark} layout="block">
           <RadioGroup
             name="loading"
-            aria-label="Option"
-            defaultValue="option-a"
+            label="Shipping speed"
+            defaultValue="standard"
             loading
             size="md"
             classes={c.group}
           >
-            <RadioButton value="option-a" label="Option A" classes={c.radio} />
-            <RadioButton value="option-b" label="Option B" classes={c.radio} />
+            <RadioButton value="standard" label="Standard" classes={c.radio} />
+            <RadioButton value="express" label="Express" classes={c.radio} />
           </RadioGroup>
         </DemoWrapper>
       </Section>
@@ -650,22 +683,26 @@ const RadioButtonDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
-          <div
-            className={`w-full mb-3 p-3 rounded-cl-md flex items-center gap-3 bg-cl-bg-elevated`}
-          >
-            <span
+          {/* A status line, not a box: an elevated fill matched the wrapper's
+              own background, so the box was invisible and its padding only
+              indented the text past the radios. `flex-wrap` and `nowrap`
+              keep the value and the button whole on a 320px phone. */}
+          <div className="w-full mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+            {/* <bdi> isolates the caption, so its trailing colon stays after
+                the English word in an RTL container instead of leading it. */}
+            <bdi
               className={`text-xs font-medium text-cl-text-secondary`}
             >
               Selected:
-            </span>
+            </bdi>
             <span
-              className={`text-sm font-mono text-cl-text-secondary`}
+              className={`text-sm font-mono whitespace-nowrap text-cl-text-secondary`}
             >
               {controlled}
             </span>
             <Button
               size="sm"
-              className={`ms-auto rounded-cl-md bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover`}
+              className={`ms-auto shrink-0 whitespace-nowrap rounded-cl-md bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover`}
               onClick={() =>
                 setControlled((prev) =>
                   prev === "option-a"
@@ -763,7 +800,7 @@ const RadioButtonDemo = () => {
           "If no defaultValue or value is provided, no option is selected initially.",
           "Disabled on the group overrides individual RadioButton disabled props (group takes precedence).",
           "Custom icons via checkedIcon/uncheckedIcon fully replace the default inner dot.",
-          "Colors are controlled entirely through the `checked` and `unchecked` class slots — there is no built-in `color` prop.",
+          "Colors are controlled entirely through the `control` class slot with `data-[state=checked]:` variants — there is no built-in `color` prop.",
         ]}
       />
       <DocDoDont

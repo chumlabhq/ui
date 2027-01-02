@@ -94,8 +94,9 @@ If an image fails to load, it falls back to step 2/3 automatically. Note: when b
 
 ## Data Attributes (for CSS selectors and testing)
 
-- `data-has-image` — on Avatar root when image is loaded (boolean)
+- `data-has-image` — on Avatar root, present while a `src` is set and has not failed to load
 - `data-shape="circle|rounded|square"` — on Avatar root
+- `data-state="open" | "closed"` and `data-side` — on the tooltip trigger and content, when `tooltip` is set: it is wrapped in the library's `Tooltip` (see TOOLTIP.ai.md), whose trigger carries `data-state` and whose content carries `data-state="open"` and `data-side`, the side it opened on after any flip
 - `data-chumlab="avatar-dark"` — not on the avatar: on the `<style>` element Avatar adds to `<head>` once, holding its dark-theme rules
 
 **DOM nesting:** Avatar root `<div>` → inner `<div>` → (`<img>` | initials `<span>` | fallback `<span>`) + optional status `<span>`
@@ -114,20 +115,20 @@ If an image fails to load, it falls back to step 2/3 automatically. Note: when b
 | `size` | `"xs"` \| `"sm"` \| `"md"` \| `"lg"` \| `"xl"` \| number | `"md"` | Avatar size as a preset or numeric pixel value. |
 | `shape` | `"circle"` \| `"square"` \| `"rounded"` | `"circle"` | Visual shape of the avatar. |
 | `maxInitials` | number | `2` | Maximum number of initials to show. |
-| `fallback` | object | — | React.ReactNode — Custom fallback content when no image or name is available. |
+| `fallback` | `ReactNode` | — | Custom fallback content when no image or name is available. |
 | `autoColor` | boolean | `false` | Generates a deterministic background color from the name. |
-| `colors` | object | — | Custom color palettes for auto-colored mode. |
+| `colors` | `AvatarColors` | — | Custom color palettes for auto-colored mode. |
 | `bordered` | boolean \| string | — | Adds a border ring. Pass true for default color or a CSS color string. |
 | `status` | `"online"` \| `"offline"` \| `"away"` \| `"busy"` \| object | — | Presence status indicator. Pass a string for defaults or a config object. |
-| `tooltip` | object | — | Tooltip shown on hover. Pass a string/ReactNode or a config object. |
-| `imageConfig` | object | — | Advanced image loading configuration (srcSet, loading, decoding, CORS). |
-| `classes` | object | — | CSS class overrides for avatar sub-elements. |
+| `tooltip` | `ReactNode \| AvatarTooltipConfig` | — | Tooltip shown on hover. Pass a string/ReactNode or a config object. |
+| `imageConfig` | `AvatarImageConfig` | — | Advanced image loading configuration (srcSet, loading, decoding, CORS). |
+| `classes` | `AvatarClasses` | — | CSS class overrides for avatar sub-elements. |
 | `unstyled` | boolean | `false` | Removes all default styling. |
-| `textStyle` | object | — | CSSProperties — Inline styles for the initials text. |
+| `textStyle` | `CSSProperties` | — | Inline styles for the initials text. |
 | `loading` | boolean | `false` | Shows a loading shimmer placeholder. |
 | `reduceMotion` | boolean \| `"auto"` | `"auto"` | Controls motion preferences. 'auto' respects OS setting. |
-| `onLoad` | object | — | (event: SyntheticEvent<HTMLImageElement>) => void — Fires when the avatar image finishes loading, with the image's native load event. |
-| `onError` | object | — | (event: SyntheticEvent<HTMLImageElement>) => void — Fires when the avatar image fails to load, with the image's native error event. |
+| `onLoad` | `(event: SyntheticEvent<HTMLImageElement, Event>) => void` | — | Fires when the avatar image finishes loading, with the image's native load event. |
+| `onError` | `(event: SyntheticEvent<HTMLImageElement, Event>) => void` | — | Fires when the avatar image fails to load, with the image's native error event. |
 | `asChild` | boolean | `false` | Merges avatar props onto the child element via Slot. |
 
 ## Sub-component Props
@@ -145,7 +146,7 @@ Generated from the types by `scripts/build-subcomponent-schemas.mjs`.
 | `bordered` | `string \| boolean \| undefined` | Adds border rings to all avatars. |
 | `spacing` | `number \| undefined` | Overlap spacing in pixels (negative for overlap). |
 | `ringColor` | `string \| undefined` | Border ring color for overlapping avatars. |
-| `showTooltip` | `boolean \| undefined` | Shows a tooltip with the avatar's name on hover. |
+| `showTooltip` | `boolean \| undefined` | Gives the surplus count a tooltip listing the names of the avatars it hides, and makes it a Tab stop so keyboard users can open it. The visible avatars get no tooltip from this; pass `tooltip` on an `Avatar` for that. |
 | `total` | `number \| undefined` | Total count for surplus calculation (when not all items are rendered). |
 | `layout` | `AvatarGroupLayout \| undefined` | How the avatars are laid out: stacked overlap, grid, or inline. Default: `"stack"`. |
 | `reverseOrder` | `boolean \| undefined` | Reverses the visual stacking order. |
@@ -162,7 +163,7 @@ Generated from the types by `scripts/build-subcomponent-schemas.mjs`.
 | `count` | `number` | Number of additional (hidden) avatars. |
 | `size` | `AvatarSize \| undefined` | Size matching the group's avatar size. |
 | `shape` | `AvatarShape \| undefined` | Shape matching the group's avatar shape. |
-| `max` | `number \| undefined` | Maximum count before showing `max+`. Inside an `AvatarGroup` this defaults to 99 and renders as `+99`, because three digits do not fit an avatar-sized circle; standalone there is no ceiling unless you set one. |
+| `max` | `number \| undefined` | Maximum count before showing `max+`. Inside an `AvatarGroup` this defaults to 99, because three digits do not fit an avatar-sized circle; standalone there is no ceiling unless you set one. Past it the count reads `+99` with the `+` prefix (`showPlus`, the default) or `99+` without it, so the "more than" is said once. `AvatarBadge` has no prefix, so its cap reads `99+`. |
 | `showPlus` | `boolean \| undefined` | Whether to show a `+` prefix. Default: `true`. |
 | `format` | `((count: number) => string) \| undefined` | Custom format function for the count display. |
 | `variant` | `CountVariant \| undefined` | Visual style variant. |
@@ -179,7 +180,7 @@ Generated from the types by `scripts/build-subcomponent-schemas.mjs`.
 | Prop | Type | Description |
 | --- | --- | --- |
 | `count` | `number \| undefined` | Notification count displayed in the badge. |
-| `max` | `number \| undefined` | Maximum count before showing `max+`. |
+| `max` | `number \| undefined` | Highest count shown as a number. Past it the badge reads `max+`, which is `99+` with the default of 99. `AvatarGroupCount` puts its `+` in front instead (`+99`). |
 | `showZero` | `boolean \| undefined` | Shows the badge even when count is zero. Default: `false`. |
 | `dot` | `boolean \| undefined` | Renders a small dot instead of a count. |
 | `position` | `CornerPosition \| undefined` | Corner position for the badge. Default: `"top-end"`. |
@@ -350,9 +351,15 @@ For grouped avatars, match `ringColor` to your background:
   colors={{
     backgrounds: ["#ede9fe", "#dbeafe", "#d1fae5", "#fef9c3"],
     text: ["#7c3aed", "#1d4ed8", "#047857", "#854d0e"],
+    // Optional. Without them a custom palette keeps its own colours in dark;
+    // only the default palette switches to its dark twin.
+    darkBackgrounds: ["#3b0764", "#1e3a8a", "#064e3b", "#713f12"],
+    darkText: ["#c4b5fd", "#93c5fd", "#6ee7b7", "#fcd34d"],
   }}
 />
 ```
+
+With no `borders` pool, `bordered` draws each avatar's border in its own text colour, so the ring matches the fill's hue.
 
 ### Complete themed example: "Slack-style" user list
 
@@ -445,11 +452,11 @@ For grouped avatars, match `ringColor` to your background:
 
 ## Keyboard Interactions
 
-Only an avatar with `onClick` is focusable, as `role="button"`; a plain one is an image and takes no keyboard input.
+An avatar with `onClick` is focusable as `role="button"`. An avatar with `tooltip` is a Tab stop too, so keyboard users can open the tooltip (its wrapper takes focus, not the image). A plain avatar is an image and takes no keyboard input.
 
 | Key | Behaviour |
 |-----|-----------|
-| `Tab` | Moves focus to a clickable avatar, and to the overflow count in an `AvatarGroup`. |
+| `Tab` | Moves focus to a clickable avatar, an avatar with a `tooltip`, and the overflow count when it has `onClick`, `tooltip`, or the group sets `showTooltip`. |
 | `Enter`, `Space` | Activates it, firing the same `onClick` a pointer would. |
 
 ---
@@ -458,7 +465,7 @@ Only an avatar with `onClick` is focusable, as `role="button"`; a plain one is a
 
 - **`role="img"`** with `aria-label` set to `name` or `alt` on the root element
 - **Image alt text:** Falls through to `alt` prop, or `name` if `alt` not provided
-- **Status indicator:** Has `aria-label` describing the status (e.g., "Status: online")
+- **Status indicator:** Has `aria-label` describing the status (e.g., "Liam Cole is online" — `${name} is ${status}`)
 - **AvatarBadge:** Supports `aria-live` for screen reader announcements when count changes
 - **AvatarGroupCount:** Supports `aria-live` for dynamic surplus count updates
 - **Reduced motion:** `reduceMotion` defaults to `"auto"`, which follows the OS

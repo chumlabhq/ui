@@ -52,7 +52,7 @@
     },
     "fallback": {
       "type": "object",
-      "description": "React.ReactNode — Custom fallback content when no image or name is available.",
+      "description": "Custom fallback content when no image or name is available.",
       "x-tsType": "ReactNode"
     },
     "autoColor": {
@@ -81,6 +81,24 @@
           "items": {
             "type": "string"
           }
+        },
+        "darkBackgrounds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "darkBorders": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "darkText": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "x-tsType": "AvatarColors | undefined"
@@ -95,7 +113,7 @@
         }
       ],
       "description": "Adds a border ring. Pass true for default color or a CSS color string.",
-      "x-defaultSource": "groupCtx?.bordered"
+      "x-defaultSource": "inherits from AvatarGroup; none outside one"
     },
     "status": {
       "oneOf": [
@@ -270,7 +288,7 @@
     },
     "textStyle": {
       "type": "object",
-      "description": "CSSProperties — Inline styles for the initials text.",
+      "description": "Inline styles for the initials text.",
       "x-tsType": "CSSProperties | undefined"
     },
     "loading": {
@@ -293,12 +311,12 @@
     },
     "onLoad": {
       "type": "object",
-      "description": "(event: SyntheticEvent<HTMLImageElement>) => void — Fires when the avatar image finishes loading, with the image's native load event.",
+      "description": "Fires when the avatar image finishes loading, with the image's native load event.",
       "x-tsType": "((event: SyntheticEvent<HTMLImageElement, Event>) => void) | undefined"
     },
     "onError": {
       "type": "object",
-      "description": "(event: SyntheticEvent<HTMLImageElement>) => void — Fires when the avatar image fails to load, with the image's native error event.",
+      "description": "Fires when the avatar image fails to load, with the image's native error event.",
       "x-tsType": "((event: SyntheticEvent<HTMLImageElement, Event>) => void) | undefined"
     },
     "asChild": {
@@ -346,7 +364,7 @@
         },
         "showTooltip": {
           "type": "boolean | undefined",
-          "description": "Shows a tooltip with the avatar's name on hover.",
+          "description": "Gives the surplus count a tooltip listing the names of the avatars it hides, and makes it a Tab stop so keyboard users can open it. The visible avatars get no tooltip from this; pass `tooltip` on an `Avatar` for that.",
           "default": false
         },
         "total": {
@@ -406,7 +424,7 @@
         },
         "max": {
           "type": "number | undefined",
-          "description": "Maximum count before showing `max+`. Inside an `AvatarGroup` this defaults to 99 and renders as `+99`, because three digits do not fit an avatar-sized circle; standalone there is no ceiling unless you set one."
+          "description": "Maximum count before showing `max+`. Inside an `AvatarGroup` this defaults to 99, because three digits do not fit an avatar-sized circle; standalone there is no ceiling unless you set one. Past it the count reads `+99` with the `+` prefix (`showPlus`, the default) or `99+` without it, so the \"more than\" is said once. `AvatarBadge` has no prefix, so its cap reads `99+`."
         },
         "showPlus": {
           "type": "boolean | undefined",
@@ -463,7 +481,7 @@
         },
         "max": {
           "type": "number | undefined",
-          "description": "Maximum count before showing `max+`.",
+          "description": "Highest count shown as a number. Past it the badge reads `max+`, which is `99+` with the default of 99. `AvatarGroupCount` puts its `+` in front instead (`+99`).",
           "default": 99
         },
         "showZero": {

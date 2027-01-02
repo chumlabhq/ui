@@ -1,4 +1,6 @@
+import { useRef } from "react";
 import { LAYERS } from "../../utils/layers.js";
+import { useIsomorphicLayoutEffect } from "../../utils/useIsomorphicLayoutEffect.js";
 import type { DateMarker } from "./utils/types.js";
 
 /**
@@ -17,16 +19,33 @@ import type { DateMarker } from "./utils/types.js";
 export interface MarkerTooltipProps {
   marker: DateMarker;
   tooltipId?: string;
-  position: { top: number; left: number };
+  /** `left` is the cell's centre; the tooltip is kept between `minLeft` and `maxRight`. */
+  position: { top: number; left: number; minLeft: number; maxRight: number };
   placement: "top" | "bottom";
 }
 
 export function MarkerTooltip({ marker, tooltipId, position, placement }: MarkerTooltipProps) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  // Centred on the cell until its own width is known, then slid inside the
+  // bounds: a centred tooltip on an edge column overhung the calendar. The
+  // slide is a `translate`, so the centring pair below stays as it was.
+  useIsomorphicLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const half = el.offsetWidth / 2;
+    const centre = Math.min(Math.max(position.left, position.minLeft + half), position.maxRight - half);
+    el.style.translate = `${centre - position.left}px 0`;
+  }, [position]);
+
   return (
         <div
+          ref={ref}
           role="tooltip"
           id={tooltipId}
-          className="bg-cl-bg-elevated text-cl-text border border-cl-border"
+          // The strong hairline: in the dark theme the tooltip and the calendar
+          // share one surface colour, and the default border all but vanished.
+          className="bg-cl-bg-elevated text-cl-text border border-cl-border-strong"
           style={{
             position: "fixed",
             zIndex: LAYERS.tooltip,

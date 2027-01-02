@@ -37,7 +37,17 @@ export function useMultiSelectDropdown({
   const [loadedOptions, setLoadedOptions] = useState<MultiSelectOption[]>([]);
   // State, not a ref: `shouldLoad` is computed during render and a ref cannot
   // be read there. Dropdown already tracked this as state.
+  // `hasLoaded`: this opening's load has come back. It resets on every close,
+  // so each open loads again, as `loadOnOpen` promises (Dropdown's shape).
+  // `hasResults`: some load has come back since the loader last changed; the
+  // list shows those results, even an empty set, rather than `options`.
   const [hasLoaded, setHasLoaded] = useState(false);
+  const [hasResults, setHasResults] = useState(false);
+  // Every option a load has returned, by value, so a chip keeps its label
+  // when a later load leaves its option out (or returns nothing at all).
+  const [knownLoaded, setKnownLoaded] = useState<ReadonlyMap<string, MultiSelectOption>>(
+    () => new Map(),
+  );
   const isLoadingRef = useRef(false);
   const mountedRef = useRef(true);
   const shouldRestoreFocusRef = useRef(false);
@@ -58,19 +68,43 @@ export function useMultiSelectDropdown({
   ) {
     setPrevLoadConfig({ loadOptions, loadOnOpen });
     if (hasLoaded) setHasLoaded(false);
+    if (hasResults) setHasResults(false);
+  }
+
+  // A closed list has no load of its own: the next open starts a fresh one.
+  // Adjusted during render, like the loading state below.
+  if (!isOpen && hasLoaded) {
+    setHasLoaded(false);
   }
 
   const displayOptions = useMemo(() => {
-    if (loadOptions && loadedOptions.length > 0) {
+    if (loadOptions && hasResults) {
       return loadedOptions;
     }
     return options;
-  }, [options, loadedOptions, loadOptions]);
+  }, [options, loadedOptions, loadOptions, hasResults]);
 
-  const selectedOptions = useMemo(
-    () => displayOptions.filter((option) => value.includes(option.value)),
-    [displayOptions, value],
+  /**
+   * The option objects for `values`, in list order. A value the latest load
+   * left out keeps the option an earlier load gave it, so its chip keeps its
+   * label (and `onValueChange` still hands it back) while the list reloads.
+   */
+  const resolveOptions = useCallback(
+    (values: readonly string[]) => {
+      const shown = displayOptions.filter((option) => values.includes(option.value));
+      if (!loadOptions || shown.length === values.length) return shown;
+      const shownValues = new Set(shown.map((option) => option.value));
+      const kept = values.flatMap((v) => {
+        if (shownValues.has(v)) return [];
+        const known = knownLoaded.get(v) ?? options.find((option) => option.value === v);
+        return known ? [known] : [];
+      });
+      return kept.length === 0 ? shown : [...shown, ...kept];
+    },
+    [displayOptions, loadOptions, knownLoaded, options],
   );
+
+  const selectedOptions = useMemo(() => resolveOptions(value), [resolveOptions, value]);
 
   /**
    * Whether the menu should be fetching right now.
@@ -98,11 +132,21 @@ export function useMultiSelectDropdown({
       .then((results) => {
         if (cancelled) return;
         setLoadedOptions(results);
+        setKnownLoaded((prev) => {
+          const next = new Map(prev);
+          for (const option of results) next.set(option.value, option);
+          return next;
+        });
         setHasLoaded(true);
+        setHasResults(true);
       })
       .catch((err: unknown) => {
         if (cancelled) return;
         onLoadError?.(err);
+        // Close rather than leave the list open on `emptyContent`: "no options"
+        // says something different from "the load failed", and the open list
+        // sits over the field's error message. Opening it again is the retry.
+        setIsOpen(false);
       })
       .finally(() => {
         isLoadingRef.current = false;
@@ -117,7 +161,7 @@ export function useMultiSelectDropdown({
     return () => {
       cancelled = true;
     };
-  }, [shouldLoad, loadOptions, onLoadError]);
+  }, [shouldLoad, loadOptions, onLoadError, setIsOpen]);
 
   // The active index is not reset here: `useMenuNavigation` clears it whenever
   // the surface closes, so doing it again from the toggle would be a second
@@ -142,12 +186,10 @@ export function useMultiSelectDropdown({
         : [...value, option.value];
 
       setValue(newValues);
-      const newSelectedOptions = displayOptions.filter((opt) =>
-        newValues.includes(opt.value),
-      );
+      const newSelectedOptions = resolveOptions(newValues);
       onValueChange?.(newValues, newSelectedOptions);
     },
-    [value, displayOptions, onValueChange, setValue],
+    [value, resolveOptions, onValueChange, setValue],
   );
 
   const clearValue = useCallback(() => {
@@ -159,12 +201,10 @@ export function useMultiSelectDropdown({
     (optionValue: string) => {
       const newValues = value.filter((v) => v !== optionValue);
       setValue(newValues);
-      const newSelectedOptions = displayOptions.filter((opt) =>
-        newValues.includes(opt.value),
-      );
+      const newSelectedOptions = resolveOptions(newValues);
       onValueChange?.(newValues, newSelectedOptions);
     },
-    [value, displayOptions, onValueChange, setValue],
+    [value, resolveOptions, onValueChange, setValue],
   );
 
   /**

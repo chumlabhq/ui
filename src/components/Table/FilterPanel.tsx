@@ -27,6 +27,8 @@ export interface FilterPanelProps {
   triggerRef: RefObject<HTMLButtonElement | null>;
   id: string;
   columnId: string;
+  /** What the panel calls the column; the id when absent. */
+  columnLabel?: string;
   options: { label: string; value: string }[];
   /** `false` means picking one value replaces the selection and closes. */
   multi?: boolean;
@@ -69,6 +71,7 @@ export default function FilterPanel({
   triggerRef,
   id,
   columnId,
+  columnLabel = columnId,
   options,
   multi,
   values,
@@ -122,23 +125,31 @@ export default function FilterPanel({
     el.focus({ preventScroll: true });
   }, [columnId]);
 
-  useIsomorphicLayoutEffect(() => {
+  const place = () => {
     const el = panelRef.current;
     const trigger = triggerRef.current;
     if (!el || !trigger) return;
-    const place = () => {
-      const { top, inlineStart } = placeFilterPanel(trigger);
-      el.style.top = `${top}px`;
-      el.style.insetInlineStart = `${inlineStart}px`;
-      const { width } = el.getBoundingClientRect();
-      const end = inlineStart + width;
-      const placed = end > window.innerWidth - 8 ? inlineStart - (end - window.innerWidth + 8) : inlineStart;
-      el.style.insetInlineStart = `${toInlineStart(placed, width, isRtl(trigger) !== isRtl(el), window.innerWidth)}px`;
-    };
+    const { top, inlineStart } = placeFilterPanel(trigger);
+    el.style.top = `${top}px`;
+    el.style.insetInlineStart = `${inlineStart}px`;
+    const { width } = el.getBoundingClientRect();
+    const end = inlineStart + width;
+    const placed = end > window.innerWidth - 8 ? inlineStart - (end - window.innerWidth + 8) : inlineStart;
+    el.style.insetInlineStart = `${toInlineStart(placed, width, isRtl(trigger) !== isRtl(el), window.innerWidth)}px`;
+  };
+  const placeRef = useRef(place);
+  // On every commit, not only on open: picking a value filters the rows, the
+  // columns re-flow and the trigger moves, and a panel placed once stayed where
+  // the trigger had been, over the wrong column (84 px off in the docs' demo).
+  useIsomorphicLayoutEffect(() => {
+    placeRef.current = place;
     place();
-    window.addEventListener("resize", place);
-    return () => window.removeEventListener("resize", place);
-  }, [columnId, triggerRef]);
+  });
+  useEffect(() => {
+    const onResize = () => placeRef.current();
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
 
   return (
     <div
@@ -162,7 +173,7 @@ export default function FilterPanel({
       // Escape closes, and focus returns to the trigger.
       role="dialog"
       aria-modal={false}
-      aria-label={`Filter ${columnId}`}
+      aria-label={`Filter ${columnLabel}`}
       tabIndex={-1}
       onKeyDown={(e) => {
         if (e.key === "Tab") {
@@ -189,7 +200,7 @@ export default function FilterPanel({
       ) : (
         <>
           <div className={classes.header}>
-            <span className={classes.label}>Filter {columnId}</span>
+            <span className={classes.label}>Filter {columnLabel}</span>
             {values.length > 0 && (
               <button
                 type="button"

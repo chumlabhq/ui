@@ -42,39 +42,33 @@ export default function RadioButtonExample() {
           aria-labelledby="radio-icon-checkmark"
           defaultValue="a"
           size="lg"
-          classes={
-            {
-              root: "",
-              label: "text-sm font-medium text-cl-text",
-              description: "text-xs text-cl-text-secondary"
-            }
-          }
+          classes={{
+            root: "",
+            label: "text-sm font-medium text-cl-text",
+            description: "text-xs text-cl-text-secondary",
+          }}
         >
           <RadioButton
             value="a"
             label="Selected with checkmark"
-            checkedIcon={<CheckCircleIcon className="w-3.5 h-3.5 text-white" />}
+            checkedIcon={<CheckCircleIcon className="w-3.5 h-3.5 text-cl-on-accent" />}
             uncheckedIcon={<EmptyCircleIcon className="w-3.5 h-3.5 text-cl-text-tertiary" />}
-            classes={
-              {
-                root: "flex items-center gap-2",
-                label: "text-sm font-medium text-cl-text",
-                description: "text-xs text-cl-text-secondary"
-              }
-            }
+            classes={{
+              root: "flex items-center gap-2",
+              label: "text-sm font-medium text-cl-text",
+              description: "text-xs text-cl-text-secondary",
+            }}
           />
           <RadioButton
             value="b"
             label="Another option"
-            checkedIcon={<CheckCircleIcon className="w-3.5 h-3.5 text-white" />}
+            checkedIcon={<CheckCircleIcon className="w-3.5 h-3.5 text-cl-on-accent" />}
             uncheckedIcon={<EmptyCircleIcon className="w-3.5 h-3.5 text-cl-text-tertiary" />}
-            classes={
-              {
-                root: "flex items-center gap-2",
-                label: "text-sm font-medium text-cl-text",
-                description: "text-xs text-cl-text-secondary"
-              }
-            }
+            classes={{
+              root: "flex items-center gap-2",
+              label: "text-sm font-medium text-cl-text",
+              description: "text-xs text-cl-text-secondary",
+            }}
           />
         </RadioGroup>
       </div>
@@ -87,37 +81,33 @@ export default function RadioButtonExample() {
           aria-labelledby="radio-icon-heart"
           defaultValue="a"
           size="lg"
-          classes={
-            {
-              root: "",
-              label: "text-sm font-medium text-cl-text",
-              description: "text-xs text-cl-text-secondary"
-            }
-          }
+          classes={{
+            root: "",
+            label: "text-sm font-medium text-cl-text",
+            description: "text-xs text-cl-text-secondary",
+          }}
         >
           <RadioButton
             value="a"
             label="Favorite option"
             checkedIcon={<HeartIcon className="w-3 h-3 text-white" />}
-            classes={
-              {
-                root: "flex items-center gap-2",
-                label: "text-sm font-medium text-cl-text",
-                description: ""
-              }
-            }
+            classes={{
+              root: "flex items-center gap-2",
+              label: "text-sm font-medium text-cl-text",
+              description: "",
+              control: "data-[state=checked]:bg-rose-600 data-[state=checked]:border-rose-600 data-[state=checked]:text-white",
+            }}
           />
           <RadioButton
             value="b"
             label="Alternative"
             checkedIcon={<HeartIcon className="w-3 h-3 text-white" />}
-            classes={
-              {
-                root: "flex items-center gap-2",
-                label: "text-sm font-medium text-cl-text",
-                description: ""
-              }
-            }
+            classes={{
+              root: "flex items-center gap-2",
+              label: "text-sm font-medium text-cl-text",
+              description: "",
+              control: "data-[state=checked]:bg-rose-600 data-[state=checked]:border-rose-600 data-[state=checked]:text-white",
+            }}
           />
         </RadioGroup>
       </div>
@@ -130,37 +120,33 @@ export default function RadioButtonExample() {
           aria-labelledby="radio-icon-star"
           defaultValue="b"
           size="lg"
-          classes={
-            {
-              root: "",
-              label: "text-sm font-medium text-cl-text",
-              description: "text-xs text-cl-text-secondary"
-            }
-          }
+          classes={{
+            root: "",
+            label: "text-sm font-medium text-cl-text",
+            description: "text-xs text-cl-text-secondary",
+          }}
         >
           <RadioButton
             value="a"
             label="Basic"
             checkedIcon={<StarIcon className="w-3 h-3 text-white" />}
-            classes={
-              {
-                root: "flex items-center gap-2",
-                label: "text-sm font-medium text-cl-text",
-                description: ""
-              }
-            }
+            classes={{
+              root: "flex items-center gap-2",
+              label: "text-sm font-medium text-cl-text",
+              description: "",
+              control: "data-[state=checked]:bg-amber-600 data-[state=checked]:border-amber-600 data-[state=checked]:text-white",
+            }}
           />
           <RadioButton
             value="b"
             label="Premium"
             checkedIcon={<StarIcon className="w-3 h-3 text-white" />}
-            classes={
-              {
-                root: "flex items-center gap-2",
-                label: "text-sm font-medium text-cl-text",
-                description: ""
-              }
-            }
+            classes={{
+              root: "flex items-center gap-2",
+              label: "text-sm font-medium text-cl-text",
+              description: "",
+              control: "data-[state=checked]:bg-amber-600 data-[state=checked]:border-amber-600 data-[state=checked]:text-white",
+            }}
           />
         </RadioGroup>
       </div>
@@ -173,50 +159,45 @@ export default function RadioButtonExample() {
           aria-labelledby="radio-icon-thumbs-up"
           defaultValue="yes"
           size="xl"
-          classes={
-            {
-              root: "",
-              label: "text-sm font-medium text-cl-text",
-              description: "text-xs text-cl-text-secondary"
-            }
-          }
+          classes={{
+            root: "",
+            label: "text-sm font-medium text-cl-text",
+            description: "text-xs text-cl-text-secondary",
+          }}
           orientation="horizontal"
         >
           <RadioButton
             value="yes"
             label="Yes"
             checkedIcon={<ThumbsUpIcon className="w-4 h-4 text-white" />}
-            classes={
-              {
-                root: "flex items-center gap-2",
-                label: "text-sm font-medium text-cl-text",
-                description: ""
-              }
-            }
+            classes={{
+              root: "flex items-center gap-2",
+              label: "text-sm font-medium text-cl-text",
+              description: "",
+              control: "data-[state=checked]:bg-green-600 data-[state=checked]:border-green-600 data-[state=checked]:text-white",
+            }}
           />
           <RadioButton
             value="maybe"
             label="Maybe"
             checkedIcon={<ThumbsUpIcon className="w-4 h-4 text-white" />}
-            classes={
-              {
-                root: "flex items-center gap-2",
-                label: "text-sm font-medium text-cl-text",
-                description: ""
-              }
-            }
+            classes={{
+              root: "flex items-center gap-2",
+              label: "text-sm font-medium text-cl-text",
+              description: "",
+              control: "data-[state=checked]:bg-amber-600 data-[state=checked]:border-amber-600 data-[state=checked]:text-white",
+            }}
           />
           <RadioButton
             value="no"
             label="No"
             checkedIcon={<ThumbsUpIcon className="w-4 h-4 text-white rotate-180" />}
-            classes={
-              {
-                root: "flex items-center gap-2",
-                label: "text-sm font-medium text-cl-text",
-                description: ""
-              }
-            }
+            classes={{
+              root: "flex items-center gap-2",
+              label: "text-sm font-medium text-cl-text",
+              description: "",
+              control: "data-[state=checked]:bg-rose-600 data-[state=checked]:border-rose-600 data-[state=checked]:text-white",
+            }}
           />
         </RadioGroup>
       </div>

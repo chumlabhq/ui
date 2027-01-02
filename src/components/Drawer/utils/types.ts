@@ -9,7 +9,12 @@ export interface DrawerClasses {
   overlay?: string;
   /** The panel itself, which is the element that slides in from `side`. */
   content?: string;
-  /** The drag handle's hit area at the panel's leading edge. Rendered only when `swipeable`. */
+  /**
+   * The full-width row at the panel's leading edge that holds the handle. It
+   * takes no pointer events, so sizing it does not move the drag target: that
+   * is a 96x20 strip centred on the bar. Add `pointer-events-auto` here to make
+   * the whole row draggable. Rendered only when `swipeable`.
+   */
   handle?: string;
   /** The bar drawn inside the handle, which is the part a pointer user sees. */
   handleBar?: string;

@@ -12,7 +12,9 @@ export default function AccordionExample() {
           </button>
         </AccordionTrigger>
         <AccordionContent>
-          `asChild` hands the trigger&rsquo;s props to the element you pass, so this is your markup with the accordion&rsquo;s keyboard handling and `aria-expanded` on it.
+          <code className="font-mono text-[12px] text-cl-accent">asChild</code>{" "}
+          hands the trigger&rsquo;s props to the element you pass, so this is your markup with the accordion&rsquo;s keyboard handling and{" "}
+          <code className="font-mono text-[12px] text-cl-accent">aria-expanded</code> on it.
         </AccordionContent>
       </AccordionItem>
       <AccordionItem value="ac-2">

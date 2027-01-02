@@ -20,7 +20,7 @@
           },
           "icon": {
             "type": "object",
-            "description": "React.ReactNode — Icon displayed in the tab."
+            "description": "Icon displayed in the tab."
           },
           "count": {
             "type": "number",
@@ -32,14 +32,15 @@
           },
           "tooltip": {
             "type": "object",
-            "description": "React.ReactNode — Tooltip content for the tab."
+            "description": "Tooltip content for the tab."
           }
         },
         "required": [
           "id",
           "label"
         ]
-      }
+      },
+      "x-tsType": "Tab[]"
     },
     "id": {
       "type": "string",
@@ -56,7 +57,7 @@
     },
     "onValueChange": {
       "type": "object",
-      "description": "(tabId: string) => void — Callback fired when the active tab changes.",
+      "description": "Callback fired when the active tab changes.",
       "x-tsType": "((tabId: string) => void) | undefined"
     },
     "children": {
@@ -152,7 +153,7 @@
     },
     "renderTab": {
       "type": "object",
-      "description": "(props: TabRenderProps, defaultElement: React.ReactElement) => ReactNode — Custom tab render function.",
+      "description": "Custom tab render function.",
       "x-tsType": "((props: TabRenderProps, defaultElement: ReactElement<unknown, string | JSXElementConstructor<any>>) => ReactNode) | undefined"
     },
     "aria-label": {

@@ -1,8 +1,6 @@
 import {
   useState,
-  useRef,
-  useEffect,
-  useCallback } from "react";
+  useRef } from "react";
 import { Modal,
   useModal } from "../../components/Modal/index.js";
 import { Button } from "../../components/Button/index.js";
@@ -32,7 +30,7 @@ import { PhoneFrame } from "./components/PhoneFrame.js";
 // theme. Sizes match the Drawer demo so every demo button reads at the
 // same visual weight.
 const baseBtn =
-  "inline-flex items-center justify-center gap-2 h-10 px-5 text-sm font-medium rounded-cl-md transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer";
+  "inline-flex items-center justify-center gap-2 h-10 pointer-coarse:min-h-11 px-5 text-sm font-medium rounded-cl-md transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer";
 
 const getClasses = () => ({
   btn: `${baseBtn} bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input hover:bg-cl-bg-elevated cursor-pointer`,
@@ -40,16 +38,21 @@ const getClasses = () => ({
   btnAccent: `${baseBtn} bg-cl-accent text-cl-on-accent hover:bg-cl-accent/90 cursor-pointer`,
   btnDanger: `${baseBtn} bg-cl-error text-cl-bg hover:bg-cl-error/90 cursor-pointer`,
   btnSuccess: `${baseBtn} bg-cl-success text-cl-bg hover:bg-cl-success/90 cursor-pointer`,
-  btnWarning: `${baseBtn} bg-cl-warning text-cl-bg hover:bg-cl-warning/90 cursor-pointer`,
+  btnWarning: `${baseBtn} bg-cl-warning text-cl-on-warning hover:bg-cl-warning/90 cursor-pointer`,
   btnGhost: `${baseBtn} text-cl-text-secondary hover:text-cl-text hover:bg-cl-bg-hover`,
-  text: "text-cl-text-secondary",
+  text: "text-sm text-cl-text-secondary",
   card: `rounded-cl-lg p-5 bg-cl-bg-elevated`,
   label: `text-xs font-medium text-cl-text-tertiary`,
-  modalContent: "w-full max-w-lg m-4 rounded-cl-lg shadow-2xl overflow-hidden bg-cl-bg-elevated border border-cl-border",
+  // No margin of its own: the positioner's p-2 / sm:p-4 is the gutter, the
+  // same one a modal on the default classes gets.
+  modalContent: "w-full max-w-lg rounded-cl-lg shadow-2xl overflow-hidden bg-cl-bg-elevated border border-cl-border",
   modalHeader: "flex items-start gap-3 p-6 pb-4",
   modalTitle: "font-semibold text-lg text-cl-text",
   modalDescription: "mt-1 text-sm text-cl-text-secondary",
-  modalCloseBtn: "shrink-0 p-1 rounded-cl-md hover:bg-cl-bg-hover transition-colors ms-auto",
+  modalCloseBtn: "shrink-0 inline-flex items-center justify-center p-1.5 rounded-cl-md hover:bg-cl-bg-hover transition-colors ms-auto cursor-pointer pointer-coarse:min-h-11 pointer-coarse:min-w-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent",
+  // Icon-only footer/header controls: 36 px, 44 px on touch.
+  iconBtn: "inline-flex items-center justify-center h-9 w-9 pointer-coarse:h-11 pointer-coarse:w-11 p-0 hover:bg-cl-bg-hover rounded-cl-md transition-colors cursor-pointer aria-disabled:opacity-50 aria-disabled:cursor-not-allowed",
+  code: "px-1.5 py-0.5 bg-cl-bg-hover rounded text-sm font-mono",
   modalCloseIcon: "w-5 h-5 text-cl-text-tertiary",
   modalBody: "px-6 pb-6",
   kbd: `px-2 py-1 rounded-cl-md text-[11px] font-mono min-w-[2.5rem] text-center font-medium bg-cl-bg-elevated border border-cl-border text-cl-text-secondary`,
@@ -60,19 +63,21 @@ const getClasses = () => ({
     "w-full px-3 py-2.5 rounded-cl-md bg-cl-bg border border-cl-border text-cl-text placeholder:text-cl-text-tertiary outline-none transition-colors focus:border-cl-border-input-focus focus:ring-2 focus:ring-cl-accent/15 dark:[color-scheme:dark]",
 });
 
+// The class string itself, not `getClasses().code`: reading the page's bag
+// here pulled the whole of getClasses() into this section's copied snippet.
 const ModalChildWithHook = () => {
   const { close, nestingLevel } = useModal();
   return (
     <div className="space-y-3">
-      <p className="text-cl-text-secondary">
-        This component uses the <code className="px-1.5 py-0.5 bg-cl-bg-hover rounded text-sm font-mono">useModal()</code> hook.
+      <p className="text-sm text-cl-text-secondary">
+        This component uses the <code dir="ltr" className="px-1.5 py-0.5 bg-cl-bg-hover rounded text-sm font-mono">useModal()</code> hook.
       </p>
       <div className="p-3 bg-cl-accent/10 rounded-cl-md text-sm text-cl-accent">
         Current nesting level: <span className="font-bold">{nestingLevel}</span>
       </div>
       <Button
         onClick={close}
-        className="px-4 py-2 bg-cl-accent text-cl-on-accent rounded-cl-md hover:bg-cl-accent/90 transition-colors cursor-pointer"
+        className="px-4 py-2 pointer-coarse:min-h-11 bg-cl-accent text-cl-on-accent rounded-cl-md hover:bg-cl-accent/90 transition-colors cursor-pointer"
       >
         Close via useModal().close()
       </Button>
@@ -80,13 +85,6 @@ const ModalChildWithHook = () => {
   );
 };
 
-const KeepMountedLogger = ({ onLog }: { onLog: (msg: string) => void }) => {
-  useEffect(() => {
-    onLog("Mounted");
-    return () => onLog("Unmounted");
-  }, [onLog]);
-  return <p className="text-cl-text-secondary">This content logs mount/unmount events.</p>;
-};
 
 /** The document preview's page count and zoom range, in percent. */
 const DOC_PAGES = 12;
@@ -114,6 +112,16 @@ const ModalDemo = () => {
   const [docAction, setDocAction] = useState<string | null>(null);
   const [imageAction, setImageAction] = useState<string | null>(null);
   const [inviteNote, setInviteNote] = useState<string | null>(null);
+  // Each opening of the document preview starts on page 1 at 100%, with no
+  // stale status from the last visit. The reset runs on open, not on close:
+  // resetting at close snapped the document back to 100% during the exit fade.
+  const openDocPreview = () => {
+    setDocPage(1);
+    setDocZoom(100);
+    setDocAction(null);
+    setFullScreenOpen(true);
+  };
+  const closeDocPreview = () => setFullScreenOpen(false);
   const [customOverlayOpen, setCustomOverlayOpen] = useState(false);
   const [preventCloseOpen, setPreventCloseOpen] = useState(false);
   const [nestedLevel1Open, setNestedLevel1Open] = useState(false);
@@ -127,13 +135,25 @@ const ModalDemo = () => {
   const [initialFocusOpen, setInitialFocusOpen] = useState(false);
   const initialFocusRef = useRef<HTMLInputElement>(null);
   const [keepMountedOpen, setKeepMountedOpen] = useState(false);
+  // What the reader can check: after each close, is the dialog still in the
+  // DOM? With keepMounted it is, which is also why the draft typed into it
+  // survives a close and reopen.
   const [keepMountedLog, setKeepMountedLog] = useState<string[]>([]);
-  const handleKeepMountedLog = useCallback((msg: string) => {
-    setKeepMountedLog((prev) => [
-      ...prev,
-      `[${new Date().toLocaleTimeString()}] ${msg}`,
-    ]);
-  }, []);
+  const logKeepMounted = (msg: string) =>
+    setKeepMountedLog((prev) => [...prev, `[${new Date().toLocaleTimeString()}] ${msg}`]);
+  const setKeepMounted = (next: boolean) => {
+    setKeepMountedOpen(next);
+    if (next) {
+      logKeepMounted("Opened");
+      return;
+    }
+    // Read after the close animation, when a modal without keepMounted
+    // would already have unmounted.
+    setTimeout(() => {
+      const inDom = document.getElementById("keep-mounted-dialog") !== null;
+      logKeepMounted(`Closed - dialog still in the DOM: ${inDom ? "yes" : "no"}`);
+    }, 400);
+  };
   const [customCloseIconOpen, setCustomCloseIconOpen] = useState(false);
   const [disableAnimOpen, setDisableAnimOpen] = useState(false);
   const [customZIndexOpen, setCustomZIndexOpen] = useState(false);
@@ -170,20 +190,19 @@ const ModalDemo = () => {
           onOpenChange={setBasicOpen}
           title="Welcome Back"
           description="Your session has been restored. You can continue where you left off."
-          classes={{ content: c.modalContent }}
         >
           <p className={`text-sm text-cl-text-secondary`}>
             This modal uses only built-in default styles. It includes a title, description, close button, overlay with blur, focus trapping, and Escape key support — all out-of-the-box.
           </p>
           <div className="flex justify-end gap-3 mt-6">
             <Button
-              className={`px-4 py-2 text-sm font-medium rounded-cl-md transition-colors bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover cursor-pointer`}
+              className={`px-4 py-2 pointer-coarse:min-h-11 text-sm font-medium rounded-cl-md transition-colors bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover cursor-pointer`}
               onClick={() => setBasicOpen(false)}
             >
               Cancel
             </Button>
             <Button
-              className={`px-4 py-2 text-sm font-medium rounded-cl-md transition-colors bg-cl-text text-cl-bg hover:opacity-90 cursor-pointer`}
+              className={`px-4 py-2 pointer-coarse:min-h-11 text-sm font-medium rounded-cl-md transition-colors bg-cl-text text-cl-bg hover:opacity-90 cursor-pointer`}
               onClick={() => setBasicOpen(false)}
             >
               Continue
@@ -245,7 +264,7 @@ const ModalDemo = () => {
                 </svg>
                 <div>
                   <p className={`text-sm font-medium text-cl-error`}>What will be deleted:</p>
-                  <ul className={`text-xs mt-1.5 space-y-1 text-cl-error/80`}>
+                  <ul className={`text-xs mt-1.5 space-y-1 text-cl-error`}>
                     <li>12 pages and all content</li>
                     <li>3 team members will lose access</li>
                     <li>Connected analytics data</li>
@@ -257,7 +276,7 @@ const ModalDemo = () => {
             <div className="flex w-full gap-3">
               <Button className={`flex-1 ${c.btn} cursor-pointer`} onClick={() => setConfirmDeleteOpen(false)}>Keep Project</Button>
               <Button
-                className={`flex-1 px-4 py-2.5 text-sm font-medium rounded-cl-lg transition-all text-cl-bg bg-cl-error hover:bg-cl-error/95 cursor-pointer`}
+                className={`flex-1 px-4 py-2.5 text-sm font-medium rounded-cl-md border border-transparent transition-all text-cl-bg bg-cl-error hover:bg-cl-error/95 cursor-pointer`}
                 onClick={() => setConfirmDeleteOpen(false)}
               >
                 Yes, Delete
@@ -290,22 +309,24 @@ const ModalDemo = () => {
    <div className={`w-full rounded-cl-lg divide-y mb-6 border border-cl-border divide-border-faint bg-cl-bg-hover`}>
               <div className="flex items-center justify-between px-4 py-3">
                 <span className={`text-sm text-cl-text-secondary`}>Order</span>
-                <span className={`text-sm font-mono font-medium text-cl-text`}>#ORD-2024-8847</span>
+                <span dir="ltr" className={`text-sm font-mono font-medium text-cl-text`}>#ORD-2024-8847</span>
               </div>
               <div className="flex items-center justify-between px-4 py-3">
                 <span className={`text-sm text-cl-text-secondary`}>Amount</span>
-                <span className={`text-sm font-bold text-cl-success`}>$149.00</span>
+                <span dir="ltr" className={`text-sm font-bold text-cl-success`}>$149.00</span>
               </div>
-              <div className="flex items-center justify-between px-4 py-3">
-                <span className={`text-sm text-cl-text-secondary`}>Confirmation</span>
-                <span className={`text-sm text-cl-text-secondary`}>john.doe@example.com</span>
+              <div className="flex items-center justify-between gap-3 px-4 py-3">
+                <span className={`shrink-0 text-sm text-cl-text-secondary`}>Confirmation</span>
+                <span className={`min-w-0 break-all text-end text-sm text-cl-text-secondary`}>john.doe@example.com</span>
               </div>
             </div>
 
-            <div className="flex w-full gap-3">
-              <Button className={`flex-1 ${c.btn} cursor-pointer`} onClick={() => setSuccessOpen(false)}>View Order</Button>
+            {/* Stacked below sm: side by side at phone width "Continue
+                Shopping" wrapped to two lines next to a one-line partner. */}
+            <div className="flex w-full flex-col gap-3 sm:flex-row">
+              <Button className={`flex-1 whitespace-nowrap ${c.btn} cursor-pointer`} onClick={() => setSuccessOpen(false)}>View Order</Button>
               <Button
-                className={`flex-1 px-4 py-2.5 text-sm font-medium rounded-cl-lg transition-all text-cl-bg bg-cl-success hover:bg-cl-success/95 cursor-pointer`}
+                className={`flex-1 whitespace-nowrap px-4 py-2.5 text-sm font-medium rounded-cl-md border border-transparent transition-all text-cl-bg bg-cl-success hover:bg-cl-success/95 cursor-pointer`}
                 onClick={() => setSuccessOpen(false)}
               >
                 Continue Shopping
@@ -321,7 +342,7 @@ const ModalDemo = () => {
           classes={{ body: "p-0" }}
         >
           <div className="bg-cl-accent p-8 text-center text-cl-on-accent">
-            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-cl-text/20 backdrop-blur-sm">
+            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-cl-on-accent/15">
               <svg
                 className="h-7 w-7"
                 fill="none"
@@ -337,7 +358,7 @@ const ModalDemo = () => {
               </svg>
             </div>
             <h3 id="upgrade-title" className="text-2xl font-bold mb-2">Upgrade to Pro</h3>
-            <p className="text-white/85">
+            <p className="text-cl-on-accent">
               Unlock all features and boost your productivity.
             </p>
           </div>
@@ -354,7 +375,9 @@ const ModalDemo = () => {
                 </li>
               ))}
             </ul>
-            <div className="flex items-baseline gap-1 justify-center mb-6">
+            {/* dir="ltr": a price reads "$29/month" in either direction; RTL
+                bidi otherwise moved the slash to the far side. */}
+            <div dir="ltr" className="flex items-baseline gap-1 justify-center mb-6">
               <span className={`text-3xl font-bold text-cl-text`}>$29</span>
               <span className="text-cl-text-tertiary">/month</span>
             </div>
@@ -367,7 +390,7 @@ const ModalDemo = () => {
             </Button>
             <button
               onClick={() => setUpgradeOpen(false)}
-              className={`w-full mt-3 text-sm text-cl-text-tertiary hover:text-cl-text cursor-pointer`}
+              className={`w-full mt-3 py-2 pointer-coarse:min-h-11 rounded-cl-md text-sm text-cl-text-tertiary hover:text-cl-text cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent`}
             >
               Maybe later
             </button>
@@ -375,7 +398,10 @@ const ModalDemo = () => {
         </Modal>
         <Modal
           open={imagePreviewOpen}
-          onOpenChange={setImagePreviewOpen}
+          onOpenChange={(next) => {
+            setImagePreviewOpen(next);
+            if (!next) setImageAction(null);
+          }}
           showHeader={false}
           aria-labelledby="image-preview-title"
           overlayOpacity={0.85}
@@ -383,8 +409,11 @@ const ModalDemo = () => {
         >
           <div className="relative">
             <button aria-label="Close"
-              onClick={() => setImagePreviewOpen(false)}
-              className="absolute top-4 end-4 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-[rgba(0,0,0,0.55)] text-white hover:bg-[rgba(0,0,0,0.75)] transition-colors cursor-pointer"
+              onClick={() => {
+                setImagePreviewOpen(false);
+                setImageAction(null);
+              }}
+              className="absolute top-4 end-4 z-10 flex h-10 w-10 pointer-coarse:h-11 pointer-coarse:w-11 items-center justify-center rounded-full bg-[rgba(0,0,0,0.55)] text-white hover:bg-[rgba(0,0,0,0.75)] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-cl-accent"
             >
               <svg
                 className="h-5 w-5"
@@ -401,7 +430,7 @@ const ModalDemo = () => {
               </svg>
             </button>
             <div className="aspect-video bg-linear-to-br from-cl-accent/40 via-cl-accent/30 to-cl-accent/60 flex items-center justify-center">
-              <div className="text-center text-white">
+              <div className="text-center text-cl-text">
                 <svg
                   className="h-16 w-16 mx-auto mb-4 opacity-80"
                   fill="none"
@@ -421,7 +450,7 @@ const ModalDemo = () => {
             <div className="bg-cl-bg p-4 flex flex-wrap items-center justify-between gap-3">
               <div className="text-cl-text min-w-0">
                 <p id="image-preview-title" className="font-medium truncate">Sunset at Malibu Beach</p>
-                <p className="text-sm text-cl-text-tertiary truncate">4032 × 3024 • 3.2 MB</p>
+                <p className="text-sm text-cl-text-tertiary truncate"><span dir="ltr">4032 × 3024 • 3.2 MB</span></p>
                 {imageAction && (
                   <p role="status" className="text-sm text-cl-text-secondary">
                     {imageAction}
@@ -429,7 +458,7 @@ const ModalDemo = () => {
                 )}
               </div>
               <Button
-                className="flex items-center gap-2 px-3 py-2 text-sm text-cl-text-secondary hover:text-cl-text hover:bg-cl-bg-elevated rounded-cl-md transition-colors cursor-pointer"
+                className="flex items-center gap-2 px-3 py-2 pointer-coarse:min-h-11 text-sm text-cl-text-secondary hover:text-cl-text hover:bg-cl-bg-elevated rounded-cl-md transition-colors cursor-pointer"
                 onClick={() => setImageAction("Download started (demo): Sunset at Malibu Beach.jpg")}
               >
                 <svg
@@ -463,7 +492,7 @@ const ModalDemo = () => {
             <Button className={c.btnPrimary} onClick={() => setCustomSizeOpen(true)}>
               Custom Size
             </Button>
-            <Button className={c.btnPrimary} onClick={() => setFullScreenOpen(true)}>
+            <Button className={c.btnPrimary} onClick={openDocPreview}>
               Full Screen
             </Button>
           </div>
@@ -476,19 +505,23 @@ const ModalDemo = () => {
           maxWidth={700}
           maxHeight={400}
           classes={{
-            content: "w-full m-4 rounded-cl-lg shadow-2xl overflow-hidden",
-            header: c.modalHeader,
+            // A column, so the body can be the part that scrolls once the
+            // content passes maxHeight; the header stays put.
+            content: "w-full rounded-cl-lg shadow-2xl overflow-hidden flex flex-col",
+            header: `${c.modalHeader} shrink-0`,
             title: c.modalTitle,
             description: c.modalDescription,
             closeTrigger: c.modalCloseBtn,
             closeIcon: c.modalCloseIcon,
-            body: c.modalBody,
+            body: `${c.modalBody} min-h-0 overflow-y-auto`,
           }}
         >
           <div className="space-y-4">
-            <p className="text-cl-text-secondary">
-              Use maxWidth, maxHeight, minWidth, and minHeight props to control
-              modal dimensions.
+            <p className="text-sm text-cl-text-secondary">
+              Use the <code dir="ltr" className={c.code}>maxWidth</code>, <code dir="ltr" className={c.code}>maxHeight</code>,{" "}
+              <code dir="ltr" className={c.code}>minWidth</code> and <code dir="ltr" className={c.code}>minHeight</code> props to control
+              modal dimensions. This content is taller than 400px, so the
+              dialog stops at maxHeight and the body scrolls.
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
               <div className="p-3 bg-cl-bg-hover rounded-cl-md">
@@ -500,11 +533,20 @@ const ModalDemo = () => {
                 <span className="font-mono">400px</span>
               </div>
             </div>
+            {["Overview", "Dimensions", "Breakpoints", "Overflow", "Scrolling", "Accessibility"].map((heading) => (
+              <section key={heading} className="space-y-1">
+                <h3 className="text-sm font-semibold text-cl-text">{heading}</h3>
+                <p className="text-sm text-cl-text-secondary">
+                  Filler text to push the content past maxHeight. Scroll this
+                  body to reach the end; the header above stays in place.
+                </p>
+              </section>
+            ))}
           </div>
         </Modal>
         <Modal
           open={fullScreenOpen}
-          onOpenChange={setFullScreenOpen}
+          onOpenChange={(next) => (next ? openDocPreview() : closeDocPreview())}
           showHeader={false}
           aria-labelledby="document-preview-title"
           fullScreen
@@ -520,27 +562,28 @@ const ModalDemo = () => {
           <div className="h-full flex flex-col">
             <header className="bg-cl-bg-elevated border-b border-cl-border px-4 sm:px-6 py-4 flex flex-wrap items-center gap-3 sm:gap-4 shrink-0">
               <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+                {/* The icon as a child, not startIcon: size="sm" caps a
+                    start icon's width, which squashed the X to 12 x 20. */}
                 <Button
-                  size="sm"
                   aria-label="Close"
-                  onClick={() => setFullScreenOpen(false)}
-                  className="shrink-0 rounded-cl-md hover:bg-cl-bg-hover"
-                  startIcon={
-                    <svg
-                      className="w-5 h-5 text-cl-text-secondary"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke="currentColor"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M6 18L18 6M6 6l12 12"
-                      />
-                    </svg>
-                  }
-                />
+                  onClick={closeDocPreview}
+                  className={`shrink-0 ${c.iconBtn}`}
+                >
+                  <svg
+                    className="w-5 h-5 text-cl-text-secondary"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    aria-hidden="true"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M6 18L18 6M6 6l12 12"
+                    />
+                  </svg>
+                </Button>
                 <div className="min-w-0">
                   <h1 id="document-preview-title" className="font-semibold text-cl-text truncate">
                     Document Preview
@@ -549,7 +592,8 @@ const ModalDemo = () => {
                 </div>
               </div>
               <div className="flex items-center gap-2 ms-auto">
-                <Button className="px-3 py-2 text-sm text-cl-text-secondary hover:bg-cl-bg-hover rounded-cl-md transition-colors flex items-center gap-2 cursor-pointer"
+                <Button className="px-3 py-2 justify-center pointer-coarse:min-h-11 pointer-coarse:min-w-11 text-sm text-cl-text-secondary hover:bg-cl-bg-hover rounded-cl-md transition-colors flex items-center gap-2 cursor-pointer"
+                  aria-label="Download"
                   onClick={() => setDocAction("Download started (demo)")}
                 >
                   <svg
@@ -567,7 +611,8 @@ const ModalDemo = () => {
                   </svg>
                   <span className="hidden sm:inline">Download</span>
                 </Button>
-                <Button className="px-3 py-2 text-sm text-cl-text-secondary hover:bg-cl-bg-hover rounded-cl-md transition-colors flex items-center gap-2 cursor-pointer"
+                <Button className="px-3 py-2 justify-center pointer-coarse:min-h-11 pointer-coarse:min-w-11 text-sm text-cl-text-secondary hover:bg-cl-bg-hover rounded-cl-md transition-colors flex items-center gap-2 cursor-pointer"
+                  aria-label="Print"
                   onClick={() => setDocAction("Print dialog would open (demo)")}
                 >
                   <svg
@@ -585,7 +630,8 @@ const ModalDemo = () => {
                   </svg>
                   <span className="hidden sm:inline">Print</span>
                 </Button>
-                <Button className="px-3 py-2 text-sm bg-cl-accent text-cl-on-accent hover:bg-cl-accent/90 rounded-cl-md transition-colors flex items-center gap-2 cursor-pointer"
+                <Button className="px-3 py-2 justify-center pointer-coarse:min-h-11 pointer-coarse:min-w-11 text-sm bg-cl-accent text-cl-on-accent hover:bg-cl-accent/90 rounded-cl-md transition-colors flex items-center gap-2 cursor-pointer"
+                  aria-label="Share"
                   onClick={() => setDocAction("Share link copied (demo)")}
                 >
                   <svg
@@ -606,10 +652,21 @@ const ModalDemo = () => {
               </div>
             </header>
 
-            <div className="flex-1 overflow-auto p-8">
+            {/* Focusable so keyboard users can scroll the pages (PageDown,
+                arrows, Space) — at 200% zoom they run far past the view. */}
+            <div
+              tabIndex={0}
+              role="region"
+              aria-label="Document pages"
+              className="flex-1 overflow-auto p-8 focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-cl-accent"
+            >
+              {/* CSS zoom, not transform: scale(). A transform leaves the
+                  layout box at 100%, so at 200% the left half overflowed
+                  where no scrollbar reaches, and at 50% an empty scroll area
+                  stayed below. zoom resizes the box the scroller measures. */}
               <div
-                className="max-w-4xl mx-auto bg-cl-bg-elevated rounded-cl-lg shadow-sm border border-cl-border p-12 origin-top transition-transform"
-                style={{ transform: `scale(${docZoom / 100})` }}
+                className="max-w-4xl mx-auto bg-cl-bg-elevated rounded-cl-lg shadow-sm border border-cl-border p-12"
+                style={{ zoom: docZoom / 100 }}
               >
                 <p className="text-end text-sm text-cl-text-tertiary mb-4">
                   Page {docPage} of {DOC_PAGES}
@@ -695,18 +752,23 @@ const ModalDemo = () => {
               </div>
             </div>
 
-            <footer className="bg-cl-bg-elevated border-t border-cl-border px-4 sm:px-6 py-3 flex items-center justify-between shrink-0">
-              <div className="flex items-center gap-4">
+            {/* Wraps: on a phone the status takes its own row under the
+                pager and zoom instead of squeezing "Page 1 of 12" onto three
+                lines. The ends use aria-disabled, not disabled, so a focused
+                button that reaches its limit keeps focus. */}
+            <footer className="bg-cl-bg-elevated border-t border-cl-border px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 shrink-0">
+              <div className="flex items-center gap-2 sm:gap-4">
                 <Button aria-label="Previous page"
-                  className="p-2 hover:bg-cl-bg-hover rounded-cl-md transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
-                  disabled={docPage === 1}
+                  className={c.iconBtn}
+                  aria-disabled={docPage === 1 || undefined}
                   onClick={() => setDocPage((p) => Math.max(1, p - 1))}
                 >
                   <svg
-                    className="w-5 h-5 text-cl-text-secondary"
+                    className="w-5 h-5 text-cl-text-secondary rtl:-scale-x-100"
                     fill="none"
                     viewBox="0 0 24 24"
                     stroke="currentColor"
+                    aria-hidden="true"
                   >
                     <path
                       strokeLinecap="round"
@@ -716,18 +778,19 @@ const ModalDemo = () => {
                     />
                   </svg>
                 </Button>
-                <span className="text-sm text-cl-text-secondary">Page {docPage} of {DOC_PAGES}</span>
+                <span className="text-sm text-cl-text-secondary whitespace-nowrap">Page {docPage} of {DOC_PAGES}</span>
                 <Button
                   aria-label="Next page"
-                  className="p-2 hover:bg-cl-bg-hover rounded-cl-md transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
-                  disabled={docPage === DOC_PAGES}
+                  className={c.iconBtn}
+                  aria-disabled={docPage === DOC_PAGES || undefined}
                   onClick={() => setDocPage((p) => Math.min(DOC_PAGES, p + 1))}
                 >
                   <svg
-                    className="w-5 h-5 text-cl-text-secondary"
+                    className="w-5 h-5 text-cl-text-secondary rtl:-scale-x-100"
                     fill="none"
                     viewBox="0 0 24 24"
                     stroke="currentColor"
+                    aria-hidden="true"
                   >
                     <path
                       strokeLinecap="round"
@@ -739,35 +802,15 @@ const ModalDemo = () => {
                 </Button>
               </div>
               {docAction && (
-                <p role="status" className="text-sm text-cl-text-secondary">
+                <p role="status" className="order-last basis-full sm:order-none sm:basis-auto text-sm text-cl-text-secondary">
                   {docAction}
                 </p>
               )}
               <div className="flex items-center gap-2">
                 <Button
-                  aria-label="Zoom in"
-                  className="p-2 hover:bg-cl-bg-hover rounded-cl-md transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
-                  disabled={docZoom === ZOOM_MAX}
-                  onClick={() => setDocZoom((z) => Math.min(ZOOM_MAX, z + ZOOM_STEP))}
-                >
-                  <svg
-                    className="w-5 h-5 text-cl-text-secondary"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7"
-                    />
-                  </svg>
-                </Button>
-                <Button
                   aria-label="Zoom out"
-                  className="p-2 hover:bg-cl-bg-hover rounded-cl-md transition-colors disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
-                  disabled={docZoom === ZOOM_MIN}
+                  className={c.iconBtn}
+                  aria-disabled={docZoom === ZOOM_MIN || undefined}
                   onClick={() => setDocZoom((z) => Math.max(ZOOM_MIN, z - ZOOM_STEP))}
                 >
                   <svg
@@ -775,6 +818,7 @@ const ModalDemo = () => {
                     fill="none"
                     viewBox="0 0 24 24"
                     stroke="currentColor"
+                    aria-hidden="true"
                   >
                     <path
                       strokeLinecap="round"
@@ -784,7 +828,28 @@ const ModalDemo = () => {
                     />
                   </svg>
                 </Button>
-                <span className="text-sm text-cl-text-tertiary ms-2">{docZoom}%</span>
+                <Button
+                  aria-label="Zoom in"
+                  className={c.iconBtn}
+                  aria-disabled={docZoom === ZOOM_MAX || undefined}
+                  onClick={() => setDocZoom((z) => Math.min(ZOOM_MAX, z + ZOOM_STEP))}
+                >
+                  <svg
+                    className="w-5 h-5 text-cl-text-secondary"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    aria-hidden="true"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0zM10 7v3m0 0v3m0-3h3m-3 0H7"
+                    />
+                  </svg>
+                </Button>
+                <span className="text-sm text-cl-text-tertiary ms-2 tabular-nums">{docZoom}%</span>
               </div>
             </footer>
           </div>
@@ -794,7 +859,7 @@ const ModalDemo = () => {
       {/* ─── Overlay & Behavior ──────────────────────────────────────────── */}
       <Section
         title="Overlay, Outside Click & Escape"
-        description="Customize the overlay backdrop, or keep a modal open with closeOnOverlayClick={false} and closeOnEscape={false}. Use that only when closing would lose work, such as unsaved changes, and always give the modal a visible close control."
+        description="Customize the overlay backdrop, or keep a modal open with `closeOnOverlayClick={false}` and `closeOnEscape={false}`. Use that only when closing would lose work, such as unsaved changes, and always give the modal a visible close control."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
@@ -824,8 +889,9 @@ const ModalDemo = () => {
             body: c.modalBody,
           }}
         >
-          <p className="text-cl-text-secondary">
-            Customize the overlay with overlayColor and overlayOpacity props.
+          <p className="text-sm text-cl-text-secondary">
+            Customize the overlay with the <code dir="ltr" className={c.code}>overlayColor</code> and{" "}
+            <code dir="ltr" className={c.code}>overlayOpacity</code> props.
           </p>
         </Modal>
         <Modal open={preventCloseOpen}
@@ -863,7 +929,7 @@ const ModalDemo = () => {
             body: c.modalBody,
           }}
         >
-          <p className="text-cl-text-secondary">
+          <p className="text-sm text-cl-text-secondary">
             This modal cannot be dismissed by clicking outside or pressing Escape.
             Use the buttons below.
           </p>
@@ -905,24 +971,34 @@ const ModalDemo = () => {
             <div className={`p-4 rounded-cl-md border bg-cl-accent-surface border-cl-border-input-focus`}>
               <div className="flex items-center justify-between">
                 <div>
-                  <p className={`font-medium text-cl-accent`}>Team Members</p>
-                  <p className={`text-sm text-cl-accent`}>5 members with access</p>
+                  <p className={`font-medium text-cl-text`}>Team Members</p>
+                  <p className={`text-sm text-cl-text-secondary`}>5 members with access</p>
                 </div>
                 <Button
-                  className={`px-3 py-1.5 text-cl-on-accent text-sm rounded-cl-md transition-colors bg-cl-accent hover:bg-cl-accent/90 cursor-pointer`}
+                  className={`px-3 py-1.5 pointer-coarse:min-h-11 text-cl-on-accent text-sm rounded-cl-md transition-colors bg-cl-accent hover:bg-cl-accent/90 cursor-pointer`}
                   onClick={() => setNestedLevel2Open(true)}
                 >
                   Manage
                 </Button>
               </div>
             </div>
-            <div className={`flex items-center justify-between p-4 border rounded-cl-md border-cl-border`}>
-              <div>
-                <p className={`font-medium text-cl-text`}>Notifications</p>
-                <p className={`text-sm text-cl-text-secondary`}>Email & push notifications</p>
-              </div>
-              <Switch defaultChecked aria-label="Notifications" />
-            </div>
+            {/* The whole row is the Switch's label, so on a phone the tap
+                target is the row, not just the 36 x 20 track. */}
+            <label
+              htmlFor="nested-notifications-switch"
+              className={`flex items-center justify-between gap-3 p-4 border rounded-cl-md border-cl-border cursor-pointer`}
+            >
+              <span>
+                <span className={`block font-medium text-cl-text`}>Notifications</span>
+                <span id="nested-notifications-desc" className={`block text-sm text-cl-text-secondary`}>Email & push notifications</span>
+              </span>
+              <Switch
+                id="nested-notifications-switch"
+                defaultChecked
+                aria-label="Notifications"
+                aria-describedby="nested-notifications-desc"
+              />
+            </label>
           </div>
           <div className={`flex justify-end gap-3 mt-6 pt-4 border-t border-cl-border`}>
             <Button
@@ -940,7 +1016,10 @@ const ModalDemo = () => {
           </div>
 
           <Modal open={nestedLevel2Open}
-            onOpenChange={setNestedLevel2Open}
+            onOpenChange={(next) => {
+              setNestedLevel2Open(next);
+              if (!next) setInviteNote(null);
+            }}
             title="Team Members"
             description="Manage project access and roles."
             nestingLevel={1}
@@ -994,7 +1073,10 @@ const ModalDemo = () => {
             <div className={`flex justify-end mt-6 pt-4 border-t border-cl-border`}>
               <Button
                 className={c.btnPrimary}
-                onClick={() => setNestedLevel2Open(false)}
+                onClick={() => {
+                  setNestedLevel2Open(false);
+                  setInviteNote(null);
+                }}
               >
                 Done
               </Button>
@@ -1021,17 +1103,17 @@ const ModalDemo = () => {
           classes={{
             root: "custom-root",
             overlay: "backdrop-blur-sm",
-            content: `w-full max-w-lg m-4 rounded-cl-lg shadow-2xl overflow-hidden bg-cl-bg`,
+            content: `w-full max-w-lg rounded-cl-lg shadow-2xl overflow-hidden bg-cl-bg`,
             header: "flex items-start gap-3 p-6 pb-4 border-b border-cl-border-input-focus",
             title: "font-semibold text-lg text-cl-accent",
-            closeTrigger: "shrink-0 p-1 rounded-cl-md hover:bg-cl-accent/10 transition-colors ms-auto",
+            closeTrigger: "shrink-0 inline-flex items-center justify-center p-1.5 rounded-cl-md hover:bg-cl-accent/10 transition-colors ms-auto cursor-pointer pointer-coarse:min-h-11 pointer-coarse:min-w-11 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent",
             body: "px-6 pb-6 pt-4",
           }}
         >
           <p className={c.text}>
-            The <code className="px-1.5 py-0.5 bg-cl-bg-hover rounded text-sm font-mono">classes</code> prop
-            accepts an object with keys for each slot: root, overlay, container, content, header, title,
-            description, icon, closeButton, closeIcon, and body.
+            The <code dir="ltr" className={c.code}>classes</code> prop
+            accepts an object with keys for each slot: root, overlay, positioner, content, header, title,
+            description, icon, closeTrigger, closeIcon, and body.
           </p>
           <div className="flex justify-end mt-6">
             <Button className={c.btnPrimary} onClick={() => setClassesOpen(false)}>
@@ -1073,8 +1155,8 @@ const ModalDemo = () => {
             body: c.modalBody,
           }}
         >
-          <p className="text-cl-text-secondary">
-            With <code className="px-1.5 py-0.5 bg-cl-bg-hover rounded text-sm font-mono">reduceMotion=true</code>,
+          <p className="text-sm text-cl-text-secondary">
+            With <code dir="ltr" className={c.code}>reduceMotion=true</code>,
             all open/close animations are suppressed regardless of user preference.
           </p>
         </Modal>
@@ -1094,9 +1176,9 @@ const ModalDemo = () => {
             body: c.modalBody,
           }}
         >
-          <p className="text-cl-text-secondary">
-            With <code className="px-1.5 py-0.5 bg-cl-bg-hover rounded text-sm font-mono">reduceMotion="auto"</code>,
-            animations are disabled only when the OS/browser <code className="px-1.5 py-0.5 bg-cl-bg-hover rounded text-sm font-mono">prefers-reduced-motion</code> media
+          <p className="text-sm text-cl-text-secondary">
+            With <code dir="ltr" className={c.code}>reduceMotion="auto"</code>,
+            animations are disabled only when the OS/browser <code dir="ltr" className={c.code}>prefers-reduced-motion</code> media
             query matches.
           </p>
         </Modal>
@@ -1135,17 +1217,9 @@ const ModalDemo = () => {
           }}
         >
           <div className="space-y-3">
-            <p className="text-cl-text-secondary">Try pressing Tab - focus stays within the modal.</p>
-            <input
-              type="text"
-              placeholder="First input"
-              className="w-full px-3 py-2 border border-cl-border rounded-cl-md outline-none focus:ring-2 focus:ring-cl-accent"
-            />
-            <input
-              type="text"
-              placeholder="Second input"
-              className="w-full px-3 py-2 border border-cl-border rounded-cl-md outline-none focus:ring-2 focus:ring-cl-accent"
-            />
+            <p className="text-sm text-cl-text-secondary">Try pressing Tab - focus stays within the modal.</p>
+            <Input name="focus-trap-name" label="Name" placeholder="Your name" />
+            <Input name="focus-trap-email" type="email" label="Email" placeholder="you@example.com" />
             <div className="flex justify-end gap-3">
               <Button className={c.btn} onClick={() => setFocusTrapOpen(false)}>
                 Cancel
@@ -1173,15 +1247,11 @@ const ModalDemo = () => {
           }}
         >
           <div className="space-y-3">
-            <p className="text-cl-text-secondary">
-              With <code className="px-1.5 py-0.5 bg-cl-bg-hover rounded text-sm font-mono">trapFocus=false</code>,
+            <p className="text-sm text-cl-text-secondary">
+              With <code dir="ltr" className={c.code}>trapFocus=false</code>,
               pressing Tab can move focus to elements behind the modal.
             </p>
-            <input
-              type="text"
-              placeholder="Input field"
-              className="w-full px-3 py-2 border border-cl-border rounded-cl-md outline-none focus:ring-2 focus:ring-cl-accent"
-            />
+            <Input name="no-focus-trap-note" label="Note" placeholder="Type, then press Tab" />
             <div className="flex justify-end">
               <Button className={c.btnPrimary} onClick={() => setNoFocusTrapOpen(false)}>
                 Close
@@ -1219,25 +1289,14 @@ const ModalDemo = () => {
           }}
         >
           <div className="space-y-3">
-            <div>
-              <label htmlFor="initial-focus-name" className="block text-sm font-medium text-cl-text mb-1">Name</label>
-              <input
-                id="initial-focus-name"
-                type="text"
-                placeholder="Your name"
-                className="w-full px-3 py-2 border border-cl-border rounded-cl-md outline-none focus:ring-2 focus:ring-cl-accent"
-              />
-            </div>
-            <div>
-              <label htmlFor="initial-focus-email" className="block text-sm font-medium text-cl-text mb-1">Email</label>
-              <input
-                id="initial-focus-email"
-                ref={initialFocusRef}
-                type="email"
-                placeholder="you@example.com"
-                className="w-full px-3 py-2 border border-cl-border rounded-cl-md outline-none focus:ring-2 focus:ring-cl-accent"
-              />
-            </div>
+            <Input name="initial-focus-name" label="Name" placeholder="Your name" />
+            <Input
+              ref={initialFocusRef}
+              name="initial-focus-email"
+              type="email"
+              label="Email"
+              placeholder="you@example.com"
+            />
             <div className="flex justify-end">
               <Button className={c.btnPrimary} onClick={() => setInitialFocusOpen(false)}>
                 Submit
@@ -1255,11 +1314,11 @@ const ModalDemo = () => {
       >
         <DemoWrapper isDarkMode={dark} layout="block">
           <div className="space-y-3">
-            <Button className={c.btnPrimary} onClick={() => setKeepMountedOpen(true)}>
+            <Button className={c.btnPrimary} onClick={() => setKeepMounted(true)}>
               Keep Mounted Modal
             </Button>
             {keepMountedLog.length > 0 && (
-              <div className={`text-xs font-mono p-3 rounded-cl-md max-h-32 overflow-auto bg-cl-bg-elevated text-cl-text-secondary`}>
+              <div role="log" aria-label="Keep Mounted events" className={`text-xs font-mono p-3 rounded-cl-md max-h-32 overflow-auto bg-cl-bg-elevated text-cl-text-secondary`}>
                 {keepMountedLog.map((log, i) => (
                   <div key={i}>{log}</div>
                 ))}
@@ -1268,8 +1327,9 @@ const ModalDemo = () => {
           </div>
         </DemoWrapper>
         <Modal
+          id="keep-mounted-dialog"
           open={keepMountedOpen}
-          onOpenChange={setKeepMountedOpen}
+          onOpenChange={setKeepMounted}
           title="Keep Mounted"
           description="This modal stays in the DOM even when closed."
           keepMounted
@@ -1283,9 +1343,13 @@ const ModalDemo = () => {
             body: c.modalBody,
           }}
         >
-          <KeepMountedLogger onLog={handleKeepMountedLog} />
+          <p className="text-sm text-cl-text-secondary mb-3">
+            Type a draft, close the modal and open it again: the text is still
+            there, because the content was never unmounted.
+          </p>
+          <Input name="keep-mounted-draft" label="Draft" placeholder="Type something" />
           <div className="flex justify-end mt-4">
-            <Button className={c.btnPrimary} onClick={() => setKeepMountedOpen(false)}>
+            <Button className={c.btnPrimary} onClick={() => setKeepMounted(false)}>
               Close
             </Button>
           </div>
@@ -1308,23 +1372,23 @@ const ModalDemo = () => {
           title="Custom Close Icon"
           description="This modal uses a custom close icon."
           closeIcon={
-            // A chevron, not another X. The previous icon was a plus rotated
-            // 45 degrees, which is an X — a real `closeIcon` passing a node
-            // indistinguishable from the default, so the section demonstrated
-            // nothing a reader could see.
-            <svg
-              className="w-5 h-5"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={2.5}
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M19 9l-7 7-7-7"
-              />
-            </svg>
+            // A visible "Close" label beside a small X: different enough from
+            // the default icon to see the prop at work, and still a dismiss
+            // affordance (a chevron read as expand/collapse). The button keeps
+            // its "Close modal" name, which contains the visible word.
+            <span className="inline-flex items-center gap-1.5 px-1 text-sm font-medium text-cl-text-secondary">
+              <svg
+                className="w-4 h-4"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2.5}
+                aria-hidden="true"
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+              Close
+            </span>
           }
           classes={{
             content: c.modalContent,
@@ -1335,8 +1399,8 @@ const ModalDemo = () => {
             body: c.modalBody,
           }}
         >
-          <p className="text-cl-text-secondary">
-            Pass any ReactNode to the <code className="px-1.5 py-0.5 bg-cl-bg-hover rounded text-sm font-mono">closeIcon</code> prop
+          <p className="text-sm text-cl-text-secondary">
+            Pass any ReactNode to the <code dir="ltr" className={c.code}>closeIcon</code> prop
             to replace the default close icon.
           </p>
         </Modal>
@@ -1345,7 +1409,7 @@ const ModalDemo = () => {
       {/* ─── Disable Animation ───────────────────────────────────────────── */}
       <Section
         title="Disable Animation"
-        description="Instantly show and hide the modal without transitions."
+        description="Instantly show and hide one modal without transitions, whatever the reader's motion preference."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
@@ -1358,7 +1422,7 @@ const ModalDemo = () => {
           onOpenChange={setDisableAnimOpen}
           title="No Animation"
           description="This modal opens and closes instantly."
-          reduceMotion={true}
+          animationDuration={0}
           classes={{
             content: c.modalContent,
             header: c.modalHeader,
@@ -1369,9 +1433,11 @@ const ModalDemo = () => {
             body: c.modalBody,
           }}
         >
-          <p className="text-cl-text-secondary">
-            <code className="px-1.5 py-0.5 bg-cl-bg-hover rounded text-sm font-mono">reduceMotion={true}</code> removes the
-            open/close transitions; the default, <code className="px-1.5 py-0.5 bg-cl-bg-hover rounded text-sm font-mono">"auto"</code>, follows the OS setting.
+          <p className="text-sm text-cl-text-secondary">
+            <code dir="ltr" className={c.code}>{"animationDuration={0}"}</code> turns this
+            modal's transitions off outright. It differs from{" "}
+            <code dir="ltr" className={c.code}>{"reduceMotion={true}"}</code> above in intent: that
+            one says "this user wants less motion", this one says "this modal has no animation".
           </p>
         </Modal>
       </Section>
@@ -1403,8 +1469,8 @@ const ModalDemo = () => {
             body: c.modalBody,
           }}
         >
-          <p className="text-cl-text-secondary">
-            Use the <code className="px-1.5 py-0.5 bg-cl-bg-hover rounded text-sm font-mono">zIndex</code> prop
+          <p className="text-sm text-cl-text-secondary">
+            Use the <code dir="ltr" className={c.code}>zIndex</code> prop
             to control stacking order when integrating with other overlays.
           </p>
         </Modal>
@@ -1454,7 +1520,10 @@ const ModalDemo = () => {
         <Modal
           ref={modalRef}
           open={refForwardOpen}
-          onOpenChange={setRefForwardOpen}
+          onOpenChange={(next) => {
+            setRefForwardOpen(next);
+            if (!next) setRefFocusReadout("nothing yet");
+          }}
           title="Ref Forwarding"
           description="A ref is attached to this modal's content element."
           classes={{
@@ -1467,16 +1536,16 @@ const ModalDemo = () => {
             body: c.modalBody,
           }}
         >
-          <p className="text-cl-text-secondary">
+          <p className="text-sm text-cl-text-secondary">
             The parent holds a ref to this modal. Use it for imperative actions
-            like <code className="px-1.5 py-0.5 bg-cl-bg-hover rounded text-sm font-mono">ref.current?.focus()</code>.
+            like <code dir="ltr" className={c.code}>ref.current?.focus()</code>.
           </p>
           {/* Inside the modal: it traps focus while open, and closed there is
               nothing for the ref to point at, so a button outside could never
               be used. */}
-          <div className="flex justify-end gap-2 mt-4">
+          <div className="flex flex-wrap justify-end gap-2 mt-4">
             <Button
-              className={c.btn}
+              className={`whitespace-nowrap ${c.btn}`}
               onClick={() => {
                 modalRef.current?.focus();
                 setRefFocusReadout(
@@ -1486,9 +1555,15 @@ const ModalDemo = () => {
                 );
               }}
             >
-              Focus Modal via Ref
+              Focus via ref
             </Button>
-            <Button className={c.btnPrimary} onClick={() => setRefForwardOpen(false)}>
+            <Button
+              className={c.btnPrimary}
+              onClick={() => {
+                setRefForwardOpen(false);
+                setRefFocusReadout("nothing yet");
+              }}
+            >
               Close
             </Button>
           </div>
@@ -1533,12 +1608,12 @@ const ModalDemo = () => {
       {/* ─── Uncontrolled ────────────────────────────────────────────────── */}
       <Section
         title="Uncontrolled"
-        description="Uncontrolled: mount it open, and it closes itself (its close button, Escape, the overlay). Use this for a dialog that appears once, such as an announcement or a route's dialog; use open/onOpenChange when the page needs to open it again or know its state."
+        description="Uncontrolled: mount it open, and it closes itself (its close button, Escape, the overlay). Use this for a dialog that appears once, such as an announcement or a route's dialog; use `open`/`onOpenChange` when the page needs to open it again or know its state."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="inline">
           <Button
-            className="border border-cl-border bg-cl-bg-elevated text-cl-text"
+            className={c.btn}
             onClick={() => setNoticeMounts((n) => n + 1)}
           >
             Show it
@@ -1582,7 +1657,7 @@ const ModalDemo = () => {
           lockScroll={false}
           restoreFocus={false}
         >
-          <p>
+          <p className="text-sm text-cl-text-secondary">
             The page behind is still scrollable and undimmed. Each of the three is
             a separate prop, so a modal that should dim but not lock, or lock but
             not restore, is one prop away.
@@ -1602,7 +1677,7 @@ const ModalDemo = () => {
           </Button>
         </DemoWrapper>
         <Modal open={formModalOpen} onOpenChange={setFormModalOpen} title="Contact us">
-          <FormDemo onEmpty="Submit with the email empty: the browser blocks the submit and focuses the email field, which is inside the dialog's focus trap.">
+          <FormDemo className="sm:max-w-none" onEmpty="Submit with the email empty: the browser blocks the submit and focuses the email field, which is inside the dialog's focus trap.">
             <Input name="email" type="email" label="Email" required />
           </FormDemo>
         </Modal>

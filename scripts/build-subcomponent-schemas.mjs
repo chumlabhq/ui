@@ -58,7 +58,7 @@ function exportedTags(name) {
 }
 
 /** Own props of `<Tag>Props`, inherited DOM attributes excluded. */
-function propsOfType(typeName, files) {
+function propsOfType(typeName, files, discriminant = null) {
   for (const file of files) {
     const sf = program.getSourceFile(file);
     if (!sf) continue;
@@ -73,20 +73,82 @@ function propsOfType(typeName, files) {
     if (!found) continue;
 
     const type = checker.getTypeAtLocation(found.name);
-    const members = type.isUnion()
-      ? [...new Map(type.types.flatMap((t) => checker.getPropertiesOfType(t)).map((s) => [s.getName(), s])).values()]
-      : checker.getPropertiesOfType(type);
+    /**
+     * A discriminated union's members, each with its own types. Read as one
+     * map keyed by name, the last member won: Accordion's single-selection
+     * branch documented `onValueChange` as taking `string[]`, the multiple
+     * branch's signature. A schema branch that fixes the discriminant (a
+     * `const`) reads only its own member; the root reads them all, a prop that
+     * differs between members rendering as the union of its types.
+     */
+    let constituents = type.isUnion() ? type.types : [type];
+    if (discriminant && type.isUnion()) {
+      const own = constituents.filter((t) => {
+        const d = checker.getPropertyOfType(t, discriminant.prop);
+        if (!d) return false;
+        const dt = checker.getTypeOfSymbolAtLocation(d, found);
+        return checker.typeToString(dt) === JSON.stringify(discriminant.value);
+      });
+      if (own.length) constituents = own;
+    }
+    const byName = new Map();
+    for (const t of constituents) {
+      for (const sym of checker.getPropertiesOfType(t)) {
+        if (!byName.has(sym.getName())) byName.set(sym.getName(), []);
+        byName.get(sym.getName()).push(sym);
+      }
+    }
 
     const props = {};
-    for (const sym of members) {
+    for (const [propName, syms] of byName) {
+      const sym = syms[0];
       const decl = sym.declarations?.[0];
       if (!decl) continue;
       const from = decl.getSourceFile().fileName;
       // Inherited React and DOM attributes are not this component's API.
       if (from.includes("node_modules") || from.includes("typescript/lib")) continue;
-      const text = checker.typeToString(checker.getTypeOfSymbolAtLocation(sym, decl)).replace(/\s+/g, " ");
+      const texts = [];
+      for (const each of syms) {
+        const d = each.declarations?.[0] ?? decl;
+        const one = checker.typeToString(checker.getTypeOfSymbolAtLocation(each, d)).replace(/\s+/g, " ");
+        if (!texts.includes(one)) texts.push(one);
+      }
+      // A function type is parenthesised before it joins a union, or
+      // `(a) => void | (b) => void` reads as one function returning a union.
+      const wrapped = (t) => {
+        if (!t.startsWith("(")) return false;
+        let depth = 0;
+        for (let i = 0; i < t.length; i += 1) {
+          if (t[i] === "(") depth += 1;
+          else if (t[i] === ")") { depth -= 1; if (depth === 0 && i < t.length - 1) return false; }
+        }
+        return true;
+      };
+      // Each member's type split at its top-level `|`, so one member's
+      // `loadOptions?: undefined` and another's function read as the function,
+      // and `null` is said once.
+      const topLevel = (t) => {
+        const parts = [];
+        let depth = 0;
+        let cur = "";
+        for (let i = 0; i < t.length; i += 1) {
+          const ch = t[i];
+          if ("([{<".includes(ch)) depth += 1;
+          else if (")]}".includes(ch) || (ch === ">" && t[i - 1] !== "=")) depth -= 1;
+          if (depth === 0 && t.startsWith(" | ", i)) { parts.push(cur); cur = ""; i += 2; continue; }
+          cur += ch;
+        }
+        parts.push(cur);
+        return parts.map((x) => x.trim()).filter(Boolean);
+      };
+      const all = texts.flatMap(topLevel);
+      const optional = all.includes("undefined");
+      const kept = [...new Set(all.filter((t) => t !== "undefined"))];
+      const text = texts.length === 1
+        ? texts[0]
+        : kept.map((t) => (/=>/.test(t) && !wrapped(t) ? `(${t})` : t)).join(" | ") + (optional ? " | undefined" : "");
       const doc = ts.displayPartsToString(sym.getDocumentationComment(checker)).replace(/\s+/g, " ").trim();
-      props[sym.getName()] = { type: text, ...(doc ? { description: doc } : {}) };
+      props[propName] = { type: text, ...(doc ? { description: doc } : {}) };
     }
     if (Object.keys(props).length) return props;
   }
@@ -252,19 +314,34 @@ for (const name of names) {
   // A component whose schema is a discriminated union has no top-level
   // `properties` at all — RadioButton's is a `oneOf` of RadioButton and
   // RadioGroup — so its branches are treated as roots of their own.
+  // An untitled branch of the root's own union is read as that member only,
+  // found by the `const` it fixes (Accordion's `selectionMode`).
+  const discriminantOf = (branch) => {
+    const entry = Object.entries(branch.properties ?? {}).find(([, v]) => v && v.const !== undefined);
+    return entry ? { prop: entry[0], value: entry[1].const } : null;
+  };
   const roots = [
-    [name, schema.properties],
-    ...(schema.oneOf ?? []).map((branch) => [branch.title ?? name, branch.properties]),
+    [name, schema.properties, null],
+    ...(schema.oneOf ?? []).map((branch) => [branch.title ?? name, branch.properties, branch.title ? null : discriminantOf(branch)]),
   ].filter(([, properties]) => properties);
 
-  for (const [tag, properties] of roots) {
-  const rootTsProps = propsOfType(`${tag}Props`, files) ?? {};
+  for (const [tag, properties, discriminant] of roots) {
+  const rootTsProps = propsOfType(`${tag}Props`, files, discriminant) ?? {};
   for (const [prop, value] of Object.entries(properties)) {
     // A `oneOf` of object branches renders as "object" too — `tooltip` is
     // `ReactNode | TooltipConfig` and both branches carry the same one word.
+    //
+    // So do two more shapes the page showed as nothing useful: a prop the
+    // schema gives no type at all (it rendered an em dash — Accordion's
+    // `onValueChange`, DatePicker's `value`), and an array, which JSON Schema
+    // calls `array` whatever it holds (`Table.columns`, `Slider.value` as
+    // "number | array"). The declaration names what to pass; the schema word
+    // did not.
+    const untyped = value.type === undefined && !value.enum && !value.oneOf && value.const === undefined;
+    const arrayish = value.type === "array" || (Array.isArray(value.type) && value.type.includes("array"));
     const bare =
       !value.enum &&
-      (value.type === "object" ||
+      (value.type === "object" || untyped || arrayish ||
         (Array.isArray(value.oneOf) && value.oneOf.every((b) => b.type === "object" && !b.enum)));
     const tsType = rootTsProps[prop]?.type;
     if (bare && tsType) value["x-tsType"] = tsType;

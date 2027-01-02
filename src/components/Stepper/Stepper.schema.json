@@ -19,23 +19,23 @@
           },
           "label": {
             "type": "object",
-            "description": "React.ReactNode — Step label text."
+            "description": "Step label text."
           },
           "description": {
             "type": "object",
-            "description": "React.ReactNode — Step description text."
+            "description": "Step description text."
           },
           "icon": {
             "type": "object",
-            "description": "ReactNode — Replaces the number in the indicator while the step is pending or active. Rendered as given."
+            "description": "Replaces the number in the indicator while the step is pending or active. Rendered as given."
           },
           "completedIcon": {
             "type": "object",
-            "description": "ReactNode — Replaces the default check once the step is complete. Rendered as given."
+            "description": "Replaces the default check once the step is complete. Rendered as given."
           },
           "errorIcon": {
             "type": "object",
-            "description": "ReactNode — Replaces the indicator's content when the step reports an error. Rendered as given."
+            "description": "Replaces the indicator's content when the step reports an error. Rendered as given."
           },
           "disabled": {
             "type": "boolean",
@@ -43,14 +43,15 @@
           },
           "tooltip": {
             "type": "object",
-            "description": "React.ReactNode | StepTooltipConfig — Tooltip content or configuration for the step."
+            "description": "Tooltip content or configuration for the step."
           }
         },
         "required": [
           "id"
         ]
       },
-      "default": []
+      "default": [],
+      "x-tsType": "Step[]"
     },
     "value": {
       "type": [
@@ -68,12 +69,12 @@
     },
     "onValueChange": {
       "type": "object",
-      "description": "(stepId: string | number) => void — Callback fired when the active step changes.",
+      "description": "Callback fired when the active step changes.",
       "x-tsType": "((stepId: string | number) => void) | undefined"
     },
     "beforeStepChange": {
       "type": "object",
-      "description": "(nextStepId: string | number, currentStepId: string | number) => boolean — Guard callback invoked before changing steps. Return false to prevent the change.",
+      "description": "Guard callback invoked before changing steps. Return false to prevent the change.",
       "x-tsType": "((nextStepId: string | number, currentStepId: string | number) => boolean) | undefined"
     },
     "orientation": {
@@ -106,12 +107,12 @@
     },
     "isStepClickable": {
       "type": "object",
-      "description": "(stepId: string | number, status: StepStatus) => boolean — Determines whether a step is clickable.",
+      "description": "Determines whether a step is clickable.",
       "x-tsType": "((stepId: string | number, status: StepStatus) => boolean) | undefined"
     },
     "getStepStatus": {
       "type": "object",
-      "description": "(stepId: string | number, index: number, activeIndex: number) => StepStatus — Custom function to determine step status.",
+      "description": "Custom function to determine step status.",
       "x-tsType": "((stepId: string | number, index: number, activeIndex: number) => StepStatus) | undefined"
     },
     "showLabels": {
@@ -140,12 +141,12 @@
     },
     "completedIcon": {
       "type": "object",
-      "description": "ReactNode — Replaces every step's completed check. Rendered as given; a step's own `completedIcon` wins.",
+      "description": "Replaces every step's completed check. Rendered as given; a step's own `completedIcon` wins.",
       "x-tsType": "ReactNode"
     },
     "errorIcon": {
       "type": "object",
-      "description": "ReactNode — Replaces every step's error mark. Rendered as given; a step's own `errorIcon` wins.",
+      "description": "Replaces every step's error mark. Rendered as given; a step's own `errorIcon` wins.",
       "x-tsType": "ReactNode"
     },
     "fullWidth": {
@@ -318,7 +319,7 @@
     },
     "renderStep": {
       "type": "object",
-      "description": "(props: StepRenderProps, defaultElement: ReactElement) => ReactNode — Custom step render function.",
+      "description": "Custom step render function.",
       "x-tsType": "((props: StepRenderProps, defaultElement: ReactElement<unknown, string | JSXElementConstructor<any>>) => ReactNode) | undefined"
     }
   },

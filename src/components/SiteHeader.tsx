@@ -1,9 +1,10 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useRef, useState, type MouseEvent } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useBuyMeCoffee } from "./useBuyMeCoffee.js";
 import { UserMenu } from "./UserMenu.js";
 import { Button } from "./ui/index.js";
 import { useTheme } from "../contexts/ThemeContext.js";
+import { useDrawerDialog } from "../pages/demo/lib/drawerDialog.js";
 import logoLight from "../assets/images/logo-light.png";
 import logoDark from "../assets/images/logo-dark.png";
 
@@ -11,6 +12,27 @@ import logoDark from "../assets/images/logo-dark.png";
 // back to true to restore it, and restore --header-height in index.css
 // (64px → 112px sm+ / 172px mobile) so page offsets account for the strip again.
 const SHOW_ANNOUNCEMENT = false;
+
+const MENU_ID = "site-mobile-menu";
+
+/** A plain left click: a modified one keeps the browser's open-in-new-tab. */
+const isPlainClick = (e: MouseEvent) =>
+  e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
+
+/**
+ * "Skip to content" target: the page's `<main>`. Pages render their own, so
+ * this finds it rather than relying on each page to carry an id. Focus goes
+ * to the element itself (made programmatically focusable), which also moves
+ * the sequential focus start point there.
+ */
+function skipToMain(e: MouseEvent<HTMLAnchorElement>) {
+  const main =
+    document.getElementById("main-content") ?? document.querySelector("main");
+  if (!main) return;
+  e.preventDefault();
+  if (!main.hasAttribute("tabindex")) main.setAttribute("tabindex", "-1");
+  main.focus();
+}
 
 /**
  * Deep-space site header. Solid bg-base, hairline bottom rule, plain text
@@ -21,12 +43,60 @@ export function SiteHeader() {
   const [menuOpen, setMenuOpen] = useState(false);
   const { open: openBuyCoffee } = useBuyMeCoffee();
   const { theme, toggleTheme } = useTheme();
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const hamburgerRef = useRef<HTMLButtonElement>(null);
+  const menuPanelRef = useRef<HTMLDivElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const openedByKeyboard = useRef(false);
+
+  // The drawer is a modal dialog: focus moves into it, Tab stays inside,
+  // Escape closes, and focus returns to the hamburger. A keyboard open lands
+  // on the close button; a tap lands on the panel itself, because WebKit
+  // counts a script focus after a tap as :focus-visible and drew the close
+  // button's ring on every tap-open.
+  useDrawerDialog({
+    open: menuOpen,
+    onClose: () => setMenuOpen(false),
+    panelRef: menuPanelRef,
+    triggerRef: hamburgerRef,
+    initialFocus: () => (openedByKeyboard.current ? closeButtonRef.current : null),
+  });
+
+  // "Get started" is the marketing Button rendered as an anchor, so a click
+  // was a full page load (entry chunk refetched, state reset) where every
+  // other header link routes in place. A plain click routes client-side; a
+  // modified click still opens a new tab from the real href.
+  const goToGettingStarted = (e: MouseEvent<HTMLAnchorElement>) => {
+    setMenuOpen(false);
+    if (!isPlainClick(e)) return;
+    e.preventDefault();
+    navigate("/getting-started");
+  };
 
   const navLink =
     "text-[14px] font-normal text-cl-text hover:text-cl-text-secondary transition-colors duration-150";
 
+  // Where the reader is. A blog post is inside the Blog section rather than
+  // on its page, so it gets `true`, not `page`. Drawn in the accent with an
+  // underline, so the state is not carried by colour alone.
+  const currentFor = (path: string) =>
+    pathname === path ? ("page" as const) : pathname.startsWith(`${path}/`) ? ("true" as const) : undefined;
+  const currentClass = (path: string) =>
+    currentFor(path) ? " text-cl-accent! underline underline-offset-[6px] decoration-1" : "";
+  const currentMenuClass = (path: string) => (currentFor(path) ? " text-cl-accent! font-medium" : "");
+
   return (
     <>
+      {/* WCAG 2.4.1: without it a keyboard user tabbed through the header —
+          and on docs pages the whole sidebar, 44 stops — on every page. */}
+      <a
+        href="#main-content"
+        onClick={skipToMain}
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:start-3 focus:z-[70] focus:px-4 focus:py-2 focus:rounded-md focus:bg-fg focus:text-bg-base focus:text-[14px] focus:font-medium focus:outline-none focus:ring-2 focus:ring-cl-accent focus:ring-offset-2 focus:ring-offset-cl-bg"
+      >
+        Skip to content
+      </a>
       <div className="header-mount-fade pointer-events-auto fixed top-0 left-0 right-0 z-50">
         {SHOW_ANNOUNCEMENT && (
         <div
@@ -104,7 +174,7 @@ export function SiteHeader() {
             <div className="grid grid-cols-[1fr_auto_1fr] items-center h-[64px] gap-4">
             <Link
               to="/"
-              className="col-start-1 flex items-center text-cl-text -ml-1 justify-self-start"
+              className="col-start-1 flex items-center text-cl-text -ms-1 justify-self-start"
               aria-label="Chumlab home"
               data-track-event="nav_click"
               data-track-location="header"
@@ -129,7 +199,8 @@ export function SiteHeader() {
               </Link>
               <Link
                 to="/blog"
-                className={navLink}
+                aria-current={currentFor("/blog")}
+                className={navLink + currentClass("/blog")}
                 data-track-event="nav_click"
                 data-track-location="header"
                 data-track-target="blog"
@@ -138,7 +209,8 @@ export function SiteHeader() {
               </Link>
               <Link
                 to="/faq"
-                className={navLink}
+                aria-current={currentFor("/faq")}
+                className={navLink + currentClass("/faq")}
                 data-track-event="nav_click"
                 data-track-location="header"
                 data-track-target="faq"
@@ -157,7 +229,7 @@ export function SiteHeader() {
               </button>
             </nav>
 
-            <div className="col-start-3 flex items-center gap-3 justify-self-end -mr-2">
+            <div className="col-start-3 flex items-center gap-3 justify-self-end -me-2">
               <button
                 type="button"
                 onClick={toggleTheme}
@@ -232,6 +304,7 @@ export function SiteHeader() {
                 size="sm"
                 as="a"
                 href="/getting-started"
+                onClick={goToGettingStarted}
                 fullWidthMobile={false}
                 className="hidden sm:inline-flex"
                 data-track-event="cta_click"
@@ -244,8 +317,17 @@ export function SiteHeader() {
               {/* Hamburger — mobile only. Same 36×36 box as the theme
                   toggle so the right-edge optical balance matches. */}
               <button
+                ref={hamburgerRef}
+                type="button"
+                aria-haspopup="dialog"
+                aria-expanded={menuOpen}
+                aria-controls={MENU_ID}
                 className="md:hidden flex items-center justify-center w-9 h-9 rounded-md border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-text/5 text-cl-text-secondary hover:text-cl-text transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:ring-offset-2 focus-visible:ring-offset-cl-bg"
-                onClick={() => setMenuOpen(true)}
+                onClick={(e) => {
+                  // Enter or Space on a button fires a click with detail 0.
+                  openedByKeyboard.current = e.detail === 0;
+                  setMenuOpen(true);
+                }}
                 aria-label="Open menu"
                 data-track-event="mobile_menu_open"
               >
@@ -257,6 +339,7 @@ export function SiteHeader() {
                   stroke="currentColor"
                   strokeWidth="1.5"
                   strokeLinecap="round"
+                  aria-hidden
                 >
                   <line x1="4" y1="7" x2="20" y2="7" />
                   <line x1="4" y1="14" x2="20" y2="14" />
@@ -275,25 +358,43 @@ export function SiteHeader() {
             className="absolute inset-0 bg-bg-base/80"
             onClick={() => setMenuOpen(false)}
           />
-          <nav className="absolute top-0 right-0 h-full w-72 max-w-[85vw] bg-bg-base rule rule-l animate-slide-in-right flex flex-col py-6 px-6">
-            <button
-              className="self-end mb-8 flex items-center justify-center w-9 h-9 text-cl-text hover:text-cl-text-secondary transition-colors"
-              onClick={() => setMenuOpen(false)}
-              aria-label="Close menu"
-            >
-              <svg
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
+          <div
+            ref={menuPanelRef}
+            id={MENU_ID}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menu"
+            tabIndex={-1}
+            className="absolute top-0 end-0 h-full w-72 max-w-[85vw] bg-bg-base rule rule-s animate-slide-in-right flex flex-col pb-6 px-6 outline-none"
+          >
+            {/* The close button sits exactly where the hamburger was (a
+                64px row, the header's inset from the edge), so a second tap
+                in the same spot closes the drawer. */}
+            <div className="h-[64px] shrink-0 flex items-center justify-end -me-3 sm:-me-2 mb-2">
+              <button
+                ref={closeButtonRef}
+                type="button"
+                className="flex items-center justify-center w-9 h-9 rounded-md text-cl-text hover:text-cl-text-secondary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent"
+                onClick={() => setMenuOpen(false)}
+                aria-label="Close menu"
               >
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
-            </button>
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  aria-hidden
+                >
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
+
+            <nav aria-label="Site" className="flex flex-col">
 
             <div className="eyebrow mb-3">Menu</div>
             <div className="rule rule-t" />
@@ -310,8 +411,9 @@ export function SiteHeader() {
             </Link>
             <Link
               to="/blog"
+              aria-current={currentFor("/blog")}
               onClick={() => setMenuOpen(false)}
-              className="text-[15px] font-normal text-cl-text py-3.5 rule rule-b"
+              className={"text-[15px] font-normal text-cl-text py-3.5 rule rule-b" + currentMenuClass("/blog")}
               data-track-event="nav_click"
               data-track-location="mobile_menu"
               data-track-target="blog"
@@ -320,8 +422,9 @@ export function SiteHeader() {
             </Link>
             <Link
               to="/faq"
+              aria-current={currentFor("/faq")}
               onClick={() => setMenuOpen(false)}
-              className="text-[15px] font-normal text-cl-text py-3.5 rule rule-b"
+              className={"text-[15px] font-normal text-cl-text py-3.5 rule rule-b" + currentMenuClass("/faq")}
               data-track-event="nav_click"
               data-track-location="mobile_menu"
               data-track-target="faq"
@@ -334,7 +437,7 @@ export function SiteHeader() {
                 setMenuOpen(false);
                 openBuyCoffee();
               }}
-              className="cursor-pointer text-left text-[15px] font-normal text-cl-text py-3.5 rule rule-b"
+              className="cursor-pointer text-start text-[15px] font-normal text-cl-text py-3.5 rule rule-b"
               data-track-event="nav_click"
               data-track-location="mobile_menu"
               data-track-target="support"
@@ -360,7 +463,7 @@ export function SiteHeader() {
               size="md"
               as="a"
               href="/getting-started"
-              onClick={() => setMenuOpen(false)}
+              onClick={goToGettingStarted}
               className="mt-3"
               data-track-event="cta_click"
               data-track-location="mobile_menu"
@@ -368,7 +471,8 @@ export function SiteHeader() {
             >
               Get started
             </Button>
-          </nav>
+            </nav>
+          </div>
         </div>
       )}
     </>

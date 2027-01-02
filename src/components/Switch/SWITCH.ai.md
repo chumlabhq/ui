@@ -56,7 +56,10 @@ export default function Example() {
 
 Each is written or absent, never `"false"`, so the bare attribute selector is
 the one to use: `[data-error]`, not `[data-error="true"]`. All of them sit on
-the root.
+the root; the control (the track) repeats `data-state`, `data-checked`,
+`data-disabled`, `data-loading` and `data-error`, the thumb repeats `data-state`
+and `data-loading`, and the label and description repeat `data-disabled` and
+`data-loading`.
 
 - `data-state="checked" | "unchecked"` — always present
 - `data-checked="true"` — only while checked, for a selector that wants presence
@@ -67,24 +70,38 @@ the root.
 - `data-reduce-motion="true"` — while reduced motion is in force
 - `data-invalid="true"` — on the message element, when it is the error message
 
-### The error state has no control paint
+### The error state rings the track
 
-Every other field in the library colours a border in its error state. A switch
-has no border to colour, so `error` does three things and none of them touch
-the track: it sets `data-error` on the root, links `errorMessage` through
-`aria-describedby`, sets `aria-invalid` on the control, and paints the message
-`text-cl-error`.
+A switch has no border to colour, so in its error state the track gets a 2px
+`cl-error` ring (`data-[error]:ring-2 data-[error]:ring-cl-error` on the
+control). `error` also sets `data-error` on the root and the control, links
+`errorMessage` through `aria-describedby`, sets `aria-invalid` on the control,
+and paints the message `text-cl-error`.
 
-If you want the track itself to react, the attribute is the hook:
+To restyle it, override the control's `data-[error]:` classes:
 
 ```tsx
 <Switch
   error
   errorMessage="You must accept the terms"
-  classes={{ control: "bg-cl-bg-hover data-[state=checked]:bg-cl-accent" }}
-  className="data-[error]:ring-2 data-[error]:ring-cl-error/40"
+  classes={{ control: "data-[error]:ring-cl-error/60" }}
 />
 ```
+
+### Loading keeps focus
+
+`loading` sets `aria-disabled` and ignores clicks and keys, but does not set
+native `disabled`: a disabled button leaves the tab order, so the switch a
+keyboard user had just toggled would drop focus to `<body>` when it started
+loading.
+
+### Sizing
+
+`--switch-tracker-width`, `--switch-tracker-height` and `--switch-thumb-size`
+size the track and thumb. The thumb rests 2px in from the inline start and its
+checked travel is `calc(width - thumb - 4px)` from the same properties, so it
+stops 2px from either end at any size. Size a switch with these properties, not
+with `h-`/`w-` classes on the slots, which the travel cannot see.
 
 ---
 
@@ -102,7 +119,7 @@ If you want the track itself to react, the attribute is the hook:
 | `control` | The track the thumb slides along. |
 | `thumb` | The handle that slides. |
 | `message` | The error or hint line under the row. |
-| `loading` | The spinner shown on the thumb while a change is in flight. |
+| `loading` | The spinner shown beside the track while the change is in flight. |
 
 
 **A plain utility of yours wins over every default in its group on that slot, states included.**
@@ -165,32 +182,32 @@ A `<button role="switch">`, not a checkbox — which is why `Enter` activates it
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
 | `className` | string | — | CSS class for the root element. |
-| `label` | object | — | React.ReactNode — Label displayed alongside the switch. |
-| `description` | object | — | React.ReactNode — Description text below the label. |
+| `label` | `ReactNode` | — | Label displayed alongside the switch. |
+| `description` | `ReactNode` | — | Description text below the label. |
 | `checked` | boolean | — | Controlled checked state. |
 | `defaultChecked` | boolean | `false` | Default uncontrolled checked state. |
-| `onCheckedChange` | object | — | (checked: boolean) => void — Fires with the new `checked` state. The `value` prop is form data and is never reported here. |
+| `onCheckedChange` | `(checked: boolean) => void` | — | Fires with the new `checked` state. The `value` prop is form data and is never reported here. |
 | `name` | string | — | Form field name attribute. |
 | `value` | string | `"on"` | Value attribute for the hidden input element. |
 | `required` | boolean | `false` | Whether the field is required. |
 | `id` | string | — | HTML id attribute. |
 | `disabled` | boolean | `false` | Whether the switch is disabled. |
 | `error` | boolean | `false` | Whether the switch is in an error state. |
-| `errorMessage` | object | — | React.ReactNode — Error message displayed below the switch. |
+| `errorMessage` | `ReactNode` | — | Error message displayed below the switch. |
 | `success` | boolean | `false` | Whether the switch is in a success state. |
-| `successMessage` | object | — | React.ReactNode — Success message displayed below the switch. |
+| `successMessage` | `ReactNode` | — | Success message displayed below the switch. |
 | `loading` | boolean | `false` | Whether the switch is in a loading state. |
-| `loader` | object | — | React.ReactNode — Custom loader element. |
+| `loader` | `ReactNode` | — | Custom loader element. |
 | `loaderSize` | number | `16` | Size of the default loader in pixels. |
-| `checkedIcon` | object | — | React.ReactNode — Icon displayed inside the thumb when checked. |
-| `uncheckedIcon` | object | — | React.ReactNode — Icon displayed inside the thumb when unchecked. |
+| `checkedIcon` | `ReactNode` | — | Icon displayed inside the thumb when checked. |
+| `uncheckedIcon` | `ReactNode` | — | Icon displayed inside the thumb when unchecked. |
 | `animationDuration` | number | — | Duration of the toggle transition in milliseconds. |
 | `transitionTimingFunction` | string | — | CSS timing function for the toggle transition. |
-| `renderLabel` | object | — | (props: SwitchRenderProps) => ReactNode — Custom label render function. |
-| `renderDescription` | object | — | (props: SwitchRenderProps) => ReactNode — Custom description render function. |
-| `classes` | object | — | CSS class overrides for sub-elements. |
+| `renderLabel` | `(props: SwitchRenderProps) => ReactNode` | — | Custom label render function. |
+| `renderDescription` | `(props: SwitchRenderProps) => ReactNode` | — | Custom description render function. |
+| `classes` | `SwitchClasses` | — | CSS class overrides for sub-elements. |
 | `unstyled` | boolean | `false` | When true, removes all default styling. |
-| `style` | object | — | Inline styles applied to the root element. |
+| `style` | `CSSProperties` | — | Inline styles applied to the root element. |
 | `reduceMotion` | boolean \| `"auto"` | `"auto"` | Controls motion preferences. 'auto' respects the user's OS setting. |
 
 ## Styling Guide
@@ -208,8 +225,13 @@ Switch supports CSS custom properties for easy theming:
 - `--switch-thumb-bg` — thumb color
 - `--switch-tracker-checked-bg`, `--switch-tracker-unchecked-bg` — track colors
 - `--switch-focus-ring` — focus ring color
-- `--cl-accent` — read, not set: the theme token the default checked track and
-  focus ring fall back to when the variables above are unset
+- `--cl-accent-fill` — read, not set: the theme token the default checked track
+  falls back to when `--switch-tracker-checked-bg` is unset. It equals
+  `--cl-accent` in light and is a darker blue in dark, so the white thumb keeps
+  3:1 against the track
+- `--cl-accent` — read, not set: the theme token the default focus ring falls
+  back to when `--switch-focus-ring` is unset, and the checked track's last
+  fallback where `--cl-accent-fill` is not defined
 
 Or use the `classes` prop with 14 slots for full control.
 

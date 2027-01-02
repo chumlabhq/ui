@@ -71,17 +71,20 @@ const Switch = forwardRef<HTMLButtonElement, SwitchProps>(
 
     const buttonRef = useRef<HTMLButtonElement>(null);
     const mergedRef = useMemo(() => mergeRefs(buttonRef, ref), [ref]);
-    const [isChecked, setIsChecked, resetChecked] = useControllableState({
+    const [checked, setChecked, resetChecked] = useControllableState({
       value: controlledChecked,
       defaultValue: defaultChecked,
       onChange: onCheckedChange,
     });
 
+    // `loading` is guarded here rather than by native `disabled`: a disabled
+    // button leaves the tab order, so the switch a keyboard user had just
+    // toggled dropped focus to <body> the moment it started loading.
     const handleToggle = useCallback(() => {
-      if (!disabled) {
-        setIsChecked(!isChecked);
+      if (!disabled && !loading) {
+        setChecked(!checked);
       }
-    }, [disabled, isChecked, setIsChecked]);
+    }, [disabled, loading, checked, setChecked]);
 
     const baseClassesRaw = unstyled ? UNSTYLED_SWITCH_CLASSES : DEFAULT_SWITCH_CLASSES;
     const baseClasses = motionSafeClasses(baseClassesRaw, prefersReducedMotion);
@@ -101,8 +104,8 @@ const Switch = forwardRef<HTMLButtonElement, SwitchProps>(
     );
 
     const renderProps: SwitchRenderProps = useMemo(
-      () => ({ checked: isChecked, disabled, error, loading, success, switchId, descriptionId }),
-      [isChecked, disabled, error, loading, success, switchId, descriptionId],
+      () => ({ checked, disabled, error, loading, success, switchId, descriptionId }),
+      [checked, disabled, error, loading, success, switchId, descriptionId],
     );
 
     const transitionStyle = useMemo(() => {
@@ -124,8 +127,8 @@ const Switch = forwardRef<HTMLButtonElement, SwitchProps>(
         className={cn(mergedClasses.root, className) || undefined}
         style={style}
         data-disabled={disabled || undefined}
-        data-checked={isChecked || undefined}
-        data-state={isChecked ? "checked" : "unchecked"}
+        data-checked={checked || undefined}
+        data-state={checked ? "checked" : "unchecked"}
         data-error={error || undefined}
         data-loading={loading || undefined}
         data-valid={(!error && success) || undefined}
@@ -143,6 +146,7 @@ const Switch = forwardRef<HTMLButtonElement, SwitchProps>(
                       // attribute has to sit on the element `label` styles, or
                       // the replacement variant has nothing to match.
                       data-disabled={disabled || undefined}
+                      data-loading={loading || undefined}
                       className={cn(
                         mergedClasses.label,
                       ) || undefined}
@@ -157,6 +161,8 @@ const Switch = forwardRef<HTMLButtonElement, SwitchProps>(
                 description && (
                   <span
                     id={descriptionId}
+                    data-disabled={disabled || undefined}
+                    data-loading={loading || undefined}
                     className={mergedClasses.description || undefined}
                   >
                     {description}
@@ -171,7 +177,7 @@ const Switch = forwardRef<HTMLButtonElement, SwitchProps>(
             type="button"
             id={switchId}
             role="switch"
-            aria-checked={isChecked}
+            aria-checked={checked}
             aria-invalid={error || undefined}
             // Input, OtpInput and Checkbox all expose this in their error
             // state; Switch linked the message with `aria-describedby` and
@@ -188,7 +194,7 @@ const Switch = forwardRef<HTMLButtonElement, SwitchProps>(
                 .join(" ") || undefined
             }
             aria-required={required || undefined}
-            disabled={disabled || loading}
+            disabled={disabled}
             onClick={handleToggle}
             className={cn(
               mergedClasses.control,
@@ -196,16 +202,18 @@ const Switch = forwardRef<HTMLButtonElement, SwitchProps>(
             style={transitionStyle}
             data-disabled={disabled || undefined}
             data-loading={loading || undefined}
-            data-checked={isChecked || undefined}
-            data-state={isChecked ? "checked" : "unchecked"}
+            data-error={error || undefined}
+            data-checked={checked || undefined}
+            data-state={checked ? "checked" : "unchecked"}
             {...buttonProps}
           >
             <span
               className={mergedClasses.thumb || undefined}
-              data-state={isChecked ? "checked" : "unchecked"}
+              data-state={checked ? "checked" : "unchecked"}
+              data-loading={loading || undefined}
               style={transitionStyle}
             >
-              {isChecked ? checkedIcon : uncheckedIcon}
+              {checked ? checkedIcon : uncheckedIcon}
             </span>
           </button>
 
@@ -242,7 +250,7 @@ const Switch = forwardRef<HTMLButtonElement, SwitchProps>(
 
           {name && (
             <FormValue
-              entries={isChecked ? [[name, value]] : []}
+              entries={checked ? [[name, value]] : []}
               required={required}
               disabled={disabled}
               form={buttonProps.form}

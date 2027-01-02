@@ -24,6 +24,15 @@ interface UseDropdownProps {
   loadingContent?: React.ReactNode;
 }
 
+/** Index of the first or last enabled option, or -1 when none is enabled. */
+const findEdgeIndex = (list: DropdownOption[], edge: "first" | "last"): number => {
+  if (edge === "first") return list.findIndex((o) => !o.disabled);
+  for (let i = list.length - 1; i >= 0; i--) {
+    if (!list[i].disabled) return i;
+  }
+  return -1;
+};
+
 export const useDropdown = ({
   options,
   value: valueProp,
@@ -63,12 +72,21 @@ export const useDropdown = ({
 
   const [loadedOptions, setLoadedOptions] = useState<DropdownOption[]>([]);
   const [statusMessage, setStatusMessage] = useState("");
+  // `hasLoaded`: this opening's load has come back. It resets on every close,
+  // so each open loads again, as `loadOnOpen` promises. `hasResults`: some
+  // load has come back since `loadOptions` last changed; the trigger keeps
+  // naming the chosen option from those results while the list is closed or
+  // loading again.
   const [hasLoaded, setHasLoaded] = useState(false);
+  const [hasResults, setHasResults] = useState(false);
 
   const hasLoadedRef = useRef(false);
   const mountedRef = useRef(true);
   const isLoadingRef = useRef(false);
   const shouldRestoreFocusRef = useRef(false);
+  // Home/End pressed on a closed list whose options are still loading: the
+  // edge to highlight once they arrive. Nothing to index into at keypress.
+  const pendingEdgeRef = useRef<"first" | "last" | null>(null);
 
   const displayOptionsRef = useRef<DropdownOption[]>([]);
 
@@ -85,28 +103,51 @@ export const useDropdown = ({
       prevLoadOptionsRef.current = loadOptions;
       hasLoadedRef.current = false;
       setHasLoaded(false);
+      setHasResults(false);
       setLoadedOptions([]);
     }
   });
+
+  // A closed list has no load of its own: the next open starts a fresh one.
+  // Adjusted during render, like the loading state below.
+  if (!isOpen && hasLoaded) {
+    setHasLoaded(false);
+  }
 
   useIsomorphicLayoutEffect(() => {
     hasLoadedRef.current = hasLoaded;
   });
 
+  const currentValueRef = useRef(currentValue);
+  useIsomorphicLayoutEffect(() => {
+    currentValueRef.current = currentValue;
+  });
+
+  const loadsOnOpen = loadOnOpen && !!loadOptions;
+
+  /** What the open list shows and the keyboard moves through: this opening's results once they arrive. */
   const displayOptions = useMemo(() => {
-    if (loadOnOpen && loadOptions && hasLoaded) {
+    if (loadsOnOpen && hasLoaded) {
       return loadedOptions;
     }
     return options;
-  }, [options, loadedOptions, loadOnOpen, loadOptions, hasLoaded]);
+  }, [options, loadedOptions, loadsOnOpen, hasLoaded]);
+
+  /** Where the chosen option is looked up: the latest results, kept between openings. */
+  const knownOptions = useMemo(() => {
+    if (loadsOnOpen && hasResults) {
+      return loadedOptions;
+    }
+    return options;
+  }, [options, loadedOptions, loadsOnOpen, hasResults]);
 
   useEffect(() => {
-    displayOptionsRef.current = displayOptions;
-  }, [displayOptions]);
+    displayOptionsRef.current = knownOptions;
+  }, [knownOptions]);
 
   const selectedOption = useMemo(
-    () => displayOptions.find((option) => option.value === currentValue) || null,
-    [displayOptions, currentValue],
+    () => knownOptions.find((option) => option.value === currentValue) || null,
+    [knownOptions, currentValue],
   );
 
   /**
@@ -142,9 +183,18 @@ export const useDropdown = ({
       .then((results) => {
         if (cancelled) return;
         setLoadedOptions(results);
-        setFocusedIndex(-1);
+        const edge = pendingEdgeRef.current;
+        pendingEdgeRef.current = null;
+        // With no edge pending, the chosen option is highlighted, as it is
+        // when a list with static options opens.
+        setFocusedIndex(
+          edge
+            ? findEdgeIndex(results, edge)
+            : results.findIndex((o) => o.value === currentValueRef.current && !o.disabled),
+        );
         hasLoadedRef.current = true;
         setHasLoaded(true);
+        setHasResults(true);
         setStatusMessage(
           results.length === 0
             ? "No options available"
@@ -153,6 +203,7 @@ export const useDropdown = ({
       })
       .catch((error: unknown) => {
         if (cancelled) return;
+        pendingEdgeRef.current = null;
         onLoadError?.(error);
         setStatusMessage("Failed to load options");
       })
@@ -197,6 +248,7 @@ export const useDropdown = ({
   }, [disabled, setIsOpen, getInitialFocusIndex, loadOnOpen, loadOptions, displayOptions.length]);
 
   const handleClose = useCallback(() => {
+    pendingEdgeRef.current = null;
     setIsOpen(false);
     setFocusedIndex(-1);
     setStatusMessage("");
@@ -206,6 +258,7 @@ export const useDropdown = ({
     if (disabled) return;
     setIsOpen((prev: boolean) => {
       if (prev) {
+        pendingEdgeRef.current = null;
         setFocusedIndex(-1);
         setStatusMessage("");
         return false;
@@ -294,6 +347,62 @@ export const useDropdown = ({
         return;
       }
 
+      // Alt+ArrowUp on an open list commits the highlighted option and closes,
+      // as the APG select-only combobox specifies; the shared model only
+      // moved the highlight. The option already chosen is kept rather than
+      // toggled off, which a click on it would do when clearable.
+      if (isOpen && event.altKey && event.key === "ArrowUp") {
+        event.preventDefault();
+        const option = displayOptions[focusedIndex];
+        if (option && !option.disabled && option.value !== currentValue) {
+          handleOptionSelect(option);
+        } else {
+          handleClose();
+          shouldRestoreFocusRef.current = true;
+        }
+        return;
+      }
+
+      // ArrowDown/ArrowUp (Alt or not) on a closed list with a value opens it
+      // on that value, as Enter and Space do and the APG select-only combobox
+      // specifies. The shared model highlights the list's first or last
+      // option, so one ArrowDown then Enter silently replaced the value.
+      // With no value the shared model's first/last highlight stands.
+      if (
+        !isOpen &&
+        (event.key === "ArrowDown" || event.key === "ArrowUp") &&
+        getInitialFocusIndex() !== -1
+      ) {
+        event.preventDefault();
+        handleOpen();
+        return;
+      }
+
+      // Home/End on a closed list open it on the first or last enabled
+      // option, as the APG select-only combobox specifies. The shared model
+      // handles them only while open, so they did nothing from the trigger.
+      // A list that loads on open has nothing to index yet, so the edge is
+      // remembered and applied when the options arrive.
+      if (!isOpen && (event.key === "Home" || event.key === "End")) {
+        event.preventDefault();
+        const edge = event.key === "Home" ? "first" : "last";
+        handleOpen();
+        if (loadOnOpen && loadOptions && !hasLoadedRef.current) {
+          pendingEdgeRef.current = edge;
+          setFocusedIndex(-1);
+        } else {
+          setFocusedIndex(findEdgeIndex(displayOptions, edge));
+        }
+        return;
+      }
+
+      // Home/End pressed again before the options arrive change the edge.
+      if (pendingEdgeRef.current && (event.key === "Home" || event.key === "End")) {
+        event.preventDefault();
+        pendingEdgeRef.current = event.key === "Home" ? "first" : "last";
+        return;
+      }
+
       // Typing opens a closed dropdown before the character is searched for,
       // which the shared model does not do: a menu whose trigger is not a text
       // field has no reason to open on an arbitrary key.
@@ -309,7 +418,7 @@ export const useDropdown = ({
 
       onMenuKeyDown(event);
     },
-    [disabled, isOpen, clearable, currentValue, handleClear, handleOpen, onMenuKeyDown],
+    [disabled, isOpen, clearable, currentValue, handleClear, handleOpen, onMenuKeyDown, displayOptions, focusedIndex, handleOptionSelect, handleClose, getInitialFocusIndex, loadOnOpen, loadOptions],
   );
 
   return {

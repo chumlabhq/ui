@@ -9,7 +9,7 @@ export default function ModalExample() {
   return (
     <>
       <Button
-        className="inline-flex items-center justify-center gap-2 h-10 px-5 text-sm font-medium rounded-cl-md transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer bg-cl-text text-cl-bg hover:opacity-90 cursor-pointer"
+        className="inline-flex items-center justify-center gap-2 h-10 pointer-coarse:min-h-11 px-5 text-sm font-medium rounded-cl-md transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer bg-cl-text text-cl-bg hover:opacity-90 cursor-pointer"
         onClick={() => setBareOpen(true)}
       >
         Open without overlay, scroll lock or focus restore
@@ -25,7 +25,7 @@ export default function ModalExample() {
         lockScroll={false}
         restoreFocus={false}
       >
-        <p>
+        <p className="text-sm text-cl-text-secondary">
           The page behind is still scrollable and undimmed. Each of the three is a separate prop, so a modal that should dim but not lock, or lock but not restore, is one prop away.
         </p>
       </Modal>

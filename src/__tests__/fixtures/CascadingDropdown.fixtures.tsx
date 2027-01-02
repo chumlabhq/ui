@@ -121,6 +121,12 @@ const fixtures: Fixtures<typeof CascadingDropdown> = [
   { name: "labelled", props: { options: NESTED, label: "Produce", description: "Pick one." } },
   { name: "open", props: { options: NESTED, defaultOpen: true, keepMounted: true }, act: settle },
   {
+    name: "open-offset",
+    props: { options: NESTED, defaultOpen: true, keepMounted: true, dropdownOffset: 12 },
+    act: settle,
+    note: "The menu 12px from its trigger instead of the default gap.",
+  },
+  {
     name: "open-long",
     props: { options: LONG, defaultOpen: true, keepMounted: true },
     wrap: (node) => <div style={{ width: 240 }}>{node}</div>,
@@ -236,6 +242,12 @@ const fixtures: Fixtures<typeof CascadingDropdown> = [
     name: "loading",
     props: { options: NESTED, loading: true, defaultOpen: true, keepMounted: true },
     act: settle,
+  },
+  {
+    name: "loading-two-rows",
+    props: { options: NESTED, loading: true, defaultOpen: true, keepMounted: true, shimmerCount: 2 },
+    act: settle,
+    note: "The loading menu with two shimmer rows instead of the default five.",
   },
   { name: "error", props: { options: NESTED, label: "Produce", error: true, errorMessage: "Required" } },
   { name: "success", props: { options: NESTED, label: "Produce", success: true, successMessage: "Saved" } },

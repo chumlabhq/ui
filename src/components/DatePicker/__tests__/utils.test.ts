@@ -207,7 +207,45 @@ describe("formatDateRange", () => {
       start: new Date(2024, 0, 1),
       end: new Date(2024, 0, 31),
     });
-    expect(result).toContain(" - ");
+    // An en dash, the same mark the range placeholders use.
+    expect(result).toBe("Jan 1, 2024 – Jan 31, 2024");
+  });
+
+  it("collapses a range that starts and ends on the same day to one date", () => {
+    expect(formatDateRange({ start: new Date(2027, 0, 2), end: new Date(2027, 0, 2) })).toBe("Jan 2, 2027");
+  });
+});
+
+const calendarOptions = {
+  weekStartsOn: 0 as const,
+  showOutsideDays: true,
+  fixedWeeks: false,
+  selectedDates: [],
+  rangeStart: null,
+  rangeEnd: null,
+  hoverDate: null,
+};
+
+describe("generateCalendarMonth week numbers", () => {
+  const weekNumbers = (month: Date, weekStartsOn: 0 | 1) =>
+    generateCalendarMonth(month, { ...calendarOptions, weekStartsOn, showWeekNumbers: true }).weeks.map((w) => w[0].weekNumber);
+
+  // 28 December 2026 to 3 January 2027 is ISO week 53 of 2026. getWeek with
+  // weekStartsOn called the row holding 1 January week 1.
+  it("numbers the row holding 1 January 2027 as ISO week 53 with a Sunday start", () => {
+    expect(weekNumbers(new Date(2027, 0, 1), 0)).toEqual([53, 1, 2, 3, 4, 5]);
+  });
+
+  it("numbers Monday-start rows by their own ISO week", () => {
+    expect(weekNumbers(new Date(2027, 0, 1), 1)).toEqual([53, 1, 2, 3, 4]);
+  });
+});
+
+describe("generateCalendarMonth minWeeks", () => {
+  it("pads a short month to the rows asked for", () => {
+    // February 2026 starts on a Sunday and fills exactly four rows.
+    expect(generateCalendarMonth(new Date(2026, 1, 1), calendarOptions).weeks).toHaveLength(4);
+    expect(generateCalendarMonth(new Date(2026, 1, 1), { ...calendarOptions, minWeeks: 5 }).weeks).toHaveLength(5);
   });
 });
 

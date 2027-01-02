@@ -34,14 +34,12 @@ function ToastTrigger() {
       </Button>
       <div
         className="w-full rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary"
-        data-demo-action
       >
         <div>
-          info onDismiss:
-          {infoDismissCount ? `fired ${infoDismissCount}×` : "not fired yet"}
+          info onDismiss: {infoDismissCount ? `fired ${infoDismissCount}×` : "not fired yet"}
         </div>
         <div>
-          success onDismiss:
+          success onDismiss:{" "}
           {successDismissCount ? `fired ${successDismissCount}×` : "not fired yet"}
         </div>
       </div>

@@ -1,13 +1,16 @@
-import { useRef, useEffect, useId, forwardRef, memo, useMemo, useCallback, useState } from "react";
+import { useRef, useEffect, useId, forwardRef, memo, useMemo, useCallback, useState, isValidElement, cloneElement } from "react";
+import { flushSync } from "react-dom";
 import { physicalSide } from "./utils/side.js";
+import { computeAnchoredPosition, readViewport } from "../../utils/anchoredPosition.js";
+import { useIsomorphicLayoutEffect } from "../../utils/useIsomorphicLayoutEffect.js";
 import { useLayer } from "../../utils/layers.js";
-import type { ReactNode, KeyboardEvent, RefObject } from "react";
+import type { ReactNode, KeyboardEvent, RefObject, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, FocusEvent as ReactFocusEvent } from "react";
 import type { CascadingOption, CascadingDropdownProps, CascadingDropdownClasses } from "./utils/types.js";
 import { useCascadingDropdown } from "./utils/useCascadingDropdown.js";
 import { ChevronDownIcon, ChevronRightIcon, CheckIcon, ClearIcon as ClearIconDefault, SearchIcon as SearchIconDefault } from "./utils/icons.js";
 import { cn } from "../../utils/scopedCn.js";
 import { mergeSlot } from "../../utils/mergeSlot.js";
-import { isBrowser, pointerMoved, MIRROR_IN_LTR, MIRROR_IN_RTL, TEXT_DIRECTION_FROM_CONTENT, returnFocusAfterOutsidePress } from "../../utils/isBrowser.js";
+import { isBrowser, isRtl, pointerMoved, MIRROR_IN_LTR, MIRROR_IN_RTL, TEXT_DIRECTION_FROM_CONTENT, returnFocusAfterOutsidePress } from "../../utils/isBrowser.js";
 import { motionSafeClasses } from "../../utils/classLayers.js";
 import { useReducedMotion } from "../../utils/useReducedMotion.js";
 import { useInertPropWarning } from "../../utils/useInertPropWarning.js";
@@ -19,7 +22,75 @@ import { FormValue, SuccessStatus, ErrorAlert } from "../../utils/FormValue.js";
 import {
   DEFAULT_CASCADINGDROPDOWN_CLASSES,
   UNSTYLED_CASCADINGDROPDOWN_CLASSES,
+  CASCADING_SUBCONTENT_FIT,
 } from "./utils/constants.js";
+
+/**
+ * Cancels the focus ring while a pointer is driving the menu.
+ *
+ * Hovering a row focuses it (the roving focus follows the highlight), and that
+ * programmatic focus inherits whatever modality the browser last saw: Chromium
+ * and WebKit both matched `:focus-visible` on a hovered row, and on a trigger
+ * a click or a tap had focused. A pointer user did not ask for a ring — the
+ * highlight is already there — and the first key pressed drops this class and
+ * brings the ring back. Breadcrumb's `POINTER_OPEN_ITEM`, for the same reason.
+ */
+const POINTER_NAV = "focus-visible:ring-0";
+
+/** How long a mouse may be off a stacked submenu before it closes, in ms: the hook's own hover delay. */
+const STACKED_SUBMENU_LEAVE_DELAY = 150;
+
+/**
+ * `POINTER_NAV` for the default trigger, whose focus-visible state also turns
+ * its border transparent to make way for the ring.
+ *
+ * With the ring cancelled and the border still cleared, a clicked trigger —
+ * Chromium reports it as `:focus-visible` — lost its outline altogether: an
+ * open menu hung under bare text in dark mode. Dropping the trigger's
+ * focus-visible border classes leaves whatever border it has unfocused,
+ * error and success colours included.
+ */
+function pointerNavTrigger(className: string): string {
+  return cn(
+    className
+      .split(/\s+/)
+      .filter((token) => !/^focus-visible:(!)?border-/.test(token))
+      .join(" "),
+    POINTER_NAV,
+  );
+}
+
+/**
+ * A custom `searchIcon`, with the slot the consumer set for this panel.
+ *
+ * The icon is one prop shared by both panels, and it used to replace the
+ * slot's default icon outright: a consumer who set `subSearchIcon` to size the
+ * submenu's icon down got the menu's icon at the menu's size. The slot's
+ * classes now reach the custom icon too, merged over its own, but only when
+ * the consumer set that slot — the library's default never restyles their
+ * element.
+ */
+function withIconSlot(icon: ReactNode, slot: string | undefined): ReactNode {
+  if (!slot || !isValidElement<{ className?: string }>(icon)) return icon;
+  return cloneElement(icon, { className: cn(icon.props.className, slot) });
+}
+
+/**
+ * Whether the focus is still this dropdown's to move when its menu closes.
+ *
+ * A menu closed by a press on another dropdown's trigger had already lost the
+ * focus to that trigger, and taking it back left the new menu open with the
+ * focus — and the keyboard, and a focus ring — on the old one. Escape then
+ * went to the closed dropdown and ArrowDown reopened it. Only a focus that is
+ * nowhere (the menu item that held it was unmounted) or still on our own
+ * trigger or in our own surfaces is ours to return.
+ */
+function focusIsOurs(trigger: HTMLElement | null): boolean {
+  if (!trigger) return false;
+  const active = trigger.ownerDocument.activeElement;
+  if (!active || active === trigger.ownerDocument.body || active === trigger) return true;
+  return !active.isConnected || !!active.closest("[data-cascading-submenu], [data-cascading-menu]");
+}
 
 const SubmenuItem = memo(function SubmenuItem({
   option,
@@ -34,7 +105,9 @@ const SubmenuItem = memo(function SubmenuItem({
   checkboxIcon,
   onSelect,
   onHover,
+  pointerNav,
 }: {
+  pointerNav: boolean;
   option: CascadingOption;
   isSelected: boolean;
   isFocused: boolean;
@@ -50,6 +123,7 @@ const SubmenuItem = memo(function SubmenuItem({
 }) {
   const combinedClassName = cn(
     classes.subItem,
+    pointerNav && POINTER_NAV,
   );
 
   const combinedCheckboxClassName = cn(
@@ -60,7 +134,10 @@ const SubmenuItem = memo(function SubmenuItem({
   return (
     <div
       id={`${parentValue}-submenu-option-${index}`}
-      role="menuitemcheckbox"
+      // A one-of-many choice is a radio, as the top-level leaves already are;
+      // announced as checkboxes, a single-select submenu read as independent
+      // toggles.
+      role={selectionMode === "multi" ? "menuitemcheckbox" : "menuitemradio"}
       tabIndex={option.disabled ? undefined : isFocused ? 0 : -1}
       aria-checked={isSelected}
       aria-disabled={option.disabled}
@@ -106,7 +183,17 @@ interface MenuItemProps {
   onClick: (option: CascadingOption) => void;
   /** Set only while the submenu is open, so the reference always resolves. */
   submenuId?: string;
-  submenuSide: "start" | "end";
+  /**
+   * Where the row's submenu opens: beside it (a logical side, the chevron
+   * pointing there, mirrored in RTL) or under or over it, where the chevron
+   * points down or up.
+   */
+  submenuSide: "start" | "end" | "bottom" | "top";
+  onPointerDown: (option: CascadingOption) => void;
+  /** A pointer is driving the menu: no focus ring (`POINTER_NAV`). */
+  pointerNav: boolean;
+  /** A parent whose submenu holds part of the current value. */
+  hasSelection: boolean;
 }
 
 /**
@@ -132,11 +219,25 @@ const MenuItem = memo(forwardRef<HTMLDivElement, MenuItemProps>(function MenuIte
   onClick,
   submenuId,
   submenuSide,
+  onPointerDown,
+  pointerNav,
+  hasSelection,
 }, ref) {
+  // Stacked under (or over) its row, a submenu has no inline side: a chevron
+  // still pointing sideways pointed where nothing opened (every submenu on a
+  // phone, "Full Width" at 768).
+  const chevronDirection =
+    submenuSide === "bottom"
+      ? "rotate-90"
+      : submenuSide === "top"
+        ? "-rotate-90"
+        : submenuSide === "start"
+          ? MIRROR_IN_LTR
+          : MIRROR_IN_RTL;
   const combinedClassName = cn(
     classes.item,
+    pointerNav && POINTER_NAV,
   );
-  const pointsToStart = submenuSide === "start";
 
   return (
     <div
@@ -154,11 +255,15 @@ const MenuItem = memo(forwardRef<HTMLDivElement, MenuItemProps>(function MenuIte
       data-highlighted={isFocused || undefined}
       data-disabled={option.disabled || undefined}
       data-has-submenu={hasSubmenu || undefined}
+      // Reopening a single-select menu said nothing about which category the
+      // value came from; the row that holds it says so now.
+      data-has-selection={hasSelection || undefined}
       onMouseMove={() => { if (pointerMoved() && !isFocused) onHover(option, index); }}
       onClick={() => onClick(option)}
+      onPointerDown={() => onPointerDown(option)}
     >
       <span className="flex-1 truncate">{option.content || option.label}</span>
-      {hasSubmenu && <ChevronRightIcon className={cn(pointsToStart ? MIRROR_IN_LTR : MIRROR_IN_RTL, classes.itemIcon)} />}
+      {hasSubmenu && <ChevronRightIcon className={cn(chevronDirection, classes.itemIcon)} />}
       {isSelected &&
         showSelectedIcon &&
         (selectedIcon || <CheckIcon className={classes.itemIndicator || undefined} />)}
@@ -182,6 +287,7 @@ const Submenu = memo(function Submenu({
   onItemHover,
   onMouseEnter,
   onMouseLeave,
+  onPointerLeave,
   showSearch,
   searchQuery,
   onSearchChange,
@@ -192,12 +298,39 @@ const Submenu = memo(function Submenu({
   submenuSearchInputClass,
   submenuSearchInputElementClass,
   submenuSearchIconClass,
+  customIconSlot,
   anchor,
   side,
   zIndex,
   portalContainer,
   menuId,
+  pointerNav,
+  failed,
+  failedContent,
+  surfaceRef,
+  stack,
+  keepSide = false,
+  stacked = false,
 }: {
+  /** Drawn, or about to be, under or over its row rather than beside it. */
+  stacked?: boolean;
+  /**
+   * Under its row, never on the other side, when the side asked for has no
+   * room: see `fullWidth`.
+   */
+  keepSide?: boolean;
+  /**
+   * Under or over its row, with the room it may take, when the menu sits
+   * above its trigger: see `SubmenuStack`.
+   */
+  stack: SubmenuStack | null;
+  pointerNav: boolean;
+  /** The last load of this parent's children rejected. */
+  failed: boolean;
+  /** What to say in place of the children when it did: the field's own error message. */
+  failedContent: ReactNode;
+  /** The positioned surface, whose `data-side` says where it was placed. */
+  surfaceRef: RefObject<HTMLDivElement | null>;
   parent: CascadingOption;
   options: CascadingOption[];
   selectedValues: string[];
@@ -213,6 +346,8 @@ const Submenu = memo(function Submenu({
   onItemHover: (index: number) => void;
   onMouseEnter: () => void;
   onMouseLeave: () => void;
+  /** The mouse leaving the submenu: closes it when it is stacked over the rows after its row. */
+  onPointerLeave?: (event: ReactPointerEvent<HTMLElement>) => void;
   showSearch?: boolean;
   searchQuery?: string;
   onSearchChange?: (query: string) => void;
@@ -223,6 +358,8 @@ const Submenu = memo(function Submenu({
   submenuSearchInputClass?: string;
   submenuSearchInputElementClass?: string;
   submenuSearchIconClass?: string;
+  /** The consumer's own `subSearchIcon` (or `searchIcon`) slot, for a custom icon. */
+  customIconSlot?: string;
   /** The menu item the submenu opens from. */
   anchor: RefObject<HTMLDivElement | null>;
   side: "left" | "right";
@@ -239,13 +376,27 @@ const Submenu = memo(function Submenu({
     // menu's subtree is also what lets its search field and its status messages
     // carry their own roles — inside a `menu` they are unallowed children.
     <MenuSurface
+      ref={surfaceRef}
       trigger={anchor}
       isOpen
-      side={side}
+      side={stack ? stack.side : side}
+      forceSide={!!stack || keepSide}
       // At 320 px neither side holds a submenu beside a full-width menu, and
       // the clamp put it back over the row that opened it.
       belowWhenInlineFails
-      gap={4}
+      // Capped to the room it has, and the panel scrolls inside the cap: under
+      // its row at 320x700 the submenu ran 82 px past the bottom of the
+      // viewport, where a fixed surface cannot be scrolled to.
+      fitAvailableHeight
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        ...(stack ? { minWidth: stack.minWidth, ...(stack.maxHeight === undefined ? {} : { maxHeight: stack.maxHeight }) } : {}),
+      }}
+      // None under or over its row: the 4 px left a strip of the next row
+      // showing, and a pointer crossing it on the way into the submenu
+      // opened that row's submenu instead (V-1).
+      gap={stacked ? 0 : 4}
       zIndex={zIndex}
       portalContainer={portalContainer}
       matchTriggerWidth={false}
@@ -260,11 +411,14 @@ const Submenu = memo(function Submenu({
       data-cascading-submenu=""
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
+      onPointerLeave={onPointerLeave}
     >
-      <div className={classes.subContent || undefined}>
+      <div className={cn(classes.subContent, CASCADING_SUBCONTENT_FIT) || undefined}>
         {showSearch && (
           <div className={submenuSearchInputClass || classes.searchControl || undefined}>
-            {searchIcon ?? <SearchIconDefault className={cn(submenuSearchIconClass || classes.searchIcon) || undefined} />}
+            {searchIcon
+              ? withIconSlot(searchIcon, customIconSlot)
+              : <SearchIconDefault className={cn(submenuSearchIconClass || classes.searchIcon) || undefined} />}
             <input
               type="text"
               value={searchQuery || ""}
@@ -281,6 +435,11 @@ const Submenu = memo(function Submenu({
             field and the loading and empty messages are neither. */}
         {loading || isSearching ? (
           <div role="status" className={classes.loading || undefined}>{loadingContent}</div>
+        ) : options.length === 0 && failed ? (
+          // Not the empty content: "No options found" about children that
+          // failed to load told the user there were none. No role either — the
+          // field's own alert already announces the message.
+          failedContent ? <div className={classes.empty || undefined} data-error="">{failedContent}</div> : null
         ) : options.length === 0 ? (
           <div role="status" className={classes.empty || undefined}>{emptyContent}</div>
         ) : null}
@@ -302,6 +461,7 @@ const Submenu = memo(function Submenu({
                   checkboxIcon={checkboxIcon}
                   onSelect={() => onItemClick(parent, option)}
                   onHover={onItemHover}
+                  pointerNav={pointerNav}
                 />
               ))}
         </div>
@@ -309,6 +469,37 @@ const Submenu = memo(function Submenu({
     </MenuSurface>
   );
 });
+
+/**
+ * Where a submenu with no room beside its row goes when there is not room
+ * for all of it under the row either.
+ *
+ * Under its row, as it otherwise would, it ran on down over the rest of the
+ * menu and over the trigger that opened it: on a phone with the field in the
+ * lower half of the screen, the field you were choosing for was hidden while
+ * you chose. Under the row it now stops short of the trigger; when that
+ * leaves it less room than above the row, it opens above the row instead.
+ *
+ * The same holds for a menu under its trigger, with the bottom of the screen
+ * in place of the trigger: a row near it got a submenu one row tall
+ * ("Home & Garden" at 390x664, 54 px) while the screen above the row was
+ * free. Over its row it stops short of the trigger and of the menu's search
+ * field, both of which it would otherwise hide.
+ */
+interface SubmenuStack {
+  side: "top" | "bottom";
+  /** The room it has on that side. */
+  maxHeight?: number;
+  /** The row's width, which the fallback below a row always had. */
+  minWidth: number;
+}
+
+/** The gap `MenuSurface` leaves between a submenu and its row. */
+const SUBMENU_GAP = 4;
+/** The viewport margin `computeAnchoredPosition` keeps. */
+const VIEWPORT_MARGIN = 8;
+/** What a submenu is assumed to measure before one has been drawn. */
+const SUBMENU_WIDTH_GUESS = 180;
 
 type RenderTrigger = NonNullable<CascadingDropdownProps["renderTrigger"]>;
 
@@ -428,7 +619,11 @@ const CascadingDropdown = forwardRef<HTMLButtonElement, CascadingDropdownProps>(
     // `loadChildrenForOption` runs only for an option whose `hasChildren` is
     // set, so a loader over options that never set it is silently inert. No
     // union can express a constraint on the consumer's own data.
-    useInertPropWarning(loadChildren, options);
+    //
+    // Not while `options` is empty: a menu whose options are still loading —
+    // the docs' two async examples mount with `[]` — has declared nothing yet,
+    // and warned twice on every page load. The check runs when they arrive.
+    useInertPropWarning(options.length > 0 ? loadChildren : undefined, options);
 
     const shimmerCount = Math.min(Math.max(0, rawShimmerCount), 50);
     const prefersReducedMotion = useReducedMotion();
@@ -488,6 +683,25 @@ const CascadingDropdown = forwardRef<HTMLButtonElement, CascadingDropdownProps>(
     const menuRef = useRef<HTMLDivElement>(null);
     /** The menu item the open submenu anchors to. */
     const submenuAnchorRef = useRef<HTMLDivElement>(null);
+    /**
+     * The physical side a submenu beside its row is drawn on: the one it was
+     * drawn on, or before any has been, the one it would be. Null under (or
+     * over) its row, where it has no inline side and the side asked for stands.
+     *
+     * The chevrons and the arrow key took the side `submenuSide` asks for, and
+     * a menu with no room there flips its submenu: "Submenu Side: Start" at
+     * 768 opened its submenus on the right while every row pointed left, and
+     * only ArrowLeft, pointing away from them, opened one.
+     */
+    const [placedInline, setPlacedInline] = useState<"left" | "right" | null>(null);
+    const [submenuStack, setSubmenuStack] = useState<SubmenuStack | null>(null);
+    /**
+     * Under or over its row, where the submenu was last drawn, or before any
+     * has been, would be: the chevrons point there. Null beside the row.
+     */
+    const [placedStacked, setPlacedStacked] = useState<"bottom" | "top" | null>(null);
+    /** The stacked side a submenu was last drawn on, for the guess before the next opens. */
+    const lastStackedRef = useRef<"bottom" | "top">("bottom");
 
     const {
       isOpen,
@@ -497,6 +711,8 @@ const CascadingDropdown = forwardRef<HTMLButtonElement, CascadingDropdownProps>(
       submenuFocusedIndex,
       loadingChildren,
       loadedChildren,
+      failedChildren,
+      closeSubmenu,
       handleToggle,
       handleClose,
       handleMenuItemHover,
@@ -538,6 +754,7 @@ const CascadingDropdown = forwardRef<HTMLButtonElement, CascadingDropdownProps>(
       searchSubmenu,
       searchDebounce,
       submenuSide,
+      submenuKeySide: placedInline ?? undefined,
     });
 
     const activeItemId =
@@ -548,7 +765,7 @@ const CascadingDropdown = forwardRef<HTMLButtonElement, CascadingDropdownProps>(
     const prevOpenRef = useRef(false);
     const tabbingAwayRef = useRef(false);
     useEffect(() => {
-      if (prevOpenRef.current && !isOpen && !tabbingAwayRef.current) {
+      if (prevOpenRef.current && !isOpen && !tabbingAwayRef.current && focusIsOurs(triggerNode)) {
         triggerNode?.focus({ preventScroll: true });
       }
       tabbingAwayRef.current = false;
@@ -608,6 +825,11 @@ const CascadingDropdown = forwardRef<HTMLButtonElement, CascadingDropdownProps>(
 
     const menuSearchRef = useRef<HTMLInputElement>(null);
     const pointerRef = useRef(false);
+    /**
+     * A pointer opened the menu or moved over it, and no key has been pressed
+     * since: see `POINTER_NAV`. State, not `pointerRef`, because it styles.
+     */
+    const [pointerNav, setPointerNav] = useState(false);
     const openSinceMount = useRef(isOpen);
 
     /**
@@ -656,12 +878,15 @@ const CascadingDropdown = forwardRef<HTMLButtonElement, CascadingDropdownProps>(
 
       const item = into || menu.querySelector<HTMLElement>('[role^="menuitem"][data-highlighted]');
       if (item && item !== active) focusAndReveal(item);
-    }, [isOpen, focusedIndex, showMenuSearch, inMenuSurface, submenuId, submenuFocusedIndex, loadingChildren, triggerNode]);
+      // `externalLoading`: the items are not rendered while it is set, so a
+      // highlight placed as they arrive is focused when it clears.
+    }, [isOpen, focusedIndex, showMenuSearch, inMenuSurface, submenuId, submenuFocusedIndex, loadingChildren, triggerNode, externalLoading]);
 
     const combinedKeyDown = useCallback(
       (event: KeyboardEvent) => {
         onKeyDownProp?.(event);
         pointerRef.current = false;
+        setPointerNav(false);
         if (!event.defaultPrevented) {
           if (event.key === "Tab" && isOpen) {
             tabbingAwayRef.current = true;
@@ -674,6 +899,272 @@ const CascadingDropdown = forwardRef<HTMLButtonElement, CascadingDropdownProps>(
     );
 
     const handleClear = clearValue;
+
+    /** The open submenu's positioned surface. */
+    const submenuSurfaceRef = useRef<HTMLDivElement>(null);
+    /** The parent whose open, under-the-row submenu the current press began on. */
+    const pressedOpenBelowRef = useRef<string | null>(null);
+
+    /**
+     * Pressing the row of a submenu that opened under it closes that submenu.
+     *
+     * With no room beside the menu (a phone, a full-width menu at 768) the
+     * submenu opens under its row and covers the rows after it. Pressing the
+     * row again did nothing, so the only way to another category was to close
+     * the whole menu and reopen it. Beside the row a press still only opens:
+     * there the pointer reaches every other row, and a click after the hover
+     * that opened it must not shut it again.
+     *
+     * Read at pointer-down, before the touch's compatibility mousemove opens
+     * the submenu on the way to the click, which would otherwise read as
+     * "already open" and close it on the tap that opened it.
+     */
+    const handleRowPointerDown = useCallback(
+      (option: CascadingOption) => {
+        const drawn = submenuSurfaceRef.current?.getAttribute("data-side");
+        pressedOpenBelowRef.current =
+          activeSubmenu === option.value && (drawn === "bottom" || drawn === "top")
+            ? option.value
+            : null;
+      },
+      [activeSubmenu],
+    );
+    const handleRowClick = useCallback(
+      (option: CascadingOption) => {
+        const toggle = pressedOpenBelowRef.current === option.value;
+        pressedOpenBelowRef.current = null;
+        if (toggle) closeSubmenu();
+        else handleMenuItemClick(option);
+      },
+      [closeSubmenu, handleMenuItemClick],
+    );
+
+    /**
+     * A mouse leaving a submenu stacked under (or over) its row closes it.
+     *
+     * Stacked, it covers the rows after its row: a full-width menu at 1440
+     * hid Clothing and Home & Garden under Electronics' submenu, which stayed
+     * open wherever the pointer went, so hovering where Clothing sits only
+     * ever reached Electronics' items (V-1). Beside its row a submenu covers
+     * nothing and stays open, as before. Mouse only: a touch lifting off an
+     * item "leaves" it too, and a tap chooses; Escape, ArrowLeft and a second
+     * press on the row already close it from the keyboard and on a phone.
+     *
+     * Not when the pointer goes to its own row, or into the submenu from
+     * that row, and not while its search field is being typed in. A short
+     * delay, so a pointer grazing the edge on its way back in keeps it.
+     */
+    const stackedLeaveRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const cancelStackedLeave = useCallback(() => {
+      if (stackedLeaveRef.current === null) return;
+      clearTimeout(stackedLeaveRef.current);
+      stackedLeaveRef.current = null;
+    }, []);
+    const handleStackedPointerLeave = useCallback(
+      (event: ReactPointerEvent<HTMLElement>) => {
+        if (event.pointerType !== "mouse") return;
+        const surface = submenuSurfaceRef.current;
+        const drawn = surface?.getAttribute("data-side");
+        if (!surface || (drawn !== "bottom" && drawn !== "top")) return;
+        const to = event.relatedTarget;
+        if (to instanceof Node && (surface.contains(to) || submenuAnchorRef.current?.contains(to))) return;
+        const active = document.activeElement;
+        if (active instanceof HTMLInputElement && surface.contains(active)) return;
+        cancelStackedLeave();
+        stackedLeaveRef.current = setTimeout(() => {
+          stackedLeaveRef.current = null;
+          closeSubmenu();
+        }, STACKED_SUBMENU_LEAVE_DELAY);
+      },
+      [cancelStackedLeave, closeSubmenu],
+    );
+    // A pending close belongs to the submenu it was scheduled for.
+    useEffect(() => cancelStackedLeave, [activeSubmenu, isOpen, cancelStackedLeave]);
+    const handleStackedSubmenuEnter = useCallback(() => {
+      cancelStackedLeave();
+      handleSubmenuMouseEnter();
+    }, [cancelStackedLeave, handleSubmenuMouseEnter]);
+
+    const askedSide = physicalSide(submenuSide, triggerNode);
+    /** The width the last submenu drawn beside its row had, for the guess. */
+    const submenuWidthRef = useRef(0);
+    const stackRef = useRef<SubmenuStack | null>(null);
+
+    // Before a submenu is open: where one would go, from the same arithmetic
+    // that will place it. Read a frame later, once the menu has its position.
+    useEffect(() => {
+      if (!isOpen || activeSubmenu || !isBrowser || !triggerNode) return;
+      const frame = requestAnimationFrame(() => {
+        const rowRect = menuRef.current?.querySelector<HTMLElement>("[data-has-submenu]")?.getBoundingClientRect();
+        // Nothing laid out (jsdom, a hidden container): no geometry to go on.
+        if (!rowRect || !rowRect.width) return;
+        const { side } = computeAnchoredPosition(
+          rowRect,
+          { top: 0, left: 0, width: submenuWidthRef.current || SUBMENU_WIDTH_GUESS, height: 0 },
+          readViewport(),
+          { side: askedSide, gap: SUBMENU_GAP, forceSide: fullWidth, belowWhenInlineFails: true, rtl: isRtl(triggerNode) },
+        );
+        const inline = side === "left" || side === "right";
+        setPlacedInline(inline ? side : null);
+        setPlacedStacked(inline ? null : lastStackedRef.current);
+      });
+      return () => cancelAnimationFrame(frame);
+    }, [isOpen, activeSubmenu, askedSide, triggerNode, filteredOptions.length, externalLoading, fullWidth]);
+
+    // While one is open: where it was drawn, as `MenuSurface` reports it.
+    const openSubmenuValue = isOpen ? activeSubmenu : null;
+    /** The open submenu's measure-and-flip, for the commit its children arrive in. */
+    const readSubmenuRef = useRef<((inEffect: boolean) => void) | null>(null);
+    useIsomorphicLayoutEffect(() => {
+      const surface = submenuSurfaceRef.current;
+      if (!openSubmenuValue || !surface) return;
+      const read = (inEffect: boolean) => {
+        if (!surface.getBoundingClientRect().width) return;
+        const side = surface.getAttribute("data-side");
+        if (side === "left" || side === "right") {
+          submenuWidthRef.current = surface.getBoundingClientRect().width;
+          setPlacedInline(side);
+          setPlacedStacked(null);
+          return;
+        }
+        setPlacedInline(null);
+        if (side === "bottom" || side === "top") {
+          lastStackedRef.current = side;
+          setPlacedStacked(side);
+        }
+        const current = stackRef.current;
+        if (!current && side !== "bottom") return;
+        const row = submenuAnchorRef.current?.getBoundingClientRect();
+        const trigger = triggerNode?.getBoundingClientRect();
+        if (!row || !trigger) return;
+        const viewportHeight = readViewport().height;
+        if (trigger.bottom <= 0 || trigger.top >= viewportHeight) return;
+        const menuAbove = menuRef.current?.getAttribute("data-side") === "top";
+        // What a submenu over its row must stop short of: the menu's own search
+        // field, which it hid (the main query could not be refined without
+        // closing the submenu first), and, with the menu under the trigger
+        // and while it still fits short of it, the trigger itself.
+        const searchBottom = showMenuSearch ? menuSearchRef.current?.parentElement?.getBoundingClientRect().bottom : undefined;
+        const hardLimit = Math.max(VIEWPORT_MARGIN, searchBottom ?? 0);
+        const topLimit = Math.max(hardLimit, menuAbove ? 0 : trigger.bottom + dropdownOffset);
+        const below = menuAbove
+          ? trigger.top - dropdownOffset - SUBMENU_GAP - row.bottom
+          : viewportHeight - VIEWPORT_MARGIN - SUBMENU_GAP - row.bottom;
+        const shortOfTrigger = row.top - SUBMENU_GAP - topLimit;
+        // Its natural height, not the one the cap to the viewport left it:
+        // under a menu that opened below the trigger it is already squeezed
+        // into the room under its row, and its panel scrolls the rest.
+        const panel = surface.firstElementChild;
+        const needed =
+          surface.getBoundingClientRect().height + (panel ? Math.max(0, panel.scrollHeight - panel.clientHeight) : 0);
+        const apply = (next: SubmenuStack) => {
+          stackRef.current = next;
+          // Before the frame paints: drawn once over the trigger, it would
+          // flash there first. A layout effect's update already is.
+          if (inEffect) setSubmenuStack(next);
+          else flushSync(() => setSubmenuStack(next));
+        };
+        if (current) {
+          // Placed, it can still come up short: its labels wrap again at the
+          // width it has on its new side, and "Fixed Size with Text Wrap"
+          // came out 2 px taller than the room it was given, a scrollbar for
+          // 2 px. Grown by what it overflows, within the same limits.
+          const overflow = panel ? panel.scrollHeight - panel.clientHeight : 0;
+          if (overflow <= 0.5 || current.maxHeight === undefined) return;
+          const limit = current.side === "top" ? row.top - SUBMENU_GAP - hardLimit : below;
+          const grown = Math.min(limit, current.maxHeight + overflow);
+          if (grown > current.maxHeight + 0.5) apply({ ...current, maxHeight: grown });
+          return;
+        }
+        if (below >= needed) return;
+        // Stopping short of the trigger is worth it only while the submenu
+        // fits there: the last row of a menu under a trigger low on a phone
+        // had 77 px for three items, a small popup scrolling its third
+        // (V-11). When neither side holds it, it runs up over the trigger as
+        // far as its natural height needs, never past the search field or the
+        // viewport's margin. The trigger only shows the value, and a press
+        // outside the menu still closes it. (With the menu above the trigger
+        // nothing changes: the trigger is not above the row.)
+        const above = shortOfTrigger >= needed ? shortOfTrigger : Math.min(needed, row.top - SUBMENU_GAP - hardLimit);
+        const next: SubmenuStack =
+          below >= Math.min(needed, above)
+            ? { side: "bottom", maxHeight: Math.max(0, below), minWidth: row.width }
+            : { side: "top", maxHeight: Math.max(0, above), minWidth: row.width };
+        apply(next);
+      };
+      read(true);
+      readSubmenuRef.current = read;
+      const observer = new MutationObserver(() => read(false));
+      observer.observe(surface, { attributes: true, attributeFilter: ["data-side"] });
+      // And as it grows some other way (a consumer's `loadingContent`, a
+      // web font): the children arriving are read by the effect below, in
+      // their own commit. Never from inside the observer's callback: the
+      // flush resizes the surface `useAnchoredPosition` observes too, in the
+      // same frame, and the browser reports "ResizeObserver loop completed
+      // with undelivered notifications" as an uncaught error on `window`
+      // (V-10: every async submenu on a phone). A frame later instead.
+      let frame: number | null = null;
+      const resizes =
+        typeof ResizeObserver === "undefined"
+          ? null
+          : new ResizeObserver(() => {
+              if (frame !== null) return;
+              frame = requestAnimationFrame(() => {
+                frame = null;
+                read(false);
+              });
+            });
+      resizes?.observe(surface);
+      // The menu inside grows even where the surface, capped, cannot.
+      const items = surface.querySelector('[role="menu"]');
+      if (items) resizes?.observe(items);
+      return () => {
+        observer.disconnect();
+        resizes?.disconnect();
+        if (frame !== null) cancelAnimationFrame(frame);
+        readSubmenuRef.current = null;
+        stackRef.current = null;
+        setSubmenuStack(null);
+      };
+    }, [openSubmenuValue, triggerNode, dropdownOffset, showMenuSearch]);
+
+    // A submenu whose children load opens as a one-line "Loading..." that
+    // fits under its row, and reaches the trigger when they arrive: measured
+    // in the commit that renders them, so the frame they first paint in is
+    // already flipped.
+    const openSubmenuLoading = openSubmenuValue ? !!loadingChildren[openSubmenuValue] : false;
+    const openSubmenuLoaded = openSubmenuValue ? loadedChildren[openSubmenuValue] : undefined;
+    useIsomorphicLayoutEffect(() => {
+      readSubmenuRef.current?.(true);
+    }, [openSubmenuLoading, openSubmenuLoaded]);
+
+    /** The logical side a submenu was drawn on, from its physical one; null until known. */
+    const drawnSide: "start" | "end" | null =
+      placedInline && triggerNode ? ((placedInline === "left") === isRtl(triggerNode) ? "end" : "start") : null;
+    /**
+     * Where the chevrons point: under or over the row when the submenu is
+     * stacked there, else the logical side drawn on, once known, else the
+     * asked side.
+     */
+    const chevronSide: "start" | "end" | "bottom" | "top" = placedStacked ?? drawnSide ?? submenuSide;
+
+    const handleTriggerMouseDown = useCallback((event: ReactMouseEvent<HTMLElement>) => {
+      if (event.button === 0) setPointerNav(true);
+      focusTriggerOnMouseDown(event);
+    }, []);
+
+    /**
+     * Leaving a closed dropdown ends the pointer's claim on it, so a later Tab
+     * back to the trigger shows its ring. Not while open: focus moving from
+     * the trigger into the menu is a blur too.
+     */
+    const handleTriggerBlur = useCallback(
+      (event: ReactFocusEvent<HTMLElement>) => {
+        if (!isOpen) setPointerNav(false);
+        onBlur?.(event);
+      },
+      [isOpen, onBlur],
+    );
 
     const triggerRefCallback = useCallback(
       (node: HTMLElement | null) => {
@@ -739,10 +1230,10 @@ const CascadingDropdown = forwardRef<HTMLButtonElement, CascadingDropdownProps>(
       "aria-labelledby": ariaLabelledBy,
       disabled,
       onClick: handleToggle,
-      onMouseDown: focusTriggerOnMouseDown,
+      onMouseDown: handleTriggerMouseDown,
       onKeyDown: combinedKeyDown,
       onFocus,
-      onBlur,
+      onBlur: handleTriggerBlur,
       "data-disabled": (disabled || undefined) as true | undefined,
       "data-error": (error || undefined) as true | undefined,
       "data-valid": ((!error && success) || undefined) as true | undefined,
@@ -762,7 +1253,7 @@ const CascadingDropdown = forwardRef<HTMLButtonElement, CascadingDropdownProps>(
         {label && (
           <label htmlFor={triggerId} className={mergedClasses.label || undefined}>
             {label}
-            {required && <span aria-hidden="true">*</span>}
+            {required && <span aria-hidden="true"> *</span>}
           </label>
         )}
 
@@ -784,10 +1275,19 @@ const CascadingDropdown = forwardRef<HTMLButtonElement, CascadingDropdownProps>(
             <button
               ref={triggerRefCallback}
               {...triggerProps}
-              className={mergedClasses.trigger || undefined}
+              className={(pointerNav ? pointerNavTrigger(mergedClasses.trigger) : cn(mergedClasses.trigger)) || undefined}
             >
-              <span className={mergedClasses.value || undefined}>
-                {displayValue || placeholder}
+              <span
+                className={mergedClasses.value || undefined}
+                // The whole selection, for a value the trigger truncates: six
+                // countries from two regions were cut to four, with no way to
+                // read the rest short of reopening the menu.
+                title={displayValue || undefined}
+              >
+                {/* Isolated, so an English placeholder in an RTL page keeps its
+                    ellipsis at its own end ("…Select option" otherwise); the
+                    span keeps the page's direction for alignment. */}
+                <bdi>{displayValue || placeholder}</bdi>
               </span>
               {showChevron && (
                 <ChevronDownIcon
@@ -826,6 +1326,7 @@ const CascadingDropdown = forwardRef<HTMLButtonElement, CascadingDropdownProps>(
               onKeyDown={combinedKeyDown}
               onPointerMove={() => {
                 pointerRef.current = true;
+                setPointerNav(true);
               }}
               // Announced even though it is no longer the menu: the search
               // field is portalled content and needs a container that says what
@@ -833,10 +1334,13 @@ const CascadingDropdown = forwardRef<HTMLButtonElement, CascadingDropdownProps>(
               role="group"
               aria-label={typeof label === "string" ? label : ariaLabel || "Options"}
               className={mergedClasses.content || undefined}
+              data-cascading-menu=""
             >
               {showMenuSearch && (
                 <div className={mergedClasses.searchControl || undefined}>
-                  {searchIcon ?? <SearchIconDefault className={cn(mergedClasses.searchIcon) || undefined} />}
+                  {searchIcon
+                    ? withIconSlot(searchIcon, classesProp?.searchIcon && mergedClasses.searchIcon)
+                    : <SearchIconDefault className={cn(mergedClasses.searchIcon) || undefined} />}
                   <input
                     type="text"
                     value={menuSearchQuery}
@@ -858,11 +1362,15 @@ const CascadingDropdown = forwardRef<HTMLButtonElement, CascadingDropdownProps>(
               {externalLoading || isMenuSearching ? (
                 <>
                   <div role="status" className={mergedClasses.loading || undefined}>{loadingContent}</div>
-                  <div className={mergedClasses.loading || undefined}>
-                    {Array.from({ length: shimmerCount }).map((_, i) => (
-                      <div key={i} className={mergedClasses.loadingItem || undefined} />
-                    ))}
-                  </div>
+                  {/* Not with `shimmerCount={0}`: the wrapper's padding alone
+                      left an empty band under the loading content. */}
+                  {shimmerCount > 0 && (
+                    <div className={mergedClasses.loading || undefined}>
+                      {Array.from({ length: shimmerCount }).map((_, i) => (
+                        <div key={i} className={mergedClasses.loadingItem || undefined} />
+                      ))}
+                    </div>
+                  )}
                 </>
               ) : filteredOptions.length === 0 ? (
                 <div role="status" className={mergedClasses.empty || undefined}>{emptyContent}</div>
@@ -874,6 +1382,9 @@ const CascadingDropdown = forwardRef<HTMLButtonElement, CascadingDropdownProps>(
                 aria-label={typeof label === "string" ? label : ariaLabel || "Options"}
                 aria-live={showMenuSearch ? "polite" : undefined}
                 aria-busy={isMenuSearching || undefined}
+                // Off the rows, not into the submenu: a stacked submenu closes.
+                onPointerLeave={handleStackedPointerLeave}
+                onPointerEnter={cancelStackedLeave}
               >
                 {externalLoading || isMenuSearching || filteredOptions.length === 0
                   ? null
@@ -902,9 +1413,12 @@ const CascadingDropdown = forwardRef<HTMLButtonElement, CascadingDropdownProps>(
                           showSelectedIcon={showSelectedIcon}
                           selectedIcon={selectedIcon}
                           submenuId={submenuId}
-                          submenuSide={submenuSide}
+                          submenuSide={chevronSide}
+                          pointerNav={pointerNav}
+                          hasSelection={!!hasSubmenu && getSelectedValuesForParent(option.value).length > 0}
                           onHover={handleMenuItemHover}
-                          onClick={handleMenuItemClick}
+                          onClick={handleRowClick}
+                          onPointerDown={handleRowPointerDown}
                         />
                       );
                     })}
@@ -918,6 +1432,7 @@ const CascadingDropdown = forwardRef<HTMLButtonElement, CascadingDropdownProps>(
                 <Submenu
                   key={openSubmenuParent.value}
                   menuId={submenuId}
+                  pointerNav={pointerNav}
                   anchor={submenuAnchorRef}
                   side={physicalSide(submenuSide, triggerNode)}
                   zIndex={dropdownZIndex}
@@ -931,6 +1446,12 @@ const CascadingDropdown = forwardRef<HTMLButtonElement, CascadingDropdownProps>(
                   selectedValues={getSelectedValuesForParent(openSubmenuParent.value)}
                   focusedIndex={submenuFocusedIndex}
                   loading={loadingChildren[openSubmenuParent.value] || false}
+                  failed={failedChildren[openSubmenuParent.value] || false}
+                  failedContent={error ? errorMessage : undefined}
+                  surfaceRef={submenuSurfaceRef}
+                  stack={submenuStack}
+                  keepSide={fullWidth}
+                  stacked={!!placedStacked}
                   classes={mergedClasses}
                   emptyContent={emptyContent}
                   loadingContent={loadingContent}
@@ -939,8 +1460,9 @@ const CascadingDropdown = forwardRef<HTMLButtonElement, CascadingDropdownProps>(
                   checkboxIcon={checkboxIcon}
                   onItemClick={handleSubmenuItemClick}
                   onItemHover={handleSubmenuItemHover}
-                  onMouseEnter={handleSubmenuMouseEnter}
+                  onMouseEnter={handleStackedSubmenuEnter}
                   onMouseLeave={handleSubmenuMouseLeave}
+                  onPointerLeave={handleStackedPointerLeave}
                   showSearch={showSubmenuSearch}
                   searchQuery={submenuSearchQuery}
                   onSearchChange={onSubmenuSearchChange}
@@ -951,6 +1473,7 @@ const CascadingDropdown = forwardRef<HTMLButtonElement, CascadingDropdownProps>(
                   submenuSearchInputClass={mergedClasses.subSearchControl}
                   submenuSearchInputElementClass={mergedClasses.subSearchInput}
                   submenuSearchIconClass={mergedClasses.subSearchIcon}
+                  customIconSlot={(classesProp?.subSearchIcon ?? classesProp?.searchIcon) && mergedClasses.subSearchIcon}
                 />
               )}
             </MenuSurface>

@@ -27,6 +27,7 @@ export const useCascadingDropdown = ({
   searchSubmenu,
   searchDebounce = 300,
   submenuSide = "end",
+  submenuKeySide,
 }: UseCascadingDropdownProps): UseCascadingDropdownReturn => {
   const [internalValue, setInternalValue, resetValue] = useControllableState<CascadingValue>({
     value,
@@ -45,6 +46,12 @@ export const useCascadingDropdown = ({
   const [submenuFocusedIndex, setSubmenuFocusedIndex] = useState(-1);
   const [loadingChildren, setLoadingChildren] = useState<Record<string, boolean>>({});
   const [loadedChildren, setLoadedChildren] = useState<Record<string, CascadingOption[]>>({});
+  /**
+   * Parents whose load rejected. Without it a failed load looked exactly like
+   * a parent with no children: the submenu said "No options found" (the
+   * empty content) about a department whose teams had simply failed to load.
+   */
+  const [failedChildren, setFailedChildren] = useState<Record<string, boolean>>({});
   const submenuTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isHoveringSubmenuRef = useRef(false);
 
@@ -200,7 +207,19 @@ export const useCascadingDropdown = ({
     }
   }, [disabled, setIsOpen]);
 
+  /**
+   * A keyboard open that found nothing to highlight yet.
+   *
+   * Enter, Space and ArrowDown open the menu on its first enabled item. A menu
+   * whose options load on open has none at that moment, so the highlight
+   * stayed at -1 when they arrived: focus sat on the trigger, ArrowRight did
+   * nothing and Enter closed the menu again. The edge is kept here until
+   * there is an item to put it on.
+   */
+  const seedOnArrivalRef = useRef<"first" | "last" | null>(null);
+
   const handleClose = useCallback(() => {
+    seedOnArrivalRef.current = null;
     setIsOpen(false);
     setFocusedIndex(-1);
     setActiveSubmenu(null);
@@ -229,11 +248,13 @@ export const useCascadingDropdown = ({
       if (loadingChildren[option.value]) return;
 
       setLoadingChildren((prev) => ({ ...prev, [option.value]: true }));
+      setFailedChildren((prev) => (prev[option.value] ? { ...prev, [option.value]: false } : prev));
 
       try {
         const children = await loadChildren(option);
         setLoadedChildren((prev) => ({ ...prev, [option.value]: children }));
       } catch (error: unknown) {
+        setFailedChildren((prev) => ({ ...prev, [option.value]: true }));
         onLoadError?.(error);
       } finally {
         setLoadingChildren((prev) => ({ ...prev, [option.value]: false }));
@@ -359,6 +380,11 @@ export const useCascadingDropdown = ({
     [internalValue, updateValue, closeOnSelect, handleClose]
   );
 
+  const closeSubmenu = useCallback(() => {
+    setActiveSubmenu(null);
+    setSubmenuFocusedIndex(-1);
+  }, []);
+
   const handleSubmenuItemHover = useCallback((index: number) => {
     setSubmenuFocusedIndex(index);
   }, []);
@@ -448,8 +474,34 @@ export const useCascadingDropdown = ({
     (event: React.KeyboardEvent) => {
       if (disabled) return;
 
-      const side = physicalSide(submenuSide, event.currentTarget);
+      // The side the submenu opens on, where it was drawn when that is known:
+      // a submenu flipped away from the side asked for opens with the arrow
+      // that points at it, the way its chevron does.
+      const side = submenuKeySide ?? physicalSide(submenuSide, event.currentTarget);
       const toward = side === "left" ? "ArrowLeft" : "ArrowRight";
+
+      // The caret keys belong to a search field. Taken for the menu, they left
+      // the caret pinned at the end of the query, so the middle of it could not
+      // be edited from the keyboard, and ArrowRight in an empty field opened a
+      // submenu. Enter still opens one from the field; Escape still closes it.
+      // The one exception: the arrow toward the submenu, with the caret at the
+      // end of the query (where it has nowhere left to go) and a parent
+      // highlighted, opens that parent's submenu as it does without a field.
+      const target = event.target as HTMLElement | null;
+      if (
+        target?.tagName === "INPUT" &&
+        (event.key === "ArrowLeft" || event.key === "ArrowRight" || event.key === "Home" || event.key === "End")
+      ) {
+        const input = target as HTMLInputElement;
+        const caretAtEnd =
+          input.value.length > 0 &&
+          input.selectionStart === input.value.length &&
+          input.selectionEnd === input.value.length;
+        const highlighted = focusedIndex >= 0 ? filteredOptions[focusedIndex] : undefined;
+        const opensSubmenu =
+          event.key === toward && caretAtEnd && !isInSubmenu && !!highlighted && isParentOption(highlighted);
+        if (!opensSubmenu) return;
+      }
 
       switch (event.key) {
         case toward: {
@@ -488,6 +540,7 @@ export const useCascadingDropdown = ({
             event.preventDefault();
             handleToggle();
             setFocusedIndex(menuNav.firstEnabledIndex);
+            seedOnArrivalRef.current = menuNav.firstEnabledIndex < 0 ? "first" : null;
             return;
           }
           break;
@@ -501,11 +554,15 @@ export const useCascadingDropdown = ({
       }
 
       (isInSubmenu ? submenuNav : menuNav).onKeyDown(event);
+      if (!isOpen && (event.key === "ArrowDown" || event.key === "ArrowUp") && filteredOptions.length === 0) {
+        seedOnArrivalRef.current = event.key === "ArrowDown" ? "first" : "last";
+      }
     },
     [
       handleToggle,
       disabled,
       submenuSide,
+      submenuKeySide,
       isOpen,
       isInSubmenu,
       focusedIndex,
@@ -517,6 +574,22 @@ export const useCascadingDropdown = ({
       openSubmenuFor,
     ]
   );
+
+  // The options a keyboard open was waiting for have arrived: highlight the
+  // edge it asked for, as it would have had they been there already. Given up
+  // once anything else has set the highlight, or the menu has closed.
+  useEffect(() => {
+    const edge = seedOnArrivalRef.current;
+    if (!edge) return;
+    if (!isOpen || focusedIndex >= 0) {
+      seedOnArrivalRef.current = null;
+      return;
+    }
+    const enabled = filteredOptions.map((option, index) => (option.disabled ? -1 : index)).filter((index) => index >= 0);
+    if (enabled.length === 0) return;
+    seedOnArrivalRef.current = null;
+    setFocusedIndex(edge === "first" ? enabled[0] : enabled[enabled.length - 1]);
+  }, [isOpen, focusedIndex, filteredOptions]);
 
   const getDisplayValue = useCallback((): string => {
     const parts: string[] = [];
@@ -563,6 +636,8 @@ export const useCascadingDropdown = ({
       submenuFocusedIndex,
       loadingChildren,
       loadedChildren,
+      failedChildren,
+      closeSubmenu,
       setFocusedIndex,
       setSubmenuFocusedIndex,
       handleToggle,
@@ -595,6 +670,8 @@ export const useCascadingDropdown = ({
       submenuFocusedIndex,
       loadingChildren,
       loadedChildren,
+      failedChildren,
+      closeSubmenu,
       handleToggle,
       handleClose,
       handleMenuItemHover,

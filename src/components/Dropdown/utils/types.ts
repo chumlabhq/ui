@@ -181,7 +181,7 @@ export interface DropdownBaseProps {
 export type DropdownLoadSource =
   | { loadOptions?: never; loadOnOpen?: never }
   | {
-      /** Loads the options when the menu first opens. Returns them; it is a loader, not an event. */
+      /** Loads the options each time the menu opens. Returns them; it is a loader, not an event. The trigger keeps naming the chosen option from the last results while closed. */
       loadOptions: () => Promise<DropdownOption[]>;
       loadOnOpen: true;
     };

@@ -3,6 +3,7 @@ import { FieldLabel } from "./FieldLabel.js";
 import { CircularLoader } from "../components/Loader/index.js";
 import { cn } from "./cn.js";
 import { ErrorAlert, SuccessStatus } from "./FormValue.js";
+import { SR_ONLY_STYLE } from "./srOnlyStyle.js";
 
 export interface FieldWrapperProps {
   fieldId: string;
@@ -122,6 +123,8 @@ export const FieldWrapper = forwardRef<HTMLDivElement, FieldWrapperProps>(
     const isDisabled = disabled;
     const showSuccess = !error && success;
     const shownSuccess = showSuccess ? successMessage : undefined;
+    const atLimit = maxLength != null && currentLength >= maxLength;
+    const atOrNearLimit = maxLength != null && currentLength >= maxLength * 0.9;
 
     const loaderElement = loading
       ? (loader ?? (
@@ -198,10 +201,12 @@ export const FieldWrapper = forwardRef<HTMLDivElement, FieldWrapperProps>(
 
           {children}
 
+          {/* Half strength until it is wanted, but never faded for a user who
+              cannot hover: full on keyboard focus and on a touch screen. */}
           {clearable && currentLength > 0 && (
             <button
               type="button"
-              className="inline-flex shrink-0 cursor-pointer opacity-50 hover:opacity-100 transition-opacity motion-reduce:transition-none"
+              className="inline-flex shrink-0 cursor-pointer opacity-50 hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 transition-opacity motion-reduce:transition-none"
               onClick={onClearClick}
               disabled={isDisabled || loading}
               aria-label={clearLabel}
@@ -242,16 +247,25 @@ export const FieldWrapper = forwardRef<HTMLDivElement, FieldWrapperProps>(
           {loaderElement}
         </div>
 
+        {/* The visible count is not live: it is in the field's
+            aria-describedby already, and a polite region announced every
+            keystroke. The hidden status beside it stays mounted and empty
+            until the limit is reached, then says the count once. */}
         {showCount && maxLength != null && (
           <div
             id={countId}
             data-slot="count"
             className={countClassName}
-            role="status"
-            aria-live="polite"
+            data-near-limit={atOrNearLimit || undefined}
+            data-at-limit={atLimit || undefined}
           >
             {currentLength}/{maxLength}
           </div>
+        )}
+        {showCount && maxLength != null && (
+          <span role="status" style={SR_ONLY_STYLE}>
+            {atLimit ? `${currentLength}/${maxLength}` : null}
+          </span>
         )}
 
         {/* ADR 002 Amendment B: `error` and `success` collapse into one `message`

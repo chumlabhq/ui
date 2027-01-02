@@ -297,7 +297,7 @@
     },
     {
       "component": "Table",
-      "title": "Row Drag & Drop (Number Handle with Reorder History)",
+      "title": "Row Drag & Drop (Round Handle with Reorder History)",
       "reason": "code-less by decision: the same dragHandleIcon and onRowReorder as Row Drag & Drop (Custom Arrow Icons); only the handle and the history readout differ"
     },
     {
@@ -313,17 +313,17 @@
     {
       "component": "Table",
       "title": "Built-in Search (No Icon)",
-      "reason": "code-less by decision: a third value of searchIconPosition, shown in Built-in Search (Icon on Right)"
+      "reason": "code-less by decision: a third value of searchIconPosition, shown in Built-in Search (Icon at End)"
     },
     {
       "component": "Table",
       "title": "Built-in Search (Emerald Underline Style)",
-      "reason": "code-less by decision: the same built-in search props as Built-in Search (Icon on Right); only the colours differ"
+      "reason": "code-less by decision: the same built-in search props as Built-in Search (Icon at End); only the colours differ"
     },
     {
       "component": "Table",
       "title": "Built-in Search (Custom Filter Icon at End)",
-      "reason": "code-less by decision: searchIcon and searchIconPosition together; each has its own snippet (Rose Theme, Icon on Right)"
+      "reason": "code-less by decision: searchIcon and searchIconPosition together; each has its own snippet (Rose Theme, Icon at End)"
     },
     {
       "component": "Table",

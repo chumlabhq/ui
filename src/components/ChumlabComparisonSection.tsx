@@ -255,16 +255,16 @@ const COMPARISON_JSONLD = {
 };
 
 const ROW_CLASSES =
-  "comparison-row group grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16 items-start py-9 border-t border-fg/[0.06] last:border-b last:border-fg/[0.06] transition-all duration-[400ms] ease-[cubic-bezier(0.32,0.72,0.24,1)] focus-within:bg-fg/[0.015] outline-none";
+  "comparison-row group grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16 items-start py-9 border-t border-fg/[0.06] last:border-b last:border-fg/[0.06] transition-all duration-[400ms] ease-[cubic-bezier(0.32,0.72,0.24,1)] focus-within:bg-fg/[0.015] outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-8 focus-visible:outline-accent";
 
 const ICON_CLASSES =
   "row-icon w-[38px] h-[38px] rounded-lg bg-fg/[0.04] border border-fg/10 text-fg/70 flex items-center justify-center mb-1 transition-all duration-[400ms] ease-[cubic-bezier(0.32,0.72,0.24,1)] group-hover:bg-accent/[0.12] group-hover:border-accent/40 group-hover:text-accent group-hover:scale-105 group-focus-within:bg-accent/[0.12] group-focus-within:border-accent/40 group-focus-within:text-accent group-focus-within:scale-105";
 
 const TODAY_DETAIL_CLASSES =
-  "row-detail font-mono text-[11px] leading-[1.65] text-[rgba(232,93,93,0.65)] max-h-0 opacity-0 overflow-hidden transition-all duration-[450ms] ease-[cubic-bezier(0.32,0.72,0.24,1)] group-hover:max-h-[110px] group-hover:opacity-100 group-hover:mt-3 group-focus-within:max-h-[110px] group-focus-within:opacity-100 group-focus-within:mt-3";
+  "row-detail font-mono text-[11px] leading-[1.65] text-cl-error max-h-0 opacity-0 overflow-hidden transition-all duration-[450ms] ease-[cubic-bezier(0.32,0.72,0.24,1)] group-hover:max-h-[110px] group-hover:opacity-100 group-hover:mt-3 group-focus-within:max-h-[110px] group-focus-within:opacity-100 group-focus-within:mt-3";
 
 const CHUMLAB_DETAIL_CLASSES =
-  "row-detail font-mono text-[11px] leading-[1.65] text-accent/85 max-h-0 opacity-0 overflow-hidden transition-all duration-[450ms] ease-[cubic-bezier(0.32,0.72,0.24,1)] group-hover:max-h-[110px] group-hover:opacity-100 group-hover:mt-3 group-focus-within:max-h-[110px] group-focus-within:opacity-100 group-focus-within:mt-3";
+  "row-detail font-mono text-[11px] leading-[1.65] text-accent max-h-0 opacity-0 overflow-hidden transition-all duration-[450ms] ease-[cubic-bezier(0.32,0.72,0.24,1)] group-hover:max-h-[110px] group-hover:opacity-100 group-hover:mt-3 group-focus-within:max-h-[110px] group-focus-within:opacity-100 group-focus-within:mt-3";
 
 export function ChumlabComparisonSection() {
   return (
@@ -324,8 +324,8 @@ export function ChumlabComparisonSection() {
                 <h3 className="font-sans font-medium text-[28px] sm:text-[30px] leading-[1.2] tracking-[-0.03em] text-fg mb-3">
                   {row.question}
                 </h3>
-                <div className="font-mono text-[11px] uppercase tracking-[0.18em] text-[rgba(232,93,93,0.85)] mb-2 inline-flex items-center gap-1.5">
-                  <span className="w-[5px] h-[5px] rounded-full bg-[rgba(232,93,93,0.85)]" />
+                <div className="font-mono text-[11px] uppercase tracking-[0.18em] text-cl-error mb-2 inline-flex items-center gap-1.5">
+                  <span className="w-[5px] h-[5px] rounded-full bg-cl-error" />
                   Today
                 </div>
                 <p className="font-sans text-base sm:text-[17px] leading-[1.6] text-fg/60">
@@ -346,8 +346,10 @@ export function ChumlabComparisonSection() {
               {/* RIGHT — Headline, WITH CHUMLAB label, description.
                   Mirrors the TODAY block's order (title before label).
                   Top padding on lg+ aligns the h4 with the left side's
-                  h3 (icon 38px + mb-4 16px = 54px). */}
-              <div className="pt-0 lg:pt-[54px]">
+                  h3: icon 38px + mb-4 16px = 54px, plus 4px because the h4's
+                  26/1.25 line box puts its text 4px higher than the h3's
+                  30/1.2 one — which also lines the two labels up. */}
+              <div className="pt-0 lg:pt-[58px]">
                 <h4 className="font-sans font-medium text-[24px] sm:text-[26px] leading-[1.25] tracking-[-0.025em] text-fg mb-3">
                   {row.chumlabHeadline}
                 </h4>
@@ -395,7 +397,7 @@ export function ChumlabComparisonSection() {
             as="a"
             href="/accordion"
             className="shrink-0"
-            endIcon={<span aria-hidden="true">→</span>}
+            endIcon={<span aria-hidden="true" className="inline-block rtl:-scale-x-100">→</span>}
             data-track-event="cta_click"
             data-track-location="home_comparison"
             data-track-target="browse_all_components"

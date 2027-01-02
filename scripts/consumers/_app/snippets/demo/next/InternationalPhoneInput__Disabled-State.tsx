@@ -6,35 +6,17 @@ export default function InternationalPhoneInputExample() {
       <InternationalPhoneInput
         label="Phone Number"
         disabled
-        placeholder="Enter phone number"
-        classes={
-          {
-                          ...({
-            root: "flex flex-col gap-1",
-            label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
-            input: "flex-1 h-10 px-3 rounded-cl-md border outline-none text-sm transition-all duration-150 text-cl-text placeholder:text-cl-text-tertiary border-cl-border-input bg-cl-bg-input focus:ring-2 focus:ring-cl-accent focus:border-cl-border-input-focus dark:[color-scheme:dark]",
-            countrySelect: {
-                     trigger: "flex items-center justify-between gap-2 h-10 px-3 rounded-cl-md border transition-all duration-150 outline-none min-w-[130px] border-cl-border-input bg-cl-bg-input hover:bg-cl-bg-hover text-cl-text-chrome",
-                     content: "w-72 rounded-cl-md shadow-lg overflow-hidden bg-cl-bg-panel border border-cl-text/10",
-                     searchControl: "flex items-center gap-2 px-3 py-2 border-b border-cl-text/10",
-                     searchInput: "flex-1 bg-transparent focus:outline-none text-sm text-cl-text placeholder:text-cl-text-tertiary",
-                     list: "max-h-60 overflow-y-auto",
-                     item: "flex items-center justify-between px-3 py-2 cursor-pointer hover:bg-cl-bg-hover text-cl-text-chrome",
-                     icon: "w-4 h-4 shrink-0 transition-transform duration-200",
-                     itemIndicator: "w-4 h-4 shrink-0 text-cl-accent",
-                     searchIcon: "w-4 h-4 shrink-0 text-cl-text-tertiary",
-                     empty: "px-3 py-4 text-sm text-center text-cl-text-tertiary"
-                   }
-          }),
-                          ...({
-            input: "flex-1 h-10 px-3 rounded-cl-md border bg-transparent outline-none text-sm opacity-50 cursor-not-allowed text-cl-text-tertiary placeholder:text-cl-text-secondary border-cl-border bg-cl-bg-hover",
-                           countrySelect: {
-                             trigger: "flex items-center justify-between gap-2 h-10 px-3 rounded-cl-md border transition-all duration-150 outline-none min-w-[130px] opacity-50 cursor-not-allowed border-cl-border bg-cl-bg-hover"
-                           },
-            label: "text-[13px] font-medium mb-1.5 block text-cl-text-tertiary"
-          })
-                        }
-        }
+        placeholder="Phone number"
+        classes={{
+          root: "flex flex-col gap-1",
+          label: "text-[13px] font-medium mb-1.5 block text-cl-text-tertiary",
+          /* No opacity here: the group already dims a disabled field to 0.5, and a
+             second opacity-50 painted it at 0.25. */
+          input: "flex-1 min-w-0 w-0 h-10 px-3 rounded-cl-md border bg-transparent outline-none text-sm pointer-coarse:text-base/5 cursor-not-allowed text-cl-text-secondary placeholder:text-cl-text-secondary border-cl-border bg-cl-bg-hover",
+          countrySelect: {
+            trigger: "flex items-center justify-between gap-2 h-10 px-3 rounded-cl-md border transition-all duration-150 outline-none min-w-0 sm:min-w-[130px] cursor-not-allowed border-cl-border bg-cl-bg-hover text-cl-text-secondary"
+          },
+        }}
       />
     </div>
   );

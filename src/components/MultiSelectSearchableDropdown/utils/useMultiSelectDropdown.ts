@@ -43,6 +43,15 @@ export function useMultiSelectDropdown({
   const [asyncOptions, setAsyncOptions] = useState<MultiSelectOption[]>([]);
   const [loadedInitialOptions, setLoadedInitialOptions] = useState<MultiSelectOption[]>([]);
   const [hasLoadedInitial, setHasLoadedInitial] = useState(false);
+  /**
+   * Options the user picked from a result list that has since gone. An async
+   * search's results are cleared on close and on every new query, and the
+   * selected values' labels went with them: the chips vanished and the trigger
+   * read as empty while the value was still held.
+   */
+  const [pickedOptions, setPickedOptions] = useState<MultiSelectOption[]>([]);
+  /** The last load rejected, and nothing has been asked for since. */
+  const [loadFailed, setLoadFailed] = useState(false);
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const shouldRestoreFocusRef = useRef(false);
@@ -61,9 +70,16 @@ export function useMultiSelectDropdown({
     return options;
   }, [options, asyncOptions, allInitialOptions, isAsync]);
 
+  /** Every option a selected value can take its label from. */
+  const knownOptions = useMemo(() => {
+    if (!isAsync || pickedOptions.length === 0) return allOptions;
+    const seen = new Set(allOptions.map((option) => option.value));
+    return [...allOptions, ...pickedOptions.filter((option) => !seen.has(option.value))];
+  }, [allOptions, pickedOptions, isAsync]);
+
   const selectedOptions = useMemo(
-    () => allOptions.filter((option) => currentValues.includes(option.value)),
-    [allOptions, currentValues]
+    () => knownOptions.filter((option) => currentValues.includes(option.value)),
+    [knownOptions, currentValues]
   );
 
   const filteredSyncOptions = useMemo(() => {
@@ -90,12 +106,14 @@ export function useMultiSelectDropdown({
     }
 
     setIsLoadingInitial(true);
+    setLoadFailed(false);
     loadInitialOptions()
       .then((results) => {
         setLoadedInitialOptions(results);
         setHasLoadedInitial(true);
       })
       .catch((error: unknown) => {
+        setLoadFailed(true);
         onLoadError?.(error);
       })
       .finally(() => {
@@ -110,6 +128,8 @@ export function useMultiSelectDropdown({
       return;
     }
 
+    setLoadFailed(false);
+
     if (debounceRef.current) {
       clearTimeout(debounceRef.current);
     }
@@ -121,6 +141,7 @@ export function useMultiSelectDropdown({
         const results = await searchOptions(searchQuery);
         setAsyncOptions(results);
       } catch (error: unknown) {
+        setLoadFailed(true);
         onLoadError?.(error);
         setAsyncOptions([]);
       } finally {
@@ -163,12 +184,17 @@ export function useMultiSelectDropdown({
         : [...currentValues, option.value];
 
       setCurrentValues(newValues);
-      const newSelectedOptions = allOptions.filter((opt) =>
+      if (isAsync && !isSelected) {
+        // A search result is remembered so its chip outlives the result list.
+        // A sync list's options are all in `options`, always.
+        setPickedOptions((prev) => [...prev.filter((opt) => opt.value !== option.value), option]);
+      }
+      const newSelectedOptions = knownOptions.filter((opt) =>
         newValues.includes(opt.value)
       );
       onValueChange?.(newValues, newSelectedOptions);
     },
-    [currentValues, allOptions, onValueChange, setCurrentValues]
+    [currentValues, knownOptions, isAsync, onValueChange, setCurrentValues]
   );
 
   const clearValue = useCallback(() => {
@@ -180,18 +206,32 @@ export function useMultiSelectDropdown({
     (optionValue: string) => {
       const newValues = currentValues.filter((v) => v !== optionValue);
       setCurrentValues(newValues);
-      const newSelectedOptions = allOptions.filter((opt) =>
+      const newSelectedOptions = knownOptions.filter((opt) =>
         newValues.includes(opt.value)
       );
       onValueChange?.(newValues, newSelectedOptions);
     },
-    [currentValues, allOptions, onValueChange, setCurrentValues]
+    [currentValues, knownOptions, onValueChange, setCurrentValues]
   );
 
   /**
    * The shared keyboard model. Space is the one key this component decides for
    * itself: with the search box open it is a character, otherwise it commits.
    */
+  // Owned here rather than by the navigation hook, so a new query can clear it.
+  // A highlight left on index 7 after the filter shrank the list to one option
+  // pointed `aria-activedescendant` at no element, and Enter committed
+  // `undefined`, which threw.
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const [indexQuery, setIndexQuery] = useState(searchQuery);
+  if (indexQuery !== searchQuery) {
+    setIndexQuery(searchQuery);
+    setActiveIndex(-1);
+  }
+  // Results can also change without a new query (an async answer, new
+  // `options`): an index past the end of the list is no highlight.
+  const boundedIndex = activeIndex < displayOptions.length ? activeIndex : -1;
+
   const {
     activeIndex: focusedIndex,
     setActiveIndex: setFocusedIndex,
@@ -199,7 +239,9 @@ export function useMultiSelectDropdown({
   } = useMenuNavigation<MultiSelectOption>({
     items: displayOptions,
     isOpen,
-    isDisabled: (option) => !!option.disabled,
+    activeIndex: boundedIndex,
+    onActiveIndexChange: setActiveIndex,
+    isDisabled: (option) => !!option?.disabled,
     onSelect: handleOptionToggle,
     typeahead: { getLabel: (option) => option.label, timeout: typeaheadTimeout },
     onOpen: handleToggle,
@@ -251,6 +293,7 @@ export function useMultiSelectDropdown({
     focusedIndex,
     isSearching,
     isLoadingInitial,
+    loadFailed,
     displayOptions,
     selectedOptions,
     selectedValues: currentValues,

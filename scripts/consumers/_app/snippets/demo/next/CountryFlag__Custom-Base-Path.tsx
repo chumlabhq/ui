@@ -5,7 +5,7 @@ export default function CountryFlagExample() {
     <CountryFlag
       code="us"
       size={48}
-      basePath="/assets/flags"
+      basePath="/flags"
       className="rounded-[3px]"
       fallback={
         <span

@@ -14,7 +14,7 @@ export default function OtpInputExample() {
         ({ inputProps, filled }) => (
           <input
             {...inputProps}
-            className={`w-14 h-14 text-center text-xl font-bold rounded-cl-lg border-2 transition-all focus:outline-none ${
+            className={`size-12 sm:size-14 text-center text-xl font-bold rounded-cl-lg border-2 transition-all focus:outline-none ${
               filled
                 ? "border-cl-border-input-focus bg-cl-accent/10 text-cl-text"
                 : "border-cl-border-input bg-cl-bg-input text-cl-text"
@@ -22,7 +22,7 @@ export default function OtpInputExample() {
           />
         )
       }
-      classes={{ control: "flex items-center gap-3" }}
+      classes={{ control: "flex items-center gap-2 sm:gap-3" }}
     />
   );
 }

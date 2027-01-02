@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Tab, TabPanel } from "@chumlab/ui/tab-panel";
+import { type Tab, TabPanel } from "@chumlab/ui/tab-panel";
 
 const SettingsIcon = (props: React.SVGProps<SVGSVGElement>) => (
   <svg
@@ -74,33 +74,26 @@ export default function TabPanelExample() {
       value={iconRightTab}
       onValueChange={setIconRightTab}
       iconPosition="end"
-      classes={
-        {
-                  ...{
-          root: "w-full",
-          // Track uses a subtle wash (instead of bg-cl-bg-elevated) so the
-          // active pill — which now uses bg-cl-bg-elevated in the dark theme —
-          // has a distinct surface to stand out against.
-          list: "inline-flex items-center gap-1 p-1 rounded-cl-md bg-cl-bg-hover",
-          item: "px-4 py-2 text-sm font-medium transition-all duration-200 cursor-pointer bg-transparent border-none rounded-cl-md outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg data-[state=active]:bg-cl-bg-panel data-[state=active]:text-cl-text data-[state=active]:shadow-sm data-[state=inactive]:text-cl-text-secondary data-[state=inactive]:hover:text-cl-text",
-          content: "p-4 mt-2"
-        },
-                  item: "flex items-center gap-2 px-4 py-2 text-sm font-medium transition-all duration-200 cursor-pointer bg-transparent border-none rounded-cl-md data-[state=active]:bg-cl-bg-panel data-[state=active]:text-cl-text data-[state=active]:shadow-sm data-[state=inactive]:text-cl-text-secondary data-[state=inactive]:hover:text-cl-text"
-                }
-      }
+      classes={{
+        root: "w-full",
+        list: "inline-flex max-w-full overflow-x-auto items-center gap-1 p-1 rounded-cl-md bg-cl-bg-hover",
+        item: "flex items-center gap-2 min-h-11 sm:min-h-0 px-3 sm:px-4 py-2 text-sm font-medium transition-all duration-200 cursor-pointer bg-transparent border-none rounded-cl-md outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg data-[state=active]:bg-cl-bg-panel data-[state=active]:text-cl-text data-[state=active]:shadow-sm data-[state=inactive]:text-cl-text-secondary data-[state=inactive]:hover:text-cl-text",
+        indicator: "hidden",
+        content: "p-4 mt-2",
+      }}
     >
-      <div className="text-sm leading-relaxed text-cl-text-secondary">
+      <div className="text-sm leading-relaxed text-cl-text-secondary rtl:text-right" dir="auto">
         {
           iconRightTab === "home" &&
-          "Overview dashboard with key performance indicators and recent activity."
+           "Overview dashboard with key performance indicators and recent activity."
         }
         {
           iconRightTab === "users" &&
-          "Active users, pending invitations, and role assignments."
+           "Active users, pending invitations, and role assignments."
         }
         {
           iconRightTab === "settings" &&
-          "Application configuration, webhooks, and API tokens."
+           "Application configuration, webhooks, and API tokens."
         }
       </div>
     </TabPanel>

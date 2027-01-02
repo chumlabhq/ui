@@ -9,6 +9,12 @@ const fixtures: Fixtures<typeof TabPanel> = [
   { name: "default", props: { tabs: TABS }, children: (tab) => `${tab.label} panel` },
   { name: "disabled", props: { tabs: TABS, disabled: true }, children: (tab) => `${tab.label} panel` },
   { name: "vertical", props: { tabs: TABS, orientation: "vertical" } },
+  {
+    name: "manual-activation",
+    props: { tabs: TABS, activationMode: "manual" },
+    children: (tab) => `${tab.label} panel`,
+    note: "Arrow keys move focus without selecting; Enter or Space activates.",
+  },
   { name: "second-active", props: { tabs: TABS, defaultValue: "two" } },
   { name: "with-tooltips", props: { tabs: TABS.map((t) => ({ ...t, tooltip: "Tip" })), showTooltips: true } },
   { name: "kept-mounted", props: { tabs: TABS, keepMounted: "visited" } },

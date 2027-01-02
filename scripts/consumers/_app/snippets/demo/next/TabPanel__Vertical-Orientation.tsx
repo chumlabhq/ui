@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Tab, TabPanel } from "@chumlab/ui/tab-panel";
+import { type Tab, TabPanel } from "@chumlab/ui/tab-panel";
 
 const SettingsIcon = (props: React.SVGProps<SVGSVGElement>) => (
   <svg
@@ -74,18 +74,30 @@ export default function TabPanelExample() {
       value={verticalTab}
       onValueChange={setVerticalTab}
       orientation="vertical"
-      classes={
-        {
-          root: "flex gap-0 w-full",
-          list: "flex flex-col gap-1 pe-0 min-w-[160px] border-e border-cl-border",
-          item: "relative flex items-center gap-2 px-4 py-3 text-sm font-medium transition-colors duration-200 cursor-pointer bg-transparent border-none text-start w-full",
-          content: "flex-1 p-4"
-        }
-      }
+      classes={{
+        // Stacked on a phone, side by side from `sm`. The 160px column
+        // left the panel ~140px at 390px wide.
+        root: "flex flex-col sm:flex-row gap-0 w-full",
+        // From `sm`, `border-b-0` drops the default list's bottom
+        // border, which drew an L with the column's `border-e`.
+        // `sm:overflow-visible` lifts the default list's scroll clip,
+        // which would cut the indicator off where it overlaps the border.
+        list: "flex flex-col gap-1 pe-0 sm:min-w-[160px] sm:overflow-visible sm:border-b-0 sm:border-e border-cl-border",
+        // The focus ring is an outline pulled 4px inside the tab, not
+        // the default inset `ring-2`: that ring sat on the tab's edge
+        // and hid the accent edge bar under its own accent line.
+        item: "relative flex items-center gap-2 px-4 py-3 text-sm font-medium transition-colors duration-200 cursor-pointer bg-transparent border-none text-start w-full focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-cl-accent focus-visible:-outline-offset-4",
+        // An edge bar, not the default underline across the bottom of
+        // the tab: on the start edge when stacked, on the column's inner
+        // edge from `sm`.
+        // `sm:-end-px` lays it over the column's 1px `border-e` instead of
+        // beside it, which showed a 2px accent next to a 1px grey line.
+        indicator: "absolute inset-y-0 start-0 end-auto sm:start-auto sm:-end-px h-auto w-0.5 bg-cl-accent",
+        content: "flex-1 p-4",
+      }}
     >
-      <div className="text-sm leading-relaxed text-cl-text-secondary">
-        Vertical tab content for
-        {" "}
+      <div className="text-sm leading-relaxed text-cl-text-secondary rtl:text-right" dir="auto">
+        Vertical tab content for{" "}
         <strong className="font-medium text-cl-text">
           {verticalTab}
         </strong>

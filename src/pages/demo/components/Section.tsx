@@ -3,6 +3,8 @@ import { Inline } from "./inlineMarkdown.js";
 import { cn } from "../../../utils/cn.js";
 import { DEMO_SNIPPETS } from "../generated/demoSnippets.js";
 import { DemoSnippetBlock } from "./DemoSnippetBlock.js";
+import { preClass, scrollableCode } from "./codeBlock.js";
+import { useEdgeFade } from "./useEdgeFade.js";
 
 /**
  * Which component page we are on, from the route.
@@ -31,7 +33,19 @@ interface SectionProps {
    * a generic reason; nothing renders it.
    */
   codeless?: string;
+  /**
+   * The section's anchor. Defaults to the title as a slug ("Setup" is
+   * `#setup`); pass one where that slug would repeat on the page.
+   */
+  id?: string;
 }
+
+/** "Do and don't" -> "do-and-don-t". */
+const sectionSlug = (title: string) =>
+  title
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
 
 /**
  * Section heading inside a demo page. Spec: 20-22 px font-medium, NOT a
@@ -42,20 +56,24 @@ export const Section: React.FC<SectionProps> = ({
   title,
   description,
   children,
+  id,
 }) => {
   const { pathname } = useLocation();
   const component = BY_SLUG.get(pathname.replace(/^\//, ""));
   const heading = typeof title === "string" ? title : null;
+  // Every titled section is deep-linkable. The root's scroll-padding-top
+  // already clears the fixed header, so no scroll-margin of its own.
+  const anchor = id ?? (heading ? sectionSlug(heading) : undefined);
 
   return (
-    <section className="space-y-4 mt-12 first:mt-0">
+    <section id={anchor} className="space-y-4 mt-12 first:mt-0">
       <div className="mb-2">
-        <h2 className="font-sans font-medium text-cl-text text-[20px] sm:text-[22px] leading-[1.25] tracking-[-0.02em]">
+        <h2 dir="auto" className="font-sans font-medium text-cl-text text-[20px] sm:text-[22px] leading-[1.25] tracking-[-0.02em] rtl:text-right">
           {title}
         </h2>
         {description && (
-          <p className="font-sans text-[14px] text-cl-text-secondary leading-[1.6] mt-2 max-w-[680px]">
-            {description}
+          <p dir="auto" className="font-sans text-[14px] text-cl-text-secondary leading-[1.6] mt-2 max-w-[680px] rtl:text-right">
+            <Inline text={description} />
           </p>
         )}
       </div>
@@ -107,12 +125,14 @@ export const DocsHero: React.FC<DocsHeroProps> = ({
         </>
       )}
     </h1>
-    <p className="text-[15px] sm:text-[15.5px] text-fg-secondary leading-[1.6] max-w-2xl">
+    <p dir="auto" className="text-[15px] sm:text-[15.5px] text-fg-secondary leading-[1.6] max-w-2xl rtl:text-right">
       {description}
     </p>
     {code && (
       <div className="mt-8">
-        <pre className="rounded-cl-lg border border-cl-border bg-cl-code-bg text-cl-code-text font-mono text-[12px] leading-[1.65] px-4 py-3 overflow-x-auto whitespace-pre-wrap break-all">
+        {/* Scrolls like every other code block on the page rather than
+            wrapping: break-all split tokens mid-word ("@chuml|ab/ui"). */}
+        <pre className={preClass} {...scrollableCode}>
           <code>{code}</code>
         </pre>
       </div>
@@ -149,7 +169,10 @@ export const DemoWrapper: React.FC<DemoWrapperProps> = ({
 }) => {
   const layoutClasses =
     layout === "flex-row"
-      ? "flex flex-col sm:flex-row flex-wrap items-stretch sm:items-start gap-4"
+      ? // Wrap only as a row. A wrapping column is a multi-line flex container,
+        // so each line is as wide as its widest item: one wide child (a table)
+        // widened every sibling past the card's clipped edge on phones.
+        "flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-start gap-4"
       : layout === "flex-col"
         ? "flex flex-col gap-4"
         : layout === "inline"
@@ -175,8 +198,11 @@ interface DemoLabelProps {
   id?: string;
 }
 
+/** The caption is English on every page: isolated, so an RTL page keeps a closing `)` at its end. */
 export const DemoLabel: React.FC<DemoLabelProps> = ({ children, id }) => (
-  <p id={id} className="eyebrow text-fg-tertiary mb-3">{children}</p>
+  <p id={id} className="eyebrow text-fg-tertiary mb-3">
+    <bdi>{children}</bdi>
+  </p>
 );
 
 interface ComponentHeaderProps {
@@ -200,12 +226,24 @@ export const ComponentHeader: React.FC<ComponentHeaderProps> = ({
       {title}
     </h1>
     {description && (
-      <p className="text-[15px] text-fg-secondary leading-[1.55] max-w-2xl">
+      <p dir="auto" className="text-[15px] text-fg-secondary leading-[1.55] max-w-2xl rtl:text-right">
         {description}
       </p>
     )}
   </div>
 );
+
+/** `type` with a break opportunity after each `|`, `,`, `<`, `(` and `&`. */
+function typeWithBreaks(type: string): React.ReactNode {
+  const pieces = type.split(/(?<=[|,<(&])/);
+  if (pieces.length === 1) return type;
+  return pieces.map((piece, i) => (
+    <span key={i}>
+      {piece}
+      {i < pieces.length - 1 && <wbr />}
+    </span>
+  ));
+}
 
 interface PropRowProps {
   name: string;
@@ -222,35 +260,93 @@ export const PropRow: React.FC<PropRowProps> = ({
   description,
 }) => (
   <tr className="rule rule-t">
+    {/* Code cells are isolated LTR runs: in an RTL page a bare `"sm" | "md"` or
+        `(value) => void` is reordered by the bidi algorithm, and the quotes and
+        parentheses land at the wrong ends. `<bdi>` keeps the cell's own
+        alignment while the code inside reads left to right. */}
     <td
-      className="px-4 py-2 font-mono text-[13px] break-words align-top"
+      className="px-4 py-2 font-mono text-[13px] whitespace-nowrap align-top"
       // ADR 007's step: accent-as-text deepens one stop rather than sitting at
       // the resting accent. 8.91:1 dark and 6.70:1 light on the card, against
       // 7.02 and 5.17 for `--accent` itself at 13px.
       style={{ color: "var(--cl-accent-hover)" }}
     >
-      {name}
+      <bdi dir="ltr">{name}</bdi>
     </td>
-    <td className="px-4 py-2 font-mono text-xs break-words align-top text-fg-secondary">
-      {type}
+    {/* A type wraps at its own seams (after `|`, `,`, `<`, `(`) first, and
+        mid-name only when one name is wider than the column
+        (overflow-wrap:anywhere, which unlike break-word also lowers the auto
+        table's minimum): an unbreakable signature held the column at its
+        longest and pushed the table to 735px at 768. From md only: below it
+        the table scrolls at its 600px minimum anyway, and anywhere let the
+        description's 240px squeeze the type to "ReactNod|e". A one-token
+        default (`var(--cl-bg)`) never breaks; a sentence default wraps at
+        its spaces. */}
+    <td className="px-4 py-2 font-mono text-xs break-words md:[overflow-wrap:anywhere] align-top text-fg-secondary">
+      <bdi dir="ltr">{typeWithBreaks(type)}</bdi>
     </td>
     <td className="px-4 py-2 font-mono text-xs break-words align-top text-fg-tertiary">
-      {defaultVal ?? "-"}
+      {defaultVal === undefined ? (
+        "-"
+      ) : (
+        <bdi dir="ltr" className={/\s/.test(defaultVal) ? undefined : "whitespace-nowrap"}>
+          {defaultVal}
+        </bdi>
+      )}
     </td>
-    <td className="px-4 py-2 text-[13px] break-words align-top text-fg-secondary">
+    <td dir="auto" className="px-4 py-2 text-[13px] break-words align-top text-fg-secondary rtl:text-right">
       {description ? <Inline text={description} /> : "-"}
     </td>
   </tr>
 );
 
+interface TableScrollerProps {
+  /** Names the region for a screen reader: "Button props", "Data attributes". */
+  label: string;
+  className?: string;
+  children: React.ReactNode;
+}
+
+/**
+ * The horizontal scroller every docs table sits in. While it overflows it is
+ * a tab stop (a keyboard reader can scroll it) and the edge hiding columns
+ * fades, so a table cut off at 768px says it scrolls.
+ */
+export const TableScroller: React.FC<TableScrollerProps> = ({ label, className, children }) => {
+  const { ref, fade, overflows } = useEdgeFade<HTMLDivElement>();
+  return (
+    <div
+      ref={ref}
+      role="region"
+      aria-label={label}
+      tabIndex={overflows ? 0 : undefined}
+      data-fade={fade}
+      className={cn(
+        "edge-fade code-scroll overflow-x-auto w-full min-w-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cl-accent",
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
+};
+
 interface PropsTableProps {
   children: React.ReactNode;
   isDarkMode?: boolean;
+  /** The scroll region's name. */
+  label?: string;
 }
 
-export const PropsTable: React.FC<PropsTableProps> = ({ children }) => (
-  <div className="code-scroll overflow-x-auto w-full min-w-0 -mx-4 px-4 sm:mx-0 sm:px-0">
-    <table className="w-full table-fixed text-start [&_th]:text-start min-w-[600px]">
+export const PropsTable: React.FC<PropsTableProps> = ({ children, label = "Props" }) => (
+  <TableScroller label={label} className="-mx-4 px-4 sm:mx-0 sm:px-0">
+    {/* Auto layout, not fixed: a prop name never breaks (`onValue|Change`
+        read as two words), so its column grows to the longest name and the
+        description takes what is left. The percentages are the widths it
+        settles at when every name fits; past that the wrapper scrolls. The
+        description keeps the 240px it had at the table's 600px minimum, so on
+        a phone it is the table that widens, not the prose that narrows. */}
+    <table className="w-full table-auto text-start [&_th]:text-start min-w-[600px]">
       <colgroup>
         <col className="w-[22%]" />
         <col className="w-[25%]" />
@@ -262,10 +358,10 @@ export const PropsTable: React.FC<PropsTableProps> = ({ children }) => (
           <th className="px-4 py-2 eyebrow">Prop</th>
           <th className="px-4 py-2 eyebrow">Type</th>
           <th className="px-4 py-2 eyebrow">Default</th>
-          <th className="px-4 py-2 eyebrow">Description</th>
+          <th className="px-4 py-2 eyebrow min-w-[240px]">Description</th>
         </tr>
       </thead>
       <tbody>{children}</tbody>
     </table>
-  </div>
+  </TableScroller>
 );

@@ -49,7 +49,7 @@ describe("TimePicker clock face state", () => {
       // The face is a lazy half: wait on its load, not on `findBy`'s second.
       await lazyLoaded();
       screen.getByRole("slider");
-      if (mode === "minutes") await userEvent.setup().click(screen.getByRole("button", { name: "00" }));
+      if (mode === "minutes") await userEvent.setup().click(screen.getByRole("button", { name: "00 minutes" }));
       const numbers = numbersOf();
       expect(numbers.length, "no clock numbers rendered").toBeGreaterThan(0);
       const wrong = numbers
@@ -64,7 +64,7 @@ describe("TimePicker clock face state", () => {
     it(`reports the bounded range on its slider, in ${mode}`, async () => {
       render(<TimePicker {...propsFor(mode)} />);
       await lazyLoaded();
-      if (mode === "minutes") await userEvent.setup().click(screen.getByRole("button", { name: "00" }));
+      if (mode === "minutes") await userEvent.setup().click(screen.getByRole("button", { name: "00 minutes" }));
       const slider = screen.getByRole("slider");
       const enabled = numbersOf()
         .filter((el) => !el.hasAttribute("data-disabled"))

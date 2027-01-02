@@ -4,7 +4,7 @@ import { Table } from "@chumlab/ui/table";
 
 export default function AvatarExample() {
   return (
-    <div data-demo-recipe="avatars-in-rows" className="w-full space-y-6">
+    <div className="w-full space-y-6">
       <Table
         caption="The team"
         getRowId={(person) => person.id}

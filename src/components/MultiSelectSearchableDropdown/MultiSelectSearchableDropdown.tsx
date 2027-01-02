@@ -1,11 +1,12 @@
 import { useRef, useEffect, useId, forwardRef, memo, useCallback, useState, useMemo } from "react";
 import { useLayer } from "../../utils/layers.js";
-import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
+import type { CSSProperties, FocusEvent as ReactFocusEvent, KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
 import { CHIP_LAYER_STYLE, CHIP_REMOVE_STYLE, isBrowser, pointerMoved, TEXT_DIRECTION_FROM_CONTENT, TRIGGER_STACK, returnFocusAfterOutsidePress } from "../../utils/isBrowser.js";
 import { SR_ONLY_STYLE } from "../../utils/srOnlyStyle.js";
 import { FormValue, SuccessStatus, ErrorAlert } from "../../utils/FormValue.js";
 import { mergeRefs, setRef } from "../../utils/mergeRefs.js";
 import { useAnchoredPosition } from "../../utils/useAnchoredPosition.js";
+import { useIsomorphicLayoutEffect } from "../../utils/useIsomorphicLayoutEffect.js";
 import type { MultiSelectOption, MultiSelectSearchableDropdownProps, MultiSelectSearchableDropdownClasses } from "./utils/types.js";
 import { useMultiSelectDropdown } from "./utils/useMultiSelectDropdown.js";
 import { ChevronDownIcon, CheckIcon, SearchIcon, XIcon, ClearIcon as ClearIconDefault } from "./utils/icons.js";
@@ -16,9 +17,16 @@ import { useReducedMotion } from "../../utils/useReducedMotion.js";
 import { comboboxNameProps } from "../../utils/comboboxName.js";
 import { useAccessibleNameWarning } from "../../utils/useAccessibleNameWarning.js";
 import MenuSurface from "../../utils/menu/MenuSurface.js";
+import { focusTriggerOnMouseDown } from "../../utils/menu/focusTriggerOnMouseDown.js";
 import {
   DEFAULT_MULTISELECTSEARCHABLEDROPDOWN_CLASSES,
   UNSTYLED_MULTISELECTSEARCHABLEDROPDOWN_CLASSES,
+  FORCED_SIDE_MIN_ROOM,
+  MSSD_CLEARABLE_VALUE_SPACE,
+  MSSD_CLEAR_TRIGGER_CENTER,
+  MSSD_PLAINTEXT_BIDI,
+  MSSD_MESSAGE_DIRECTION,
+  MSSD_TEXT_ALIGN_PREFIXED,
 } from "./utils/constants.js";
 
 interface DropdownContentProps {
@@ -36,6 +44,18 @@ interface DropdownContentProps {
   contentRef?: React.RefObject<HTMLDivElement | null>;
   children: ReactNode;
 }
+
+/**
+ * Whether `el` scrolls vertically and has room left in the direction of
+ * `deltaY` (any room at all when it is 0, as for a touchmove).
+ */
+const canScrollY = (el: Element, deltaY: number): boolean => {
+  if (el.scrollHeight <= el.clientHeight) return false;
+  if (!/auto|scroll|overlay/.test(getComputedStyle(el).overflowY)) return false;
+  if (deltaY < 0) return el.scrollTop > 0;
+  if (deltaY > 0) return el.scrollTop + el.clientHeight < el.scrollHeight - 1;
+  return true;
+};
 
 function DropdownContent({
   triggerElement,
@@ -57,6 +77,9 @@ function DropdownContent({
     side: preferredPosition,
     gap,
     forceSide: forcePosition,
+    // Same fit as the surface's own fitAvailableHeight, so data-position
+    // names the side the surface is actually on.
+    fit: true,
   });
 
   return (
@@ -66,6 +89,12 @@ function DropdownContent({
       isOpen={isOpen}
       side={preferredPosition}
       forceSide={forcePosition}
+      // Capped to the room on the side it opens on, and its list scrolls
+      // inside. A forced side is kept even when it is short; an unforced one
+      // that fits on neither side takes the roomier one. Capped only when
+      // forced, a trigger mid-way down a 390 x 664 phone opened a 283 px menu
+      // below with its last 12 px off-screen, out of reach under lockScroll.
+      fitAvailableHeight
       gap={gap}
       zIndex={zIndex}
       portalContainer={portalContainer}
@@ -154,7 +183,8 @@ const SelectedChip = memo(function SelectedChip({
 }) {
   return (
     <span className={classes.chip || undefined}>
-      <span className="truncate" aria-hidden="true">
+      {/* The full name on hover: a long label truncates at the chip's width. */}
+      <span className="truncate" aria-hidden="true" title={option.label}>
         {option.selectedContent || option.content || option.label}
       </span>
       <button
@@ -283,7 +313,7 @@ const MultiSelectSearchableDropdown = forwardRef<
         chip: mergeSlot(baseClasses.chip, classesProp?.chip),
         chipRemoveTrigger: mergeSlot(baseClasses.chipRemoveTrigger, classesProp?.chipRemoveTrigger),
         empty: mergeSlot(baseClasses.empty, classesProp?.empty),
-        clearTrigger: mergeSlot(baseClasses.clearTrigger, classesProp?.clearTrigger),
+        clearTrigger: mergeSlot(`${baseClasses.clearTrigger} ${MSSD_CLEAR_TRIGGER_CENTER}`, classesProp?.clearTrigger),
         loading: mergeSlot(baseClasses.loading, classesProp?.loading),
         loadingItem: mergeSlot(baseClasses.loadingItem, classesProp?.loadingItem),
         label: mergeSlot(baseClasses.label, classesProp?.label),
@@ -308,6 +338,9 @@ const MultiSelectSearchableDropdown = forwardRef<
     const errorId = `${dropdownId}-error`;
     const successId = `${dropdownId}-success`;
     const descriptionId = `${dropdownId}-description`;
+    const messageClassName = unstyled
+      ? mergedClasses.message || undefined
+      : `${MSSD_TEXT_ALIGN_PREFIXED} ${cn(MSSD_MESSAGE_DIRECTION, mergedClasses.message)}`;
 
     const triggerRef = useRef<HTMLButtonElement>(null);
     const chipLayerRef = useRef<HTMLDivElement>(null);
@@ -321,6 +354,7 @@ const MultiSelectSearchableDropdown = forwardRef<
       focusedIndex,
       isSearching,
       isLoadingInitial,
+      loadFailed,
       displayOptions,
       selectedOptions,
       selectedValues,
@@ -356,6 +390,12 @@ const MultiSelectSearchableDropdown = forwardRef<
     });
 
     const chipsShown = showSelectedChips && selectedOptions.length > 0;
+
+    // An async field with nothing typed and no initial options has not
+    // searched yet: "no results" there is not true. The search field's
+    // placeholder is the prompt.
+    const awaitingQuery =
+      typeof searchOptions === "function" && showSearch && !searchQuery.trim() && displayOptions.length === 0;
 
     const loading = externalLoading || isSearching || isLoadingInitial;
 
@@ -403,12 +443,41 @@ const MultiSelectSearchableDropdown = forwardRef<
       }
     }, [isOpen, focusedIndex, dropdownId]);
 
+    // A forced side is kept however little room it has, and the popup is
+    // capped to that room: a trigger 8px from the viewport's bottom opened a
+    // 2px popup with its search field off-screen. Opening scrolls the page
+    // just enough for the search row and a few options first (before paint,
+    // and before `lockScroll` takes over the wheel).
+    useIsomorphicLayoutEffect(() => {
+      if (!isOpen || !forceDropdownSide || !triggerNode || !isBrowser) return;
+      const rect = triggerNode.getBoundingClientRect();
+      const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
+      // The page's scroll-padding marks what a fixed header or footer covers:
+      // room measured from the viewport edge put the popup under that header.
+      const rootStyle = getComputedStyle(document.documentElement);
+      const inset = parseFloat(dropdownSide === "top" ? rootStyle.scrollPaddingTop : rootStyle.scrollPaddingBottom) || 0;
+      const room = (dropdownSide === "top"
+        ? rect.top - dropdownOffset
+        : viewportHeight - rect.bottom - dropdownOffset) - inset;
+      const shortBy = Math.ceil(FORCED_SIDE_MIN_ROOM - room);
+      if (shortBy <= 0) return;
+      window.scrollBy({ top: dropdownSide === "top" ? -shortBy : shortBy, behavior: "instant" });
+    }, [isOpen, forceDropdownSide, triggerNode, dropdownSide, dropdownOffset]);
+
     const dropdownContentRef = useRef<HTMLDivElement | null>(null);
     useEffect(() => {
       if (!lockScroll || !isOpen || !isBrowser) return;
 
+      // Inside the popup only a wheel that something there can still take
+      // gets through: at the list's end the browser chained it to the page.
       const preventScroll = (e: Event) => {
-        if (dropdownContentRef.current?.contains(e.target as Node)) return;
+        const content = dropdownContentRef.current;
+        if (content?.contains(e.target as Node)) {
+          const deltaY = e.type === "wheel" ? (e as WheelEvent).deltaY : 0;
+          for (let el = e.target as Element | null; el && el !== content.parentElement; el = el.parentElement) {
+            if (canScrollY(el, deltaY)) return;
+          }
+        }
         e.preventDefault();
       };
 
@@ -442,23 +511,96 @@ const MultiSelectSearchableDropdown = forwardRef<
       };
     }, [isOpen, handleClose, triggerNode, dropdownId]);
 
+    // State rather than a ref: the handlers built on it reach `renderTrigger`,
+    // which is called during render.
+    const [controlNode, setControlNode] = useState<HTMLDivElement | null>(null);
+    /** Whether a node is part of this field: its control row or its popup. */
+    const ownsNode = useCallback(
+      (node: EventTarget | null) =>
+        node instanceof Element &&
+        (!!controlNode?.contains(node) || !!node.closest(`[data-dropdown-id="${dropdownId}"]`)),
+      [controlNode, dropdownId],
+    );
+
+    /** Escape or Tab, wherever it was pressed, closes the open menu. */
+    const dismissOnKey = useCallback(
+      (event: Pick<KeyboardEvent, "key" | "target" | "preventDefault">) => {
+        // A key pressed elsewhere still dismisses the menu, but it is not this
+        // field's to take focus from. A `defaultOpen` instance far down the
+        // page pulled the first Tab on the page to its trigger and scrolled
+        // 10,674 px there; Escape moved focus there unseen.
+        const inside = ownsNode(event.target);
+        if (event.key === "Tab" && inside) triggerNode?.focus({ preventScroll: true });
+        handleClose();
+        if (event.key === "Escape" && inside) {
+          event.preventDefault();
+        } else {
+          shouldRestoreFocusRef.current = false;
+        }
+      },
+      [handleClose, shouldRestoreFocusRef, triggerNode, ownsNode],
+    );
+
     useEffect(() => {
       if (!isOpen || !isBrowser) return;
       const handleDocumentKeyDown = (event: globalThis.KeyboardEvent) => {
         if (event.key !== "Escape" && event.key !== "Tab") return;
-        if (event.key === "Tab") triggerNode?.focus();
-        handleClose();
-        if (event.key === "Escape") {
-          event.preventDefault();
-        } else if (event.key === "Tab") {
-          shouldRestoreFocusRef.current = false;
-        }
+        // The search field's own handler dismisses for it, after `onKeyDown`
+        // has seen the key. Closed from here, in the capture phase, the field
+        // unmounted before React dispatched the key to it, so `onKeyDown`
+        // never heard Escape or Tab unless the popup was `keepMounted`.
+        if (event.target === searchInputRef.current) return;
+        dismissOnKey(event);
       };
       document.addEventListener("keydown", handleDocumentKeyDown, true);
       return () => {
         document.removeEventListener("keydown", handleDocumentKeyDown, true);
       };
-    }, [isOpen, handleClose, shouldRestoreFocusRef, triggerNode]);
+    }, [isOpen, dismissOnKey]);
+
+    /**
+     * Focus and blur for the field as a whole. Opening moves focus from the
+     * trigger to the portalled search field, and a chip's remove button or the
+     * clear button take it too: forwarded raw, `onBlur` fired the moment the
+     * menu opened, so validate-on-blur ran while the user was still choosing.
+     */
+    //
+    // State, not a ref, for the same reason as `controlNode`. It also covers
+    // the search field leaving the DOM on close, which fires no blur: focus
+    // returning to the trigger then is not a second onFocus.
+    const [focusWithin, setFocusWithin] = useState(false);
+    const handleFocusWithin = useCallback(
+      (event: ReactFocusEvent<HTMLElement>) => {
+        if (focusWithin) return;
+        setFocusWithin(true);
+        onFocusProp?.(event);
+      },
+      [focusWithin, onFocusProp],
+    );
+    const handleBlurWithin = useCallback(
+      (event: ReactFocusEvent<HTMLElement>) => {
+        if (ownsNode(event.relatedTarget)) return;
+        const leave = () => {
+          setFocusWithin(false);
+          onBlurProp?.(event);
+        };
+        if (event.relatedTarget !== null || !isBrowser) {
+          leave();
+          return;
+        }
+        // Focus went nowhere: a press outside on nothing focusable, which
+        // `returnFocusAfterOutsidePress` answers by putting focus back on the
+        // trigger in a task queued before this one. Decided after it, so the
+        // field does not report blur and focus for a press that left it
+        // focused. A window losing focus still blurs, as a native field does.
+        const doc = event.currentTarget.ownerDocument;
+        setTimeout(() => {
+          if (doc.hasFocus() && ownsNode(doc.activeElement)) return;
+          leave();
+        });
+      },
+      [onBlurProp, ownsNode],
+    );
 
     const mergedTriggerRef = useMemo(
       () =>
@@ -501,6 +643,21 @@ const MultiSelectSearchableDropdown = forwardRef<
       [onKeyDownProp, handleKeyDown],
     );
 
+    // Escape and Tab in the search field: the document listener leaves them to
+    // this handler (see there), and they dismiss as they do from anywhere
+    // else, whatever `onKeyDown` did with them.
+    const handleSearchKeyDown = useCallback(
+      (event: ReactKeyboardEvent<HTMLInputElement>) => {
+        if (event.key !== "Escape" && event.key !== "Tab") {
+          handleKeyDownWithPassthrough(event);
+          return;
+        }
+        onKeyDownProp?.(event);
+        dismissOnKey(event);
+      },
+      [handleKeyDownWithPassthrough, onKeyDownProp, dismissOnKey],
+    );
+
     const rootClassName =
       cn(
         // layout containment: keep in-flow subtree from inflating document scroll metrics
@@ -515,6 +672,12 @@ const MultiSelectSearchableDropdown = forwardRef<
       ...style,
     };
     const hasRootStyle = Object.keys(rootStyle).length > 0;
+
+    // The value leaves room for the clear button laid over its end.
+    const valueClassName =
+      (clearable && selectedValues.length > 0 && !unstyled
+        ? mergeSlot(`${baseClasses.value} ${MSSD_CLEARABLE_VALUE_SPACE}`, classesProp?.value)
+        : mergedClasses.value) || undefined;
 
     const displayedChips = selectedOptions.slice(0, maxVisible);
     const remainingCount = selectedOptions.length - maxVisible;
@@ -536,14 +699,12 @@ const MultiSelectSearchableDropdown = forwardRef<
       "aria-required": (required || undefined) as boolean | undefined,
       disabled,
       onClick: handleToggle,
-      onMouseDown: (event: React.MouseEvent<HTMLElement>) => {
-        if (event.button !== 0) return;
-        event.preventDefault();
-        event.currentTarget.focus();
-      },
+      // Not a keyboard focus: the helper asks for no focus ring, which a bare
+      // `focus()` after the prevented mouse-down drew on every click.
+      onMouseDown: focusTriggerOnMouseDown,
       onKeyDown: handleKeyDownWithPassthrough,
-      onFocus: onFocusProp,
-      onBlur: onBlurProp,
+      onFocus: handleFocusWithin,
+      onBlur: handleBlurWithin,
       "data-disabled": (disabled || undefined) as true | undefined,
       "data-error": (error || undefined) as true | undefined,
       "data-valid": ((!error && success) || undefined) as true | undefined,
@@ -574,16 +735,22 @@ const MultiSelectSearchableDropdown = forwardRef<
             htmlFor={triggerId}
             className={mergedClasses.label || undefined}
           >
-            {label}
-            {required && <span aria-hidden="true">*</span>}
+            {/* <bdi> on the label and description, as DatePicker does: an
+                English line in an RTL page keeps its end punctuation at the end,
+                and the block stays on the field's side. The messages cannot
+                wrap their text (the live region must hold it directly), so they
+                take MSSD_MESSAGE_DIRECTION instead. */}
+            <bdi>{label}</bdi>
+            {required && <span aria-hidden="true"> *</span>}
           </label>
         )}
 
         {description && (
-          <div id={descriptionId} className={mergedClasses.description || undefined}>{description}</div>
+          <div id={descriptionId} className={mergedClasses.description || undefined}><bdi>{description}</bdi></div>
         )}
 
         <div
+          ref={setControlNode}
           className={mergedClasses.control || undefined}
         >
           {renderTrigger ? (
@@ -605,14 +772,17 @@ const MultiSelectSearchableDropdown = forwardRef<
                 )}
                 <span
                   id={chipsShown ? undefined : valueId}
-                  className={mergedClasses.value || undefined}
+                  className={valueClassName}
                 >
                   {chipsShown ? null : selectedOptions.length > 0 ? (
                     <span className="truncate">
                       {selectedOptions.length} selected
                     </span>
                   ) : (
-                    <span className="truncate">{placeholder}</span>
+                    // Laid out by its own first strong character: an English
+                    // "Select fruits..." on an RTL page otherwise shows its
+                    // trailing dots on the left, as "...Select fruits".
+                    <span className="truncate [unicode-bidi:plaintext]">{placeholder}</span>
                   )}
                 </span>
                 {showChevron && chevron}
@@ -623,8 +793,10 @@ const MultiSelectSearchableDropdown = forwardRef<
                   className={mergedClasses.trigger || undefined}
                   style={CHIP_LAYER_STYLE}
                   data-disabled={disabled || undefined}
+                  onFocus={handleFocusWithin}
+                  onBlur={handleBlurWithin}
                 >
-                  <span className={mergedClasses.value || undefined}>
+                  <span className={valueClassName}>
                     {displayedChips.map((option) => (
                       <SelectedChip
                         key={option.value}
@@ -635,7 +807,9 @@ const MultiSelectSearchableDropdown = forwardRef<
                       />
                     ))}
                     {remainingCount > 0 && (
-                      <span className={mergedClasses.count || undefined}>
+                      // Left to right, as MultiSelectDropdown's is: on an RTL
+                      // page the bare "+1" read as "1+".
+                      <span className={mergedClasses.count || undefined} dir="ltr">
                         +{remainingCount}
                       </span>
                     )}
@@ -655,6 +829,8 @@ const MultiSelectSearchableDropdown = forwardRef<
               type="button"
               aria-label="Clear all selections"
               className={mergedClasses.clearTrigger || undefined}
+              onFocus={handleFocusWithin}
+              onBlur={handleBlurWithin}
               onClick={(e) => {
                 e.stopPropagation();
                 handleClear();
@@ -698,7 +874,9 @@ const MultiSelectSearchableDropdown = forwardRef<
                   aria-activedescendant={activeDescendantId}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  onKeyDown={handleKeyDown}
+                  onKeyDown={handleSearchKeyDown}
+                  onFocus={handleFocusWithin}
+                  onBlur={handleBlurWithin}
                   onClick={(e) => e.stopPropagation()}
                   className={cn(mergedClasses.searchInput, TEXT_DIRECTION_FROM_CONTENT)}
                 />
@@ -707,9 +885,12 @@ const MultiSelectSearchableDropdown = forwardRef<
 
             {/* Outside the listbox: it owns options and groups, and the search
                 field and status message are neither. */}
+            {/* Status lines are laid out by their own first strong character,
+                like the trigger placeholder: an English "Loading..." on an RTL
+                page otherwise shows as "...Loading". */}
             {loading ? (
               <>
-                <div role="status" className={mergedClasses.loading || undefined}>
+                <div role="status" className={cn(mergedClasses.loading, MSSD_PLAINTEXT_BIDI)}>
                   {loadingContent}
                 </div>
                 <div className={mergedClasses.loading || undefined}>
@@ -718,8 +899,14 @@ const MultiSelectSearchableDropdown = forwardRef<
                   ))}
                 </div>
               </>
-            ) : displayOptions.length === 0 ? (
-              <div role="status" className={mergedClasses.empty || undefined}>
+            ) : loadFailed && error && errorMessage ? (
+              // The failure, where the user is looking. The message under the
+              // trigger sits behind the open popup, which said "no results".
+              <div role="status" data-error={error || undefined} className={cn(mergedClasses.empty, MSSD_PLAINTEXT_BIDI)}>
+                {errorMessage}
+              </div>
+            ) : awaitingQuery ? null : displayOptions.length === 0 ? (
+              <div role="status" className={cn(mergedClasses.empty, MSSD_PLAINTEXT_BIDI)}>
                 {emptyContent}
               </div>
             ) : null}
@@ -764,9 +951,9 @@ const MultiSelectSearchableDropdown = forwardRef<
 
         <div id={`${dropdownId}-status`} role="status" aria-live="polite" aria-atomic="true" style={SR_ONLY_STYLE}>{statusMessage}</div>
 
-        <ErrorAlert id={errorId} className={mergedClasses.message || undefined} message={error && errorMessage} />
+        <ErrorAlert id={errorId} className={messageClassName} message={error && errorMessage} />
 
-        <SuccessStatus id={successId} className={mergedClasses.message || undefined} message={success && !error && successMessage} />
+        <SuccessStatus id={successId} className={messageClassName} message={success && !error && successMessage} />
       </div>
     );
   }

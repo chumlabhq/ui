@@ -9,6 +9,12 @@ interface TabButtonProps {
   isActive: boolean;
   isTabbable: boolean;
   setTabRef: (index: number, el: HTMLButtonElement | null) => void;
+  /**
+   * Set by a wrapping Tooltip, which clones its child with the open tip's id.
+   * The child is this component, not the `<button>`, so without forwarding it
+   * the attribute was dropped and the tip never reached assistive tech.
+   */
+  "aria-describedby"?: string;
 }
 
 const TabButton = memo(function TabButton({
@@ -17,6 +23,7 @@ const TabButton = memo(function TabButton({
   isActive,
   isTabbable,
   setTabRef,
+  "aria-describedby": ariaDescribedBy,
 }: TabButtonProps) {
   const ctx = useTabPanelContext();
   const isDisabled = ctx.disabled || tab.disabled;
@@ -75,6 +82,7 @@ const TabButton = memo(function TabButton({
       disabled={isDisabled}
       aria-disabled={isDisabled || undefined}
       aria-label={!showLabel ? tab.label : undefined}
+      aria-describedby={ariaDescribedBy || undefined}
       tabIndex={isTabbable ? 0 : -1}
       onClick={() => !isDisabled && ctx.onSelect(tab.id)}
       onKeyDown={(e) => ctx.onKeyDown(e, index)}

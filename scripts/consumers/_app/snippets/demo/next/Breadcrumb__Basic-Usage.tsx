@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useState } from "react";
-import { Breadcrumb, BreadcrumbItem } from "@chumlab/ui/breadcrumb";
+import { useState } from "react";
+import { Breadcrumb, type BreadcrumbItem } from "@chumlab/ui/breadcrumb";
 
 const basicItems: BreadcrumbItem[] = [
   { id: "home", label: "Home" },
@@ -11,14 +11,11 @@ const basicItems: BreadcrumbItem[] = [
 ];
 
 export default function BreadcrumbExample() {
-  const [clickedItem, setClickedItem] = useState<string | null>(null);
-  const handleItemClick = useCallback((item: BreadcrumbItem) => {
-    setClickedItem(item.label);
-    setTimeout(() => setClickedItem(null), 2000);
-  }, []);
+  const [basicClicked, setBasicClicked] = useState("nothing yet");
   return (
     <>
-      <Breadcrumb items={basicItems} onItemClick={handleItemClick} />
+      <Breadcrumb items={basicItems} onItemClick={(item) => setBasicClicked(item.label)} />
+      <p className="mt-3 text-xs text-cl-text-secondary">Clicked: {basicClicked}</p>
     </>
   );
 }

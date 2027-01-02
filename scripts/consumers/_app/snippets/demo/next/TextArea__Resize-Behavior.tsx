@@ -14,23 +14,7 @@ export default function TextAreaExample() {
           aria-labelledby="textarea-resize-vertical"
           placeholder="Drag the bottom edge..."
           rows={3}
-          classes={
-            {
-                              ...({
-              control: "rounded-cl-lg border gap-2.5 transition-all duration-150 text-cl-text-chrome border-cl-text/10 bg-cl-bg-input shadow-sm shadow-black/[0.04] focus-within:ring-2 focus-within:ring-cl-accent-halo focus-within:border-cl-border-input-focus",
-              input: "w-full bg-transparent outline-none text-sm resize-y text-cl-text placeholder:text-cl-text-tertiary",
-              label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
-              description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
-              /* No colour here on purpose. The library paints this slot
-                 `data-[invalid]:text-cl-error data-[valid]:text-cl-success`; a plain
-                 colour token drops both variants and then only the last one survives,
-                 which is how every error message on this page rendered green. */
-              message: "text-xs mt-1.5 flex items-center gap-1.5",
-              count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary"
-            }),
-                              input: `${"w-full bg-transparent outline-none text-sm resize-y text-cl-text placeholder:text-cl-text-tertiary"} resize-y`
-                            }
-          }
+          classes={{ control: "rounded-cl-lg border gap-2.5 transition-all duration-150 text-cl-text-chrome border-cl-border-input bg-cl-bg-input shadow-sm shadow-black/[0.04] focus-within:ring-2 focus-within:ring-cl-accent-halo focus-within:border-cl-border-input-focus", input: "w-full bg-transparent outline-none resize-y disabled:resize-none text-cl-text placeholder:text-cl-text-tertiary min-h-16" }}
         />
       </div>
       <div className="space-y-1.5">
@@ -44,23 +28,7 @@ export default function TextAreaExample() {
           aria-labelledby="textarea-resize-none"
           placeholder="Cannot resize this..."
           rows={3}
-          classes={
-            {
-                              ...({
-              control: "rounded-cl-lg border gap-2.5 transition-all duration-150 text-cl-text-chrome border-cl-text/10 bg-cl-bg-input shadow-sm shadow-black/[0.04] focus-within:ring-2 focus-within:ring-cl-accent-halo focus-within:border-cl-border-input-focus",
-              input: "w-full bg-transparent outline-none text-sm resize-y text-cl-text placeholder:text-cl-text-tertiary",
-              label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
-              description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
-              /* No colour here on purpose. The library paints this slot
-                 `data-[invalid]:text-cl-error data-[valid]:text-cl-success`; a plain
-                 colour token drops both variants and then only the last one survives,
-                 which is how every error message on this page rendered green. */
-              message: "text-xs mt-1.5 flex items-center gap-1.5",
-              count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary"
-            }),
-                              input: `${"w-full bg-transparent outline-none text-sm resize-y text-cl-text placeholder:text-cl-text-tertiary"} resize-none`
-                            }
-          }
+          classes={{ control: "rounded-cl-lg border gap-2.5 transition-all duration-150 text-cl-text-chrome border-cl-border-input bg-cl-bg-input shadow-sm shadow-black/[0.04] focus-within:ring-2 focus-within:ring-cl-accent-halo focus-within:border-cl-border-input-focus", input: "w-full bg-transparent outline-none resize-none text-cl-text placeholder:text-cl-text-tertiary" }}
         />
       </div>
       <div className="space-y-1.5">
@@ -72,25 +40,9 @@ export default function TextAreaExample() {
         </span>
         <TextArea
           aria-labelledby="textarea-resize-both"
-          placeholder="Drag any corner..."
+          placeholder="Drag the corner..."
           rows={3}
-          classes={
-            {
-                              ...({
-              control: "rounded-cl-lg border gap-2.5 transition-all duration-150 text-cl-text-chrome border-cl-text/10 bg-cl-bg-input shadow-sm shadow-black/[0.04] focus-within:ring-2 focus-within:ring-cl-accent-halo focus-within:border-cl-border-input-focus",
-              input: "w-full bg-transparent outline-none text-sm resize-y text-cl-text placeholder:text-cl-text-tertiary",
-              label: "text-[13px] font-medium mb-1.5 block text-cl-text-secondary",
-              description: "text-xs mt-1 mb-1.5 text-cl-text-tertiary",
-              /* No colour here on purpose. The library paints this slot
-                 `data-[invalid]:text-cl-error data-[valid]:text-cl-success`; a plain
-                 colour token drops both variants and then only the last one survives,
-                 which is how every error message on this page rendered green. */
-              message: "text-xs mt-1.5 flex items-center gap-1.5",
-              count: "text-[11px] mt-1 text-end tabular-nums text-cl-text-tertiary"
-            }),
-                              input: `${"w-full bg-transparent outline-none text-sm resize-y text-cl-text placeholder:text-cl-text-tertiary"} resize`
-                            }
-          }
+          classes={{ control: "w-fit max-w-full rounded-cl-lg border gap-2.5 transition-all duration-150 text-cl-text-chrome border-cl-border-input bg-cl-bg-input shadow-sm shadow-black/[0.04] focus-within:ring-2 focus-within:ring-cl-accent-halo focus-within:border-cl-border-input-focus", input: "w-44 min-w-32 max-w-full min-h-16 flex-none bg-transparent outline-none resize disabled:resize-none text-cl-text placeholder:text-cl-text-tertiary" }}
         />
       </div>
     </div>

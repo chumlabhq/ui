@@ -20,11 +20,11 @@
           },
           "content": {
             "type": "object",
-            "description": "React.ReactNode - Custom content rendered in the option list."
+            "description": "Custom content rendered in the option list."
           },
           "selectedContent": {
             "type": "object",
-            "description": "React.ReactNode - Content shown when this option is selected."
+            "description": "Content shown when this option is selected."
           },
           "disabled": {
             "type": "boolean",
@@ -36,25 +36,28 @@
           "label"
         ]
       },
-      "default": []
+      "default": [],
+      "x-tsType": "DropdownOption[] | undefined"
     },
     "value": {
       "type": "array",
       "description": "Controlled selected values.",
       "items": {
         "type": "string"
-      }
+      },
+      "x-tsType": "string[] | undefined"
     },
     "defaultValue": {
       "type": "array",
       "description": "Initial selected values for uncontrolled usage.",
       "items": {
         "type": "string"
-      }
+      },
+      "x-tsType": "string[] | undefined"
     },
     "onValueChange": {
       "type": "object",
-      "description": "(values: string[], options: MultiSelectOption[]) => void - Fires when the selected values change.",
+      "description": "Fires when the selected values change.",
       "x-tsType": "((values: string[], options: DropdownOption[]) => void) | undefined"
     },
     "id": {
@@ -68,7 +71,7 @@
     },
     "placeholder": {
       "type": "object",
-      "description": "React.ReactNode - Placeholder when nothing is selected.",
+      "description": "Placeholder when nothing is selected.",
       "default": "Select options...",
       "x-tsType": "ReactNode"
     },
@@ -84,17 +87,17 @@
     },
     "errorMessage": {
       "type": "object",
-      "description": "React.ReactNode - Error message displayed below the dropdown.",
+      "description": "Error message displayed below the dropdown.",
       "x-tsType": "ReactNode"
     },
     "label": {
       "type": "object",
-      "description": "React.ReactNode - Label rendered above the dropdown.",
+      "description": "Label rendered above the dropdown.",
       "x-tsType": "ReactNode"
     },
     "description": {
       "type": "object",
-      "description": "React.ReactNode - Description text rendered below the label.",
+      "description": "Description text rendered below the label.",
       "x-tsType": "ReactNode"
     },
     "success": {
@@ -104,7 +107,7 @@
     },
     "successMessage": {
       "type": "object",
-      "description": "React.ReactNode - Success message displayed below the dropdown.",
+      "description": "Success message displayed below the dropdown.",
       "x-tsType": "ReactNode"
     },
     "required": {
@@ -114,7 +117,7 @@
     },
     "emptyContent": {
       "type": "object",
-      "description": "React.ReactNode - Content shown when no options are available.",
+      "description": "Content shown when no options are available.",
       "default": "No options found",
       "x-tsType": "ReactNode"
     },
@@ -139,8 +142,8 @@
     },
     "loadOptions": {
       "type": "object",
-      "description": "() => Promise<MultiSelectOption[]> - Async function to load options. Requires `loadOnOpen`; alone it never fires.",
-      "x-tsType": "() => Promise<DropdownOption[]>"
+      "description": "Async function to load options. Requires `loadOnOpen`; alone it never fires.",
+      "x-tsType": "(() => Promise<DropdownOption[]>) | undefined"
     },
     "loadOnOpen": {
       "type": "boolean",
@@ -149,7 +152,7 @@
     },
     "onLoadError": {
       "type": "object",
-      "description": "(error: unknown) => void - Called when async option loading fails.",
+      "description": "Called when async option loading fails.",
       "x-tsType": "((error: unknown) => void) | undefined"
     },
     "shimmerCount": {
@@ -159,7 +162,7 @@
     },
     "maxVisible": {
       "type": "number",
-      "description": "Maximum number of selected chips displayed before showing a count. The chip strip WRAPS and does not clip: with this cap the strip cannot overflow, so clipping it bought nothing and cost hit area — a 24px remove target inside a 20px clipped row is only 24x20 to a pointer. Decided 2026-09-11; the two components diverged silently before that.",
+      "description": "Maximum number of selected chips shown before the rest are summarised as +N. The chips wrap onto a new row rather than being clipped.",
       "default": 3
     },
     "showSelectedChips": {
@@ -169,7 +172,7 @@
     },
     "checkboxIcon": {
       "type": "object",
-      "description": "React.ReactNode - Custom checkbox icon for options.",
+      "description": "Custom checkbox icon for options.",
       "x-tsType": "ReactNode"
     },
     "unstyled": {
@@ -266,7 +269,7 @@
     },
     "onOpenChange": {
       "type": "object",
-      "description": "(open: boolean) => void - Fires when the open state changes.",
+      "description": "Fires when the open state changes.",
       "x-tsType": "((open: boolean) => void) | undefined"
     },
     "keepMounted": {
@@ -276,7 +279,7 @@
     },
     "portalContainer": {
       "type": "object",
-      "description": "HTMLElement | null - Portal target for the dropdown popup.",
+      "description": "Portal target for the dropdown popup.",
       "x-tsType": "HTMLElement | null | undefined"
     },
     "dropdownSide": {
@@ -322,38 +325,38 @@
     },
     "onBlur": {
       "type": "object",
-      "description": "(event: FocusEvent<HTMLElement>) => void - Fires when the trigger loses focus, with the native focus event.",
+      "description": "Fires when the trigger loses focus, with the native focus event.",
       "x-tsType": "((event: FocusEvent<HTMLElement, Element>) => void) | undefined"
     },
     "onFocus": {
       "type": "object",
-      "description": "(event: FocusEvent<HTMLElement>) => void - Fires when the trigger takes focus, with the native focus event.",
+      "description": "Fires when the trigger takes focus, with the native focus event.",
       "x-tsType": "((event: FocusEvent<HTMLElement, Element>) => void) | undefined"
     },
     "onKeyDown": {
       "type": "object",
-      "description": "(event: React.KeyboardEvent) => void - Fires on keydown events.",
+      "description": "Fires on keydown events.",
       "x-tsType": "((event: KeyboardEvent<Element>) => void) | undefined"
     },
     "chevronIcon": {
       "type": "object",
-      "description": "ReactNode — Replaces the trigger's chevron. Rendered inside a box carrying `classes.icon`, which turns it over while the menu is open.",
+      "description": "Replaces the trigger's chevron. Rendered inside a box carrying `classes.icon`, which turns it over while the menu is open.",
       "x-tsType": "ReactNode"
     },
     "loadingContent": {
       "type": "object",
-      "description": "React.ReactNode - Text shown during async loading.",
+      "description": "Text shown during async loading.",
       "default": "Loading...",
       "x-tsType": "ReactNode"
     },
     "clearIcon": {
       "type": "object",
-      "description": "ReactNode — Replaces the clear button's glyph. Rendered as given.",
+      "description": "Replaces the clear button's glyph. Rendered as given.",
       "x-tsType": "ReactNode"
     },
     "renderTrigger": {
       "type": "object",
-      "description": "(triggerProps: MultiSelectDropdownTriggerRenderProps, state: MultiSelectDropdownTriggerState) => ReactNode - Custom render function for the trigger element. Spread triggerProps onto a <button>; draw from state (isOpen, selectedOptions, placeholder).",
+      "description": "Custom render function for the trigger element. Spread triggerProps onto a <button>; draw from state (isOpen, selectedOptions, placeholder).",
       "x-tsType": "((triggerProps: MultiSelectDropdownTriggerRenderProps, state: MultiSelectDropdownTriggerState) => ReactNode) | undefined"
     }
   },

@@ -141,7 +141,7 @@ export interface MultiSelectDropdownBaseProps {
 export type MultiSelectDropdownLoadSource =
   | { loadOptions?: never; loadOnOpen?: never }
   | {
-      /** Loads the options when the menu first opens. Returns them; it is a loader, not an event. */
+      /** Loads the options each time the menu opens. Returns them; it is a loader, not an event. */
       loadOptions: () => Promise<MultiSelectOption[]>;
       loadOnOpen: true;
     };
@@ -203,7 +203,7 @@ export interface UseMultiSelectDropdownProps {
   defaultValue?: string[];
   disabled?: boolean;
   onValueChange?: (values: string[], options: MultiSelectOption[]) => void;
-  /** Loads the options when the menu first opens. Returns them; it is a loader, not an event. */
+  /** Loads the options each time the menu opens. Returns them; it is a loader, not an event. */
   loadOptions?: () => Promise<MultiSelectOption[]>;
   loadOnOpen?: boolean;
   onLoadError?: (error: unknown) => void;

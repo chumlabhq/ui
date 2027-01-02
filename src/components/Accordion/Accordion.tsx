@@ -281,6 +281,7 @@ const Accordion = forwardRef<AccordionRef, AccordionProps>((props, ref) => {
       variant,
       animationDuration: effectiveDuration,
       animationEasing,
+      expandOnPrint,
     }),
     [
       orientation,
@@ -294,6 +295,7 @@ const Accordion = forwardRef<AccordionRef, AccordionProps>((props, ref) => {
       variant,
       effectiveDuration,
       animationEasing,
+      expandOnPrint,
     ],
   );
 
@@ -352,7 +354,12 @@ const Accordion = forwardRef<AccordionRef, AccordionProps>((props, ref) => {
               onKeyDown={onKeyDown ? handleKeyDown : undefined}
               {...domProps}
             >
-              {children}
+              {/*
+                The live region goes first. As the last child it made the last
+                item stop matching `:last-child`, so the default and bordered
+                variants drew a divider under it (`last:border-b-0` missed) and
+                separated's `space-y-2` left a gap below it.
+              */}
               {announceExpanded && (
                 <div
                   ref={announcerRef}
@@ -372,6 +379,7 @@ const Accordion = forwardRef<AccordionRef, AccordionProps>((props, ref) => {
                   }}
                 />
               )}
+              {children}
             </Comp>
           </AccordionContext.Provider>
         </AccordionConfigContext.Provider>

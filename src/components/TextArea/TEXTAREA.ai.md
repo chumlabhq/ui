@@ -49,8 +49,8 @@ export default function Example() {
 | Prop | Constraint |
 |------|-----------|
 | `showCount` | Requires `maxLength` to be set |
-| `autoResize` | Overrides manual `resize` CSS. Sets `overflow: hidden` and `resize: none`. |
-| `size` | Sets the control's padding and type: 28/40/52px fields, 30/42/54 with the border. Emits `data-size` as well, for CSS that wants it |
+| `autoResize` | Overrides manual `resize` CSS. Sets `overflow: hidden` and `resize: none`. Honours a CSS `max-height` on the input slot (`classes={{ input: "max-h-60" }}`): past it the field stops growing and scrolls inside. |
+| `size` | Sets the control's padding and type: 28/40/52px fields, 30/42/54 with the border. On a coarse pointer (touch) sm and md use 16px type so iOS Safari does not zoom the page on focus, which makes them a few px taller there. Emits `data-size` as well, for CSS that wants it |
 | `onStartIconClick` | Requires `startIconAriaLabel` for accessibility |
 | `onEndIconClick` | Requires `endIconAriaLabel` for accessibility |
 
@@ -65,9 +65,12 @@ export default function Example() {
 - `data-readonly` on root — when readOnly
 - `data-loading` on root — when loading: the field dims, takes no input, and shows a spinner
 - `data-reduce-motion` on that spinner — while reduced motion is in force
+- `data-default-track` on that spinner's track circle — while the track keeps its default colour (the arc's colour faded); absent once a track colour is passed
 - `data-invalid` on the error message
 - `data-slot="textarea"` on the textarea element
 - `data-slot="count"` on the character count
+- `data-near-limit` on the character count — once the length reaches 90% of `maxLength`
+- `data-at-limit` on the character count — once the length reaches `maxLength`; the default count turns bolder and secondary (`data-[at-limit]:font-medium data-[at-limit]:text-cl-text-secondary`); reaching `maxLength` is not an error. A consumer `classes.count` replaces that slot, so add the variant to keep it
 
 DOM nesting: `root > label + description + wrapper(startIcon + textarea + endIcon + clear + loader) + error/success + count`
 
@@ -79,30 +82,30 @@ DOM nesting: `root > label + description + wrapper(startIcon + textarea + endIco
 
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
-| `label` | object | — | React.ReactNode — Label displayed above the textarea. |
-| `description` | object | — | React.ReactNode — Description text below the label. |
+| `label` | `ReactNode` | — | Label displayed above the textarea. |
+| `description` | `ReactNode` | — | Description text below the label. |
 | `error` | boolean | `false` | Whether the textarea is in an error state. |
-| `errorMessage` | object | — | React.ReactNode — Error message displayed below the textarea. |
+| `errorMessage` | `ReactNode` | — | Error message displayed below the textarea. |
 | `success` | boolean | `false` | Green success state for validated fields. |
-| `successMessage` | object | — | React.ReactNode — Success message displayed below the textarea. |
+| `successMessage` | `ReactNode` | — | Success message displayed below the textarea. |
 | `size` | `"sm"` \| `"md"` \| `"lg"` | — | Sets the control's padding and type size together: a 28, 40 and 52px field, 30/42/54 with its border. Also emits data-size on the root for CSS to target; the attribute is a hook beside the sizing, not the sizing itself. |
-| `startIcon` | object | — | React.ReactNode — Icon rendered before the textarea. |
-| `endIcon` | object | — | React.ReactNode — Icon rendered after the textarea. |
-| `onStartIconClick` | object | — | (event: MouseEvent<HTMLButtonElement>) => void — Makes startIcon a clickable button, called with the native click event. |
-| `onEndIconClick` | object | — | (event: MouseEvent<HTMLButtonElement>) => void — Makes endIcon a clickable button, called with the native click event. |
+| `startIcon` | `ReactNode` | — | Icon rendered before the textarea. |
+| `endIcon` | `ReactNode` | — | Icon rendered after the textarea. |
+| `onStartIconClick` | `(event: MouseEvent<HTMLButtonElement, MouseEvent>) => void` | — | Makes startIcon a clickable button, called with the native click event. |
+| `onEndIconClick` | `(event: MouseEvent<HTMLButtonElement, MouseEvent>) => void` | — | Makes endIcon a clickable button, called with the native click event. |
 | `startIconAriaLabel` | string | — | Accessible label for startIcon when clickable. Required with onStartIconClick. |
 | `endIconAriaLabel` | string | — | Accessible label for endIcon when clickable. Required with onEndIconClick. |
-| `onValueChange` | object | — | (value: string) => void — Fires with the current string value when the value changes. |
+| `onValueChange` | `(value: string) => void` | — | Fires with the current string value when the value changes. |
 | `clearable` | boolean | `false` | Show a built-in clear button when the textarea has a value. |
-| `onClear` | object | — | () => void — Callback when the clear button is clicked. |
+| `onClear` | `() => void` | — | Callback when the clear button is clicked. |
 | `showCount` | boolean | `false` | Show character count (requires maxLength to be set). |
 | `autoResize` | boolean | `false` | Automatically resize height to fit content. |
 | `loading` | boolean | `false` | Whether the textarea is in a loading state. |
-| `loader` | object | — | React.ReactNode — Custom loader element. |
+| `loader` | `ReactNode` | — | Custom loader element. |
 | `loaderSize` | number | `16` | Size of the default CircularLoader in pixels. |
 | `fullWidth` | boolean | `false` | Whether the textarea expands to fill its parent container. |
 | `className` | string | — | CSS class for the root container element. |
-| `classes` | object | — | Slot-based class overrides for internal elements. |
+| `classes` | `TextAreaClasses` | — | Slot-based class overrides for internal elements. |
 | `unstyled` | boolean | `false` | When true, all default classes are removed; only classes overrides apply. |
 | `placeholder` | string | — | Placeholder text for the textarea. |
 | `disabled` | boolean | `false` | Whether the textarea is disabled. |
@@ -236,7 +239,7 @@ A native `<textarea>`: the browser owns text entry and selection.
 - `aria-describedby` links error, success, description, and count
 - `aria-required` set when required
 - Icon buttons get `aria-label` via `startIconAriaLabel` / `endIconAriaLabel`
-- Character count has `role="status"` and `aria-live="polite"`
+- The visible character count is not a live region (it is already in `aria-describedby`, and announcing every keystroke was noise); a visually hidden `role="status"` beside it stays empty until the length reaches `maxLength`, then announces the count (`N/N`) once
 
 ---
 

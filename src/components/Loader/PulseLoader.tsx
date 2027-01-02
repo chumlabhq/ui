@@ -89,12 +89,15 @@ const PulseLoader = forwardRef<HTMLDivElement, PulseLoaderProps>(
               borderRadius: "50%",
               border: "2px solid currentColor",
               opacity: prefersReducedMotion ? 0.4 : 0,
+              // Still, every ring sat at full size on top of the others, so
+              // three rings drew the same single circle as two. Spread them
+              // between the core and the edge, as a frame of the ripple.
+              transform: prefersReducedMotion ? `scale(${1 - (i * 0.55) / rings})` : undefined,
               animation: prefersReducedMotion ? "none" : `pulse-loader-ring ${animationDuration}ms ease-out infinite`,
               animationDelay: prefersReducedMotion ? undefined : `${(i * animationDuration) / rings}ms`,
             }}
           />
         ))}
-        <style>{`@keyframes pulse-loader-core{0%,100%{transform:scale(0.8);opacity:0.6}50%{transform:scale(1);opacity:1}}@keyframes pulse-loader-ring{0%{transform:scale(0.3);opacity:0.6}100%{transform:scale(1);opacity:0}}`}</style>
       </div>
     );
   },

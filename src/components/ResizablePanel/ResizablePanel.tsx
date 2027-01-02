@@ -104,6 +104,8 @@ const ResizablePanel = forwardRef<HTMLDivElement, ResizablePanelProps>(
     const savedBodyCursorRef = useRef("");
     const savedBodyUserSelectRef = useRef("");
     const captureTargetRef = useRef<Element | null>(null);
+    const rootRef = useRef<HTMLDivElement>(null);
+    const capRef = useRef<number | null>(null);
     const pointerIdRef = useRef<number | null>(null);
 
     useIsomorphicLayoutEffect(() => {
@@ -114,6 +116,64 @@ const ResizablePanel = forwardRef<HTMLDivElement, ResizablePanelProps>(
       onResizeEndRef.current = onResizeEnd;
       setSizeRef.current = setSize;
     });
+
+    // While a pointer drag runs, the value follows what the layout can paint.
+    // A CSS cap (max-w-full on a phone, a flex parent shrinking the panel) let
+    // the value run to maxValue while the panel stopped at the container's
+    // edge: the handle was dragged out of view, the readout and aria-valuenow
+    // named a size that was not on screen, and dragging back moved nothing
+    // until the finger had undone the overshoot. Measured before paint, so the
+    // capped value is the one that renders, and later moves of the same drag
+    // stop at it. It also runs on the render that ends the drag, which can
+    // carry the last move with it. Keyboard resizing fits the same way, in
+    // the key handler (fitToLayout).
+    useIsomorphicLayoutEffect(() => {
+      // Not on a bare press: only a drag that has moved changes the value.
+      if (!dragStartedRef.current || !rootRef.current) return;
+      if (!isResizing) dragStartedRef.current = false;
+      const rendered = isVertical
+        ? rootRef.current.offsetHeight
+        : rootRef.current.offsetWidth;
+      if (rendered <= 0 || rendered >= size - 1) return;
+      const capped = Math.max(minValue, Math.min(maxValue, rendered));
+      capRef.current = capped;
+      if (capped !== size) setSize(capped);
+    }, [isResizing, isVertical, size, minValue, maxValue, setSize]);
+
+    // Outside a gesture the value follows the layout too: on the first render
+    // and whenever the panel is resized from outside (a narrower window, a
+    // flex parent shrinking). Only the drag and key paths fitted, so at a
+    // 320px viewport aria-valuenow and the readouts said 300 over a 246px
+    // panel until the first touch snapped them, and End followed by a
+    // narrower window left 500 reported over 246 painted. A width transition
+    // that is still running is left alone: its in-between sizes are not a cap.
+    useIsomorphicLayoutEffect(() => {
+      const el = rootRef.current;
+      if (!el) return;
+      const prop = isVertical ? "height" : "width";
+      const fit = () => {
+        if (isResizingRef.current) return;
+        const animating = el.getAnimations?.().some(
+          (a) =>
+            a.playState === "running" &&
+            (a as CSSTransition).transitionProperty === prop,
+        );
+        if (animating) return;
+        const rendered = isVertical ? el.offsetHeight : el.offsetWidth;
+        const current = sizeRef.current;
+        if (rendered <= 0 || rendered >= current - 1) return;
+        const capped = Math.max(
+          minValueRef.current,
+          Math.min(maxValueRef.current, rendered),
+        );
+        if (capped !== current) setSizeRef.current(capped);
+      };
+      fit();
+      if (typeof ResizeObserver === "undefined") return;
+      const observer = new ResizeObserver(fit);
+      observer.observe(el);
+      return () => observer.disconnect();
+    }, [isVertical]);
 
     const releasePointerCapture = useCallback(() => {
       if (captureTargetRef.current && pointerIdRef.current !== null) {
@@ -175,7 +235,15 @@ const ResizablePanel = forwardRef<HTMLDivElement, ResizablePanelProps>(
           dir === "end" || dir === "bottom"
             ? startSizeRef.current + delta
             : startSizeRef.current - delta;
-        setSizeRef.current(clamp(newSize));
+        // Whole pixels: a fractional clientX (trackpad, zoom, high-DPI, touch)
+        // otherwise reached onValueChange as 357.3699951171875 while
+        // aria-valuenow, rounded, read 357.
+        const next = clamp(Math.round(newSize));
+        setSizeRef.current(
+          capRef.current === null
+            ? next
+            : Math.max(minValueRef.current, Math.min(capRef.current, next)),
+        );
       };
 
       const handlePointerUp = () => {
@@ -233,8 +301,33 @@ const ResizablePanel = forwardRef<HTMLDivElement, ResizablePanelProps>(
         pointerIdRef.current = e.pointerId;
         e.currentTarget.setPointerCapture(e.pointerId);
         dragStartedRef.current = false;
+        capRef.current = null;
       },
       [disabled, resizeDirection, isVertical],
+    );
+
+    // The size the panel renders at when asked for `target`, read by laying
+    // it out with transitions off and putting the style back before paint.
+    // undefined where nothing lays out (SSR, jsdom).
+    const fitToLayout = useCallback(
+      (target: number): number | undefined => {
+        const el = rootRef.current;
+        if (!el) return undefined;
+        const prop = isVertical ? "height" : "width";
+        const measure = () => (isVertical ? el.offsetHeight : el.offsetWidth);
+        const savedSize = el.style[prop];
+        const savedTransition = el.style.transition;
+        el.style.transition = "none";
+        el.style[prop] = `${target}px`;
+        const rendered = measure();
+        el.style[prop] = savedSize;
+        // Flushed again before the transition comes back, so the probe never
+        // becomes the start of an animated width change.
+        measure();
+        el.style.transition = savedTransition;
+        return rendered > 0 ? rendered : undefined;
+      },
+      [isVertical],
     );
 
     const handleSeparatorKeyDown = useCallback(
@@ -285,13 +378,26 @@ const ResizablePanel = forwardRef<HTMLDivElement, ResizablePanelProps>(
             return;
         }
 
+        // A key moves the value only as far as the layout lets the panel go.
+        // Under a CSS cap (max-w-full on a phone, a flex parent) End set
+        // maxValue and the readout and aria-valuenow named 600 while 316 was
+        // on screen, and arrows inside that gap changed the value with no
+        // visible movement. The target size is laid out once, synchronously,
+        // and the value stops at what rendered.
+        if (newSize !== undefined) {
+          const fitted = fitToLayout(newSize);
+          if (fitted !== undefined && fitted < newSize - 1) {
+            newSize = Math.max(minValue, fitted);
+          }
+        }
+
         if (newSize !== undefined && newSize !== sizeRef.current) {
           onResizeStartRef.current?.(sizeRef.current);
           setSize(newSize);
           onResizeEndRef.current?.(newSize);
         }
       },
-      [disabled, step, resizeDirection, isVertical, minValue, maxValue, setSize],
+      [disabled, step, resizeDirection, isVertical, minValue, maxValue, setSize, fitToLayout],
     );
 
     const roundedSize = Math.round(size);
@@ -300,6 +406,7 @@ const ResizablePanel = forwardRef<HTMLDivElement, ResizablePanelProps>(
     return (
       <div
         {...rest}
+        ref={rootRef}
         id={panelId}
         className={cn(mergedClasses.root, className)}
         style={
@@ -336,11 +443,14 @@ const ResizablePanel = forwardRef<HTMLDivElement, ResizablePanelProps>(
           className={cn(
             isVertical
               ? cn(
-                  "start-0 w-full h-2",
+                  // Inset from the ends so a rounded bar stays inside a
+                  // rounded root, but never below 24px long; 24px across it
+                  // to a touch, the 8px bar unchanged (WCAG 2.5.8).
+                  "inset-x-[clamp(0px,calc(50%-0.75rem),0.5rem)] h-2 pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-2",
                   resizeDirection === "bottom" ? "-bottom-1" : "-top-1",
                 )
               : cn(
-                  "top-0 h-full w-2",
+                  "inset-y-[clamp(0px,calc(50%-0.75rem),0.5rem)] w-2 pointer-coarse:after:absolute pointer-coarse:after:inset-y-0 pointer-coarse:after:-inset-x-2",
                   resizeDirection === "end" ? "-end-1" : "-start-1",
                 ),
             disabled

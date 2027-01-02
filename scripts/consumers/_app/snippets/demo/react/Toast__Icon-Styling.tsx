@@ -14,7 +14,7 @@ function ToastTrigger() {
             message: "Styled icon",
             description: "Icon with custom background",
             icon: <span className="text-lg">✨</span>,
-            classes: { icon: "bg-cl-text/20 p-1.5 rounded-full" }
+            classes: { icon: "bg-white/20 p-1.5 rounded-full" }
           })
         }
       >
@@ -27,8 +27,8 @@ function ToastTrigger() {
           toast.toast({
             variant: "success",
             message: "Large icon",
-            description: "Icon with larger size",
-            classes: { icon: "text-2xl" }
+            description: "The default icon is an SVG, so classes.icon sizes it with [&_svg]:size-7",
+            classes: { icon: "[&_svg]:size-7" }
           })
         }
       >

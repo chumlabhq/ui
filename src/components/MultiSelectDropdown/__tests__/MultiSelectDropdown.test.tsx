@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, act, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MultiSelectDropdown } from "../index.js";
 // By path, not through the entry: `SelectedChip` is internal — it needs
@@ -646,6 +646,22 @@ describe("MultiSelectDropdown", () => {
       expect(shimmerItems).toHaveLength(3);
     });
 
+    it("lines the skeleton rows up with the options: one fill, same inset", () => {
+      // The container and every row both painted the translucent hover fill
+      // (a box inside a box), and their paddings added up to twice an
+      // option's, so the squares jumped 12px when the options arrived.
+      const { loading, loadingItem, item } = DEFAULT_MULTISELECTDROPDOWN_CLASSES;
+      render(<MultiSelectDropdown options={options} loading defaultOpen />);
+      const row = document.querySelector('[role="presentation"]') as HTMLElement;
+      const container = row.parentElement as HTMLElement;
+      const classes = (el: HTMLElement) => el.className.split(/\s+/);
+      expect(classes(container).filter((c) => /^(p[xy]?|bg)-/.test(c))).toEqual([]);
+      expect(classes(row).filter((c) => /^bg-/.test(c))).toEqual([]);
+      const padding = (cls: string) => cls.split(/\s+/).filter((c) => /^p[xy]-/.test(c));
+      expect(padding(loadingItem)).toEqual(padding(item));
+      expect(padding(loading)).toEqual([]);
+    });
+
     it("sets aria-busy on listbox when loading", () => {
       render(
         <MultiSelectDropdown options={options} loading defaultOpen />
@@ -1041,5 +1057,175 @@ describe("placeholder state", () => {
     expect(screen.getByRole("combobox")).toHaveAttribute("data-placeholder", "true");
     rerender(<MultiSelectDropdown options={[{ value: "a", label: "Apple" }]} value={["a"]} onValueChange={() => {}} />);
     expect(screen.getByRole("combobox")).not.toHaveAttribute("data-placeholder");
+  });
+});
+
+describe("round 1 docs-page fixes", () => {
+  // MSD-01: the outside-press path closed through `handleClose`, which set the
+  // restore flag, so the close effect pulled focus back from whatever the
+  // press had focused — another trigger, whose list then opened beside this one.
+  it("leaves focus where an outside press put it", async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <MultiSelectDropdown options={options} aria-label="First" />
+        <button>Other</button>
+      </>,
+    );
+    const trigger = screen.getByRole("combobox");
+    await user.click(trigger);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+    const other = screen.getByRole("button", { name: "Other" });
+    // The browser's order, in one act: the press closes the list, the press's
+    // default action focuses the other control, then the close effect runs.
+    // `user.click` flushes effects between the mousedown and the focus, which
+    // hides the steal.
+    act(() => {
+      fireEvent.mouseDown(other);
+      other.focus();
+    });
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(other).toHaveFocus();
+  });
+
+  it("still returns focus to the trigger on Escape", async () => {
+    const user = userEvent.setup();
+    render(<MultiSelectDropdown options={options} aria-label="Fruits" />);
+    const trigger = screen.getByRole("combobox");
+    await user.click(trigger);
+    await user.keyboard("{ArrowDown}{Escape}");
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(trigger).toHaveFocus();
+  });
+
+  // MSD-06: wheel events inside the surface were always let through, so once
+  // the list reached its end the gesture chained on to the locked page.
+  it("under lockScroll, blocks a wheel inside a list that cannot scroll further", async () => {
+    const user = userEvent.setup();
+    render(<MultiSelectDropdown options={options} aria-label="Fruits" lockScroll />);
+    await user.click(screen.getByRole("combobox"));
+    const option = screen.getByRole("option", { name: "Apple" });
+    const wheel = new WheelEvent("wheel", { deltaY: 150, bubbles: true, cancelable: true });
+    option.dispatchEvent(wheel);
+    expect(wheel.defaultPrevented).toBe(true);
+  });
+
+  it("under lockScroll, lets a wheel through while the list can still scroll that way", async () => {
+    const user = userEvent.setup();
+    render(<MultiSelectDropdown options={options} aria-label="Fruits" lockScroll />);
+    await user.click(screen.getByRole("combobox"));
+    const list = screen.getByRole("listbox");
+    list.style.overflowY = "auto";
+    Object.defineProperty(list, "scrollHeight", { configurable: true, value: 400 });
+    Object.defineProperty(list, "clientHeight", { configurable: true, value: 200 });
+    const down = new WheelEvent("wheel", { deltaY: 150, bubbles: true, cancelable: true });
+    screen.getByRole("option", { name: "Apple" }).dispatchEvent(down);
+    expect(down.defaultPrevented).toBe(false);
+    const up = new WheelEvent("wheel", { deltaY: -150, bubbles: true, cancelable: true });
+    screen.getByRole("option", { name: "Apple" }).dispatchEvent(up);
+    expect(up.defaultPrevented).toBe(true);
+  });
+
+  // MSD-07: a failed load left the list open on `emptyContent`, which says
+  // something else, over the field's error message.
+  it("closes the list when a load fails", async () => {
+    const user = userEvent.setup();
+    const onLoadError = vi.fn();
+    render(
+      <MultiSelectDropdown
+        aria-label="Toppings"
+        loadOnOpen
+        loadOptions={() => Promise.reject(new Error("down"))}
+        onLoadError={onLoadError}
+        emptyContent="Nothing to show"
+      />,
+    );
+    const trigger = screen.getByRole("combobox");
+    await user.click(trigger);
+    await waitFor(() => expect(onLoadError).toHaveBeenCalled());
+    await waitFor(() => expect(trigger).toHaveAttribute("aria-expanded", "false"));
+    expect(screen.queryByText("Nothing to show")).not.toBeInTheDocument();
+  });
+
+  // MSD-15: right-to-left text order.
+  it("isolates a text placeholder and keeps the overflow count left-to-right", () => {
+    const { rerender } = render(
+      <MultiSelectDropdown options={options} aria-label="Fruits" placeholder="Select fruits..." />,
+    );
+    expect(screen.getByText("Select fruits...").tagName).toBe("BDI");
+    rerender(
+      <MultiSelectDropdown
+        options={options}
+        aria-label="Fruits"
+        value={["apple", "banana", "cherry"]}
+        onValueChange={() => {}}
+        maxVisible={2}
+      />,
+    );
+    expect(screen.getByText("+1")).toHaveAttribute("dir", "ltr");
+  });
+
+  it("lets a text chip take its direction from its own text", () => {
+    render(
+      <MultiSelectDropdown options={options} aria-label="Fruits" value={["apple"]} onValueChange={() => {}} />,
+    );
+    const chipText = screen.getByRole("button", { name: "Remove Apple" }).previousElementSibling;
+    expect(chipText).toHaveAttribute("dir", "auto");
+  });
+});
+
+// MSD-06: a forced side is kept even when it is short, so the popup is capped
+// to the room there and the list scrolls inside it. Uncapped, a forced-top menu
+// over a trigger near the viewport's top ran off the edge, first options out
+// of reach.
+describe("MultiSelectDropdown forced side", () => {
+  const rectAt = (top: number, bottom: number) =>
+    ({ top, bottom, left: 0, right: 200, width: 200, height: bottom - top, x: 0, y: top, toJSON: () => ({}) }) as DOMRect;
+
+  it("caps the popup to the room on the forced side, and the list shrinks to scroll inside it", async () => {
+    const user = userEvent.setup();
+    render(<MultiSelectDropdown aria-label="Fruits" options={options} dropdownSide="top" forceDropdownSide />);
+    const trigger = screen.getByRole("combobox");
+    vi.spyOn(trigger, "getBoundingClientRect").mockReturnValue(rectAt(120, 162));
+    await user.click(trigger);
+    const popup = document.querySelector("[data-dropdown-id]") as HTMLElement;
+    // 120px above the trigger, less the 4px gap and the 8px margin.
+    expect(popup.style.maxHeight).toBe("108px");
+    expect(popup).toHaveAttribute("data-position", "top");
+    expect(popup.className.split(" ")).toEqual(expect.arrayContaining(["flex", "flex-col"]));
+    expect(screen.getByRole("listbox").className.split(" ")).toContain("min-h-0");
+  });
+
+  // MSSD-2: an unforced popup that fits on neither side takes the roomier one
+  // and is capped there too. Capped only when forced, a trigger mid-way down a
+  // phone opened a menu whose last rows ran off-screen, out of reach under
+  // lockScroll. Same rule as MultiSelectSearchableDropdown.
+  it("caps an unforced popup that fits on neither side to the roomier one", async () => {
+    const user = userEvent.setup();
+    const real = Element.prototype.getBoundingClientRect;
+    const mid = Math.round(window.innerHeight / 2);
+    const spy = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      if (this.getAttribute("role") === "combobox") {
+        return { top: mid - 21, bottom: mid + 21, left: 0, right: 200, width: 200, height: 42, x: 0, y: mid - 21, toJSON: () => ({}) } as DOMRect;
+      }
+      if (this.hasAttribute("data-dropdown-id")) {
+        const height = window.innerHeight;
+        return { top: 0, bottom: height, left: 0, right: 200, width: 200, height, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+      }
+      return real.call(this);
+    });
+    try {
+      render(<MultiSelectDropdown aria-label="Fruits" options={options} dropdownSide="top" />);
+      await user.click(screen.getByRole("combobox"));
+      const popup = document.querySelector("[data-dropdown-id]") as HTMLElement;
+      await waitFor(() => expect(popup.style.maxHeight).not.toBe(""));
+      // Room above: mid - 21 - 4 gap - 8 margin. Below: the same less one px
+      // when innerHeight is odd; either way the popup fits inside it.
+      expect(parseFloat(popup.style.maxHeight)).toBeLessThanOrEqual(mid - 21 - 4 - 8 + 1);
+      expect(popup.className.split(" ")).toEqual(expect.arrayContaining(["flex", "flex-col"]));
+      expect(screen.getByRole("listbox").className.split(" ")).toContain("min-h-0");
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

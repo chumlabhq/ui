@@ -103,9 +103,11 @@ const getClasses = () => ({
   phone: {
     root: "flex flex-col gap-1",
     label: `text-[13px] font-medium mb-1.5 block text-cl-text-secondary`,
-    input: `flex-1 h-10 px-3 rounded-cl-md border outline-none text-sm transition-all duration-150 text-cl-text placeholder:text-cl-text-tertiary border-cl-border-input bg-cl-bg-input focus:ring-2 focus:ring-cl-accent focus:border-cl-border-input-focus dark:[color-scheme:dark]`,
+    /* Replaces the library's input classes, so it restates their shrinking,
+       error/valid borders, 16px touch text (no iOS zoom) and RTL alignment. */
+    input: `flex-1 min-w-0 w-0 h-10 px-3 rounded-cl-md border outline-none text-sm pointer-coarse:text-base/5 transition-all duration-150 text-cl-text placeholder:text-cl-text-tertiary border-cl-border-input bg-cl-bg-input focus:ring-2 focus:ring-cl-accent focus:border-cl-border-input-focus data-[error]:border-cl-error data-[valid]:border-cl-success rtl:text-right dark:[color-scheme:dark]`,
     countrySelect: {
-             trigger: `flex items-center justify-between gap-2 h-10 px-3 rounded-cl-md border transition-all duration-150 outline-none min-w-[130px] border-cl-border-input bg-cl-bg-input hover:bg-cl-bg-hover text-cl-text-chrome`,
+             trigger: `flex items-center justify-between gap-2 h-10 px-3 rounded-cl-md border transition-all duration-150 outline-none min-w-0 sm:min-w-[130px] border-cl-border-input bg-cl-bg-input hover:bg-cl-bg-hover text-cl-text-chrome`,
              content: `w-72 rounded-cl-md shadow-lg overflow-hidden bg-cl-bg-panel border border-cl-text/10`,
              searchControl: `flex items-center gap-2 px-3 py-2 border-b border-cl-text/10`,
              searchInput: `flex-1 bg-transparent focus:outline-none text-sm text-cl-text placeholder:text-cl-text-tertiary`,
@@ -118,21 +120,23 @@ const getClasses = () => ({
            },
   } satisfies InternationalPhoneInputClasses,
   phoneError: {
-    input: `flex-1 h-10 px-3 rounded-cl-md border bg-cl-bg-input outline-none text-sm transition-all duration-150 text-cl-text placeholder:text-cl-text-tertiary border-cl-error focus:ring-2 focus:ring-cl-error/30`,
+    input: `flex-1 min-w-0 w-0 h-10 px-3 rounded-cl-md border bg-cl-bg-input outline-none text-sm pointer-coarse:text-base/5 transition-all duration-150 text-cl-text placeholder:text-cl-text-tertiary border-cl-error focus:ring-2 focus:ring-cl-error`,
                 countrySelect: {
-                  trigger: `flex items-center justify-between gap-2 h-10 px-3 rounded-cl-md border transition-all duration-150 outline-none min-w-[130px] border-cl-error bg-cl-bg-input hover:bg-cl-bg-hover text-cl-text-chrome`,
+                  trigger: `flex items-center justify-between gap-2 h-10 px-3 rounded-cl-md border transition-all duration-150 outline-none min-w-0 sm:min-w-[130px] border-cl-error bg-cl-bg-input hover:bg-cl-bg-hover text-cl-text-chrome`,
                 },
   },
   phoneSuccess: {
-    input: `flex-1 h-10 px-3 rounded-cl-md border bg-cl-bg-input outline-none text-sm transition-all duration-150 text-cl-text placeholder:text-cl-text-tertiary border-cl-success focus:ring-2 focus:ring-cl-success/30`,
+    input: `flex-1 min-w-0 w-0 h-10 px-3 rounded-cl-md border bg-cl-bg-input outline-none text-sm pointer-coarse:text-base/5 transition-all duration-150 text-cl-text placeholder:text-cl-text-tertiary border-cl-success focus:ring-2 focus:ring-cl-success`,
                   countrySelect: {
-                    trigger: `flex items-center justify-between gap-2 h-10 px-3 rounded-cl-md border transition-all duration-150 outline-none min-w-[130px] border-cl-success bg-cl-bg-input text-cl-text-chrome`,
+                    trigger: `flex items-center justify-between gap-2 h-10 px-3 rounded-cl-md border transition-all duration-150 outline-none min-w-0 sm:min-w-[130px] border-cl-success bg-cl-bg-input text-cl-text-chrome`,
                   },
   },
   phoneDisabled: {
-    input: `flex-1 h-10 px-3 rounded-cl-md border bg-transparent outline-none text-sm opacity-50 cursor-not-allowed text-cl-text-tertiary placeholder:text-cl-text-secondary border-cl-border bg-cl-bg-hover`,
+    /* No opacity here: the group already dims a disabled field to 0.5, and a
+       second opacity-50 painted it at 0.25. */
+    input: `flex-1 min-w-0 w-0 h-10 px-3 rounded-cl-md border bg-transparent outline-none text-sm pointer-coarse:text-base/5 cursor-not-allowed text-cl-text-secondary placeholder:text-cl-text-secondary border-cl-border bg-cl-bg-hover`,
                    countrySelect: {
-                     trigger: `flex items-center justify-between gap-2 h-10 px-3 rounded-cl-md border transition-all duration-150 outline-none min-w-[130px] opacity-50 cursor-not-allowed border-cl-border bg-cl-bg-hover`,
+                     trigger: `flex items-center justify-between gap-2 h-10 px-3 rounded-cl-md border transition-all duration-150 outline-none min-w-0 sm:min-w-[130px] cursor-not-allowed border-cl-border bg-cl-bg-hover text-cl-text-secondary`,
                    },
     label: `text-[13px] font-medium mb-1.5 block text-cl-text-tertiary`,
   },
@@ -140,8 +144,8 @@ const getClasses = () => ({
  kbd: `px-2 py-1 rounded-cl-md text-[11px] font-mono min-w-[2.5rem] text-center font-medium bg-cl-bg-elevated border border-cl-border text-cl-text-secondary`,
   code: `px-1.5 py-0.5 rounded-cl-md text-[11px] font-mono font-medium bg-cl-bg-elevated text-cl-text-secondary`,
   sectionLabel: `text-[11px] font-semibold uppercase tracking-wider text-cl-text-tertiary`,
-  btn: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover cursor-pointer`,
-  btnPrimary: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-text text-cl-bg hover:opacity-90 cursor-pointer`,
+  btn: `px-3 py-1.5 pointer-coarse:min-h-11 text-xs font-medium rounded-cl-md transition-colors bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover cursor-pointer`,
+  btnPrimary: `px-3 py-1.5 pointer-coarse:min-h-11 text-xs font-medium rounded-cl-md transition-colors bg-cl-text text-cl-bg hover:opacity-90 cursor-pointer`,
 
   /* The checkout form's own fields, matched to the phone input standing
      beside them so the row reads as one form rather than two component
@@ -150,9 +154,9 @@ const getClasses = () => ({
     root: "flex flex-col gap-1",
     label: `text-[13px] font-medium mb-1.5 block text-cl-text-secondary`,
     control: `h-10 px-3 rounded-cl-md border transition-all duration-150 border-cl-border-input bg-cl-bg-input focus-within:ring-2 focus-within:ring-cl-accent focus-within:border-cl-border-input-focus`,
-    input: `text-sm text-cl-text placeholder:text-cl-text-tertiary`,
+    input: `text-sm pointer-coarse:text-base/5 text-cl-text placeholder:text-cl-text-tertiary`,
   },
-  resultBox: `rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary`,
+  resultBox: `rounded-cl-md px-3 py-2 text-xs font-mono break-words bg-cl-bg-elevated text-cl-text-tertiary`,
  note: `mt-3 p-3 rounded-cl-md text-xs bg-cl-bg-elevated border border-cl-border text-cl-accent`,
 });
 
@@ -174,6 +178,18 @@ const CUSTOM_FORMAT_PATTERNS: Record<string, PhoneFormatPattern> = {
     },
     countries: ["sg"],
   },
+};
+
+// Custom validation for the kitchen-sink example: the built-in length check,
+// plus a rule of the app's own — a number of one repeated digit is refused.
+// A length failure returns plain false, so the field's validationMessage
+// shows; the repeated-digit text is kept for the rule it describes.
+const rejectRepeatedDigits = (data: PhoneNumberData) => {
+  if (!data.isValid) return false;
+  if (/^(\d)\1+$/.test(data.phoneNumber)) {
+    return { valid: false, message: "Enter a real number: a run of one digit is not accepted" };
+  }
+  return true;
 };
 
 const CUSTOM_LENGTH_RULES: Record<string, PhoneLengthRule> = {
@@ -276,10 +292,10 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
                 aria-label="Phone number"
                 value={basicValue}
                 onValueChange={setBasicValue}
-                placeholder="Enter phone number"
+                placeholder="Phone number"
               />
-              <div className="mt-3 rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary" data-demo-action>
-                onValueChange: {basicValue ? JSON.stringify(basicValue) : "not fired yet"}
+              <div className="mt-3 rounded-cl-md px-3 py-2 text-xs font-mono break-all bg-cl-bg-elevated text-cl-text-tertiary" data-demo-action>
+                {`onValueChange: ${basicValue ? JSON.stringify(basicValue) : "not fired yet"}`}
               </div>
             </div>
           </DemoWrapper>
@@ -339,7 +355,7 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
                     onValueChange={setErrorValue}
                     error
                     errorMessage="Please enter a valid phone number"
-                    placeholder="Enter phone number"
+                    placeholder="Phone number"
                     classes={{
                       ...c.phone,
                       input: c.phoneError.input,
@@ -414,7 +430,7 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
                         <span>⚠️</span> Invalid number — check length
                       </span>
                     }
-                    placeholder="Enter phone number"
+                    placeholder="Phone number"
                     classes={c.phone}
                   />
                 </div>
@@ -440,8 +456,7 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
               />
               {noBlurValidationValue && (
                 <div className={`mt-3 ${c.resultBox}`}>
-                  Valid: {noBlurValidationValue.isValid ? "Yes" : "No"} (check
-                  onValueChange only)
+                  {`Valid: ${noBlurValidationValue.isValid ? "Yes" : "No"} (check onValueChange only)`}
                 </div>
               )}
             </div>
@@ -459,7 +474,7 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
               <div className="grid gap-6 sm:grid-cols-2">
                 <div>
                   <DemoLabel isDarkMode={dark}>
-                    isValid — rejects invalid numbers
+                    isValid — real numbers only
                   </DemoLabel>
                   <InternationalPhoneInput
                     label="Phone Number"
@@ -470,15 +485,14 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
                   />
                   {libIsValidValue && (
                     <div className={`mt-3 ${c.resultBox}`}>
-                      isValid: {libIsValidValue.isValid ? "true" : "false"} · E.164:{" "}
-                      {libIsValidValue.fullNumber || "—"}
+                      {`isValid: ${libIsValidValue.isValid ? "true" : "false"} · E.164: ${libIsValidValue.fullNumber || "—"}`}
                     </div>
                   )}
                 </div>
 
                 <div>
                   <DemoLabel isDarkMode={dark}>
-                    isPossible — accepts anything of plausible length
+                    isPossible — plausible length
                   </DemoLabel>
                   <InternationalPhoneInput
                     label="Phone Number"
@@ -489,8 +503,7 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
                   />
                   {libIsPossibleValue && (
                     <div className={`mt-3 ${c.resultBox}`}>
-                      isValid: {libIsPossibleValue.isValid ? "true" : "false"} · E.164:{" "}
-                      {libIsPossibleValue.fullNumber || "—"}
+                      {`isValid: ${libIsPossibleValue.isValid ? "true" : "false"} · E.164: ${libIsPossibleValue.fullNumber || "—"}`}
                     </div>
                   )}
                 </div>
@@ -501,7 +514,7 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
                 <DemoLabel isDarkMode={dark}>
                   mobileOnly — rejects landlines
                 </DemoLabel>
-                <div className="grid gap-6 sm:grid-cols-3">
+                <div className="grid gap-6 xl:grid-cols-3">
                   <div>
                     <InternationalPhoneInput
                       label="India landline"
@@ -512,8 +525,7 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
                     />
                     {libMobileFixedValue && (
                       <div className={`mt-3 ${c.resultBox}`}>
-                        isValid: {libMobileFixedValue.isValid ? "true" : "false"} · E.164:{" "}
-                        {libMobileFixedValue.fullNumber || "—"}
+                        {`isValid: ${libMobileFixedValue.isValid ? "true" : "false"} · E.164: ${libMobileFixedValue.fullNumber || "—"}`}
                       </div>
                     )}
                   </div>
@@ -528,8 +540,7 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
                     />
                     {libMobileMobileValue && (
                       <div className={`mt-3 ${c.resultBox}`}>
-                        isValid: {libMobileMobileValue.isValid ? "true" : "false"} · E.164:{" "}
-                        {libMobileMobileValue.fullNumber || "—"}
+                        {`isValid: ${libMobileMobileValue.isValid ? "true" : "false"} · E.164: ${libMobileMobileValue.fullNumber || "—"}`}
                       </div>
                     )}
                   </div>
@@ -544,8 +555,7 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
                     />
                     {libMobileUsValue && (
                       <div className={`mt-3 ${c.resultBox}`}>
-                        isValid: {libMobileUsValue.isValid ? "true" : "false"} · E.164:{" "}
-                        {libMobileUsValue.fullNumber || "—"}
+                        {`isValid: ${libMobileUsValue.isValid ? "true" : "false"} · E.164: ${libMobileUsValue.fullNumber || "—"}`}
                       </div>
                     )}
                   </div>
@@ -567,13 +577,12 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
                 value={customValue}
                 onValueChange={setCustomValue}
                 onCountryChange={setSelectedCountry}
-                placeholder="Enter phone number"
+                placeholder="Phone number"
                 classes={c.phone}
               />
               {selectedCountry && (
                 <div className={`mt-3 ${c.resultBox}`}>
-                  Country: {selectedCountry.name} | Dial:{" "}
-                  {selectedCountry.dialCode}
+                  {`Country: ${selectedCountry.name} | Dial: ${selectedCountry.dialCode}`}
                 </div>
               )}
             </div>
@@ -598,33 +607,26 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
                 classes={c.phone}
               />
               <div className="mt-3 space-y-2">
-                <p
-                  className={`text-sm text-cl-text-secondary`}
-                >
+                <p dir="auto" className="text-sm text-cl-text-secondary">
                   <strong>Paste:</strong> Try{" "}
                   <code className={c.code}>+44 20 7123 4567</code> or{" "}
                   <code className={c.code}>+1 555 123 4567</code>
                 </p>
-                <p
-                  className={`text-sm text-cl-text-secondary`}
-                >
+                <p dir="auto" className="text-sm text-cl-text-secondary">
                   <strong>Copy:</strong> Select and Ctrl+C — copies in E.164
                   format.
                 </p>
               </div>
               {lastPasteData && (
                 <div className={`mt-3 ${c.resultBox}`}>
-                  <p>
-                    Pasted: {lastPasteData.rawValue} | Country:{" "}
-                    {lastPasteData.detectedCountry?.name || "Not detected"} |
-                    Phone: {lastPasteData.phoneNumber}
+                  <p dir="auto">
+                    {`Pasted: ${lastPasteData.rawValue} | Country: ${lastPasteData.detectedCountry?.name || "Not detected"} | Phone: ${lastPasteData.phoneNumber || "—"}`}
                   </p>
                 </div>
               )}
               {copyPasteValue && (
                 <div className={`mt-2 ${c.resultBox}`}>
-                  E.164: {copyPasteValue.fullNumber} | Valid:{" "}
-                  {copyPasteValue.isValid ? "Yes" : "No"}
+                  {`E.164: ${copyPasteValue.fullNumber || "—"} | Valid: ${copyPasteValue.isValid ? "Yes" : "No"}`}
                 </div>
               )}
             </div>
@@ -639,33 +641,33 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
           <DemoWrapper isDarkMode={dark}>
             <div className="space-y-6 w-full sm:max-w-md">
               <div>
-                <span id="phone-format-e164" className={c.sectionLabel}>E.164</span>
+                <span id="phone-format-e164" className={c.sectionLabel}>E.164 — copies +15551234567</span>
                 <div className="mt-2">
                   <InternationalPhoneInput
                     aria-labelledby="phone-format-e164"
                     value={copyFormatE164}
                     onValueChange={setCopyFormatE164}
                     copyFormat="e164"
-                    placeholder="+15551234567"
+                    placeholder="(555) 123-4567"
                     classes={c.phone}
                   />
                 </div>
               </div>
               <div>
-                <span id="phone-format-international" className={c.sectionLabel}>International</span>
+                <span id="phone-format-international" className={c.sectionLabel}>International — copies +1 (555) 123-4567</span>
                 <div className="mt-2">
                   <InternationalPhoneInput
                     aria-labelledby="phone-format-international"
                     value={copyFormatIntl}
                     onValueChange={setCopyFormatIntl}
                     copyFormat="international"
-                    placeholder="+1 (555) 123-4567"
+                    placeholder="(555) 123-4567"
                     classes={c.phone}
                   />
                 </div>
               </div>
               <div>
-                <span id="phone-format-national" className={c.sectionLabel}>National</span>
+                <span id="phone-format-national" className={c.sectionLabel}>National — copies (555) 123-4567</span>
                 <div className="mt-2">
                   <InternationalPhoneInput
                     aria-labelledby="phone-format-national"
@@ -691,7 +693,7 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
               <InternationalPhoneInput
                 label="Phone Number"
                 disabled
-                placeholder="Enter phone number"
+                placeholder="Phone number"
                 classes={{
                   ...c.phone,
                   ...c.phoneDisabled,
@@ -732,7 +734,7 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
                 label="Phone Number"
                 preferredCountries={["gb", "de", "fr"]}
                 defaultCountry="gb"
-                placeholder="Enter phone number"
+                placeholder="Phone number"
                 classes={c.phone}
               />
             </div>
@@ -751,7 +753,7 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
                 countries={EUROPEAN_COUNTRIES}
                 preferredCountries={["gb"]}
                 defaultCountry="gb"
-                placeholder="Enter phone number"
+                placeholder="Phone number"
                 classes={c.phone}
               />
             </div>
@@ -772,7 +774,7 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
                     aria-labelledby="phone-default-japan"
                     defaultCountry="jp"
                     preferredCountries={[]}
-                    placeholder="Enter phone number"
+                    placeholder="Phone number"
                     classes={c.phone}
                   />
                 </div>
@@ -784,7 +786,7 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
                     aria-labelledby="phone-default-india"
                     defaultCountry="in"
                     preferredCountries={[]}
-                    placeholder="Enter phone number"
+                    placeholder="Phone number"
                     classes={c.phone}
                   />
                 </div>
@@ -802,7 +804,7 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
             <InternationalPhoneInput
               label="Phone Number"
               fullWidth
-              placeholder="Enter phone number"
+              placeholder="Phone number"
               classes={c.phone}
             />
           </DemoWrapper>
@@ -810,14 +812,19 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
 
         <Section
           title="Form Semantics"
-          description="Use the name prop for HTML form integration. Hidden inputs are rendered for country code and full number."
+          description="Use the name prop for HTML form integration. Hidden inputs are rendered for country code and full number. The required prop only blocks an empty field, so the submit handler also checks isValid and refuses a number the field marks invalid."
           isDarkMode={dark}
         >
-          <DemoWrapper isDarkMode={dark}>
+          <DemoWrapper isDarkMode={dark} layout="flex-col">
             <form
               className="w-full sm:max-w-md space-y-4"
               onSubmit={(e) => {
                 e.preventDefault();
+                // required only stops an empty field; the length rule is the app's to enforce.
+                if (formValue && !formValue.isValid) {
+                  setFormSubmit("not sent: the number is not valid");
+                  return;
+                }
                 setFormSubmit(JSON.stringify([...new FormData(e.currentTarget).entries()]));
               }}
             >
@@ -833,8 +840,8 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
                 Submit Form
               </Button>
             </form>
-            <div className="mt-3 rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary" data-demo-action>
-              onSubmit: {formSubmit}
+            <div className="w-full sm:max-w-md rounded-cl-md px-3 py-2 text-xs font-mono break-all bg-cl-bg-elevated text-cl-text-tertiary" data-demo-action>
+              {`onSubmit: ${formSubmit}`}
             </div>
           </DemoWrapper>
         </Section>
@@ -867,7 +874,7 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
                         } else if (lbl === "Get Value")
                           setRefReadValue(JSON.stringify(inputRef.current?.value));
                       }}
-                      className="rounded-cl-md bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover"
+                      className="rounded-cl-md pointer-coarse:min-h-11 bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover"
                     >
                       {lbl}
                     </Button>
@@ -875,7 +882,7 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
                 )}
               </div>
               <div className="rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary" data-demo-action>
-                ref.current.value: {refReadValue}
+                {`ref.current.value: ${refReadValue}`}
               </div>
             </div>
           </DemoWrapper>
@@ -928,7 +935,7 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
                 aria-label="Phone number"
                 value={customSelectedValue}
                 onValueChange={setCustomSelectedValue}
-                placeholder="Enter phone number"
+                placeholder="Phone number"
                 classes={{
                   ...c.phone,
                            countrySelect: {
@@ -954,7 +961,7 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
                     aria-labelledby="phone-icon-star"
                     value={customIconValue}
                     onValueChange={setCustomIconValue}
-                    placeholder="Enter phone number"
+                    placeholder="Phone number"
                     selectedIcon={
                       <StarIcon className="w-4 h-4 shrink-0 text-cl-warning" />
                     }
@@ -969,7 +976,7 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
                     aria-labelledby="phone-icon-circle"
                     value={circleCheckIconValue}
                     onValueChange={setCircleCheckIconValue}
-                    placeholder="Enter phone number"
+                    placeholder="Phone number"
                     selectedIcon={
                       <CircleCheckIcon className="w-4 h-4 shrink-0 text-cl-success" />
                     }
@@ -984,7 +991,7 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
                     aria-labelledby="phone-icon-dot"
                     value={noIconValue}
                     onValueChange={setNoIconValue}
-                    placeholder="Enter phone number"
+                    placeholder="Phone number"
                     selectedIcon={
                       <DotIcon
                         className={"text-cl-accent"}
@@ -1006,16 +1013,16 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
           <DemoWrapper isDarkMode={dark}>
             <div className="flex flex-wrap gap-8">
               <div className="w-full sm:max-w-md">
-                <span id="phone-theme-purple" className={c.sectionLabel}>Purple theme</span>
+                <span id="phone-theme-accent" className={c.sectionLabel}>Accent theme</span>
                 <div className="mt-2">
                   <InternationalPhoneInput
-                    aria-labelledby="phone-theme-purple"
+                    aria-labelledby="phone-theme-accent"
                     value={purpleFocusValue}
                     onValueChange={setPurpleFocusValue}
-                    placeholder="Enter phone number"
+                    placeholder="Phone number"
                     classes={{
                       ...c.phone,
-                      input: `flex-1 h-10 px-3 rounded-cl-md border outline-none text-sm transition-all duration-150 text-cl-text placeholder:text-cl-text-tertiary border-cl-border-input bg-cl-bg-input focus:ring-2 focus:ring-cl-accent focus:border-cl-border-input-focus`,
+                      input: `flex-1 min-w-0 w-0 h-10 px-3 rounded-cl-md border outline-none text-sm pointer-coarse:text-base/5 transition-all duration-150 text-cl-text placeholder:text-cl-text-tertiary border-cl-border-input bg-cl-bg-input focus:ring-2 focus:ring-cl-accent focus:border-cl-border-input-focus`,
                                countrySelect: {
                                  item: `flex items-center justify-between px-3 py-2 cursor-pointer hover:bg-cl-accent/10 data-[highlighted]:bg-cl-accent/10 text-cl-text-chrome`,
                                  itemIndicator: `w-4 h-4 shrink-0 text-cl-accent`,
@@ -1031,10 +1038,10 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
                     aria-labelledby="phone-theme-green"
                     value={greenFocusValue}
                     onValueChange={setGreenFocusValue}
-                    placeholder="Enter phone number"
+                    placeholder="Phone number"
                     classes={{
                       ...c.phone,
-                      input: `flex-1 h-10 px-3 rounded-cl-md border outline-none text-sm transition-all duration-150 text-cl-text placeholder:text-cl-text-tertiary border-cl-border-input bg-cl-bg-input focus:ring-2 focus:ring-cl-success focus:border-cl-success`,
+                      input: `flex-1 min-w-0 w-0 h-10 px-3 rounded-cl-md border outline-none text-sm pointer-coarse:text-base/5 transition-all duration-150 text-cl-text placeholder:text-cl-text-tertiary border-cl-border-input bg-cl-bg-input focus:ring-2 focus:ring-cl-success focus:border-cl-success`,
                                countrySelect: {
                                  item: `flex items-center justify-between px-3 py-2 cursor-pointer hover:bg-cl-success-bg data-[highlighted]:bg-cl-success-bg text-cl-text-chrome`,
                                  itemIndicator: `w-4 h-4 shrink-0 text-cl-success`,
@@ -1050,10 +1057,10 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
                     aria-labelledby="phone-theme-orange"
                     value={orangeFocusValue}
                     onValueChange={setOrangeFocusValue}
-                    placeholder="Enter phone number"
+                    placeholder="Phone number"
                     classes={{
                       ...c.phone,
-                      input: `flex-1 h-10 px-3 rounded-cl-md border outline-none text-sm transition-all duration-150 text-cl-text placeholder:text-cl-text-tertiary border-cl-border-input bg-cl-bg-input focus:ring-2 focus:ring-cl-warning focus:border-cl-warning`,
+                      input: `flex-1 min-w-0 w-0 h-10 px-3 rounded-cl-md border outline-none text-sm pointer-coarse:text-base/5 transition-all duration-150 text-cl-text placeholder:text-cl-text-tertiary border-cl-border-input bg-cl-bg-input focus:ring-2 focus:ring-cl-warning focus:border-cl-warning`,
                                countrySelect: {
                                  item: `flex items-center justify-between px-3 py-2 cursor-pointer hover:bg-cl-warning/15 data-[highlighted]:bg-cl-warning/15 text-cl-text-chrome`,
                                  itemIndicator: `w-4 h-4 shrink-0 text-cl-warning`,
@@ -1077,7 +1084,7 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
                 label="Phone Number"
                 value={renderCustomValue}
                 onValueChange={setRenderCustomValue}
-                placeholder="Enter phone number"
+                placeholder="Phone number"
                 renderCountryOption={({ country, isSelected }) => (
                   <div className="flex items-center gap-3 min-w-0">
                     <CountryFlag
@@ -1090,8 +1097,10 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
                       <div className={`text-sm font-medium ${isSelected ? ("text-cl-accent") : ""}`}>
                         {country.name}
                       </div>
-                      <div className={`text-[11px] text-cl-text-tertiary`}>
-                        {country.value} · {country.dialCode}
+                      {/* The code and dial code read left to right in an RTL page too,
+                          but the line stays on the row's start edge beside the name. */}
+                      <div className={`text-[11px] text-cl-text-tertiary text-start`}>
+                        <span dir="ltr">{country.value} · {country.dialCode}</span>
                       </div>
                     </div>
                   </div>
@@ -1105,7 +1114,7 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
                       style={{ height: 17 }}
                     />
                     <span className="text-xs font-medium">{country.value}</span>
-                    <span className={`text-xs text-cl-text-tertiary`}>
+                    <span dir="ltr" className={`text-xs text-cl-text-tertiary`}>
                       {country.dialCode}
                     </span>
                   </div>
@@ -1122,32 +1131,38 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
           isDarkMode={dark}
         >
           <DemoWrapper isDarkMode={dark}>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 w-full">
-              <div className="space-y-1.5">
+            <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 w-full sm:max-w-md xl:max-w-none">
+              <div>
                 <span id="phone-flag-small" className={c.sectionLabel}>Small (16px)</span>
-                <InternationalPhoneInput
-                  aria-labelledby="phone-flag-small"
-                  placeholder="Enter phone number"
-                  flagSize={16}
-                  classes={c.phone}
-                />
+                <div className="mt-2">
+                  <InternationalPhoneInput
+                    aria-labelledby="phone-flag-small"
+                    placeholder="Phone number"
+                    flagSize={16}
+                    classes={c.phone}
+                  />
+                </div>
               </div>
-              <div className="space-y-1.5">
+              <div>
                 <span id="phone-flag-default" className={c.sectionLabel}>Default (22px)</span>
-                <InternationalPhoneInput
-                  aria-labelledby="phone-flag-default"
-                  placeholder="Enter phone number"
-                  classes={c.phone}
-                />
+                <div className="mt-2">
+                  <InternationalPhoneInput
+                    aria-labelledby="phone-flag-default"
+                    placeholder="Phone number"
+                    classes={c.phone}
+                  />
+                </div>
               </div>
-              <div className="space-y-1.5">
+              <div>
                 <span id="phone-flag-large" className={c.sectionLabel}>Large (32px)</span>
-                <InternationalPhoneInput
-                  aria-labelledby="phone-flag-large"
-                  placeholder="Enter phone number"
-                  flagSize={32}
-                  classes={c.phone}
-                />
+                <div className="mt-2">
+                  <InternationalPhoneInput
+                    aria-labelledby="phone-flag-large"
+                    placeholder="Phone number"
+                    flagSize={32}
+                    classes={c.phone}
+                  />
+                </div>
               </div>
             </div>
           </DemoWrapper>
@@ -1173,9 +1188,7 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
               />
               {customPatternValue && (
                 <div className={`mt-3 ${c.resultBox}`}>
-                  Full: {customPatternValue.fullNumber} | Valid:{" "}
-                  {customPatternValue.isValid ? "Yes" : "No"} | National:{" "}
-                  {customPatternValue.nationalNumber}
+                  {`Full: ${customPatternValue.fullNumber} | Valid: ${customPatternValue.isValid ? "Yes" : "No"} | National: ${customPatternValue.nationalNumber}`}
                 </div>
               )}
             </div>
@@ -1232,10 +1245,9 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
                   Set UK Number
                 </Button>
               </div>
-              {controlledResetValue && (
+              {controlledResetValue?.phoneNumber && (
                 <div className={c.resultBox}>
-                  {controlledResetValue.fullNumber} |{" "}
-                  {controlledResetValue.isValid ? "Valid" : "Invalid"}
+                  {`${controlledResetValue.fullNumber} | ${controlledResetValue.isValid ? "Valid" : "Invalid"}`}
                 </div>
               )}
             </div>
@@ -1281,7 +1293,7 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
 
         <Section
           title="Country Dropdown Customization"
-          description="Customize placeholder, search placeholder, and accessible label for the country dropdown."
+          description="Customize the search placeholder and the accessible label of the country dropdown (open it to see both). countryDropdownPlaceholder is the trigger's fallback text: a country always resolves (defaultCountry, then US), so it only shows when the selected code is not in your countries list."
           isDarkMode={dark}
         >
           <DemoWrapper isDarkMode={dark}>
@@ -1291,7 +1303,7 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
                 countryDropdownPlaceholder="Select region"
                 countrySearchPlaceholder="Type to filter..."
                 countryDropdownAriaLabel="Choose your country or region"
-                placeholder="Enter phone number"
+                placeholder="Phone number"
                 classes={c.phone}
               />
             </div>
@@ -1300,14 +1312,19 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
 
         <Section
           title="Checkout Form"
-          description="Realistic checkout form with phone input alongside other fields."
+          description="Realistic checkout form with phone input alongside other fields. Like Form Semantics, the submit handler refuses a number the field marks invalid."
           isDarkMode={dark}
         >
-          <DemoWrapper isDarkMode={dark}>
+          <DemoWrapper isDarkMode={dark} layout="flex-col">
             <form
               className="w-full sm:max-w-md space-y-4"
               onSubmit={(e) => {
                 e.preventDefault();
+                // required only stops an empty field; the length rule is the app's to enforce.
+                if (checkoutPhone && !checkoutPhone.isValid) {
+                  setCheckoutSubmit("not sent: the number is not valid");
+                  return;
+                }
                 setCheckoutSubmit(JSON.stringify([...new FormData(e.currentTarget).entries()]));
               }}
             >
@@ -1345,15 +1362,15 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
                 Complete Checkout
               </Button>
             </form>
-            <div className="mt-3 rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary" data-demo-action>
-              onSubmit: {checkoutSubmit}
+            <div className="w-full sm:max-w-md rounded-cl-md px-3 py-2 text-xs font-mono break-all bg-cl-bg-elevated text-cl-text-tertiary" data-demo-action>
+              {`onSubmit: ${checkoutSubmit}`}
             </div>
           </DemoWrapper>
         </Section>
 
         <Section
           title="Combined: All Features"
-          description="Kitchen-sink example combining controlled state, callbacks, paste detection, copy format, custom validation, and styling."
+          description="Kitchen-sink example combining controlled state, callbacks, paste detection, copy format, custom validation (length, and no run of one repeated digit such as 5555555555), a clear button (clearable), and styling."
           isDarkMode={dark}
         >
           <DemoWrapper isDarkMode={dark}>
@@ -1368,25 +1385,29 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
                 onPasteDetect={setCombinedPaste}
                 copyFormat="international"
                 validateOnBlur
+                validate={rejectRepeatedDigits}
                 validationMessage="The phone number you entered is not valid"
+                clearable
                 countryDropdownAriaLabel="Select your country"
                 preferredCountries={["us", "gb", "ca", "in"]}
                 placeholder="Enter your phone number"
-                classes={c.phone}
+                classes={{
+                  ...c.phone,
+                  // Below 360px the clear button leaves the number too little room,
+                  // so the country picker takes its own line.
+                  control: "max-[359px]:flex-wrap max-[359px]:[&>:first-child]:basis-full max-[359px]:[&>:first-child>button]:w-full",
+                }}
               />
               <div className={c.resultBox}>
                 <div>
-                  Country: {combinedCountry?.name || combinedValue?.countryCode || "US"}{" "}
-                  {combinedCountry?.dialCode || ""}
+                  {`Country: ${combinedCountry ? `${combinedCountry.name} ${combinedCountry.dialCode}` : "United States +1"}`}
                 </div>
                 <div>
-                  Number: {combinedValue?.fullNumber || "—"} |{" "}
-                  Valid: {combinedValue?.isValid ? "Yes" : "No"}
+                  {`Number: ${combinedValue?.fullNumber || "—"} | Valid: ${combinedValue?.isValid ? "Yes" : "No"}`}
                 </div>
                 {combinedPaste && (
                   <div>
-                    Last paste: {combinedPaste.rawValue} →{" "}
-                    {combinedPaste.detectedCountry?.name || "no country"}
+                    {`Last paste: ${combinedPaste.rawValue} → ${combinedPaste.detectedCountry?.name || "no country"}`}
                   </div>
                 )}
               </div>
@@ -1407,7 +1428,7 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
                 description="We'll use this number for two-factor authentication."
                 value={descriptionValue}
                 onValueChange={setDescriptionValue}
-                placeholder="Enter phone number"
+                placeholder="Phone number"
                 classes={c.phone}
               />
             </div>
@@ -1422,15 +1443,21 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
         >
           <DemoWrapper isDarkMode={dark}>
             <div className="w-full sm:max-w-md">
+              <DemoLabel id="phone-scroll-default" isDarkMode={dark}>
+                Default — page scrolls while open
+              </DemoLabel>
               <InternationalPhoneInput
-                aria-label="Phone number"
+                aria-labelledby="phone-scroll-default"
                 placeholder="Phone number"
                 classes={c.phone}
               />
             </div>
             <div className="w-full sm:max-w-md">
+              <DemoLabel id="phone-scroll-locked" isDarkMode={dark}>
+                lockScroll — page stays put while open
+              </DemoLabel>
               <InternationalPhoneInput
-                aria-label="Phone number"
+                aria-labelledby="phone-scroll-locked"
                 value={scrollLockValue}
                 onValueChange={setScrollLockValue}
                 lockScroll
@@ -1500,7 +1527,7 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
                     onValueChange={setForceBottomValue}
                     dropdownSide="bottom"
                     forceDropdownSide
-                    placeholder="Always opens below..."
+                    placeholder="Opens below..."
                     classes={c.phone}
                   />
                 </div>
@@ -1516,7 +1543,7 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
                     onValueChange={setForceTopValue}
                     dropdownSide="top"
                     forceDropdownSide
-                    placeholder="Always opens above..."
+                    placeholder="Opens above..."
                     classes={c.phone}
                   />
                 </div>
@@ -1524,8 +1551,9 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
             </div>
           </DemoWrapper>
           <div className={c.note}>
-            When forceDropdownSide is true, the country dropdown will always open in
-            the specified direction regardless of available viewport space.
+            When forceDropdownSide is true, the country dropdown opens in the specified
+            direction and does not auto-flip. It opens on the other side only when the
+            forced side has no room for the search field and two countries.
           </div>
           <DemoWrapper isDarkMode={dark} layout="flex-col">
             <div className="w-full space-y-8">
@@ -1568,7 +1596,7 @@ import { createLibphonenumberValidator } from "@chumlab/ui/phone-validators";`}
                 loading
                 value={loadingValue}
                 onValueChange={setLoadingValue}
-                placeholder="Enter phone number"
+                placeholder="Phone number"
                 classes={c.phone}
               />
             </div>

@@ -1,7 +1,7 @@
 import React, { useMemo } from "react";
 import { Input } from "@chumlab/ui/input";
 import { Table } from "@chumlab/ui/table";
-import { ColumnDef } from "@tanstack/react-table";
+import type { ColumnDef } from "@tanstack/react-table";
 
 interface User {
   id: string;
@@ -15,37 +15,25 @@ interface User {
 
 function getTableClasses() {
   return {
-    container: "w-full border rounded-cl-md overflow-hidden border-cl-border",
-    table: "w-full border-collapse",
     headerRow: "",
     headerCell: "px-4 py-3 h-[52px] text-start text-sm font-medium whitespace-nowrap border-b text-cl-text-chrome-quiet bg-cl-bg-elevated border-cl-border",
     body: "",
-    row: "border-b transition-colors data-[clickable]:cursor-pointer border-cl-border hover:bg-cl-bg-hover",
-    selectedRow: "border-b transition-colors data-[clickable]:cursor-pointer border-cl-border bg-cl-accent-bg hover:bg-cl-accent-bg-hover",
     cell: "px-4 py-3 h-[52px] text-sm whitespace-nowrap text-cl-text",
     empty: "flex items-center justify-center py-12 text-cl-text-secondary",
-    pinnedContainer: "shrink-0 sticky start-0 z-30 bg-cl-bg-elevated [box-shadow:2px_0_0_0_var(--cl-border-input-focus)] transition-shadow duration-200",
-    pinnedTable: "border-collapse",
-    unpinnedContainer: "min-w-0 flex-1 overflow-x-auto",
-    unpinnedTable: "w-full border-collapse",
-    // Layer the hover tint via inset box-shadow so the opaque
-    // `bg-cl-bg-elevated` underneath stays in place. A bare
-    // `bg-cl-bg-hover` would REPLACE the base bg on hover, dropping it
-    // to 4% opacity and letting rows behind the sticky header show
-    // through. Inset box-shadow paints on top of the bg without
-    // touching it.
-    headerCellHover:
-      "[box-shadow:inset_0_0_0_9999px_var(--cl-bg-hover)]",
     pinTrigger: "ms-2 p-1 rounded transition-colors hover:bg-cl-bg-hover",
-    pinnedPinButton: "ms-2 p-1 rounded transition-colors hover:bg-cl-accent/10",
-    pinIcon: "text-cl-text-tertiary",
-    pinnedPinIcon: "text-cl-accent",
-    shimmer: "w-full border rounded-cl-md overflow-hidden border-cl-border",
-    shimmerRow: "border-b border-cl-border",
-    shimmerCell: "px-4 py-2 h-14",
-    shimmerBar: "h-full w-full bg-linear-to-r rounded animate-pulse from-cl-bg-hover via-cl-bg-skeleton to-cl-bg-hover",
+    // A plain colour here replaces the default's pinned colour too, so the
+    // pinned state has to be restated or pinned and unpinned look the same.
+    pinIcon: "text-cl-text-tertiary data-[pinned]:text-cl-accent",
   };
 }
+
+const formatDate = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
 
 const StatusBadge = ({
   status,
@@ -65,6 +53,11 @@ const StatusBadge = ({
       {status.charAt(0).toUpperCase() + status.slice(1)}
     </span>
   );
+};
+
+const stableColumnClasses = {
+  list: "table-fixed min-w-[60rem] w-full border-collapse",
+  headerRow: "[&>th:nth-child(2)]:w-[24%]",
 };
 
 const s = getTableClasses();
@@ -157,7 +150,13 @@ export default function TableExample() {
       {
         accessorKey: "email",
         header: () => <span>Email</span>,
-        cell: ({ row }) => row.getValue("email"),
+        // An address reads left to right in any page; truncated, it keeps its
+        // start (the part naming the person) in a right-to-left table too.
+        cell: ({ row }) => (
+          <span dir="ltr" className="inline-block max-w-full truncate align-top">
+            {row.getValue("email")}
+          </span>
+        ),
       },
       {
         accessorKey: "role",
@@ -179,14 +178,7 @@ export default function TableExample() {
       {
         accessorKey: "joinDate",
         header: () => <span>Join Date</span>,
-        cell: ({ row }) => {
-          const date = new Date(row.getValue("joinDate"));
-          return date.toLocaleDateString("en-US", {
-            year: "numeric",
-            month: "short",
-            day: "numeric",
-          });
-        },
+        cell: ({ row }) => formatDate(row.getValue("joinDate")),
       },
     ],
     [],
@@ -195,59 +187,54 @@ export default function TableExample() {
     <>
       {
         (() => {
-          // Local state so keystrokes don't re-render the whole TableDemo
-          // (which contains 30+ Table sections — that's the source of the
-          // typing latency the user reported).
-          const BasicSearchDemo = () => {
-            const [filter, setFilter] = React.useState("");
-            return (
-              <div className="space-y-3">
-                <Input
-                  aria-label="Search people"
-                  value={filter}
-                  onValueChange={setFilter}
-                  placeholder="Search by name, email, role..."
-                  clearable
-                  startIcon={
-                    <svg
-                      width="16"
-                      height="16"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <circle cx="11" cy="11" r="8" />
-                      <path d="m21 21-4.3-4.3" />
-                    </svg>
-                  }
-                  classes={{ root: "w-full max-w-sm" }}
-                />
-                <Table
-                  columns={columns}
-                  data={sampleData}
-                  globalFilter={filter}
-                  onGlobalFilterChange={setFilter}
-                  getRowId={(row) => row.id}
-                  classes={s}
-                />
-              </div>
-            );
-          };
-          return <BasicSearchDemo />;
-        })()
+                   // Local state so keystrokes don't re-render the whole TableDemo
+                   // (which contains 30+ Table sections — that's the source of the
+                   // typing latency the user reported).
+                   const BasicSearchDemo = () => {
+                     const [filter, setFilter] = React.useState("");
+                     return (
+                       <div className="space-y-3">
+                         <Input
+                           aria-label="Search people"
+                           value={filter}
+                           onValueChange={setFilter}
+                           placeholder="Search by name, email, role..."
+                           clearable
+                           startIcon={
+                             <svg
+                               width="16"
+                               height="16"
+                               viewBox="0 0 24 24"
+                               fill="none"
+                               stroke="currentColor"
+                               strokeWidth="2"
+                               strokeLinecap="round"
+                               strokeLinejoin="round"
+                             >
+                               <circle cx="11" cy="11" r="8" />
+                               <path d="m21 21-4.3-4.3" />
+                             </svg>
+                           }
+                           classes={{ root: "w-full max-w-sm" }}
+                         />
+                         <Table
+                           columns={columns}
+                           data={sampleData}
+                           globalFilter={filter}
+                           onGlobalFilterChange={setFilter}
+                           getRowId={(row) => row.id}
+                           classes={{ ...s, ...stableColumnClasses }}
+                         />
+                       </div>
+                     );
+                   };
+                   return <BasicSearchDemo />;
+                 })()
       }
-      <p className="mt-3 text-sm text-cl-text-secondary">
-        External search input with left icon and clear button. Uses
-        {" "}
-        <code className="px-1 rounded bg-cl-bg-elevated">globalFilter</code>
-        {" "}
-        and
-        {" "}
-        <code className="px-1 rounded bg-cl-bg-elevated">onGlobalFilterChange</code>
-        {" "}
+      <p dir="auto" className="mt-3 text-sm text-cl-text-secondary rtl:text-right">
+        External search input with a leading search icon and a clear button. Uses{" "}
+        <code className="px-1 rounded bg-cl-bg-hover">globalFilter</code> and{" "}
+        <code className="px-1 rounded bg-cl-bg-hover">onGlobalFilterChange</code>{" "}
         to filter across all columns.
       </p>
     </>

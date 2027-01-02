@@ -23,6 +23,14 @@ const INNER_RADIUS = 26;
  */
 const INNER_RING_NORMALIZED_THRESHOLD = 0.65;
 
+/**
+ * Half the gap the hand leaves around the inner ring when it points past it,
+ * in the same 100x100 units: a text-xs label is about 9 units tall on the
+ * 176px face. Drawn through, the line struck out the label under it — "20"
+ * when 8 is selected.
+ */
+const INNER_LABEL_CLEARANCE = 5;
+
 function getPosition(
   value: number,
   total: number,
@@ -82,10 +90,13 @@ export function ClockFace({
   const clockRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const activePointerId = useRef<number | null>(null);
+  // Set when a press on the face picks an hour, so its release moves on to
+  // the minutes, as the user's next choice.
+  const hourPickedRef = useRef(false);
 
   const displayValue = useMemo(
-    (): TimeValue => value ?? getDefaultTimeValue(format),
-    [value, format],
+    (): TimeValue => value ?? getDefaultTimeValue(format, safeStep, minTime, maxTime),
+    [value, format, safeStep, minTime, maxTime],
   );
 
   // An hour is disabled if NO minute within it is in range. On a 12-hour clock
@@ -214,6 +225,7 @@ export function ClockFace({
         }
 
         if (!isHourDisabled(hour)) {
+          hourPickedRef.current = true;
           onValueChange({ ...displayValue, hours: hour });
         }
       }
@@ -224,6 +236,10 @@ export function ClockFace({
   const endDrag = useCallback(() => {
     setIsDragging(false);
     activePointerId.current = null;
+    if (hourPickedRef.current) {
+      hourPickedRef.current = false;
+      setSelectionMode("minutes");
+    }
   }, []);
 
   const handlePointerDown = useCallback(
@@ -326,6 +342,12 @@ export function ClockFace({
     (e: React.KeyboardEvent<HTMLDivElement>) => {
       if (disabled) return;
       switch (e.key) {
+        case "Enter":
+          // Hours, then minutes, then done: the order the pointer path takes.
+          e.preventDefault();
+          if (selectionMode === "hours") setSelectionMode("minutes");
+          else if (isCurrentTimeInRange) onConfirm();
+          break;
         case "ArrowRight":
         case "ArrowUp":
           e.preventDefault();
@@ -369,11 +391,18 @@ export function ClockFace({
           break;
       }
     },
-    [disabled, adjustFromKeyboard, selectionMode, format, displayValue, onValueChange, safeStep],
+    [disabled, adjustFromKeyboard, selectionMode, format, displayValue, onValueChange, safeStep, isCurrentTimeInRange, onConfirm],
   );
 
   const handleContainerKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
+      // Escape from inside the clock closes it, as it does from the field.
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        onCancel();
+        return;
+      }
       if (e.key !== "Tab" || !containerRef.current) return;
 
       const focusable = containerRef.current.querySelectorAll<HTMLElement>(
@@ -394,7 +423,7 @@ export function ClockFace({
         }
       }
     },
-    [],
+    [onCancel],
   );
 
   const renderNumber = useCallback(
@@ -464,6 +493,25 @@ export function ClockFace({
     };
   }, [handAngle, isInnerRing]);
 
+  // The hand, as the segments drawn: broken around the inner ring's label when
+  // it points at the outer ring past it.
+  const handSegments = useMemo(() => {
+    const radius = isInnerRing ? INNER_RADIUS : OUTER_RADIUS;
+    const crossesInner = !isInnerRing && innerNumbers.length > 0;
+    const spans: Array<[number, number]> = crossesInner
+      ? [[0, INNER_RADIUS - INNER_LABEL_CLEARANCE], [INNER_RADIUS + INNER_LABEL_CLEARANCE, radius]]
+      : [[0, radius]];
+    const angleRad = (handAngle - 90) * (Math.PI / 180);
+    const cos = Math.cos(angleRad);
+    const sin = Math.sin(angleRad);
+    return spans.map(([from, to]) => ({
+      x1: 50 + cos * from,
+      y1: 50 + sin * from,
+      x2: 50 + cos * to,
+      y2: 50 + sin * to,
+    }));
+  }, [handAngle, isInnerRing, innerNumbers.length]);
+
   const sliderMax =
     selectionMode === "hours" ? (format === "24h" ? 23 : 12) : 59;
   // The slider's units are the face's own: the hour shown (0-23, or 1-12 on a
@@ -471,7 +519,8 @@ export function ClockFace({
   // minTime/maxTime, its range is the values the face renders enabled, so a
   // screen reader hears the range the picker will accept.
   const sliderRange = useMemo(() => {
-    const whole = { min: 0, max: sliderMax };
+    // A 12-hour clock's hours run 1-12; it reported a minimum of 0.
+    const whole = { min: selectionMode === "hours" && format === "12h" ? 1 : 0, max: sliderMax };
     if (!minTime && !maxTime) return whole;
     const values =
       selectionMode === "hours"
@@ -506,6 +555,9 @@ export function ClockFace({
           data-state={selectionMode === "hours" ? "active" : undefined}
           onClick={() => setSelectionMode("hours")}
           aria-pressed={selectionMode === "hours"}
+          // Named for what it sets, with the digits it shows (SC 2.5.3): "08"
+          // alone said nothing of hours beside the dial's "Select hours".
+          aria-label={`${pad(displayValue.hours)} hours`}
           data-active={selectionMode === "hours" || undefined}
           disabled={disabled}
         >
@@ -522,6 +574,7 @@ export function ClockFace({
           data-state={selectionMode === "minutes" ? "active" : undefined}
           onClick={() => setSelectionMode("minutes")}
           aria-pressed={selectionMode === "minutes"}
+          aria-label={`${pad(displayValue.minutes)} minutes`}
           data-active={selectionMode === "minutes" || undefined}
           disabled={disabled}
         >
@@ -593,14 +646,17 @@ export function ClockFace({
             pointerEvents: "none",
           }}
         >
-          <line
-            x1="50"
-            y1="50"
-            x2={50 + handEndPosition.x}
-            y2={50 + handEndPosition.y}
-            className={cls.clockHandLine}
-            strokeWidth="0.8"
-          />
+          {handSegments.map((seg, i) => (
+            <line
+              key={i}
+              x1={seg.x1}
+              y1={seg.y1}
+              x2={seg.x2}
+              y2={seg.y2}
+              className={cls.clockHandLine}
+              strokeWidth="0.8"
+            />
+          ))}
           <circle cx="50" cy="50" r="1.5" className={cls.clockCenter} />
         </svg>
 

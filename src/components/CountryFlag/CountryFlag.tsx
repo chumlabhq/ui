@@ -6,6 +6,8 @@ import {
   DEFAULT_ASPECT_RATIO,
   DEFAULT_COUNTRYFLAG_CLASSES,
   UNSTYLED_COUNTRYFLAG_CLASSES,
+  TOOLTIP_TRIGGER_CLASS,
+  GROUP_ITEM_HAIRLINE_CLASS,
 } from "./utils/constants.js";
 import { getPixelSize, isTooltipConfig } from "./utils/helpers.js";
 import { usePackagedFlag } from "./utils/packagedFlags.js";
@@ -74,7 +76,9 @@ export const CountryFlag = forwardRef<HTMLSpanElement, CountryFlagProps>(
     const pixelSize = getPixelSize(effectiveSize);
     const width = pixelSize;
     const height = Math.round(pixelSize * aspectRatio);
-    const altText = alt || `${normalizedCode.toUpperCase()} flag`;
+    // With no code there is no country to name: " flag" announced as just
+    // "flag", which tells a screen-reader user nothing about what is missing.
+    const altText = alt || (normalizedCode ? `${normalizedCode.toUpperCase()} flag` : "Unknown flag");
 
     // Default: the SVG ships in the package and is lazily imported per code, so
     // no request leaves the app. Supplying basePath opts back into fetching
@@ -142,10 +146,17 @@ export const CountryFlag = forwardRef<HTMLSpanElement, CountryFlagProps>(
 
     const showFallback = hasError || !normalizedCode;
 
+    // In a group the hairline moves onto an overlay, or the flag underneath
+    // shows through the translucent border strip (see GROUP_ITEM_HAIRLINE_CLASS).
+    const groupHairline =
+      groupContext && !effectiveUnstyled && /(^|\s)border(\s|$)/.test(mergedClasses.root)
+        ? GROUP_ITEM_HAIRLINE_CLASS
+        : undefined;
+
     const flagElement = (
       <span
         ref={ref}
-        className={cn(mergedClasses.root, groupContext?.itemClassName, className) || undefined}
+        className={cn(mergedClasses.root, groupHairline, groupContext?.itemClassName, className) || undefined}
         style={{ width, height, ...style }}
         role="img"
         aria-label={altText}
@@ -198,6 +209,7 @@ export const CountryFlag = forwardRef<HTMLSpanElement, CountryFlagProps>(
           delayDuration={tooltipConfig.delayDuration ?? 200}
           classes={tooltipConfig.className ? { content: tooltipConfig.className } : undefined}
           showArrow={tooltipConfig.showArrow ?? true}
+          className={effectiveUnstyled ? undefined : TOOLTIP_TRIGGER_CLASS}
         >
           {flagElement}
         </Tooltip>

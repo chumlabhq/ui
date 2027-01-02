@@ -28,6 +28,38 @@ import { focusTriggerOnMouseDown } from "../../utils/menu/focusTriggerOnMouseDow
 import { CHIP_LAYER_STYLE, returnFocusAfterOutsidePress, TRIGGER_STACK } from "../../utils/isBrowser.js";
 const MAX_STATUS_LABELS = 5;
 
+/**
+ * Plain text in the trigger is isolated, so a Latin placeholder in a
+ * right-to-left page keeps its trailing punctuation at its end ("Select
+ * fruits...", not "...Select fruits"). Same rule as Dropdown's: `<bdi>` rather
+ * than `dir="auto"` on the slot, so the text still sits at the inline start.
+ * Nodes are left as given; their author decides their direction.
+ */
+const isolateText = (content: ReactNode): ReactNode =>
+  typeof content === "string" ? <bdi>{content}</bdi> : content;
+
+/**
+ * Whether a wheel or a touch drag inside the open surface can still scroll
+ * something in it, in the direction it is going. Under `lockScroll` a list
+ * already at its end would otherwise hand the gesture on to the page (scroll
+ * chaining), which is exactly what the lock is for. `deltaY` is positive for
+ * content moving up (wheel down, finger up); 0 when the direction is unknown.
+ */
+function canScrollWithin(target: Node, surface: HTMLElement, deltaY: number): boolean {
+  for (let node: Node | null = target; node; node = node.parentNode) {
+    if (node instanceof HTMLElement && node.scrollHeight > node.clientHeight) {
+      const { overflowY } = getComputedStyle(node);
+      if (overflowY === "auto" || overflowY === "scroll") {
+        if (deltaY < 0 && node.scrollTop > 0) return true;
+        if (deltaY > 0 && node.scrollTop + node.clientHeight < node.scrollHeight - 1) return true;
+        if (deltaY === 0) return true;
+      }
+    }
+    if (node === surface) break;
+  }
+  return false;
+}
+
 interface MultiSelectDropdownContentProps {
   triggerElement: HTMLElement | null;
   isOpen: boolean;
@@ -71,6 +103,9 @@ const MultiSelectDropdownContent = memo(function MultiSelectDropdownContent({
     side: preferredPosition,
     gap,
     forceSide: forcePosition,
+    // Same fit as the surface below, so data-position names the side the
+    // surface is actually on.
+    fit: true,
   });
 
   return (
@@ -80,6 +115,13 @@ const MultiSelectDropdownContent = memo(function MultiSelectDropdownContent({
       isOpen={isOpen}
       side={preferredPosition}
       forceSide={forcePosition}
+      // Capped to the room on the side it opens on, and its list scrolls
+      // inside. A forced side is kept even when it is short (it flips only
+      // when there is no room at all); an unforced one that fits on neither
+      // side takes the roomier one. Capped only when forced, a trigger mid-way
+      // down a phone opened a menu with its last rows off-screen, out of reach
+      // under lockScroll. Same rule as MultiSelectSearchableDropdown.
+      fitAvailableHeight
       gap={gap}
       zIndex={zIndex}
       portalContainer={portalContainer}
@@ -311,16 +353,34 @@ const MultiSelectDropdown = forwardRef<
     useEffect(() => {
       if (!lockScroll || !isOpen || !isBrowser) return;
 
+      // The last touch position, so a drag's direction is known at `touchmove`.
+      let touchY: number | null = null;
+      const trackTouch = (e: TouchEvent) => {
+        touchY = e.touches[0]?.clientY ?? null;
+      };
+
       const preventScroll = (e: Event) => {
-        if (dropdownContentRef.current?.contains(e.target as Node)) return;
+        const surface = dropdownContentRef.current;
+        const target = e.target as Node;
+        let deltaY = 0;
+        if (e.type === "wheel") {
+          deltaY = (e as WheelEvent).deltaY;
+        } else {
+          const y = (e as TouchEvent).touches[0]?.clientY;
+          if (y !== undefined && touchY !== null) deltaY = touchY - y;
+          if (y !== undefined) touchY = y;
+        }
+        if (surface?.contains(target) && canScrollWithin(target, surface, deltaY)) return;
         e.preventDefault();
       };
 
       window.addEventListener("wheel", preventScroll, { capture: true, passive: false });
+      window.addEventListener("touchstart", trackTouch, { capture: true, passive: true });
       window.addEventListener("touchmove", preventScroll, { capture: true, passive: false });
 
       return () => {
         window.removeEventListener("wheel", preventScroll, { capture: true } as EventListenerOptions);
+        window.removeEventListener("touchstart", trackTouch, { capture: true } as EventListenerOptions);
         window.removeEventListener("touchmove", preventScroll, { capture: true } as EventListenerOptions);
       };
     }, [lockScroll, isOpen]);
@@ -332,6 +392,12 @@ const MultiSelectDropdown = forwardRef<
         const portalEl = (target as HTMLElement).closest?.(`[data-dropdown-id="${dropdownId}"]`);
         if (portalEl) return;
         handleClose();
+        // The press is what moves focus, not the close: it may have landed on
+        // another trigger or field, which has focus by the time the close
+        // effect runs. Restoring to this trigger stole it back, so two lists
+        // could be open at once. `returnFocusAfterOutsidePress` covers the one
+        // case that needs it, a press on nothing focusable.
+        shouldRestoreFocusRef.current = false;
         returnFocusAfterOutsidePress(triggerNode, event);
       };
 
@@ -344,7 +410,7 @@ const MultiSelectDropdown = forwardRef<
         document.removeEventListener("mousedown", handleClickOutside);
         document.removeEventListener("touchstart", handleClickOutside);
       };
-    }, [isOpen, handleClose, triggerNode, dropdownId]);
+    }, [isOpen, handleClose, triggerNode, dropdownId, shouldRestoreFocusRef]);
 
     useEffect(() => {
       if (!isOpen || !isBrowser) return;
@@ -479,7 +545,7 @@ const MultiSelectDropdown = forwardRef<
             className={mergedClasses.label || undefined}
           >
             {label}
-            {required && <span aria-hidden="true">*</span>}
+            {required && <span aria-hidden="true"> *</span>}
           </label>
         )}
 
@@ -513,10 +579,10 @@ const MultiSelectDropdown = forwardRef<
                 >
                   {chipsShown ? null : selectedOptions.length > 0 ? (
                     <span className="truncate">
-                      {selectedOptions.length} selected
+                      <bdi>{selectedOptions.length} selected</bdi>
                     </span>
                   ) : (
-                    <span className="truncate">{placeholder}</span>
+                    <span className="truncate">{isolateText(placeholder)}</span>
                   )}
                 </span>
                 {showChevron && chevron}
@@ -539,7 +605,7 @@ const MultiSelectDropdown = forwardRef<
                       />
                     ))}
                     {remainingCount > 0 && (
-                      <span className={mergedClasses.count || undefined}>
+                      <span className={mergedClasses.count || undefined} dir="ltr">
                         +{remainingCount}
                       </span>
                     )}

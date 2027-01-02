@@ -79,6 +79,7 @@
    --cl-accent-surface      an accent-tinted container for --cl-text or --cl-accent-hover
    --cl-accent-halo         a soft glow beside a focus border, never the only indicator
    --cl-on-accent           text and icons on an accent fill
+   --cl-accent-fill         an accent fill under a white mark (a switch's checked track)
    --cl-success             success text, borders and fills
    --cl-success-bg          a success tint behind --cl-text content
    --cl-warning             warning fills and borders, not text
@@ -227,6 +228,11 @@
      dark:ring-cl-accent/30` at 35 demo sites. */
   --cl-accent-halo: rgba(91, 155, 255, 0.3);
   --cl-on-accent: #050608;
+  /* The accent as a fill under a white mark that is not text — a switch's
+     white thumb on its checked track. White on --cl-accent (#5b9bff) is
+     2.77:1, under the 3:1 a state indicator needs; blue-500 is 3.68:1 and
+     still reads as the accent. Light keeps the accent, already 5.17:1. */
+  --cl-accent-fill: #3b82f6;
 
   /* Status — dark-mode green pulled back from the neon Tailwind 400-step
      default (#4ade80) to green-500 (#22c55e), a less lime-y shade that
@@ -361,6 +367,7 @@
   --cl-accent-surface: rgba(37, 99, 235, 0.1);
   --cl-accent-halo: rgba(37, 99, 235, 0.15);
   --cl-on-accent: #ffffff;
+  --cl-accent-fill: #2563eb;
 
   /* green-700, not green-600. A success message is text, and #16a34a is
      3.30:1 on white — under AA. The painted-contrast sweep measured it on
@@ -483,6 +490,7 @@
   --color-cl-accent-surface: var(--cl-accent-surface);
   --color-cl-accent-halo: var(--cl-accent-halo);
   --color-cl-on-accent: var(--cl-on-accent);
+  --color-cl-accent-fill: var(--cl-accent-fill);
 
   --color-cl-success: var(--cl-success);
   --color-cl-success-bg: var(--cl-success-bg);
@@ -520,6 +528,15 @@
 html {
   background-color: var(--bg-base);
   color: var(--text-primary);
+}
+
+/* The site header is `position: fixed` (--header-height plus its 1px border),
+   so any scroll-into-view — an anchor jump, a focused control, a dropdown's
+   option — landed under it. `scroll-padding-top` is the page's declared inset
+   for that, with a small gap. Only on pages that render the header: fixture
+   pages have none, and an inset there would move every measured scroll. */
+html:has(.header-mount-fade) {
+  scroll-padding-top: calc(var(--header-height) + 8px);
 }
 
 body {
@@ -570,6 +587,8 @@ body {
 .rule-b { border-bottom-width: 0.5px; }
 .rule-l { border-left-width: 0.5px; }
 .rule-r { border-right-width: 0.5px; }
+/* Logical: the inline-start edge, which mirrors in a right-to-left document. */
+.rule-s { border-inline-start-width: 0.5px; }
 .rule-soft { border-color: var(--border-soft); }
 .rule-active { border-color: var(--border-active); }
 
@@ -627,6 +646,33 @@ body {
   to { transform: translateX(0); }
 }
 .animate-slide-in-right { animation: slide-in-right 0.25s ease-out both; }
+/* The header drawer is pinned to the inline end, which is the left edge in
+   a right-to-left document: it slides in from that side. */
+@keyframes slide-in-left {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+[dir="rtl"] .animate-slide-in-right { animation-name: slide-in-left; }
+
+/* Targets focused by script, never by Tab: the skip link's <main> and the
+   h1 a docs route change moves focus to. The focus move is the
+   announcement; a ring around the whole column or the heading would only
+   look like a stray selection. */
+main[tabindex="-1"]:focus,
+main h1[tabindex="-1"]:focus {
+  outline: none;
+}
+
+/* Code shows the characters it copies. JetBrains Mono's contextual
+   ligatures drew `<!--` as an arrow and `-->`, `=>`, `!==` as joined glyphs,
+   so a snippet on screen no longer matched the text on the clipboard. */
+code,
+pre,
+kbd,
+samp {
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "calt" 0;
+}
 
 /* ─── Blog diagram animations (kept for the article body diagrams) ──────── */
 
@@ -690,13 +736,11 @@ body {
   animation: pipeline-glow 2.5s ease-in-out infinite;
 }
 
-/* Avatar dark mode color overrides via CSS custom properties. */
-.dark [data-has-image] {}
-.dark [style*="--avatar-dark-bg"] {
-  background-color: var(--avatar-dark-bg) !important;
-  color: var(--avatar-dark-text) !important;
-  border-color: var(--avatar-dark-border) !important;
-}
+/* Avatar's dark overrides (`--avatar-dark-bg/-text/-border`) are injected by
+   Avatar.tsx as three separate rules. A combined copy lived here and forced
+   `border-color: var(--avatar-dark-border)` whenever only `--avatar-dark-bg`
+   was set, which resolved to currentColor and repainted a consumer's own
+   `bordered` colour in the dark text colour. */
 
 /* Sidebar — scrollable but the scrollbar itself is not visible. Hides on
    Firefox via scrollbar-width:none and on Chromium/Safari/Edge via the
@@ -756,6 +800,36 @@ body {
   background: transparent;
 }
 
+/* Docs table scrollers (useEdgeFade): fade the inline edge that has columns
+   past it, so a table cut off at 768px says it scrolls. A mask rather than a
+   gradient overlay, so it needs no knowledge of the surface under it. Off
+   while focused, where the ring takes over and must not fade with it. */
+.edge-fade { --edge-fade: 40px; }
+.edge-fade[data-fade="end"] {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - var(--edge-fade)), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--edge-fade)), transparent);
+}
+.edge-fade[data-fade="start"] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--edge-fade));
+  mask-image: linear-gradient(to right, transparent, #000 var(--edge-fade));
+}
+.edge-fade[data-fade="start end"] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--edge-fade), #000 calc(100% - var(--edge-fade)), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 var(--edge-fade), #000 calc(100% - var(--edge-fade)), transparent);
+}
+.edge-fade[data-fade="end"]:dir(rtl) {
+  -webkit-mask-image: linear-gradient(to left, #000 calc(100% - var(--edge-fade)), transparent);
+  mask-image: linear-gradient(to left, #000 calc(100% - var(--edge-fade)), transparent);
+}
+.edge-fade[data-fade="start"]:dir(rtl) {
+  -webkit-mask-image: linear-gradient(to left, transparent, #000 var(--edge-fade));
+  mask-image: linear-gradient(to left, transparent, #000 var(--edge-fade));
+}
+.edge-fade:focus-visible {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
 /* prefers-reduced-motion respect: kill the cosmetic animations. */
 @media (prefers-reduced-motion: reduce) {
   .animate-cursor,
@@ -799,72 +873,77 @@ body {
   51%, 100% { opacity: 0; }
 }
 
+/* The step colours are the theme's tokens, not the dark theme's literals:
+   #5b9bff and a translucent off-white were the dark values in both themes, so
+   on the light page the active step was sky blue at under 3:1 and an inactive
+   label was near-white on cream. An inactive step rests at 0.55, not 0.35,
+   which left its text around 1.5-2:1 even with the right tokens. */
 @keyframes step1Opacity {
   0%, 33%   { opacity: 1; }
-  38%, 100% { opacity: 0.35; }
+  38%, 100% { opacity: 0.55; }
 }
 @keyframes step1Marker {
-  0%, 33%   { border-color: #5b9bff; box-shadow: 0 0 0 4px rgba(91,155,255,0.12); }
-  38%, 100% { border-color: rgba(91,155,255,0.4); box-shadow: 0 0 0 0 rgba(91,155,255,0); }
+  0%, 33%   { border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 12%, transparent); }
+  38%, 100% { border-color: color-mix(in srgb, var(--accent) 40%, transparent); box-shadow: 0 0 0 0 transparent; }
 }
 @keyframes step1Dot {
-  0%, 33%   { background: #5b9bff; transform: scale(1.2); }
-  38%, 100% { background: rgba(91,155,255,0.4); transform: scale(1); }
+  0%, 33%   { background: var(--accent); transform: scale(1.2); }
+  38%, 100% { background: color-mix(in srgb, var(--accent) 40%, transparent); transform: scale(1); }
 }
 @keyframes step1Eyebrow {
-  0%, 33%   { color: #5b9bff; }
-  38%, 100% { color: rgba(237,239,244,0.4); }
+  0%, 33%   { color: var(--accent); }
+  38%, 100% { color: var(--text-tertiary); }
 }
 @keyframes step1Em {
-  0%, 33%   { color: #5b9bff; }
-  38%, 100% { color: rgba(237,239,244,0.7); }
+  0%, 33%   { color: var(--accent); }
+  38%, 100% { color: var(--text-secondary); }
 }
 
 @keyframes step2Opacity {
-  0%, 33%   { opacity: 0.35; }
+  0%, 33%   { opacity: 0.55; }
   38%, 62%  { opacity: 1; }
-  67%, 100% { opacity: 0.35; }
+  67%, 100% { opacity: 0.55; }
 }
 @keyframes step2Marker {
-  0%, 33%   { border-color: rgba(91,155,255,0.4); box-shadow: 0 0 0 0 rgba(91,155,255,0); }
-  38%, 62%  { border-color: #5b9bff; box-shadow: 0 0 0 4px rgba(91,155,255,0.12); }
-  67%, 100% { border-color: rgba(91,155,255,0.4); box-shadow: 0 0 0 0 rgba(91,155,255,0); }
+  0%, 33%   { border-color: color-mix(in srgb, var(--accent) 40%, transparent); box-shadow: 0 0 0 0 transparent; }
+  38%, 62%  { border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 12%, transparent); }
+  67%, 100% { border-color: color-mix(in srgb, var(--accent) 40%, transparent); box-shadow: 0 0 0 0 transparent; }
 }
 @keyframes step2Dot {
-  0%, 33%   { background: rgba(91,155,255,0.4); transform: scale(1); }
-  38%, 62%  { background: #5b9bff; transform: scale(1.2); }
-  67%, 100% { background: rgba(91,155,255,0.4); transform: scale(1); }
+  0%, 33%   { background: color-mix(in srgb, var(--accent) 40%, transparent); transform: scale(1); }
+  38%, 62%  { background: var(--accent); transform: scale(1.2); }
+  67%, 100% { background: color-mix(in srgb, var(--accent) 40%, transparent); transform: scale(1); }
 }
 @keyframes step2Eyebrow {
-  0%, 33%   { color: rgba(237,239,244,0.4); }
-  38%, 62%  { color: #5b9bff; }
-  67%, 100% { color: rgba(237,239,244,0.4); }
+  0%, 33%   { color: var(--text-tertiary); }
+  38%, 62%  { color: var(--accent); }
+  67%, 100% { color: var(--text-tertiary); }
 }
 @keyframes step2Em {
-  0%, 33%   { color: rgba(237,239,244,0.7); }
-  38%, 62%  { color: #5b9bff; }
-  67%, 100% { color: rgba(237,239,244,0.7); }
+  0%, 33%   { color: var(--text-secondary); }
+  38%, 62%  { color: var(--accent); }
+  67%, 100% { color: var(--text-secondary); }
 }
 
 @keyframes step3Opacity {
-  0%, 62%   { opacity: 0.35; }
+  0%, 62%   { opacity: 0.55; }
   67%, 100% { opacity: 1; }
 }
 @keyframes step3Marker {
-  0%, 62%   { border-color: rgba(91,155,255,0.4); box-shadow: 0 0 0 0 rgba(91,155,255,0); }
-  67%, 100% { border-color: #5b9bff; box-shadow: 0 0 0 4px rgba(91,155,255,0.12); }
+  0%, 62%   { border-color: color-mix(in srgb, var(--accent) 40%, transparent); box-shadow: 0 0 0 0 transparent; }
+  67%, 100% { border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 12%, transparent); }
 }
 @keyframes step3Dot {
-  0%, 62%   { background: rgba(91,155,255,0.4); transform: scale(1); }
-  67%, 100% { background: #5b9bff; transform: scale(1.2); }
+  0%, 62%   { background: color-mix(in srgb, var(--accent) 40%, transparent); transform: scale(1); }
+  67%, 100% { background: var(--accent); transform: scale(1.2); }
 }
 @keyframes step3Eyebrow {
-  0%, 62%   { color: rgba(237,239,244,0.4); }
-  67%, 100% { color: #5b9bff; }
+  0%, 62%   { color: var(--text-tertiary); }
+  67%, 100% { color: var(--accent); }
 }
 @keyframes step3Em {
-  0%, 62%   { color: rgba(237,239,244,0.7); }
-  67%, 100% { color: #5b9bff; }
+  0%, 62%   { color: var(--text-secondary); }
+  67%, 100% { color: var(--accent); }
 }
 
 .term-tape         { animation: tapeRun 12s cubic-bezier(0.32, 0.72, 0.24, 1) infinite; }
@@ -916,9 +995,12 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .term-tape         { animation: none; transform: translateY(0); }
   .timeline-progress { animation: none; height: 8%; }
-  .step-1, .step-1 * { animation: none; }
-  .step-2, .step-2 * { animation: none; opacity: 0.35; }
-  .step-3, .step-3 * { animation: none; opacity: 0.35; }
+  /* No dimming without the cycle: there is no active step for it to point
+     away from, and opacity on every descendant compounded (0.35 x 0.35). The
+     eyebrows and highlights fall back to GetStartedSection's static tokens. */
+  .step-1, .step-1 *,
+  .step-2, .step-2 *,
+  .step-3, .step-3 * { animation: none; }
   .blink-cursor      { animation: none; opacity: 1; }
 }
 

@@ -70,7 +70,9 @@ measurement:
 3. Compact padding: the page buttons' horizontal padding goes from 12 px to
    8 px, with a 24 px minimum width, so every button keeps at least a
    24 × 24 px target.
-4. If that still does not fit, the page list scrolls horizontally inside the
+4. If that still does not fit, the page buttons' padding goes to 6 px (same
+   24 px minimum) and prev and next sit 4 px from the list instead of 8 px.
+5. If even that does not fit, the page list scrolls horizontally inside the
    row; prev and next stay on it, and the current page is scrolled into view.
 
 The `<nav>` never grows past its host. When the host grows, Pagination starts
@@ -83,8 +85,8 @@ full set, so there is no hydration mismatch; the step-down runs after mount.
 - `data-active` — on the active page button
 - `data-selected` — on the selected row option in dropdown
 - `data-highlighted` — on keyboard-focused dropdown option
-- `data-state` — `"open"` on dropdown portal when visible
-- `data-direction` — `"up"` or `"down"` on dropdown portal
+- `data-state` — `"open"` or `"closed"` on the rows-per-page listbox (closed only under `keepMounted`), and `data-state="active"` on the current page button
+- `data-direction` — `"up"` or `"down"` on the listbox: the side `dropdownSide` asks for, before any flip. Key styling on `data-side` for where the menu was actually placed
 - `data-side` — on the rows-per-page surface, the side it was placed on after any flip
 - `data-reduce-motion` — on the root `<nav>`, while reduced motion is in force
 - `aria-current="page"` — on the active page button
@@ -103,12 +105,12 @@ DOM nesting: `nav(root) > [selector + pageInfo + nav(reorderable)] > nav > prevB
 | `totalPages` **(required)** | number | — | Total number of pages. |
 | `siblingCount` | number | `1` | The most sibling page buttons shown on each side of the current page. When the page row would overflow its container, Pagination shows fewer, down to none, keeping the first, current and last pages with ellipses between; then it tightens the list's spacing; then the page buttons' padding; and if even that does not fit, the page list scrolls inside the row while prev and next stay on it. The server and first render show the full set. |
 | `rowsPerPage` | number | — | Current number of rows displayed per page. |
-| `rowOptions` | array | — | Available row-per-page options for the selector. |
+| `rowOptions` | `number[]` | — | Available row-per-page options for the selector. |
 | `disabled` | boolean | — | Disables the entire pagination control. |
-| `onValueChange` | object | — | (page: number) => void - Fires when the user changes the page. A page clamped because `totalPages` fell is shown, not reported: keep your own `value` in range. |
+| `onValueChange` | `(page: number) => void` | — | Fires when the user changes the page. A page clamped because `totalPages` fell is shown, not reported: keep your own `value` in range. |
 | `value` | number | — | Controlled current page number. |
 | `defaultValue` | number | `1` | Initial page number for uncontrolled usage. |
-| `onRowsPerPageChange` | object | — | (rows: number) => void - Fires when the rows-per-page value changes. |
+| `onRowsPerPageChange` | `(rows: number) => void` | — | Fires when the rows-per-page value changes. |
 | `showRowsPerPage` | boolean | `false` | Whether to show the rows-per-page selector. |
 | `rowsPerPageSuffix` | string | `"rows"` | Visible text after the rows-per-page select ("Show 10 rows"). With the prefix, it names the select; with both empty the select is named "Rows per page". |
 | `rowsPerPagePrefix` | string | `"Show"` | Visible text before the rows-per-page select. With the suffix, it names the select; the number is its value. |
@@ -116,21 +118,21 @@ DOM nesting: `nav(root) > [selector + pageInfo + nav(reorderable)] > nav > prevB
 | `dropdownSide` | `"top"` \| `"bottom"` | `"top"` | Vertical placement of the rows-per-page dropdown — opens upward (top) or downward (bottom). |
 | `dropdownZIndex` | number | `50` | Z-index of the rows-per-page dropdown. |
 | `dropdownOffset` | number | `4` | Gap in pixels between trigger and dropdown. |
-| `dropdownIcon` | object | — | ReactNode — Replaces the rows-per-page select's chevron. Rendered as given; `classes.rowsPerPage.icon` styles the default one. |
-| `prevIcon` | object | — | ReactNode — Replaces the previous-page arrow. Rendered as given; `classes.navIcon` styles the default one. |
-| `nextIcon` | object | — | ReactNode — Replaces the next-page arrow. Rendered as given; `classes.navIcon` styles the default one. |
-| `renderEllipsis` | object | — | (props: EllipsisRenderProps) => ReactNode - Custom render function for the ellipsis element. |
-| `renderPageInfo` | object | — | (props: PageInfoRenderProps) => ReactNode - Custom render function for the page info display. |
-| `sectionOrder` | array | — | Order of pagination sections. |
+| `dropdownIcon` | `ReactNode` | — | Replaces the rows-per-page select's chevron. Rendered as given; `classes.rowsPerPage.icon` styles the default one. |
+| `prevIcon` | `ReactNode` | — | Replaces the previous-page arrow. Rendered as given; `classes.navIcon` styles the default one. |
+| `nextIcon` | `ReactNode` | — | Replaces the next-page arrow. Rendered as given; `classes.navIcon` styles the default one. |
+| `renderEllipsis` | `(props: EllipsisRenderProps) => ReactNode` | — | Custom render function for the ellipsis element. |
+| `renderPageInfo` | `(props: PageInfoRenderProps) => ReactNode` | — | Custom render function for the page info display. |
+| `sectionOrder` | `SectionName[]` | — | Order of pagination sections. |
 | `reduceMotion` | `true` \| `false` \| `"auto"` | `"auto"` | Controls motion preferences. 'auto' respects the user's OS setting. |
-| `classes` | object | — | CSS class overrides for pagination sub-elements. |
+| `classes` | `PaginationClasses` | — | CSS class overrides for pagination sub-elements. |
 | `unstyled` | boolean | `false` | Removes all default styling. |
-| `portalContainer` | object | — | HTMLElement \| null - Portal target for the rows-per-page dropdown. |
+| `portalContainer` | `HTMLElement \| null` | — | Portal target for the rows-per-page dropdown. |
 | `keepMounted` | boolean | `false` | Keeps the rows-per-page menu mounted while closed. |
 | `prevAriaLabel` | string | `"Previous page"` | Accessible label for the previous page button. |
 | `nextAriaLabel` | string | `"Next page"` | Accessible label for the next page button. |
 | `paginationAriaLabel` | string | — | Accessible label for the pagination nav element. |
-| `pageAriaLabel` | object | — | (page: number) => string - Function to generate aria-label for each page button. |
+| `pageAriaLabel` | `(page: number) => string` | — | Function to generate aria-label for each page button. |
 
 ## Ref API
 
@@ -302,6 +304,7 @@ const [rows, setRows] = useState(10);
 | `Enter`, `Space` | Activates the focused control. |
 | `ArrowDown`, `ArrowUp` | Moves between options in the open rows-per-page menu. |
 | `Home`, `End` | Jumps to the first or last option in that menu. |
+| Printable characters | In the open rows-per-page menu, moves the highlight to the first option whose count starts with what was typed: "2" lands on 25, "8" on 80, "5" from 100 on 5. |
 | `Escape` | Closes it and returns focus to the trigger. Always: there is no prop to turn it off, because the APG combobox pattern requires Escape to close the popup. |
 
 ---
@@ -314,7 +317,7 @@ const [rows, setRows] = useState(10);
 - Prev/next buttons properly disabled at boundaries, and with every other control when `disabled`: none of them takes focus or acts
 - Ellipsis elements marked `aria-hidden="true"`
 - Rows dropdown: `role="listbox"` with `aria-controls`, `aria-expanded`, `aria-activedescendant`
-- Keyboard: Tab between controls, Enter/Space to select, Arrow Up/Down in dropdown, Home/End for first/last, Escape to close
+- Keyboard: Tab between controls, Enter/Space to select, Arrow Up/Down in dropdown, Home/End for first/last, type a count to jump to it, Escape to close
 - All text labels customizable for i18n
 - `role="status"` with `aria-live="polite"` for state announcements
 - Instance-scoped IDs via `useId()` prevent collisions

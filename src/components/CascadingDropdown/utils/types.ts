@@ -36,7 +36,7 @@ export interface CascadingDropdownClasses {
   control?: string;
   /** Trigger button */
   trigger?: string;
-  /** The trigger\'s value/placeholder text. */
+  /** The trigger's value/placeholder text. */
   value?: string;
   /** The first-level menu surface. */
   content?: string;
@@ -78,7 +78,7 @@ export interface CascadingDropdownClasses {
   searchIcon?: string;
   /** Search input wrapper in submenus. Falls back to `searchInput` if not set. */
   subSearchControl?: string;
-  /** The search `<input>` element in submenus. Falls back to `searchInputElement` if not set. */
+  /** The search `<input>` element in submenus. Falls back to `searchInput` if not set. */
   subSearchInput?: string;
   /** Search icon in submenu search inputs. Falls back to `searchIcon` if not set. */
   subSearchIcon?: string;
@@ -165,7 +165,7 @@ interface CascadingDropdownBaseProps {
   submenuSearchPlaceholder?: string;
   /** Debounce delay in ms for async search callbacks. Defaults to 300. */
   searchDebounce?: number;
-  /** Replaces the menu and submenu search fields' magnifier. Rendered as given; `classes.searchIcon` styles the default one. */
+  /** Replaces the menu and submenu search fields' magnifier. Rendered as given unless `classes.searchIcon` (menu) or `classes.subSearchIcon` (submenu) is set, whose classes are then merged onto it in that panel; either way those slots style the default one. */
   searchIcon?: ReactNode;
   /** Accessible label for the menu search input. */
   menuSearchAriaLabel?: string;
@@ -281,6 +281,13 @@ export interface UseCascadingDropdownProps {
   searchSubmenu?: (query: string, parent: CascadingOption) => Promise<CascadingOption[]>;
   searchDebounce?: number;
   submenuSide?: "start" | "end";
+  /**
+   * The physical side the submenu is drawn on, when the caller knows it. The
+   * arrow key pointing there opens a submenu; without it, the side
+   * `submenuSide` asks for. A submenu with no room on that side flips, and
+   * the arrow follows it.
+   */
+  submenuKeySide?: "left" | "right";
 }
 
 export interface UseCascadingDropdownReturn {
@@ -291,6 +298,10 @@ export interface UseCascadingDropdownReturn {
   submenuFocusedIndex: number;
   loadingChildren: Record<string, boolean>;
   loadedChildren: Record<string, CascadingOption[]>;
+  /** Parents whose last `loadChildren` call rejected; cleared when a retry starts. */
+  failedChildren: Record<string, boolean>;
+  /** Closes the open submenu, leaving the menu open. */
+  closeSubmenu: () => void;
   setFocusedIndex: (index: number) => void;
   setSubmenuFocusedIndex: (index: number) => void;
   handleToggle: () => void;

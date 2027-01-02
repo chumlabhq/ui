@@ -39,6 +39,9 @@ export default function Example() {
   while reduced motion is in force, whether that comes from the OS setting or
   from `reduceMotion={true}`. Absent otherwise, so `[data-reduce-motion]`
   selects it.
+- `data-default-track` on `CircularLoader`'s track circle — while no
+  `trackColor` is passed and the track is the arc's colour faded to 20%. A
+  passed `trackColor` paints as given and removes it.
 
 ---
 
@@ -53,9 +56,9 @@ export default function Example() {
 | `size` | number | `20` | Width and height in pixels. |
 | `thickness` | number | `2` | Stroke width of track and arc. |
 | `animationDuration` | number | `750` | One animation cycle, in milliseconds. Lower is faster. |
-| `trackColor` | string | `"currentColor"` | Background track color, painted at 20% opacity by the `track` slot. |
+| `trackColor` | string | `"currentColor"` | Background track color, painted as given. Omitted (or "currentColor"), the track is the arc's colour faded to 20% by the `track` slot; a passed colour is not faded, so pass one strong enough to read as a track. |
 | `reduceMotion` | `true` \| `false` \| `"auto"` | `"auto"` | Controls motion preferences. 'auto' respects the user's OS setting. |
-| `classes` | object | — | CSS class overrides for sub-elements. |
+| `classes` | `CircularLoaderClasses` | — | CSS class overrides for sub-elements. |
 | `unstyled` | boolean | `false` | Removes all default styling. |
 
 ### LinearLoader
@@ -63,12 +66,12 @@ export default function Example() {
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
 | `height` | number | `4` | Height of the bar in pixels. |
-| `width` | string \| number | `"100%"` | Width of the bar (CSS value). |
+| `width` | string \| number | `"100%"` | Width of the bar as a CSS value; the bar fills its container by default. |
 | `animationDuration` | number | `1500` | One animation cycle, in milliseconds. Lower is faster. |
-| `trackColor` | string | `"color-mix(in srgb, currentColor 20%, transparent)"` | Background track color. Defaults to the bar's colour at 20%, painted on the track only, so the bar keeps full strength. |
+| `trackColor` | string | `"color-mix(in srgb, currentColor 20%, transparent)"` | Background track color, painted on the track only, so the bar keeps full strength. Defaults to the bar's colour at 20%. |
 | `borderRadius` | number | `9999` | Border radius in pixels. |
 | `reduceMotion` | `true` \| `false` \| `"auto"` | `"auto"` | Controls motion preferences. 'auto' respects the user's OS setting. |
-| `classes` | object | — | CSS class overrides for sub-elements. |
+| `classes` | `LinearLoaderClasses` | — | CSS class overrides for sub-elements. |
 | `unstyled` | boolean | `false` | Removes all default styling. |
 
 ### DotLoader
@@ -80,7 +83,7 @@ export default function Example() {
 | `count` | number | `3` | Number of dots. |
 | `animationDuration` | number | `1400` | One animation cycle, in milliseconds. Lower is faster. |
 | `reduceMotion` | `true` \| `false` \| `"auto"` | `"auto"` | Controls motion preferences. 'auto' respects the user's OS setting. |
-| `classes` | object | — | CSS class overrides for sub-elements. |
+| `classes` | `DotLoaderClasses` | — | CSS class overrides for sub-elements. |
 | `unstyled` | boolean | `false` | Removes all default styling. |
 
 ### PulseLoader
@@ -91,7 +94,7 @@ export default function Example() {
 | `animationDuration` | number | `1500` | One animation cycle, in milliseconds. Lower is faster. |
 | `rings` | number | `2` | Number of ripple rings. |
 | `reduceMotion` | `true` \| `false` \| `"auto"` | `"auto"` | Controls motion preferences. 'auto' respects the user's OS setting. |
-| `classes` | object | — | CSS class overrides for sub-elements. |
+| `classes` | `PulseLoaderClasses` | — | CSS class overrides for sub-elements. |
 | `unstyled` | boolean | `false` | Removes all default styling. |
 
 ## Sub-component Props
@@ -105,7 +108,7 @@ Generated from the types by `scripts/build-subcomponent-schemas.mjs`.
 | `size` | `number \| undefined` | Width and height in pixels. Default: 20 |
 | `thickness` | `number \| undefined` | Stroke width of track and arc. Default: 2 |
 | `animationDuration` | `number \| undefined` | One spin, in milliseconds (lower = faster). Default: 750 |
-| `trackColor` | `string \| undefined` | Background track color. Default: currentColor at 20% opacity |
+| `trackColor` | `string \| undefined` | Background track color, painted as given. Default: currentColor, which the `track` slot fades to 20%; a passed colour is not faded, so pass one strong enough to read as a track. |
 | `reduceMotion` | `boolean \| "auto" \| undefined` | Controls motion preferences. `"auto"` respects the user's OS setting. |
 | `classes` | `CircularLoaderClasses \| undefined` | CSS class overrides for sub-elements. |
 | `unstyled` | `boolean \| undefined` | Removes all default styling. |
@@ -115,9 +118,9 @@ Generated from the types by `scripts/build-subcomponent-schemas.mjs`.
 | Prop | Type | Description |
 | --- | --- | --- |
 | `height` | `number \| undefined` | Height of the bar in pixels. Default: 4 |
-| `width` | `string \| number \| undefined` | Width of the bar (CSS value). Default: "100%" |
+| `width` | `string \| number \| undefined` | Width of the bar as a CSS value; the bar fills its container by default. Default: "100%" |
 | `animationDuration` | `number \| undefined` | One animation cycle, in milliseconds. Default: 1500 |
-| `trackColor` | `string \| undefined` | Background track color. Default: currentColor at 20%, painted on the track only, so the bar keeps full strength |
+| `trackColor` | `string \| undefined` | Background track color, painted on the track only, so the bar keeps full strength. Default: currentColor at 20%. |
 | `borderRadius` | `number \| undefined` | Border radius in pixels. Default: 9999 (pill) |
 | `reduceMotion` | `boolean \| "auto" \| undefined` | Controls motion preferences. `"auto"` respects the user's OS setting. |
 | `classes` | `LinearLoaderClasses \| undefined` | CSS class overrides for sub-elements. |

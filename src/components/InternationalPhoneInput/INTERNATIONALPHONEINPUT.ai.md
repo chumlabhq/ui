@@ -58,7 +58,7 @@ export default function Example() {
 | `validate` | Authoritative custom validator. Receives the full `PhoneNumberData` (incl. built-in `isValid` and E.164 `fullNumber`); its verdict overrides the built-in for both the emitted `isValid` and the blur error. Return `boolean` or `{ valid, message }`. Compose via `data.isValid && myCheck(data)`. For real number validation, use the opt-in `createLibphonenumberValidator(opts?)` from `@chumlab/ui/phone-validators` — `opts.mode` (`"isValid"` default \| `"isPossible"`), `opts.mobileOnly` (default `false`; when `true`, rejects CONFIRMED fixed-line numbers like `+91 1234567890` — accepts `MOBILE` and `FIXED_LINE_OR_MOBILE`, so US and other regions that can't disambiguate still pass, which is what SMS/OTP flows want), `opts.message`. Backed by the `/max` metadata. |
 | `formatPatterns` | Merged over the built-in patterns: a matching key overrides that pattern, new keys are added. Keyed by pattern name. |
 | `lengthRules` | Merged over the built-in rules: a matching country key overrides that country's min/max, new keys are added. Keyed by country code (uppercase). |
-| `forceDropdownSide` | Only meaningful with `dropdownSide`. Disables auto-flip. |
+| `forceDropdownSide` | Only meaningful with `dropdownSide`. Disables auto-flip, except when the forced side cannot fit the search row and two options. |
 | `lockScroll` | Prevents body scroll while country dropdown is open. Default: `false`. |
 | `renderCountryOption` | Replaces default country option rendering in the dropdown list. |
 | `renderSelectedCountry` | Replaces default selected country rendering in the trigger. |
@@ -80,6 +80,7 @@ export default function Example() {
 - `data-disabled` — when `disabled`; the group dims
 - `data-loading` — when `loading`: the group dims and takes no pointer input, the number input is disabled, and a spinner shows after it
 - `data-reduce-motion` — on that spinner, while reduced motion is in force
+- `data-default-track` — on that spinner's track circle, while it keeps its default colour
 
 **Input (`data-slot="input"`):**
 - `data-disabled`, `data-error`, `data-valid`, `data-readonly` — mirrors root
@@ -88,14 +89,14 @@ export default function Example() {
 **Country select** (the embedded `SearchableDropdown`; its own docs describe each):
 - trigger: `data-open`, `data-placeholder`
 - surface: `data-state="open" | "closed"`, `data-position`, `data-side`, `data-dropdown-id`
-- options: `data-selected`, `data-highlighted`, `data-value`
+- options: `data-selected`, `data-highlighted`, `data-value`, and `data-separator-before` on the first country after the preferred ones (a dividing line, only while no search is typed)
 - `data-code` — on each flag, the country it shows
 
 **Messages:** `data-invalid` on the error message
 
 **Other slots:** `data-slot="label"`, `data-slot="wrapper"`, `data-slot="error"`, `data-slot="success"`
 
-DOM nesting: `root > label + description + wrapper(group) > SearchableDropdown + input + clearButton + hiddenInputs + statusLive + error + success`
+DOM nesting: `root > label + description + wrapper(group) > SearchableDropdown + input + clearButton + hiddenInputs + error + success`
 
 ---
 
@@ -105,55 +106,55 @@ DOM nesting: `root > label + description + wrapper(group) > SearchableDropdown +
 
 | Prop | Type | Default | Description |
 |------|------|---------|-------------|
-| `value` | object | — | PhoneNumberValue - Controlled phone value with countryCode and phoneNumber fields. |
-| `defaultValue` | object | — | PhoneNumberValue - Default phone value for uncontrolled usage. |
-| `onValueChange` | object | — | (data: PhoneNumberData) => void - Fires when the phone number changes, providing full validation data. |
-| `onCountryChange` | object | — | (country: CountryOption) => void - Fires when the selected country changes. |
+| `value` | `PhoneNumberValue` | — | Controlled phone value with countryCode and phoneNumber fields. |
+| `defaultValue` | `PhoneNumberValue` | — | Default phone value for uncontrolled usage. |
+| `onValueChange` | `(data: PhoneNumberData) => void` | — | Fires when the phone number changes, providing full validation data. |
+| `onCountryChange` | `(country: CountryOption) => void` | — | Fires when the selected country changes. |
 | `defaultCountry` | string | `"us"` | ISO country code for the default selected country. |
-| `countries` | array | — | Custom list of country options to display. |
-| `preferredCountries` | array | — | ISO country codes to show at the top of the country list. |
+| `countries` | `CountryOption[]` | — | Custom list of country options to display. |
+| `preferredCountries` | `string[]` | — | ISO country codes to show at the top of the country list, set apart from the rest by a dividing line while no search is typed. |
 | `id` | string | — | HTML id attribute. |
 | `name` | string | — | Form field name. |
-| `label` | object | — | React.ReactNode - Label rendered above the input. |
-| `description` | object | — | React.ReactNode - Helper text displayed below the label. |
+| `label` | `ReactNode` | — | Label rendered above the input. |
+| `description` | `ReactNode` | — | Helper text displayed below the label. |
 | `loading` | boolean | `false` | When true, the input is in a loading state. |
 | `clearable` | boolean | `false` | When true, shows a clear button to reset the phone number. |
-| `onClear` | object | — | () => void - Called when the clear button is clicked. |
+| `onClear` | `() => void` | — | Called when the clear button is clicked. |
 | `required` | boolean | `false` | Marks the field as required. |
 | `disabled` | boolean | `false` | Disables the input. |
 | `readOnly` | boolean | `false` | Makes the input read-only. |
 | `error` | boolean | `false` | Displays the input in an error state. |
-| `errorMessage` | object | — | React.ReactNode - Error message displayed below the input. |
+| `errorMessage` | `ReactNode` | — | Error message displayed below the input. |
 | `success` | boolean | `false` | Displays the input in a success state. |
-| `successMessage` | object | — | React.ReactNode - Success message displayed below the input. |
+| `successMessage` | `ReactNode` | — | Success message displayed below the input. |
 | `placeholder` | string | `"Enter phone number"` | Placeholder text for the phone number input. |
 | `fullWidth` | boolean | `false` | Makes the input span the full width of its container. |
 | `validateOnBlur` | boolean | `true` | Validates the phone number when the input loses focus. |
-| `validationMessage` | object | — | React.ReactNode - Custom validation message shown on blur validation. |
-| `validate` | object | — | (data: PhoneNumberData) => boolean \| { valid: boolean; message?: string } - Authoritative custom validator. Overrides the built-in length check for both the emitted isValid and the blur error. For real number validation, use createLibphonenumberValidator() from @chumlab/ui/phone-validators. |
+| `validationMessage` | `ReactNode` | — | Custom validation message shown on blur validation. |
+| `validate` | `(data: PhoneNumberData) => boolean \| { valid: boolean; message?: string \| undefined; }` | — | Authoritative custom validator. Overrides the built-in length check for both the emitted isValid and the blur error. For real number validation, use createLibphonenumberValidator() from @chumlab/ui/phone-validators. |
 | `autoComplete` | string | — | Native input autocomplete. Defaults to "off" so browser autofill can't corrupt the national-number field; pass e.g. "tel-national" to opt in. |
 | `pasteDetection` | boolean | `false` | Enables automatic detection and parsing of pasted phone numbers. |
 | `copyFormat` | `"e164"` \| `"international"` \| `"national"` | `"e164"` | Format used when copying the phone number. |
-| `onPasteDetect` | object | — | (data: PasteDetectedData) => void - Fires when a pasted number is recognised, with what it was understood to be. |
+| `onPasteDetect` | `(data: PasteDetectedData) => void` | — | Fires when a pasted number is recognised, with what it was understood to be. |
 | `countryDropdownPlaceholder` | string | `"Country"` | Placeholder text for the country dropdown. |
 | `countrySearchPlaceholder` | string | `"Search countries..."` | Placeholder text for the country search input. |
 | `countryDropdownAriaLabel` | string | `"Select country"` | Accessible label for the country dropdown. |
 | `numberAriaLabel` | string | `"Number"` | Accessible name of the number input. The group carries the field's name (`label`, `aria-label` or `aria-labelledby`); this names the part, so no label is announced twice. |
-| `selectedIcon` | object | — | React.ReactNode - Custom icon for the selected country indicator. |
+| `selectedIcon` | `ReactNode` | — | Custom icon for the selected country indicator. |
 | `flagSize` | number | `22` | Pixel width of the flag rendered in the trigger and dropdown options. Height auto-scales at the 22:17 aspect ratio. Defaults to 22. |
-| `renderCountryOption` | object | — | (props: CountryOptionRenderProps) => ReactNode - Custom render function for country options. |
-| `renderSelectedCountry` | object | — | (country: CountryOption) => ReactNode - Custom render function for the selected country display. |
-| `formatPatterns` | object | — | Record<string, PhoneFormatPattern> - Custom phone number formatting patterns by country. |
-| `lengthRules` | object | — | Record<string, PhoneLengthRule> - Custom phone number length validation rules by country. |
+| `renderCountryOption` | `(props: CountryOptionRenderProps) => ReactNode` | — | Custom render function for country options. |
+| `renderSelectedCountry` | `(country: CountryOption) => ReactNode` | — | Custom render function for the selected country display. |
+| `formatPatterns` | `Record<string, PhoneFormatPattern>` | — | Custom phone number formatting patterns by country. |
+| `lengthRules` | `Record<string, PhoneLengthRule>` | — | Custom phone number length validation rules by country. |
 | `className` | string | — | Additional CSS class for the root element. |
-| `style` | object | — | Inline styles for the root element. |
-| `classes` | object | — | CSS class overrides for sub-elements. |
+| `style` | `CSSProperties` | — | Inline styles for the root element. |
+| `classes` | `InternationalPhoneInputClasses` | — | CSS class overrides for sub-elements. |
 | `unstyled` | boolean | `false` | Removes all default styling. |
 | `dropdownSide` | `"top"` \| `"bottom"` | — | Vertical placement of the country dropdown relative to the trigger. |
-| `forceDropdownSide` | boolean | — | Locks the country dropdown to the specified position without auto-flipping. |
+| `forceDropdownSide` | boolean | — | Holds the country dropdown on dropdownSide instead of auto-flipping; it opens on the other side only when the forced side cannot fit the search row and two options. |
 | `dropdownZIndex` | number | — | Z-index of the country dropdown popup. |
 | `dropdownOffset` | number | — | Gap in pixels between trigger and country dropdown popup. |
-| `portalContainer` | object | — | HTMLElement \| null - Portal target for the country dropdown. |
+| `portalContainer` | `HTMLElement \| null` | — | Portal target for the country dropdown. |
 | `lockScroll` | boolean | — | Locks body scroll while the country dropdown is open. |
 
 ## Ref API
@@ -346,7 +347,7 @@ const euCountries = [
 
 ## Forms
 
-- **Submitted value.** With `name`, it submits two entries: `{name}_country`, the ISO country code, and `{name}`, the dial code followed by the digits (`+442071234567`; just the dial code when no number is typed).
+- **Submitted value.** With `name`, it submits two entries: `{name}_country`, the ISO country code, and `{name}`, the dial code followed by the digits (`+442071234567`; just the dial code when no number is typed). A typed national trunk 0 is dropped (`020 7123 4567` under GB submits `+442071234567`), except where the 0 is part of the number: Italy, San Marino, Vatican City and Côte d'Ivoire.
 - **Reset.** A form reset — a `type="reset"` button or `form.reset()` — restores an uncontrolled country and number to `defaultValue` (or the default country and no number), and the submitted value with it. Like a native input it fires no change callback: `onValueChange` is not called. A controlled InternationalPhoneInput is left alone: it keeps the `value` you pass and calls nothing, as a controlled React `<input>` does. Reset your own state in the form's `onReset` if you want the field cleared.
 - **Required.** `required` is enforced by the number field itself: empty, it blocks the form's submit and the browser focuses it. The field shows an error state only when you pass `error` and `errorMessage`.
 - **Disabled and `form`.** A disabled InternationalPhoneInput submits nothing, as a disabled native control doesn't. `form` reaches the submitted values as well as the number field.
@@ -361,7 +362,7 @@ The number itself is a native `<input>`. The country selector is a listbox with 
 | `Enter`, `Space` | Opens the country list, and picks the focused country. |
 | `ArrowDown`, `ArrowUp` | Moves through countries. |
 | `Escape` | Closes the country list. |
-| Printable characters | Filters the country list by name or dial code. |
+| Printable characters | Filters the country list by name (case and accents ignored), ISO code (`GB`) or dialling digits (`44`), and highlights the first match, so typing then `Enter` picks it. |
 
 ---
 

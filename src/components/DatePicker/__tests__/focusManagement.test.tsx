@@ -239,4 +239,59 @@ describe("DatePicker focus management", () => {
       expect(activeDay()).toBe("15");
     });
   });
+
+  describe("a seed the grid cannot focus", () => {
+    // Saturday 2 January 2027. With weekends disabled, today is a disabled
+    // <button>: focus went to the panel, no cell was tabbable, and no key did
+    // anything.
+    beforeEach(() => vi.setSystemTime(new Date(2027, 0, 2, 12)));
+
+    it("opens on the nearest enabled day when today is disabled", async () => {
+      await openPicker(<DatePicker aria-label="Date" disabledDates={{ daysOfWeek: [0, 6] }} />);
+      expect(active().getAttribute("role")).toBe("gridcell");
+      expect(activeDay()).toBe("4");
+      expect(rovingCells()).toHaveLength(1);
+    });
+
+    it("keeps the arrows working from that day", async () => {
+      await openPicker(<DatePicker aria-label="Date" disabledDates={{ daysOfWeek: [0, 6] }} />);
+      await act(async () => {
+        fireEvent.keyDown(active(), { key: "ArrowRight" });
+      });
+      expect(activeDay()).toBe("5");
+    });
+
+    it("falls back to an enabled day before today when none follows in view", async () => {
+      await openPicker(<DatePicker aria-label="Date" disabledDates={{ after: new Date(2027, 0, 1) }} />);
+      expect(activeDay()).toBe("1");
+    });
+  });
+
+  describe("a calendar open before the trigger is used", () => {
+    it("moves focus into the grid on ArrowDown", async () => {
+      render(<DatePicker aria-label="Date" defaultValue={SELECTED} defaultOpen />);
+      await act(async () => {
+        vi.advanceTimersByTime(50);
+      });
+      trigger().focus();
+      await act(async () => {
+        fireEvent.keyDown(trigger(), { key: "ArrowDown" });
+      });
+      expect(panel()).not.toBeNull();
+      expect(activeDay()).toBe("15");
+    });
+  });
+
+  describe("clearing", () => {
+    it("returns focus to the trigger when the clear button goes", async () => {
+      render(<DatePicker aria-label="Date" defaultValue={SELECTED} />);
+      const clear = document.querySelector<HTMLElement>('[aria-label="Clear selection"]')!;
+      clear.focus();
+      await act(async () => {
+        fireEvent.click(clear);
+      });
+      expect(document.querySelector('[aria-label="Clear selection"]')).toBeNull();
+      expect(active()).toBe(trigger());
+    });
+  });
 });

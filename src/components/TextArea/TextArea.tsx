@@ -12,6 +12,7 @@ import {
   DEFAULT_TEXTAREA_CLASSES,
   UNSTYLED_TEXTAREA_CLASSES,
   TEXTAREA_SIZE_CLASSES,
+  TEXTAREA_ADORNMENT_CLASSES,
   DEFAULT_TEXTAREA_SIZE,
 } from "./utils/constants.js";
 import { FieldLabel } from "../../utils/FieldLabel.js";
@@ -110,7 +111,14 @@ const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(
     // field as it was. `data-size` still reports what the consumer asked for
     // rather than what was rendered.
     const sizeClassesRaw = TEXTAREA_SIZE_CLASSES[size ?? DEFAULT_TEXTAREA_SIZE];
-    const sizeClasses = unstyled ? structuralOnly(sizeClassesRaw) : sizeClassesRaw;
+    const sizeClasses = useMemo(() => {
+      if (unstyled) return structuralOnly(sizeClassesRaw);
+      const adornment = TEXTAREA_ADORNMENT_CLASSES[size ?? DEFAULT_TEXTAREA_SIZE];
+      return {
+        control: cn(sizeClassesRaw.control, adornment.control),
+        input: cn(sizeClassesRaw.input, adornment.input),
+      };
+    }, [unstyled, sizeClassesRaw, size]);
     const mergedClasses: Required<TextAreaClasses> = useMemo(
       () => ({
         root: mergeSlot(baseClasses.root, classesProp?.root),
@@ -142,11 +150,51 @@ const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(
       if (!el || !autoResize) return;
       el.style.height = "auto";
       el.style.height = `${el.scrollHeight}px`;
+      // Grows up to a CSS max-height (`max-h-60` on the input slot) and then
+      // scrolls inside, rather than pushing the page down without end with
+      // the overflow hidden.
+      const max = parseFloat(getComputedStyle(el).maxHeight);
+      el.style.overflowY = Number.isFinite(max) && el.scrollHeight > max ? "auto" : "hidden";
     }, [autoResize]);
 
     useEffect(() => {
       adjustHeight();
     }, [currentValue, adjustHeight]);
+
+    // The height is a function of the width as much as of the value: the same
+    // text wraps to more lines in a narrower box. Measured only on a value
+    // change, a 165-character summary kept its 80px through a resize from 432
+    // to 270px wide while its content needed 120, with the overflow hidden, so
+    // two of six lines were cut off and could not be scrolled to until the
+    // next keystroke. A rotation, a sidebar or a container query does the same.
+    // Width only: this observer also sees the height it writes, and answering
+    // that would be a loop.
+    // The height is written a frame later, not inside the callback: a style
+    // write there queues another notification for the same element in the
+    // same frame, and every viewport width change with text in the field
+    // fired a window "ResizeObserver loop completed with undelivered
+    // notifications" error (Chromium and WebKit), which error monitors report
+    // as uncaught. Same deferral as CascadingDropdown's observer (V-10).
+    useEffect(() => {
+      const el = internalRef.current;
+      if (!autoResize || !el || typeof ResizeObserver === "undefined") return;
+      let width = el.clientWidth;
+      let frame = 0;
+      const observer = new ResizeObserver(() => {
+        if (el.clientWidth === width) return;
+        width = el.clientWidth;
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          adjustHeight();
+        });
+      });
+      observer.observe(el);
+      return () => {
+        observer.disconnect();
+        cancelAnimationFrame(frame);
+      };
+    }, [autoResize, adjustHeight]);
 
     const ariaDescribedBy =
       [
@@ -171,11 +219,11 @@ const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(
       const textarea = internalRef.current;
       if (!textarea) return;
 
-      const nativeValueSetter = Object.getOwnPropertyDescriptor(
-        HTMLTextAreaElement.prototype,
-        "value",
-      )?.set;
-      nativeValueSetter?.call(textarea, "");
+      // The instance setter, not the prototype's: React tracks the last value
+      // it saw through it. Writing past it left the tracker on the old text,
+      // so after a clear, pasting or autofilling that same text again raised
+      // no change at all — the field showed it and the state stayed "".
+      textarea.value = "";
 
       setCurrentValue("");
 
@@ -196,6 +244,10 @@ const TextArea = forwardRef<HTMLTextAreaElement, TextAreaProps>(
       });
       onChange?.(event as unknown as ChangeEvent<HTMLTextAreaElement>);
       onClear?.();
+      // The clear button renders only while there is a value, so it unmounts
+      // as this empties the field and focus would fall to <body>: a keyboard
+      // user loses their place. Back to the field, as Input does.
+      textarea.focus();
     }, [onClear, onChange, setCurrentValue]);
 
     return (

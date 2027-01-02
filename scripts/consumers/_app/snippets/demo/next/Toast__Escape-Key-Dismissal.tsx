@@ -3,41 +3,28 @@
 import { Button } from "@chumlab/ui/button";
 import { ToastProvider, useToast } from "@chumlab/ui/toast";
 
-const LocalProviderTrigger = ({
+const ToastButton = ({
   className,
-  label,
   message,
+  description,
   duration,
+  children,
 }: {
-  className: string;
-  label: string;
+  className?: string;
   message: string;
+  description?: string;
   duration?: number;
+  children: React.ReactNode;
 }) => {
-  const { info } = useToast();
+  const toast = useToast();
   return (
-    <button className={className} onClick={() => info(message, { duration })}>
-      {label}
-    </button>
+    <Button className={className} onClick={() => toast.info(message, { description, duration })}>
+      {children}
+    </Button>
   );
 };
 
-const LocalProviderDemo = ({
-  buttonClassName,
-  label,
-  message,
-  duration,
-  ...providerProps
-}: Omit<React.ComponentProps<typeof ToastProvider>, "children"> & {
-  buttonClassName: string;
-  label: string;
-  message: string;
-  duration?: number;
-}) => (
-  <ToastProvider {...providerProps}>
-    <LocalProviderTrigger className={buttonClassName} label={label} message={message} duration={duration} />
-  </ToastProvider>
-);
+const CLEAR_APP_HEADER = "top-20";
 
 function ToastTrigger() {
   const toast = useToast();
@@ -56,14 +43,20 @@ function ToastTrigger() {
       >
         With Escape Dismissal
       </Button>
-      <LocalProviderDemo
+      <ToastProvider
         closeOnEscape={false}
+        position="top-end"
+        containerClassName={CLEAR_APP_HEADER}
         containerAriaLabel="Escape disabled example"
-        buttonClassName="px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors cursor-pointer bg-cl-bg-panel border border-cl-border-input text-cl-text hover:bg-cl-bg-hover"
-        label="Without Escape Dismissal"
-        message="Escape leaves this one; use its close button"
-        duration={Infinity}
-      />
+      >
+        <ToastButton
+          className="px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors cursor-pointer bg-cl-bg-panel border border-cl-border-input text-cl-text hover:bg-cl-bg-hover"
+          message="Escape leaves this one; use its close button"
+          duration={Infinity}
+        >
+          Without Escape Dismissal
+        </ToastButton>
+      </ToastProvider>
     </>
   );
 }

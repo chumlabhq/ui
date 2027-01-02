@@ -157,13 +157,13 @@ const statusOptions: DropdownOption[] = [
     label: "Inactive",
     content: (
       <span className="flex items-center gap-2">
-        <span className="w-2 h-2 rounded-full bg-cl-text/10" />
+        <span className="w-2 h-2 rounded-full bg-cl-text-tertiary" />
         <span>Inactive</span>
       </span>
     ),
     selectedContent: (
       <span className="flex items-center gap-2">
-        <span className="w-2 h-2 rounded-full bg-cl-text/10" />
+        <span className="w-2 h-2 rounded-full bg-cl-text-tertiary" />
         <span>Inactive</span>
       </span>
     ),
@@ -205,7 +205,7 @@ const CustomChevronIcon = ({
 const getClasses = () => ({
   dropdown: {
     root: "w-full",
-    trigger: `flex items-center justify-between gap-2 w-full px-3 py-2 text-start rounded-cl-md transition-colors border border-cl-border-input bg-cl-bg-panel text-cl-text hover:border-cl-border-input-hover focus:outline-none focus:ring-2 focus:ring-cl-accent focus:border-transparent data-[error]:border-cl-error has-[[data-error]]:border-cl-error data-[valid]:border-cl-success has-[[data-valid]]:border-cl-success`,
+    trigger: `flex items-center justify-between gap-2 w-full px-3 py-2.5 text-start rounded-cl-md transition-colors border border-cl-border-input bg-cl-bg-panel text-cl-text data-[placeholder]:text-cl-text-tertiary hover:border-cl-border-input-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:border-transparent data-[error]:border-cl-error has-[[data-error]]:border-cl-error data-[valid]:border-cl-success has-[[data-valid]]:border-cl-success`,
     content: `rounded-cl-md shadow-lg overflow-hidden bg-cl-bg-panel border border-cl-border`,
     label: `block text-sm font-medium mb-1 text-cl-text-secondary`,
   } satisfies DropdownClasses,
@@ -214,79 +214,56 @@ const getClasses = () => ({
   label: `text-xs font-medium text-cl-text-tertiary`,
   btn: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover cursor-pointer`,
   btnPrimary: `px-3 py-1.5 text-xs font-medium rounded-cl-md transition-colors bg-cl-text text-cl-bg hover:opacity-90`,
+  // Notes take dir="auto": they are English prose, and in a right-to-left
+  // demo their closing full stop was drawn at the line's start.
  note: `mt-3 p-3 rounded-cl-md text-xs bg-cl-bg-elevated border border-cl-border text-cl-accent`,
 });
 
 const darkTheme = {
-  wrapper: "relative",
   trigger:
-    "flex items-center justify-between gap-2 w-full px-3 py-2 text-start rounded-cl-md transition-colors border border-[#2a2f3a] bg-[#0a0d12] text-white hover:bg-[#11151c] focus:outline-none focus:ring-2 focus:ring-cl-accent",
-  triggerText: "flex-1 truncate",
+    "flex items-center justify-between gap-2 w-full px-3 py-2.5 text-start rounded-cl-md transition-colors border border-[#2a2f3a] bg-[#0a0d12] text-white data-[placeholder]:text-white/60 hover:bg-[#11151c] focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent",
+  value: "flex-1 truncate",
   content:
     "rounded-cl-md shadow-lg overflow-hidden bg-[#0a0d12] border border-[#2a2f3a]",
-  optionList: "max-h-60 overflow-y-auto",
-  option:
-    "flex items-center justify-between px-3 py-2 cursor-pointer text-white hover:bg-white/[0.08] transition-colors",
-  optionSelected: "bg-white/[0.12] font-medium",
-  optionFocused: "bg-white/[0.08]",
-  optionDisabled: "opacity-50 cursor-not-allowed pointer-events-none",
-  chevron: "w-4 h-4 shrink-0 transition-transform duration-200 text-white/60",
-  checkIcon: "w-4 h-4 shrink-0 text-cl-accent",
-  noResults: "px-3 py-4 text-sm text-white/60 text-center",
-};
+  item:
+    "px-3 py-2.5 text-white hover:bg-white/[0.08] data-[highlighted]:bg-white/[0.08] data-[selected]:bg-white/[0.12] data-[selected]:font-medium",
+  icon: "text-white/60",
+  itemIndicator: "text-cl-accent",
+  empty: "text-white/60",
+} satisfies DropdownClasses;
 
 const warmTheme = {
-  wrapper: "relative",
   trigger:
-    "flex items-center justify-between gap-2 w-full px-3 py-2 text-start border border-cl-warning rounded-cl-md bg-cl-warning/15 text-cl-text hover:bg-cl-warning/15 focus:outline-none focus:ring-2 focus:ring-cl-warning",
-  triggerText: "flex-1 truncate",
+    "flex items-center justify-between gap-2 w-full px-3 py-2.5 text-start border border-cl-warning rounded-cl-md bg-cl-warning/15 text-cl-text data-[placeholder]:text-cl-text-secondary hover:bg-cl-warning/15 focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-warning",
   // The menu floats over page content, so its background has to be opaque -
   // a translucent tint lets the text underneath bleed through. color-mix keeps
   // the warm wash while compositing it onto the elevated surface.
   content:
     "rounded-cl-md shadow-lg overflow-hidden bg-[color-mix(in_oklab,var(--color-cl-warning)_15%,var(--color-cl-bg-elevated))] border border-cl-warning",
-  optionList: "max-h-60 overflow-y-auto",
-  option:
-    "flex items-center justify-between px-3 py-2 cursor-pointer text-cl-warning hover:bg-cl-warning/25 transition-colors",
-  optionSelected: "bg-cl-warning/30",
-  optionFocused: "bg-cl-warning/25",
-  optionDisabled: "opacity-50 cursor-not-allowed pointer-events-none",
-  chevron: "w-4 h-4 shrink-0 transition-transform duration-200 text-cl-warning",
-  checkIcon: "w-4 h-4 shrink-0 text-cl-warning",
-  noResults: "px-3 py-4 text-sm text-cl-warning text-center",
-};
+  item:
+    "px-3 py-2.5 text-cl-text hover:bg-cl-warning/25 data-[highlighted]:bg-cl-warning/25 data-[selected]:bg-cl-warning/30 data-[selected]:font-medium",
+  icon: "text-cl-warning",
+  itemIndicator: "text-cl-warning",
+} satisfies DropdownClasses;
 
 const coolTheme = {
-  wrapper: "relative",
   trigger:
-    "flex items-center justify-between gap-2 w-full px-3 py-2 text-start border border-cl-border-input-focus rounded-cl-md bg-cl-accent/10 text-cl-text hover:bg-cl-accent/10 focus:outline-none focus:ring-2 focus:ring-cl-accent",
-  triggerText: "flex-1 truncate",
+    "flex items-center justify-between gap-2 w-full px-3 py-2.5 text-start border border-cl-border-input-focus rounded-cl-md bg-cl-accent/10 text-cl-text data-[placeholder]:text-cl-text-secondary hover:bg-cl-accent/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent",
   content:
     "rounded-cl-md shadow-lg overflow-hidden bg-[color-mix(in_oklab,var(--color-cl-accent)_10%,var(--color-cl-bg-elevated))] border border-cl-border-input-focus",
-  optionList: "max-h-60 overflow-y-auto",
-  option:
-    "flex items-center justify-between px-3 py-2 cursor-pointer text-cl-accent hover:bg-cl-accent/20 transition-colors",
-  optionSelected: "bg-cl-accent/25",
-  optionFocused: "bg-cl-accent/20",
-  optionDisabled: "opacity-50 cursor-not-allowed pointer-events-none",
-  chevron: "w-4 h-4 shrink-0 transition-transform duration-200 text-cl-accent",
-  checkIcon: "w-4 h-4 shrink-0 text-cl-accent",
-  noResults: "px-3 py-4 text-sm text-cl-accent text-center",
-};
+  item:
+    "px-3 py-2.5 text-cl-text hover:bg-cl-accent/20 data-[highlighted]:bg-cl-accent/20 data-[selected]:bg-cl-accent/25 data-[selected]:font-medium",
+  icon: "text-cl-accent",
+  itemIndicator: "text-cl-accent",
+} satisfies DropdownClasses;
 
-const getMinimalTheme = () => ({
-  wrapper: "relative",
-  trigger: `flex items-center justify-between gap-2 w-full px-3 py-2 text-start border-b bg-transparent focus:outline-none border border-cl-border-input text-cl-text hover:border-cl-border-input-hover focus:border-cl-text`,
-  triggerText: "flex-1 truncate",
+const getMinimalTheme = (): DropdownClasses => ({
+  trigger: `flex items-center justify-between gap-2 w-full px-3 py-2.5 text-start bg-transparent focus:outline-none border border-cl-border-input text-cl-text data-[placeholder]:text-cl-text-tertiary hover:border-cl-border-input-hover focus-visible:border-cl-text`,
   content: `rounded shadow-sm overflow-hidden border bg-cl-bg-panel border-cl-border`,
-  optionList: "max-h-60 overflow-y-auto",
-  option: `flex items-center justify-between px-3 py-2 cursor-pointer transition-colors text-cl-text hover:bg-cl-bg-hover`,
-  optionSelected: "font-medium",
-  optionFocused: "bg-cl-bg-hover",
-  optionDisabled: "opacity-50 cursor-not-allowed pointer-events-none",
-  chevron: `w-4 h-4 shrink-0 transition-transform duration-200 text-cl-text-tertiary`,
-  checkIcon: `w-4 h-4 shrink-0 text-cl-text-secondary`,
-  noResults: `px-3 py-4 text-sm text-center text-cl-text-tertiary`,
+  // No check mark in this theme (showSelectedIcon={false}), so the selected
+  // row says so itself.
+  item: `px-3 py-2.5 text-cl-text hover:bg-cl-bg-hover data-[highlighted]:bg-cl-bg-hover data-[selected]:font-semibold`,
+  icon: `text-cl-text-secondary`,
 });
 
 /** What a good load of the warehouses returns; declared here so its identity holds across renders. */
@@ -391,7 +368,8 @@ const DropdownDemo = () => {
             <span
               className={`text-xs text-cl-text-secondary`}
             >
-              {country.capital || country.region}
+              {/* bdi: "Washington, D.C." keeps its full stop at the end in a right-to-left page. */}
+              <bdi>{country.capital || country.region}</bdi>
             </span>
           </span>
         </span>
@@ -506,7 +484,7 @@ const DropdownDemo = () => {
                 errorMessage="This field is required"
                 classes={{
                   ...c.dropdown,
- trigger: `flex items-center justify-between gap-2 w-full px-3 py-2 text-start rounded-cl-md transition-colors border border-cl-error bg-cl-bg-panel text-cl-text hover:border-cl-error focus:outline-none focus:ring-2 focus:ring-cl-error`,
+ trigger: `flex items-center justify-between gap-2 w-full px-3 py-2.5 text-start rounded-cl-md transition-colors border border-cl-error bg-cl-bg-panel text-cl-text data-[placeholder]:text-cl-text-tertiary hover:border-cl-error focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-error`,
                 }}
               />
             </div>
@@ -575,10 +553,12 @@ const DropdownDemo = () => {
                 classes={c.dropdown}
               />
             </div>
-            <div className="flex items-center gap-2">
+            {/* As tall as the trigger (py-2.5, a 24px line, a 1px border),
+                so the buttons centre on it rather than sit on its baseline. */}
+            <div className="flex items-center gap-2 sm:min-h-[2.875rem]">
               <Button
                 size="sm"
-                className="rounded-cl-md bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover"
+                className="rounded-cl-md bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                 onMouseDown={(e) => e.stopPropagation()}
                 onClick={() => setControlledOpen(!controlledOpen)}
               >
@@ -587,7 +567,7 @@ const DropdownDemo = () => {
               {controlledValue && (
                 <Button
                   size="sm"
-                  className="rounded-cl-md bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover"
+                  className="rounded-cl-md bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                   onClick={() => setControlledValue(null)}
                 >
                   Clear
@@ -615,15 +595,13 @@ const DropdownDemo = () => {
               placeholder="Select (clearable)..."
               classes={c.dropdown}
             />
+            <div className="mt-3 rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary" data-demo-action>
+              {/* One expression, not text then an expression: split over two
+                  lines in the copied code, JSX would drop the space. */}
+              {`Selected: ${fruitOptions.find((o) => o.value === clearableValue)?.label ?? "none"}`}
+            </div>
           </div>
         </DemoWrapper>
-        {clearableValue && (
-          <p
-            className={`text-sm mt-2 text-cl-accent`}
-          >
-            Selected: {clearableValue}
-          </p>
-        )}
       </Section>
 
       {/* ─── Custom Trigger (renderTrigger) ──────────────────────────────── */}
@@ -655,13 +633,22 @@ const DropdownDemo = () => {
                       : "border-cl-border-input bg-cl-bg-input text-cl-text hover:border-cl-border-input"
                   } cursor-pointer`}
                 >
-                  <span
-                    className={`text-xl ${selectedOption ? "" : "opacity-50"}`}
-                  >
-                    {selectedOption ? "🍎" : "🔍"}
-                  </span>
+                  {selectedOption ? (
+                    <span
+                      aria-hidden="true"
+                      className="flex items-center justify-center w-7 h-7 shrink-0 rounded-full text-sm font-semibold bg-cl-accent/15 text-cl-text"
+                    >
+                      {selectedOption.label.charAt(0)}
+                    </span>
+                  ) : (
+                    <span aria-hidden="true" className="text-xl opacity-50">
+                      🔍
+                    </span>
+                  )}
                   <span className="flex-1 truncate font-medium">
-                    {selectedOption?.label ?? placeholder}
+                    {/* <bdi> keeps a Latin label's trailing "..." at its end
+                        in a right-to-left page. */}
+                    <bdi>{selectedOption?.label ?? placeholder}</bdi>
                   </span>
                   <span
                     className={`text-xs px-2 py-0.5 rounded-full ${
@@ -677,7 +664,7 @@ const DropdownDemo = () => {
             />
           </div>
         </DemoWrapper>
-        <div className={c.note}>
+        <div className={c.note} dir="auto">
           <p className="font-semibold mb-1">
             Important: renderTrigger must return a {"<button>"} element
           </p>
@@ -729,12 +716,13 @@ const DropdownDemo = () => {
               classes={c.dropdown}
             />
             <div className="mt-3 rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary" data-demo-action>
-              onLoadError: {asyncLoadError}
+              {`onLoadError: ${asyncLoadError}`}
             </div>
           </div>
         </DemoWrapper>
         <p
-          className={`text-sm mt-2 text-cl-text-secondary`}
+          dir="auto"
+          className={`text-sm mt-2 text-cl-text-secondary rtl:text-right`}
         >
           Options come from a static country list, resolved after a simulated
           400 ms delay when the dropdown opens.
@@ -781,6 +769,8 @@ const DropdownDemo = () => {
                 placeholder="Select a fruit..."
                 classes={{
                   ...c.dropdown,
+                  // ps-2.5 with the 2px border keeps the label where px-3 put it.
+                  item: "data-[selected]:border-s-2 data-[selected]:border-cl-success data-[selected]:ps-2.5",
                   itemIndicator: "text-cl-success",
                 }}
               />
@@ -841,6 +831,8 @@ const DropdownDemo = () => {
                 showSelectedIcon={false}
                 classes={{
                   ...c.dropdown,
+                  // With the check mark off, the selected row marks itself.
+                  item: "data-[selected]:font-semibold data-[selected]:text-cl-accent",
                 }}
               />
             </div>
@@ -866,7 +858,7 @@ const DropdownDemo = () => {
                 placeholder="Select a fruit..."
                 classes={{
                   ...c.dropdown,
- trigger: `flex items-center justify-between gap-2 w-full px-3 py-2 text-start rounded-cl-md transition-colors border border-cl-border-input bg-cl-bg-panel text-cl-text hover:border-cl-border-input-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:border-transparent`,
+ trigger: `flex items-center justify-between gap-2 w-full px-3 py-2.5 text-start rounded-cl-md transition-colors border border-cl-border-input bg-cl-bg-panel text-cl-text data-[placeholder]:text-cl-text-tertiary hover:border-cl-border-input-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:border-transparent`,
                   item: `hover:bg-violet-500/10 data-[highlighted]:bg-violet-500/10`,
                   itemIndicator: `w-4 h-4 shrink-0 text-violet-500`,
                 }}
@@ -882,7 +874,7 @@ const DropdownDemo = () => {
                 placeholder="Select a fruit..."
                 classes={{
                   ...c.dropdown,
- trigger: `flex items-center justify-between gap-2 w-full px-3 py-2 text-start rounded-cl-md transition-colors border border-cl-border-input bg-cl-bg-panel text-cl-text hover:border-cl-border-input-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-success focus-visible:border-transparent`,
+ trigger: `flex items-center justify-between gap-2 w-full px-3 py-2.5 text-start rounded-cl-md transition-colors border border-cl-border-input bg-cl-bg-panel text-cl-text data-[placeholder]:text-cl-text-tertiary hover:border-cl-border-input-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-success focus-visible:border-transparent`,
                   item: `hover:bg-cl-success/10 data-[highlighted]:bg-cl-success/10`,
                   itemIndicator: `w-4 h-4 shrink-0 text-cl-success`,
                 }}
@@ -1025,12 +1017,14 @@ const DropdownDemo = () => {
                 classes={c.dropdown}
               />
             </div>
-            <Button type="submit" className={c.btn}>
-              Submit
-            </Button>
+            <div className="flex items-center sm:min-h-[2.875rem]">
+              <Button type="submit" className={`${c.btn} pointer-coarse:min-h-11`}>
+                Submit
+              </Button>
+            </div>
           </form>
           <div className="mt-3 rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary" data-demo-action>
-            onSubmit: {formSubmit}
+            {`onSubmit: ${formSubmit}`}
           </div>
         </DemoWrapper>
       </Section>
@@ -1077,7 +1071,7 @@ const DropdownDemo = () => {
               placeholder="Select a fruit..."
               classes={{
                 ...c.dropdown,
- trigger: `flex items-center justify-between gap-2 w-full px-3 py-2 text-start rounded-cl-md transition-colors border border-cl-error bg-cl-bg-panel text-cl-text focus:outline-none focus:ring-2 focus:ring-cl-error`,
+ trigger: `flex items-center justify-between gap-2 w-full px-3 py-2.5 text-start rounded-cl-md transition-colors border border-cl-error bg-cl-bg-panel text-cl-text data-[placeholder]:text-cl-text-tertiary focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-error`,
               }}
             />
           </div>
@@ -1112,8 +1106,9 @@ const DropdownDemo = () => {
         <DemoWrapper isDarkMode={dark}>
           <div className="w-full sm:max-w-64">
             <Dropdown
-              label="Plan"
+              label="Fruit"
               options={fruitOptions}
+              placeholder="Select a fruit..."
               value={successValue}
               onValueChange={(v) => setSuccessValue(v)}
               success={!!successValue}
@@ -1188,22 +1183,26 @@ const DropdownDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
-          <div className="w-full sm:max-w-64">
-            <Dropdown
-              label="Fruit"
-              options={fruitOptions}
-              placeholder="Select a fruit"
-              classes={c.dropdown}
-            />
-          </div>
-          <div className="w-full sm:max-w-64">
-            <Dropdown
-              label="Fruit"
-              options={fruitOptions}
-              placeholder="Select a fruit"
-              lockScroll
-              classes={c.dropdown}
-            />
+          <div className="w-full flex flex-wrap gap-8">
+            <div className="w-full sm:max-w-64">
+              <DemoLabel isDarkMode={dark}>Default: the page scrolls</DemoLabel>
+              <Dropdown
+                label="Fruit"
+                options={fruitOptions}
+                placeholder="Select a fruit..."
+                classes={c.dropdown}
+              />
+            </div>
+            <div className="w-full sm:max-w-64">
+              <DemoLabel isDarkMode={dark}>lockScroll: the page stays put</DemoLabel>
+              <Dropdown
+                label="Fruit"
+                options={fruitOptions}
+                placeholder="Select a fruit..."
+                lockScroll
+                classes={c.dropdown}
+              />
+            </div>
           </div>
         </DemoWrapper>
       </Section>
@@ -1216,7 +1215,7 @@ const DropdownDemo = () => {
       >
         <DemoWrapper isDarkMode={dark} layout="flex-col">
           <div className="w-full sm:max-w-64">
-            <p className={`mb-2 ${c.label}`}>Default (bordered)</p>
+            <DemoLabel isDarkMode={dark}>Default (bordered)</DemoLabel>
             <Dropdown
               label="Fruit"
               options={fruitOptions}
@@ -1225,46 +1224,46 @@ const DropdownDemo = () => {
             />
           </div>
           <div className="w-full sm:max-w-64">
-            <p className={`mb-2 ${c.label}`}>Borderless</p>
+            <DemoLabel isDarkMode={dark}>Borderless</DemoLabel>
             <Dropdown
               label="Fruit"
               options={fruitOptions}
               placeholder="Select..."
               classes={{
                 ...c.dropdown,
-                trigger: `flex items-center gap-2 w-full px-3 py-2 text-sm rounded-cl-md border-0 transition-colors cursor-pointer bg-cl-bg-hover text-cl-text hover:bg-cl-bg-hover`,
+                trigger: `flex items-center gap-2 w-full px-3 py-2.5 min-h-11 rounded-cl-md border border-transparent transition-colors cursor-pointer bg-cl-bg-hover text-cl-text data-[placeholder]:text-cl-text-tertiary hover:bg-cl-bg-hover`,
                 value: "flex-1 text-start truncate",
               }}
             />
           </div>
           <div className="w-full sm:max-w-64">
-            <p className={`mb-2 ${c.label}`}>Bottom border only</p>
+            <DemoLabel isDarkMode={dark}>Bottom border only</DemoLabel>
             <Dropdown
               label="Fruit"
               options={fruitOptions}
               placeholder="Select..."
               classes={{
                 ...c.dropdown,
-                trigger: `flex items-center gap-2 w-full px-1 py-2 text-sm border-0 border-b-2 rounded-none transition-colors cursor-pointer border-cl-border text-cl-text hover:border-cl-border-input-focus focus-within:border-cl-border-input-focus`,
+                trigger: `flex items-center gap-2 w-full px-1 py-2.5 min-h-11 border-0 border-b-2 rounded-none transition-colors cursor-pointer border-cl-border text-cl-text data-[placeholder]:text-cl-text-tertiary hover:border-cl-border-input-focus focus-within:border-cl-border-input-focus`,
                 value: "flex-1 text-start truncate",
               }}
             />
           </div>
           <div className="w-full sm:max-w-64">
-            <p className={`mb-2 ${c.label}`}>Ghost</p>
+            <DemoLabel isDarkMode={dark}>Ghost</DemoLabel>
             <Dropdown
               label="Fruit"
               options={fruitOptions}
               placeholder="Select..."
               classes={{
                 ...c.dropdown,
-                trigger: `flex items-center gap-2 w-full px-3 py-2 text-sm rounded-cl-md border-0 bg-transparent transition-colors cursor-pointer text-cl-text-secondary hover:bg-cl-bg-hover`,
+                trigger: `flex items-center gap-2 w-full px-3 py-2.5 min-h-11 rounded-cl-md border border-transparent bg-transparent transition-colors cursor-pointer text-cl-text-secondary data-[placeholder]:text-cl-text-tertiary hover:bg-cl-bg-hover`,
                 value: "flex-1 text-start truncate",
               }}
             />
           </div>
           <div className="w-full sm:max-w-64">
-            <p className={`mb-2 ${c.label}`}>Pill</p>
+            <DemoLabel isDarkMode={dark}>Pill</DemoLabel>
             <Dropdown
               label="Fruit"
               options={fruitOptions}
@@ -1272,7 +1271,7 @@ const DropdownDemo = () => {
               fullWidth
               classes={{
                 ...c.dropdown,
- trigger: `flex items-center justify-between gap-2 w-full px-4 py-2 text-sm rounded-full transition-colors cursor-pointer border border-cl-border bg-cl-bg-panel text-cl-text hover:border-cl-border-input-hover shadow-sm`,
+ trigger: `flex items-center justify-between gap-2 w-full px-4 py-2.5 min-h-11 rounded-full transition-colors cursor-pointer border border-cl-border bg-cl-bg-panel text-cl-text data-[placeholder]:text-cl-text-tertiary hover:border-cl-border-input-hover shadow-sm`,
                 value: "flex-1 text-start truncate",
               }}
             />
@@ -1287,7 +1286,7 @@ const DropdownDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="flex-col">
-          <div className="w-full space-y-8">
+          <div className="w-full flex flex-col gap-4">
             <div>
               <DemoLabel isDarkMode={dark}>
                 dropdownSide=&quot;bottom&quot; (default)
@@ -1322,7 +1321,7 @@ const DropdownDemo = () => {
             </div>
           </div>
         </DemoWrapper>
-        <div className={c.note}>
+        <div className={c.note} dir="auto">
           The dropdown renders via a React Portal into document.body (or a
           custom container via portalContainer), so it is never clipped by
           overflow: hidden ancestors. Position updates react to window resize,
@@ -1330,7 +1329,7 @@ const DropdownDemo = () => {
           keyboard changes (via visualViewport).
         </div>
         <DemoWrapper isDarkMode={dark} layout="flex-col">
-          <div className="w-full space-y-8">
+          <div className="w-full flex flex-col gap-4">
             <div>
               <DemoLabel isDarkMode={dark}>
                 forceDropdownSide (forced bottom)
@@ -1343,7 +1342,7 @@ const DropdownDemo = () => {
                   onValueChange={(v) => setForceBotValue(v)}
                   dropdownSide="bottom"
                   forceDropdownSide
-                  placeholder="Always opens below..."
+                  placeholder="Opens below..."
                   classes={c.dropdown}
                 />
               </div>
@@ -1360,19 +1359,21 @@ const DropdownDemo = () => {
                   onValueChange={(v) => setForceTopValue(v)}
                   dropdownSide="top"
                   forceDropdownSide
-                  placeholder="Always opens above..."
+                  placeholder="Opens above..."
                   classes={c.dropdown}
                 />
               </div>
             </div>
           </div>
         </DemoWrapper>
-        <div className={c.note}>
-          When forceDropdownSide is true, the dropdown will always open in
-          the specified direction regardless of available viewport space.
+        <div className={c.note} dir="auto">
+          When forceDropdownSide is true, the dropdown opens in the specified
+          direction without auto-flipping, and scrolls inside when that side is
+          short. Only when that side cannot show even two options does it open
+          on the other side, so the options are never out of reach.
         </div>
         <DemoWrapper isDarkMode={dark} layout="flex-col">
-          <div className="w-full space-y-8">
+          <div className="w-full flex flex-col gap-4">
             <div>
               <DemoLabel isDarkMode={dark}>
                 forceDropdownSide + lockScroll
@@ -1386,14 +1387,14 @@ const DropdownDemo = () => {
                   dropdownSide="bottom"
                   forceDropdownSide
                   lockScroll
-                  placeholder="Select a fruit"
+                  placeholder="Select a fruit..."
                   classes={c.dropdown}
                 />
               </div>
             </div>
           </div>
         </DemoWrapper>
-        <div className={c.note}>
+        <div className={c.note} dir="auto">
           Combining forceDropdownSide with lockScroll prevents the page from
           scrolling while the dropdown is open, ensuring the menu stays anchored
           in place.
@@ -1411,7 +1412,7 @@ const DropdownDemo = () => {
             <div className="w-full sm:max-w-64">
               <Dropdown
                 options={fruitOptions}
-                placeholder="Select a fruit"
+                placeholder="Select a fruit..."
                 portalContainer={portalEl}
                 classes={c.dropdown}
                 aria-label="Fruit"
@@ -1422,14 +1423,16 @@ const DropdownDemo = () => {
               className={`relative min-h-[60px] rounded-cl-md border-2 border-dashed p-3 border-cl-border-input bg-cl-bg-hover`}
             >
               <p
-                className={`text-xs text-cl-text-tertiary`}
+                dir="auto"
+                className={`text-xs text-cl-text-tertiary rtl:text-right`}
               >
-                Portal target container -- the dropdown renders here
+                Portal target container — the menu&apos;s DOM mounts in here,
+                while on screen it still opens under the field
               </p>
             </div>
           </div>
         </DemoWrapper>
-        <div className={c.note}>
+        <div className={c.note} dir="auto">
           Pass a specific HTMLElement to portalContainer or null for
           document.body (default). This is useful when working with modals,
           iframes, or when you need precise control over the portal mount point.
@@ -1451,7 +1454,7 @@ const DropdownDemo = () => {
             />
           </div>
         </DemoWrapper>
-        <div className={c.note}>
+        <div className={c.note} dir="auto">
           This is keyboard navigation, not a search field — there is no text
           input and the typed characters are not displayed, matching native
           select behaviour. Focus moves to the match instead. For a dropdown
@@ -1465,10 +1468,10 @@ const DropdownDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="flex-col">
-          <div className="w-full space-y-6">
+          <div className="w-full flex flex-col gap-4">
             <div>
-              <p className={c.label}>Fast timeout (200ms)</p>
-              <div className="w-full sm:max-w-64 mt-2">
+              <DemoLabel isDarkMode={dark}>Fast timeout (200ms)</DemoLabel>
+              <div className="w-full sm:max-w-64">
                 <Dropdown
                   label="Fruit"
                   options={fruitOptions}
@@ -1481,8 +1484,8 @@ const DropdownDemo = () => {
               </div>
             </div>
             <div>
-              <p className={c.label}>Slow timeout (1500ms)</p>
-              <div className="w-full sm:max-w-64 mt-2">
+              <DemoLabel isDarkMode={dark}>Slow timeout (1500ms)</DemoLabel>
+              <div className="w-full sm:max-w-64">
                 <Dropdown
                   label="Fruit"
                   options={fruitOptions}
@@ -1515,7 +1518,7 @@ const DropdownDemo = () => {
             />
           </div>
         </DemoWrapper>
-        <div className={c.note}>
+        <div className={c.note} dir="auto">
           The dropdown portal remains in the DOM when closed, just hidden with
           display: none.
         </div>
@@ -1528,10 +1531,10 @@ const DropdownDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="flex-col">
-          <div className="w-full space-y-8">
+          <div className="w-full flex flex-col gap-4">
             <div>
-              <p className={c.label}>No gap (0px)</p>
-              <div className="w-full sm:max-w-64 mt-2">
+              <DemoLabel isDarkMode={dark}>No gap (0px)</DemoLabel>
+              <div className="w-full sm:max-w-64">
                 <Dropdown
                   label="Fruit"
                   options={fruitOptions}
@@ -1542,8 +1545,8 @@ const DropdownDemo = () => {
               </div>
             </div>
             <div>
-              <p className={c.label}>Large gap (16px)</p>
-              <div className="w-full sm:max-w-64 mt-2">
+              <DemoLabel isDarkMode={dark}>Large gap (16px)</DemoLabel>
+              <div className="w-full sm:max-w-64">
                 <Dropdown
                   label="Fruit"
                   options={fruitOptions}
@@ -1578,7 +1581,7 @@ const DropdownDemo = () => {
             />
           </div>
         </DemoWrapper>
-        <div className={c.note}>
+        <div className={c.note} dir="auto">
           Default z-index is 50. Increase it when the dropdown needs to appear
           above other positioned elements like modals or tooltips.
         </div>
@@ -1674,13 +1677,14 @@ const DropdownDemo = () => {
         </DemoWrapper>
         {focusMessage && (
           <p
-            className={`text-sm mt-2 text-cl-accent`}
+            dir="auto"
+            className={`text-sm mt-2 text-cl-accent rtl:text-right`}
             data-demo-action
           >
             {focusMessage}
           </p>
         )}
-        <div className={c.note}>
+        <div className={c.note} dir="auto">
           These callbacks fire on the trigger button's focus/blur events.
           Perfect for form validation libraries that track field touch state.
         </div>
@@ -1715,7 +1719,8 @@ const DropdownDemo = () => {
         </DemoWrapper>
         {keyDownMessage && (
           <p
-            className={`text-sm mt-2 text-cl-success`}
+            dir="auto"
+            className={`text-sm mt-2 text-cl-success rtl:text-right`}
           >
             {keyDownMessage}
           </p>
@@ -1729,10 +1734,10 @@ const DropdownDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="flex-col">
-          <div className="w-full space-y-6">
+          <div className="w-full flex flex-col gap-4">
             <div className="w-full">
-              <p className={c.label}>className (fallback for classes.root)</p>
-              <div className="w-full sm:max-w-64 mt-2">
+              <DemoLabel isDarkMode={dark}>className (fallback for classes.root)</DemoLabel>
+              <div className="w-full sm:max-w-64">
                 <Dropdown
                   label="Fruit"
                   options={fruitOptions}
@@ -1743,8 +1748,8 @@ const DropdownDemo = () => {
               </div>
             </div>
             <div className="w-full">
-              <p className={c.label}>style (inline styles on root)</p>
-              <div className="w-full sm:max-w-64 mt-2">
+              <DemoLabel isDarkMode={dark}>style (inline styles on root)</DemoLabel>
+              <div className="w-full sm:max-w-64">
                 <Dropdown
                   label="Fruit"
                   options={fruitOptions}
@@ -1757,8 +1762,8 @@ const DropdownDemo = () => {
               </div>
             </div>
             <div className="w-full">
-              <p className={c.label}>aria-label="Fruit selection"</p>
-              <div className="w-full sm:max-w-64 mt-2">
+              <DemoLabel isDarkMode={dark}>aria-label="Fruit selection"</DemoLabel>
+              <div className="w-full sm:max-w-64">
                 <Dropdown
                   options={fruitOptions}
                   placeholder="Select a fruit..."
@@ -1883,7 +1888,7 @@ const DropdownDemo = () => {
             />
           </div>
         </DemoWrapper>
-        <div className={c.note}>
+        <div className={c.note} dir="auto">
           This dropdown combines label, required indicator, clearable selection,
           custom chevron and check icons, all working together seamlessly.
         </div>
@@ -1905,22 +1910,29 @@ const DropdownDemo = () => {
       {/* ─── When loading fails ──────────────────────────────────────────── */}
       <Section
         title="When loading fails"
-        description="A load that rejects reaches onLoadError, which sets error and errorMessage; the field announces the message. Opening the list again loads again. Make the next load fail, be slow (loadingContent shows) or return nothing (emptyContent shows); each applies to one load."
+        description="A load that rejects reaches onLoadError, which sets error and errorMessage; the field announces the message. Opening the list again loads again. Make the next load fail (the open list says so too), be slow (skeleton rows show, and loadingContent is announced) or return nothing (emptyContent shows); each applies to one load."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
-          <div className="w-full sm:max-w-sm space-y-4">
-            <Dropdown
-              label="Warehouse"
-              placeholder="Choose a warehouse"
-              loadOptions={warehouses.load}
-              loadOnOpen
-              onLoadError={warehouses.onLoadError}
-              error={warehouses.error !== null}
-              errorMessage={warehouses.error}
-              loadingContent="Loading warehouses…"
-              emptyContent="No warehouses to show."
-            />
+          {/* The field keeps its column; the control under it gets the card's
+              width, so its three buttons sit on one line at desktop. */}
+          <div className="w-full space-y-4">
+            <div className="w-full sm:max-w-sm">
+              <Dropdown
+                label="Warehouse"
+                placeholder="Choose a warehouse"
+                loadOptions={warehouses.load}
+                loadOnOpen
+                onLoadError={warehouses.onLoadError}
+                error={warehouses.error !== null}
+                errorMessage={warehouses.error}
+                loadingContent="Loading warehouses…"
+                // After a failed load the list is empty because of the error,
+                // not because there is nothing: say that where the reader is
+                // looking, since the open list covers the message under the field.
+                emptyContent={warehouses.error ?? "No warehouses to show."}
+              />
+            </div>
             <NextLoadControl loader={warehouses} />
           </div>
         </DemoWrapper>
@@ -1929,11 +1941,23 @@ const DropdownDemo = () => {
       {/* ─── Starts open ─────────────────────────────────────────────────── */}
       <Section
         title="Starts open"
-        description="defaultOpen opens it when it mounts; after that it opens and closes on its own, with no state in the page holding it. Open on load, it takes no focus and does not scroll the page: focus moves into it once you use it."
+        description="defaultOpen opens it when it mounts; after that it opens and closes on its own, with no state in the page holding it. Open on load, it takes no focus and does not scroll the page: focus moves into it once you use it. forceDropdownSide keeps its list below the field, clear of the text above, while there is room there for two options; with the field nearer the bottom of the screen than that, the list opens above it."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">
-          <div className="w-full sm:max-w-xs">
+          {/* The field sits at the top of the frame, like every other demo
+              on the page, and its list is kept below it, in the room the
+              frame leaves under the field. Open from load, the list stays
+              open while the page scrolls; left free to flip, it opened above
+              the field while the section was still low in the viewport and
+              lay over this section's heading and description. Centring the
+              field in a taller frame avoided that, but left an empty band
+              above the field whenever the list opened below. The forced side
+              still gives way when it cannot hold two rows (Dropdown's
+              FORCED_SIDE_MIN_HEIGHT), so while the field passes the bottom
+              edge of the screen the list opens above it; the description
+              says so rather than promising "below" outright. */}
+          <div className="w-full sm:max-w-xs min-h-56">
             <Dropdown
               label="Size"
               options={[
@@ -1941,6 +1965,7 @@ const DropdownDemo = () => {
                 { value: "m", label: "Medium" },
                 { value: "l", label: "Large" },
               ]}
+              forceDropdownSide
               defaultOpen
             />
           </div>
@@ -1951,10 +1976,14 @@ const DropdownDemo = () => {
       {/* ─── At phone width ──────────────────────────────────────────────── */}
       <Section
         title="At phone width"
+        description="The country field from above in a page as wide as a phone, with its list open."
         codeless="the same component at phone width, in a frame; its code is in the sections above"
       >
         <PhoneFrame
           route="/preview/Dropdown/phone"
+          // Tall enough for the field and its open list (240 px at most)
+          // below it, with no long empty frame under them.
+          height={380}
           lookFor="The open list sits under the field and fits the screen's width."
         />
       </Section>

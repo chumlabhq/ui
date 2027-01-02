@@ -12,8 +12,10 @@ export const DEFAULT_MULTISELECTDROPDOWN_CLASSES: Required<MultiSelectDropdownCl
     // `target-size` cannot see because it reads the rect.
     value: "flex-1 flex items-center gap-1.5 flex-wrap min-w-0",
     content:
-      "rounded-cl-md shadow-lg overflow-hidden bg-cl-bg-panel border border-cl-border",
-    list: "max-h-60 overflow-y-auto",
+      "flex flex-col rounded-cl-md shadow-lg overflow-hidden bg-cl-bg-panel border border-cl-border",
+    // min-h-0: under a capped popup (little room on its side) the list
+    // shrinks and scrolls rather than being clipped by the popup.
+    list: "min-h-0 max-h-60 overflow-y-auto",
     item:
       "flex items-center gap-2 px-3 py-2 cursor-pointer transition-colors data-[disabled]:opacity-50 data-[disabled]:cursor-not-allowed text-cl-text hover:bg-cl-bg-hover first:rounded-t-cl-md last:rounded-b-cl-md data-[highlighted]:bg-cl-bg-hover",
     icon:
@@ -23,8 +25,12 @@ export const DEFAULT_MULTISELECTDROPDOWN_CLASSES: Required<MultiSelectDropdownCl
     itemIndicator: "w-full h-full",
     chip:
       "inline-flex items-center gap-1 px-2 py-0.5 text-xs rounded-cl-md shrink-0 max-w-[100px] bg-cl-accent-bg text-cl-accent-hover",
+    // The focus indicator is an outline drawn 4px inside the button, not a
+    // ring on its edge: the 24px hit area is taller than the 20px chip, and a
+    // ring there spilled 2px above and below the chip. Inset by 4px it is a
+    // 20px square inside the chip, and the hit area stays 24px.
     chipRemoveTrigger:
-      "inline-flex items-center justify-center min-w-6 min-h-6 -my-1 -me-1 shrink-0 cursor-pointer hover:bg-cl-accent-bg-hover appearance-none border-0 bg-transparent rounded-cl-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent",
+      "inline-flex items-center justify-center min-w-6 min-h-6 -my-1 -me-1 shrink-0 cursor-pointer hover:bg-cl-accent-bg-hover disabled:cursor-not-allowed disabled:hover:bg-transparent appearance-none border-0 bg-transparent rounded-cl-sm focus-visible:outline-2 focus-visible:outline-cl-accent focus-visible:-outline-offset-4",
     empty:
       "px-3 py-4 text-sm text-center text-cl-text-tertiary",
     clearTrigger: "inline-flex items-center justify-center min-w-6 min-h-6 shrink-0 cursor-pointer",
@@ -35,9 +41,14 @@ export const DEFAULT_MULTISELECTDROPDOWN_CLASSES: Required<MultiSelectDropdownCl
     // The pulse lives on the bars below, not here and not on the row: the
     // three nested and compounded to 0.125 opacity at the trough, which the
     // old opaque grey survived and a translucent skeleton does not.
-    loading: "px-3 py-2 bg-cl-bg-hover",
+    //
+    // No fill and no padding on the container, and no fill on the rows: each
+    // row is padded exactly like an `item`, so its square sits where the real
+    // checkbox will, and nothing jumps when the options arrive. A translucent
+    // hover fill on both the container and the rows drew a box inside a box.
+    loading: "flex flex-col",
     loadingItem:
-      "px-3 py-2 bg-cl-bg-hover flex items-center gap-2",
+      "px-3 py-2 flex items-center gap-2",
     loadingItemControl: "w-4 h-4 bg-cl-bg-skeleton rounded animate-pulse",
     loadingBar: "flex-1 h-4 bg-cl-bg-skeleton rounded animate-pulse",
     count:

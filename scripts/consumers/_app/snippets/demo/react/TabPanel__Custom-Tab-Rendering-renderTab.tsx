@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Tab, TabPanel } from "@chumlab/ui/tab-panel";
+import { type Tab, TabPanel } from "@chumlab/ui/tab-panel";
 
 const SettingsIcon = (props: React.SVGProps<SVGSVGElement>) => (
   <svg
@@ -38,7 +38,7 @@ const UsersIcon = (props: React.SVGProps<SVGSVGElement>) => (
   </svg>
 );
 
-const HomeIcon = (props: React.SVGProps<SVGSVGElement>) => (
+const InboxIcon = (props: React.SVGProps<SVGSVGElement>) => (
   <svg
     {...props}
     fill="none"
@@ -49,49 +49,57 @@ const HomeIcon = (props: React.SVGProps<SVGSVGElement>) => (
     <path
       strokeLinecap="round"
       strokeLinejoin="round"
-      d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"
+      d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"
     />
   </svg>
 );
 
-const tabsWithIcons: Tab[] = [
-  { id: "home", label: "Home", icon: <HomeIcon className="w-5 h-5" /> },
-  { id: "users", label: "Users", icon: <UsersIcon className="w-5 h-5" /> },
+const tabsWithCounts: Tab[] = [
+  {
+    id: "inbox",
+    label: "Inbox",
+    icon: <InboxIcon className="w-5 h-5" />,
+    count: 12,
+  },
+  {
+    id: "users",
+    label: "Users",
+    icon: <UsersIcon className="w-5 h-5" />,
+    count: 5,
+  },
   {
     id: "settings",
     label: "Settings",
     icon: <SettingsIcon className="w-5 h-5" />,
+    count: 0,
   },
 ];
 
 export default function TabPanelExample() {
-  const [renderTabTab, setRenderTabTab] = useState("home");
+  const [renderTabTab, setRenderTabTab] = useState("inbox");
   return (
     <TabPanel
-      tabs={tabsWithIcons}
+      tabs={tabsWithCounts}
       value={renderTabTab}
       onValueChange={setRenderTabTab}
-      classes={
-        {
-                  ...{
-          root: "w-full",
-          // Track uses a subtle wash (instead of bg-cl-bg-elevated) so the
-          // active pill — which now uses bg-cl-bg-elevated in the dark theme —
-          // has a distinct surface to stand out against.
-          list: "inline-flex items-center gap-1 p-1 rounded-cl-md bg-cl-bg-hover",
-          item: "px-4 py-2 text-sm font-medium transition-all duration-200 cursor-pointer bg-transparent border-none rounded-cl-md outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg data-[state=active]:bg-cl-bg-panel data-[state=active]:text-cl-text data-[state=active]:shadow-sm data-[state=inactive]:text-cl-text-secondary data-[state=inactive]:hover:text-cl-text",
-          content: "p-4 mt-2"
-        },
-                  item: "relative flex items-center gap-2 px-4 py-2 text-sm font-medium transition-all duration-200 cursor-pointer bg-transparent border-none rounded-cl-md data-[state=active]:bg-cl-bg-panel data-[state=active]:text-cl-text data-[state=active]:shadow-sm data-[state=inactive]:text-cl-text-secondary data-[state=inactive]:hover:text-cl-text"
-                }
-      }
+      classes={{
+        root: "w-full",
+        list: "inline-flex max-w-full overflow-x-auto items-center gap-1 p-1 rounded-cl-md bg-cl-bg-hover",
+        item: "relative flex items-center gap-2 min-h-11 sm:min-h-0 px-3 sm:px-4 py-2 text-sm font-medium transition-all duration-200 cursor-pointer bg-transparent border-none rounded-cl-md outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-cl-accent focus-visible:ring-offset-cl-bg data-[state=active]:bg-cl-bg-panel data-[state=active]:text-cl-text data-[state=active]:shadow-sm data-[state=inactive]:text-cl-text-secondary data-[state=inactive]:hover:text-cl-text",
+        // The wrapper in renderTab draws the count as a corner badge, so the
+        // built-in one stays for screen readers only.
+        count: "sr-only",
+        indicator: "hidden",
+        content: "p-4 mt-2",
+      }}
       renderTab={
         (props, defaultElement) => (
-          <div key={props.tab.id} className="relative">
+          <div key={props.tab.id} className="relative shrink-0">
             {defaultElement}
             {props.tab.count != null && props.tab.count > 0 && (
               <span
-                className={"absolute -top-1 -end-1 w-4 h-4 rounded-full text-cl-bg text-[10px] flex items-center justify-center bg-cl-error"}
+                aria-hidden="true"
+                className={"absolute -top-1 -end-1 min-w-4 h-4 px-1 rounded-full text-cl-on-error text-[10px] font-semibold flex items-center justify-center bg-cl-error"}
               >
                 {props.tab.count}
               </span>
@@ -100,9 +108,8 @@ export default function TabPanelExample() {
         )
       }
     >
-      <div className="text-sm leading-relaxed text-cl-text-secondary">
-        Tab content for
-        {" "}
+      <div className="text-sm leading-relaxed text-cl-text-secondary rtl:text-right" dir="auto">
+        Tab content for{" "}
         <strong className="font-medium text-cl-text">
           {renderTabTab}
         </strong>

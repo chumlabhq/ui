@@ -827,3 +827,236 @@ describe("Breadcrumb keepMounted", () => {
     expect(menu.isConnected).toBe(true);
   });
 });
+
+describe("Breadcrumb menu focus and pointer behaviour (QA round 1)", () => {
+  const trail: BreadcrumbItem[] = [
+    { id: "home", label: "Home" },
+    { id: "documentation", label: "Documentation" },
+    { id: "themes", label: "Themes" },
+    { id: "github", label: "GitHub" },
+    { id: "components", label: "Components" },
+    { id: "breadcrumb", label: "Breadcrumb" },
+  ];
+
+  const openByKeyboard = async (user: ReturnType<typeof userEvent.setup>) => {
+    const ellipsis = screen.getByRole("button", { name: /collapsed breadcrumb/i });
+    ellipsis.focus();
+    await user.keyboard("{Enter}");
+    return ellipsis;
+  };
+
+  // BC-01: the menu is portalled to the end of <body>, so a native Tab went on
+  // from there — to the top of the page, or Shift+Tab to its last element.
+  it("Tab in the menu moves on to the tab stop after the trigger, not past the portal", async () => {
+    // jsdom lays nothing out, so every element reads as unrendered.
+    const rects = vi.spyOn(HTMLElement.prototype, "getClientRects").mockReturnValue([{}] as unknown as DOMRectList);
+    const user = userEvent.setup();
+    render(
+      <>
+        <Breadcrumb items={trail} maxVisible={3} onItemClick={() => {}} />
+        <button type="button">After the page</button>
+      </>,
+    );
+    await openByKeyboard(user);
+    expect(screen.getByRole("menuitem", { name: "Documentation" })).toHaveFocus();
+    await user.keyboard("{Tab}");
+    expect(document.querySelector("[role='menu']")).toBeNull();
+    expect(screen.getByRole("button", { name: "Components" })).toHaveFocus();
+    rects.mockRestore();
+  });
+
+  it("Shift+Tab in the menu returns to the trigger", async () => {
+    const user = userEvent.setup();
+    render(<Breadcrumb items={trail} maxVisible={3} onItemClick={() => {}} />);
+    const ellipsis = await openByKeyboard(user);
+    await user.keyboard("{Shift>}{Tab}{/Shift}");
+    expect(document.querySelector("[role='menu']")).toBeNull();
+    expect(ellipsis).toHaveFocus();
+  });
+
+  // BC-03: the scroll close unmounted the focused item and left focus on <body>.
+  it("returns focus to the trigger when a scroll closes the menu", async () => {
+    const user = userEvent.setup();
+    render(<Breadcrumb items={trail} maxVisible={3} />);
+    const ellipsis = await openByKeyboard(user);
+    expect(screen.getByRole("menuitem", { name: "Documentation" })).toHaveFocus();
+    window.dispatchEvent(new Event("scroll"));
+    await vi.waitFor(() => expect(document.querySelector("[role='menu']")).toBeNull());
+    expect(ellipsis).toHaveFocus();
+  });
+
+  // BC-24
+  it("jumps to the item whose label starts with the typed letter", async () => {
+    const user = userEvent.setup();
+    render(<Breadcrumb items={trail} maxVisible={3} />);
+    await openByKeyboard(user);
+    await user.keyboard("t");
+    expect(screen.getByRole("menuitem", { name: "Themes" })).toHaveFocus();
+  });
+
+  // BC-11: a pointer open focuses the first item, and that focus showed a ring.
+  it("cancels the first item's focus ring after a pointer open until a key is pressed", async () => {
+    const user = userEvent.setup();
+    render(<Breadcrumb items={trail} maxVisible={3} />);
+    const ellipsis = screen.getByRole("button", { name: /collapsed breadcrumb/i });
+    await user.click(ellipsis);
+    const first = screen.getByRole("menuitem", { name: "Documentation" });
+    expect(first).toHaveFocus();
+    expect(first.className).toContain("focus-visible:ring-0");
+    await user.keyboard("{ArrowDown}");
+    expect(screen.getByRole("menuitem", { name: "Themes" }).className).not.toContain("focus-visible:ring-0");
+  });
+
+  it("keeps the ring for a keyboard open, and for a synthetic click with no pointer", async () => {
+    const user = userEvent.setup();
+    render(<Breadcrumb items={trail} maxVisible={3} />);
+    await openByKeyboard(user);
+    expect(screen.getByRole("menuitem", { name: "Documentation" }).className).not.toContain("focus-visible:ring-0");
+    await user.keyboard("{Escape}");
+    screen.getByRole("button", { name: /collapsed breadcrumb/i }).click();
+    await vi.waitFor(() => expect(screen.getByRole("menuitem", { name: "Documentation" })).toBeInTheDocument());
+    expect(screen.getByRole("menuitem", { name: "Documentation" }).className).not.toContain("focus-visible:ring-0");
+  });
+});
+
+describe("Breadcrumb links and inert items (QA round 1)", () => {
+  const linked: BreadcrumbItem[] = [
+    { id: "home", label: "Home", href: "/" },
+    { id: "blog", label: "Blog", href: "/blog" },
+    { id: "post", label: "Post" },
+  ];
+
+  // BC-13: Cmd/Ctrl-click was prevented, so no new tab opened.
+  it("leaves a modified click on a link to the browser", () => {
+    const onItemClick = vi.fn();
+    render(<Breadcrumb items={linked} onItemClick={onItemClick} />);
+    const link = screen.getByRole("link", { name: "Blog" });
+    for (const mod of [{ metaKey: true }, { ctrlKey: true }, { shiftKey: true }]) {
+      const event = new MouseEvent("click", { bubbles: true, cancelable: true, ...mod });
+      link.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+    }
+    expect(onItemClick).not.toHaveBeenCalled();
+    const plain = new MouseEvent("click", { bubbles: true, cancelable: true });
+    link.dispatchEvent(plain);
+    expect(plain.defaultPrevented).toBe(true);
+    expect(onItemClick).toHaveBeenCalledTimes(1);
+  });
+
+  // BC-07: the consumer's `item` colour was merged after their `link` colour.
+  it("lets a consumer's link classes beat their item classes on an anchor", () => {
+    render(<Breadcrumb items={linked} classes={{ item: "text-red-500", link: "text-blue-500" }} />);
+    const link = screen.getByRole("link", { name: "Blog" });
+    expect(link.className).toContain("text-blue-500");
+    expect(link.className).not.toContain("text-red-500");
+  });
+
+  // BC-06: `hover:` had no disabled or current-page guard.
+  it("guards the default item hover against disabled and current-page crumbs", () => {
+    render(<Breadcrumb items={[{ id: "a", label: "A" }, { id: "b", label: "B", disabled: true }, { id: "c", label: "C" }]} />);
+    const disabled = screen.getByRole("button", { name: "B" });
+    expect(disabled.className).toContain("data-[disabled]:hover:bg-transparent");
+    expect(screen.getByText("C").closest("[aria-current]")!.className).toContain("data-[state=active]:hover:bg-transparent");
+  });
+
+  // BC-02 / BC-19: the Tooltip wrapper is `overflow: hidden` and clipped the ring.
+  it("gives a tooltip-wrapped crumb's focus ring room inside the wrapper", () => {
+    render(<Breadcrumb items={[{ id: "a", label: "A", tooltip: "Tip A" }, { id: "b", label: "B", tooltip: "Tip B" }]} />);
+    const wrapper = screen.getByRole("button", { name: "A" }).parentElement!;
+    expect(wrapper.className).toContain("p-1");
+    expect(wrapper.className).toContain("-m-1");
+    const current = screen.getByText("B").closest("[tabindex='0']")!;
+    expect(current.className).toContain("focus-visible:ring-2");
+  });
+});
+
+describe("Breadcrumb touch targets on a wrapped trail (QA round 2)", () => {
+  // Each crumb's pointer-coarse ::after box reaches `-inset-y-N` past the crumb
+  // above and below. At the list's 4px row gap, a wrapped trail's second-row
+  // box covered the bottom of the first row's crumbs: on iPhone 13 a tap 2px
+  // above Home's bottom edge opened the crumb beneath it. The row gap on a
+  // coarse pointer has to hold both rows' extensions.
+  const spacing = (cls: string, prefix: string): number => {
+    const token = cls.split(/\s+/).find((t) => t.startsWith(prefix));
+    expect(token, `no ${prefix}* token in "${cls}"`).toBeDefined();
+    return Number(token!.slice(prefix.length));
+  };
+
+  it("gives a coarse pointer a row gap at least twice the crumb's vertical hit-box extension", () => {
+    render(
+      <Breadcrumb
+        items={[...items, { id: "current", label: "Current" }]}
+        onItemClick={() => {}}
+      />,
+    );
+    const list = within(screen.getByRole("navigation")).getByRole("list");
+    const crumb = screen.getByRole("button", { name: "Home" });
+
+    const extension = spacing(crumb.className, "pointer-coarse:after:-inset-y-");
+    const rowGap = spacing(list.className, "pointer-coarse:gap-y-");
+    expect(rowGap).toBeGreaterThanOrEqual(extension * 2);
+  });
+});
+
+describe("Breadcrumb collapsed-items menu gap (QA integrate)", () => {
+  // The menu sat flush on the ellipsis (0px gap): its edge met the trigger's and
+  // crossed the card border on the demo page. Every other menu in the library
+  // leaves 4px between trigger and surface.
+  const rect = (top: number, left: number, width: number, height: number) =>
+    ({ top, left, width, height, bottom: top + height, right: left + width, x: left, y: top, toJSON: () => ({}) }) as DOMRect;
+
+  const manyItems: BreadcrumbItem[] = [
+    { id: "a", label: "A" },
+    { id: "b", label: "B" },
+    { id: "c", label: "C" },
+    { id: "d", label: "D" },
+    { id: "e", label: "E" },
+  ];
+
+  it.each(["top", "bottom"] as const)("leaves 4px between the ellipsis and a %s-side menu", async (side) => {
+    const spy = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      if (this.getAttribute("role") === "menu") return rect(0, 0, 160, 100);
+      if (this.hasAttribute("aria-haspopup")) return rect(400, 100, 32, 32);
+      return rect(0, 0, 0, 0);
+    });
+    try {
+      const user = userEvent.setup();
+      render(<Breadcrumb items={manyItems} maxVisible={3} dropdownSide={side} onItemClick={() => {}} />);
+      await user.click(screen.getByRole("button", { name: "Show collapsed breadcrumb items" }));
+      const menu = await screen.findByRole("menu");
+      await vi.waitFor(() => expect(menu.style.top).not.toBe(""));
+      const top = parseFloat(menu.style.top);
+      // Trigger spans 400–432; the menu is 100px tall.
+      expect(top).toBe(side === "top" ? 400 - 4 - 100 : 432 + 4);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
+describe("Breadcrumb item tooltip after activation (final r1 BC-18)", () => {
+  // A tap opened the tooltip and nothing closed it: on a wrapped trail
+  // `Go to homepage` stayed over the crumb below and covered the next tap.
+  const tipped: BreadcrumbItem[] = [
+    { id: "home", label: "Home", tooltip: "Go to homepage", tooltipProps: { delayDuration: 0 } },
+    { id: "reports", label: "Reports" },
+  ];
+
+  it("closes an item's open tooltip when the item is activated, and keeps it closed while hovered", async () => {
+    const user = userEvent.setup();
+    const onItemClick = vi.fn();
+    render(<Breadcrumb items={tipped} onItemClick={onItemClick} />);
+    const home = screen.getByRole("button", { name: "Home" });
+
+    await user.hover(home);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Go to homepage");
+
+    await user.click(home);
+    expect(onItemClick).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(screen.queryByRole("tooltip")).not.toBeInTheDocument());
+    // A fresh hover after the pointer has left shows it again.
+    await user.unhover(home);
+    await user.hover(home);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Go to homepage");
+  });
+});

@@ -53,6 +53,20 @@ const fruitOptions: SearchableDropdownOption[] = [
   { value: "lemon", label: "Lemon" },
 ];
 
+/** The custom trigger's picture of each fruit, so it shows the one chosen. */
+const FRUIT_EMOJI: Record<string, string> = {
+  apple: "🍎",
+  banana: "🍌",
+  cherry: "🍒",
+  date: "🌴",
+  elderberry: "🫐",
+  fig: "🟣",
+  grape: "🍇",
+  honeydew: "🍈",
+  kiwi: "🥝",
+  lemon: "🍋",
+};
+
 const countryOptions: SearchableDropdownOption[] = [
   {
     value: "us",
@@ -164,13 +178,13 @@ const statusOptions: SearchableDropdownOption[] = [
     label: "Inactive",
     content: (
       <span className="flex items-center gap-2">
-        <span className="w-2 h-2 rounded-full bg-cl-text/10" />
+        <span className="w-2 h-2 rounded-full bg-cl-text-tertiary" />
         <span>Inactive</span>
       </span>
     ),
     selectedContent: (
       <span className="flex items-center gap-2">
-        <span className="w-2 h-2 rounded-full bg-cl-text/10" />
+        <span className="w-2 h-2 rounded-full bg-cl-text-tertiary" />
         <span>Inactive</span>
       </span>
     ),
@@ -214,19 +228,16 @@ const CustomChevronIcon = ({
     width={16}
     height={16}
   >
-    <path
-      fillRule="evenodd"
-      d="M10 3a1 1 0 01.707.293l3 3a1 1 0 01-1.414 1.414L10 5.414 7.707 7.707a1 1 0 01-1.414-1.414l3-3A1 1 0 0110 3zm-3.707 9.293a1 1 0 011.414 0L10 14.586l2.293-2.293a1 1 0 011.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z"
-      clipRule="evenodd"
-    />
+    {/* A solid caret, pointing one way so the component's turn while open
+        still reads as open and closed. */}
+    <path d="M5.5 7.5h9a.5.5 0 01.38.82l-4.5 5.25a.5.5 0 01-.76 0l-4.5-5.25a.5.5 0 01.38-.82z" />
   </svg>
 );
 
 const getClasses = () => ({
   dropdown: {
-    trigger: `flex items-center justify-between gap-2 w-full px-3 py-2 text-start rounded-cl-md transition-colors border border-cl-border-input bg-cl-bg-panel text-cl-text hover:border-cl-border-input-hover focus:outline-none focus:ring-2 focus:ring-cl-accent focus:border-transparent`,
+    trigger: `flex items-center justify-between gap-2 w-full px-3 py-2 text-start rounded-cl-md transition-colors border border-cl-border-input bg-cl-bg-panel text-cl-text data-[placeholder]:text-cl-text-tertiary hover:border-cl-border-input-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:border-transparent`,
     content: `rounded-cl-md shadow-lg overflow-hidden bg-cl-bg-panel border border-cl-border`,
-    searchInput: `flex items-center gap-2 px-3 py-2 border-b border-cl-border bg-cl-bg-recessed`,
     searchIcon: `w-4 h-4 shrink-0 text-cl-text-tertiary`,
     label: `block text-sm font-medium mb-1 text-cl-text-secondary`,
   } satisfies SearchableDropdownClasses,
@@ -238,50 +249,38 @@ const getClasses = () => ({
 });
 
 const darkTheme = {
-  wrapper: "relative",
   trigger:
-    "flex items-center justify-between gap-2 w-full px-3 py-2 text-start rounded-cl-md transition-colors border border-[#2a2f3a] bg-[#0a0d12] text-white hover:bg-[#11151c] focus:outline-none focus:ring-2 focus:ring-cl-accent",
-  triggerText: "flex-1 truncate",
+    "flex items-center justify-between gap-2 w-full px-3 py-2 text-start rounded-cl-md transition-colors border border-[#2a2f3a] bg-[#0a0d12] text-white data-[placeholder]:text-white/60 hover:bg-[#11151c] focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent",
+  value: "flex-1 truncate",
   content:
     "rounded-cl-md shadow-lg overflow-hidden bg-[#0a0d12] border border-[#2a2f3a]",
-  searchInput:
-    "flex items-center gap-2 px-3 py-2 border-b border-[#2a2f3a] bg-[#0a0d12]",
-  searchInputElement:
-    "flex-1 bg-transparent text-white placeholder:text-white/50 focus:outline-none",
+  searchControl: "border-b border-[#2a2f3a] bg-[#0a0d12]",
+  searchInput: "text-white placeholder:text-white/50",
   searchIcon: "w-4 h-4 shrink-0 text-white/60",
-  optionList: "max-h-60 overflow-y-auto",
-  option:
-    "flex items-center justify-between px-3 py-2 cursor-pointer text-white hover:bg-white/[0.08] transition-colors",
-  optionSelected: "bg-white/[0.12] font-medium",
-  optionFocused: "bg-white/[0.08]",
-  optionDisabled: "opacity-50 cursor-not-allowed pointer-events-none",
-  chevron: "w-4 h-4 shrink-0 transition-transform duration-200 text-white/60",
-  checkIcon: "w-4 h-4 shrink-0 text-cl-accent",
-  noResults: "px-3 py-4 text-sm text-white/60 text-center",
-};
+  item:
+    "text-white hover:bg-white/[0.08] data-[highlighted]:bg-white/[0.08] data-[selected]:bg-white/[0.12] data-[selected]:font-medium",
+  icon: "text-white/60",
+  itemIndicator: "text-cl-accent",
+  empty: "text-white/60",
+} satisfies SearchableDropdownClasses;
 
 const warmTheme = {
-  wrapper: "relative",
   trigger:
-    "flex items-center justify-between gap-2 w-full px-3 py-2 text-start border border-cl-warning rounded-cl-md bg-cl-warning/15 text-cl-text hover:bg-cl-warning/15 focus:outline-none focus:ring-2 focus:ring-cl-warning",
-  triggerText: "flex-1 truncate",
+    "flex items-center justify-between gap-2 w-full px-3 py-2 text-start border border-cl-warning rounded-cl-md bg-cl-warning/15 text-cl-text data-[placeholder]:text-cl-text-secondary hover:bg-cl-warning/15 focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-warning",
+  // The menu floats over page content, so its background has to be opaque -
+  // a translucent tint lets the text underneath bleed through. color-mix keeps
+  // the warm wash while compositing it onto the elevated surface.
   content:
-    "rounded-cl-md shadow-lg overflow-hidden bg-cl-warning/15 border border-cl-warning",
-  searchInput:
-    "flex items-center gap-2 px-3 py-2 border-b border-cl-warning bg-cl-warning/15",
-  searchInputElement:
-    "flex-1 bg-transparent text-cl-warning placeholder:text-cl-warning focus:outline-none",
+    "rounded-cl-md shadow-lg overflow-hidden bg-[color-mix(in_oklab,var(--color-cl-warning)_15%,var(--color-cl-bg-elevated))] border border-cl-warning",
+  searchControl: "border-b border-cl-warning bg-transparent focus-within:shadow-[inset_0_-2px_0_0_var(--color-cl-warning)]",
+  searchInput: "text-cl-text placeholder:text-cl-text-secondary",
   searchIcon: "w-4 h-4 shrink-0 text-cl-warning",
-  optionList: "max-h-60 overflow-y-auto",
-  option:
-    "flex items-center justify-between px-3 py-2 cursor-pointer text-cl-warning hover:bg-cl-warning/15 transition-colors",
-  optionSelected: "bg-cl-warning/15",
-  optionFocused: "bg-cl-warning/15",
-  optionDisabled: "opacity-50 cursor-not-allowed pointer-events-none",
-  chevron: "w-4 h-4 shrink-0 transition-transform duration-200 text-cl-warning",
-  checkIcon: "w-4 h-4 shrink-0 text-cl-warning",
-  noResults: "px-3 py-4 text-sm text-cl-warning text-center",
-};
+  item:
+    "text-cl-text hover:bg-cl-warning/25 data-[highlighted]:bg-cl-warning/25 data-[selected]:bg-cl-warning/30 data-[selected]:font-medium",
+  icon: "text-cl-warning",
+  itemIndicator: "text-cl-warning",
+  empty: "text-cl-text-secondary",
+} satisfies SearchableDropdownClasses;
 
 /** What a good search of the cities returns; declared here so its identity holds across renders. */
 const CITY_LIST = ["Amsterdam", "Barcelona", "Berlin", "Dublin", "Lisbon", "London", "Lyon", "Madrid", "Paris", "Prague", "Rome", "Vienna"];
@@ -458,7 +457,7 @@ const SearchableDropdownDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="w-full grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             <div>
               <DemoLabel isDarkMode={dark}>Default (empty)</DemoLabel>
               <SearchableDropdown
@@ -502,7 +501,7 @@ const SearchableDropdownDemo = () => {
                 errorMessage="This field is required"
                 classes={{
                   ...c.dropdown,
- trigger: `flex items-center justify-between gap-2 w-full px-3 py-2 text-start rounded-cl-md transition-colors border border-cl-error bg-cl-bg-panel text-cl-text hover:border-cl-error focus:outline-none focus:ring-2 focus:ring-cl-error`,
+ trigger: `flex items-center justify-between gap-2 w-full px-3 py-2 text-start rounded-cl-md transition-colors border border-cl-error bg-cl-bg-panel text-cl-text data-[placeholder]:text-cl-text-tertiary hover:border-cl-error focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-error`,
                 }}
               />
             </div>
@@ -558,8 +557,11 @@ const SearchableDropdownDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
-          <div className="flex items-end gap-4">
-            <div className="w-full sm:max-w-64">
+          {/* Wraps, and the field keeps its width: sized by its content, the
+              row shrank the trigger to the value (72 px for "Fig") and at
+              320 px ran the Open button off the card. */}
+          <div className="w-full flex flex-wrap items-end gap-4">
+            <div className="w-full sm:w-64">
               <SearchableDropdown
                 label="Fruit"
                 options={fruitOptions}
@@ -573,7 +575,7 @@ const SearchableDropdownDemo = () => {
             </div>
             <Button
               size="sm"
-              className="rounded-cl-md bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover"
+              className="rounded-cl-md bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover pointer-coarse:min-h-11"
               onMouseDown={(e) => e.stopPropagation()}
               onClick={() => setControlledOpen(!controlledOpen)}
             >
@@ -582,7 +584,7 @@ const SearchableDropdownDemo = () => {
             {controlledValue && (
               <Button
                 size="sm"
-                className="rounded-cl-md bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover"
+                className="rounded-cl-md bg-cl-bg-elevated text-cl-text border border-cl-border hover:border-cl-border-input-hover hover:bg-cl-bg-hover pointer-coarse:min-h-11"
                 onClick={() => setControlledValue(null)}
               >
                 Clear
@@ -642,12 +644,13 @@ const SearchableDropdownDemo = () => {
                 <button
                   ref={ref as React.RefCallback<HTMLButtonElement>}
                   {...triggerProps}
-                  className={`flex items-center gap-3 w-full px-4 py-3 text-start rounded-cl-lg border-2 transition-all ${isOpen ? ("border-cl-border-input-focus bg-cl-bg-input text-cl-text shadow-lg shadow-accent/20") : "border-cl-border-input bg-cl-bg-input text-cl-text hover:border-cl-border-input"} cursor-pointer`}
+                  className={`flex items-center gap-3 w-full px-4 py-3 text-start rounded-cl-lg border-2 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent ${isOpen ? ("border-cl-border-input-focus bg-cl-bg-input text-cl-text shadow-lg") : "border-cl-border-input bg-cl-bg-input text-cl-text hover:border-cl-border-input-hover"} cursor-pointer`}
                 >
                   <span
+                    aria-hidden="true"
                     className={`text-xl ${selectedOption ? "" : "opacity-50"}`}
                   >
-                    {selectedOption ? "🍎" : "🔍"}
+                    {(selectedOption && FRUIT_EMOJI[selectedOption.value]) ?? "🔍"}
                   </span>
                   <span className="flex-1 truncate font-medium">
                     {selectedOption?.label ?? placeholder}
@@ -669,7 +672,7 @@ const SearchableDropdownDemo = () => {
           <p>
             The first argument includes type=&quot;button&quot;, so spreading it
             prevents accidental form submission; the state you draw from is the
-            second argument. Return a native `button` for listbox accessibility.
+            second argument. Return a native {"<button>"} for listbox accessibility.
           </p>
         </div>
       </Section>
@@ -707,6 +710,7 @@ const SearchableDropdownDemo = () => {
               value={asyncCountryValue}
               onValueChange={(v) => setAsyncCountryValue(v)}
               placeholder="Search countries..."
+              searchPlaceholder="Type a country name..."
               searchOptions={handleAsyncSearch}
               searchDebounce={300}
               emptyContent="No countries found"
@@ -717,8 +721,10 @@ const SearchableDropdownDemo = () => {
         <p
           className={`text-sm mt-2 text-cl-text-secondary`}
         >
-          Type to search the country list. Results are debounced (300ms) and
-          arrive after a simulated 400 ms delay.
+          Type to search the country list: the list stays empty until you do,
+          with no &quot;No countries found&quot; before anything is searched.
+          Results are debounced (300ms) and arrive after a simulated 400 ms
+          delay.
         </p>
       </Section>
 
@@ -811,8 +817,8 @@ const SearchableDropdownDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
-          <div className="flex flex-wrap gap-8">
-            <div className="w-full sm:max-w-64">
+          <div className="w-full flex flex-wrap gap-8">
+            <div className="w-full sm:w-64">
               <DemoLabel isDarkMode={dark}>Star icon</DemoLabel>
               <SearchableDropdown
                 label="Fruit"
@@ -828,7 +834,7 @@ const SearchableDropdownDemo = () => {
                 classes={c.dropdown}
               />
             </div>
-            <div className="w-full sm:max-w-64">
+            <div className="w-full sm:w-64">
               <DemoLabel isDarkMode={dark}>No icon</DemoLabel>
               <SearchableDropdown
                 label="Fruit"
@@ -874,8 +880,8 @@ const SearchableDropdownDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
-          <div className="flex flex-wrap gap-8">
-            <div className="w-full sm:max-w-64">
+          <div className="w-full flex flex-wrap gap-8">
+            <div className="w-full sm:w-64">
               <DemoLabel isDarkMode={dark}>Dark Theme</DemoLabel>
               <SearchableDropdown
                 aria-label="Fruit"
@@ -886,7 +892,7 @@ const SearchableDropdownDemo = () => {
                 classes={darkTheme}
               />
             </div>
-            <div className="w-full sm:max-w-64">
+            <div className="w-full sm:w-64">
               <DemoLabel isDarkMode={dark}>Warm Theme</DemoLabel>
               <SearchableDropdown
                 aria-label="Fruit"
@@ -928,8 +934,8 @@ const SearchableDropdownDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
-          <div className="flex flex-wrap gap-8">
-            <div className="w-full sm:max-w-64">
+          <div className="w-full flex flex-wrap gap-8">
+            <div className="w-full sm:w-64">
               <SearchableDropdown
                 label="Favorite Fruit"
                 options={fruitOptions}
@@ -939,7 +945,7 @@ const SearchableDropdownDemo = () => {
                 classes={c.dropdown}
               />
             </div>
-            <div className="w-full sm:max-w-64">
+            <div className="w-full sm:w-64">
               <SearchableDropdown
                 label="Fruit"
                 required
@@ -960,15 +966,15 @@ const SearchableDropdownDemo = () => {
         description="When name is set, a hidden input is rendered so the value participates in native form submissions and FormData."
         isDarkMode={dark}
       >
-        <DemoWrapper isDarkMode={dark}>
+        <DemoWrapper isDarkMode={dark} layout="flex-col">
           <form
             onSubmit={(e) => {
               e.preventDefault();
               setFormSubmit(JSON.stringify([...new FormData(e.currentTarget).entries()]));
             }}
-            className="flex items-end gap-4"
+            className="w-full flex flex-wrap items-end gap-4"
           >
-            <div className="w-full sm:max-w-64">
+            <div className="w-full sm:w-64">
               <SearchableDropdown
                 name="fruit"
                 label="Fruit"
@@ -979,11 +985,11 @@ const SearchableDropdownDemo = () => {
                 classes={c.dropdown}
               />
             </div>
-            <Button type="submit" className={c.btn}>
+            <Button type="submit" className={`${c.btn} h-[42px]`}>
               Submit
             </Button>
           </form>
-          <div className="mt-3 rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary" data-demo-action>
+          <div className="rounded-cl-md px-3 py-2 text-xs font-mono bg-cl-bg-elevated text-cl-text-tertiary" data-demo-action>
             onSubmit: {formSubmit}
           </div>
         </DemoWrapper>
@@ -1031,7 +1037,7 @@ const SearchableDropdownDemo = () => {
               placeholder="Search fruits..."
               classes={{
                 ...c.dropdown,
- trigger: `flex items-center justify-between gap-2 w-full px-3 py-2 text-start rounded-cl-md transition-colors border border-cl-error bg-cl-bg-panel text-cl-text focus:outline-none focus:ring-2 focus:ring-cl-error`,
+ trigger: `flex items-center justify-between gap-2 w-full px-3 py-2 text-start rounded-cl-md transition-colors border border-cl-error bg-cl-bg-panel text-cl-text data-[placeholder]:text-cl-text-tertiary focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-error`,
               }}
             />
           </div>
@@ -1077,7 +1083,7 @@ const SearchableDropdownDemo = () => {
               placeholder="Search fruits..."
               classes={{
                 ...c.dropdown,
- trigger: `flex items-center justify-between gap-2 w-full px-3 py-2 text-start rounded-cl-md transition-colors ${successValue ? ("border-cl-success bg-cl-bg-input text-cl-text focus:outline-none focus:ring-2 focus:ring-cl-success") : "border-cl-border-input bg-cl-bg-input text-cl-text hover:border-cl-border-input focus:outline-none focus:ring-2 focus:ring-cl-accent focus:border-transparent"}`,
+ trigger: `flex items-center justify-between gap-2 w-full px-3 py-2 text-start rounded-cl-md transition-colors ${successValue ? ("border-cl-success bg-cl-bg-input text-cl-text focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-success") : "border-cl-border-input bg-cl-bg-input text-cl-text data-[placeholder]:text-cl-text-tertiary hover:border-cl-border-input focus:outline-none focus-visible:ring-2 focus-visible:ring-cl-accent focus-visible:border-transparent"}`,
               }}
             />
           </div>
@@ -1091,8 +1097,8 @@ const SearchableDropdownDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
-          <div className="flex flex-wrap gap-8">
-            <div className="w-full sm:max-w-64">
+          <div className="w-full flex flex-wrap gap-8">
+            <div className="w-full sm:w-64">
               <DemoLabel isDarkMode={dark}>Custom chevron</DemoLabel>
               <SearchableDropdown
                 label="Fruit"
@@ -1104,7 +1110,7 @@ const SearchableDropdownDemo = () => {
                 classes={c.dropdown}
               />
             </div>
-            <div className="w-full sm:max-w-64">
+            <div className="w-full sm:w-64">
               <DemoLabel isDarkMode={dark}>No chevron</DemoLabel>
               <SearchableDropdown
                 label="Fruit"
@@ -1148,19 +1154,25 @@ const SearchableDropdownDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
-          <SearchableDropdown
-            label="Fruit"
-            options={fruitOptions}
-            placeholder="Select a fruit"
-            classes={c.dropdown}
-          />
-          <SearchableDropdown
-            label="Fruit"
-            options={fruitOptions}
-            placeholder="Select a fruit"
-            lockScroll
-            classes={c.dropdown}
-          />
+          <div className="w-full sm:max-w-64">
+            <DemoLabel isDarkMode={dark}>Default: page scrolls</DemoLabel>
+            <SearchableDropdown
+              label="Fruit"
+              options={fruitOptions}
+              placeholder="Select a fruit"
+              classes={c.dropdown}
+            />
+          </div>
+          <div className="w-full sm:max-w-64">
+            <DemoLabel isDarkMode={dark}>lockScroll: page stays put</DemoLabel>
+            <SearchableDropdown
+              label="Fruit"
+              options={fruitOptions}
+              placeholder="Select a fruit"
+              lockScroll
+              classes={c.dropdown}
+            />
+          </div>
         </DemoWrapper>
       </Section>
 
@@ -1227,7 +1239,7 @@ const SearchableDropdownDemo = () => {
                   onValueChange={(v) => setForceBotValue(v)}
                   dropdownSide="bottom"
                   forceDropdownSide
-                  placeholder="Always opens below..."
+                  placeholder="Opens below..."
                   classes={c.dropdown}
                 />
               </div>
@@ -1244,7 +1256,7 @@ const SearchableDropdownDemo = () => {
                   onValueChange={(v) => setForceTopValue(v)}
                   dropdownSide="top"
                   forceDropdownSide
-                  placeholder="Always opens above..."
+                  placeholder="Opens above..."
                   classes={c.dropdown}
                 />
               </div>
@@ -1252,8 +1264,10 @@ const SearchableDropdownDemo = () => {
           </div>
         </DemoWrapper>
         <div className={c.note}>
-          When forceDropdownSide is true, the dropdown will always open in
-          the specified direction regardless of available viewport space.
+          When forceDropdownSide is true, the dropdown opens in the specified
+          direction and does not flip as the page scrolls. The one exception is
+          a side with no room for the search field and two options: then it
+          opens on the side with more room.
         </div>
         <DemoWrapper isDarkMode={dark} layout="flex-col">
           <div className="w-full space-y-8">
@@ -1278,9 +1292,11 @@ const SearchableDropdownDemo = () => {
           </div>
         </DemoWrapper>
         <div className={c.note}>
-          Combining forceDropdownSide with lockScroll prevents the page from
-          scrolling while the dropdown is open, ensuring the menu stays anchored
-          in place.
+          Combining forceDropdownSide with lockScroll keeps the page from
+          scrolling while the dropdown is open, so the menu stays anchored in
+          place. When the forced side is short of room, the panel is capped to
+          the space left and its list scrolls, so every option stays reachable;
+          with too little room for two options it opens on the other side.
         </div>
       </Section>
 
@@ -1291,7 +1307,22 @@ const SearchableDropdownDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
+          {/* The box sits above the trigger: below it, the open panel covered
+              the caption that describes it. */}
           <div className="flex flex-col gap-4">
+            <div
+              ref={setPortalEl}
+              className={`relative min-h-[60px] rounded-cl-md border-2 border-dashed p-3 border-cl-border-input bg-cl-bg-hover has-[[data-dropdown-id]]:border-cl-accent`}
+            >
+              <p
+                className={`text-xs text-cl-text-tertiary`}
+              >
+                Portal target container. The open panel is mounted in here in
+                the DOM (this border turns accent while it is), but it is still
+                drawn next to its trigger: it is positioned against the
+                viewport, not inside this box.
+              </p>
+            </div>
             <div className="w-full sm:max-w-64">
               <SearchableDropdown
                 options={fruitOptions}
@@ -1300,16 +1331,6 @@ const SearchableDropdownDemo = () => {
                 classes={c.dropdown}
                 aria-label="Fruit"
               />
-            </div>
-            <div
-              ref={setPortalEl}
-              className={`relative min-h-[60px] rounded-cl-md border-2 border-dashed p-3 border-cl-border-input bg-cl-bg-hover`}
-            >
-              <p
-                className={`text-xs text-cl-text-tertiary`}
-              >
-                Portal target container -- the dropdown renders here
-              </p>
             </div>
           </div>
         </DemoWrapper>
@@ -1533,8 +1554,11 @@ const SearchableDropdownDemo = () => {
           )}
         </DemoWrapper>
         <div className={c.note}>
-          These callbacks fire on the trigger button's focus/blur events.
-          Perfect for form validation libraries that track field touch state.
+          These callbacks describe the whole field, not the trigger element:
+          onFocus fires when focus enters the trigger or the open panel, and
+          onBlur only when it leaves both. Opening the menu moves focus into its
+          search field without firing onBlur, so a form library does not mark
+          the field touched the moment it is opened.
         </div>
       </Section>
 
@@ -1577,7 +1601,7 @@ const SearchableDropdownDemo = () => {
       {/* ─── className, style & aria-label ───────────────────────────────── */}
       <Section
         title="className, style & aria-label"
-        description="Use className as a fallback for classes.root, style for inline styles, and aria-label to customize the listbox's accessible label."
+        description="Use className as a fallback for classes.root, style for inline styles, and aria-label to name the trigger (the combobox) when there is no visible label."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="flex-col">
@@ -1600,7 +1624,9 @@ const SearchableDropdownDemo = () => {
               <DemoLabel isDarkMode={dark}>
                 style (inline styles on root)
               </DemoLabel>
-              <div className="w-full sm:max-w-64">
+              {/* Wider than the root's inline max-width, so the 300 px cap and
+                  the auto margins that centre it both show. */}
+              <div className="w-full sm:max-w-md rounded-cl-md border border-dashed border-cl-border-input p-2">
                 <SearchableDropdown
                   aria-label="Fruit"
                   options={fruitOptions}
@@ -1636,8 +1662,8 @@ const SearchableDropdownDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
-          <div className="flex flex-wrap gap-8">
-            <div className="w-full sm:max-w-64">
+          <div className="w-full flex flex-wrap gap-8">
+            <div className="w-full sm:w-64">
               <DemoLabel id="searchable-dropdown-shimmer-3" isDarkMode={dark}>3 shimmer items</DemoLabel>
               <SearchableDropdown
                 aria-labelledby="searchable-dropdown-shimmer-3"
@@ -1648,7 +1674,7 @@ const SearchableDropdownDemo = () => {
                 classes={c.dropdown}
               />
             </div>
-            <div className="w-full sm:max-w-64">
+            <div className="w-full sm:w-64">
               <DemoLabel id="searchable-dropdown-shimmer-8" isDarkMode={dark}>8 shimmer items</DemoLabel>
               <SearchableDropdown
                 aria-labelledby="searchable-dropdown-shimmer-8"
@@ -1670,8 +1696,8 @@ const SearchableDropdownDemo = () => {
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
-          <div className="flex flex-wrap gap-8">
-            <div className="w-full sm:max-w-64">
+          <div className="w-full flex flex-wrap gap-8">
+            <div className="w-full sm:w-64">
               <DemoLabel id="searchable-dropdown-empty-default" isDarkMode={dark}>Default text</DemoLabel>
               <SearchableDropdown
                 aria-labelledby="searchable-dropdown-empty-default"
@@ -1680,7 +1706,7 @@ const SearchableDropdownDemo = () => {
                 classes={c.dropdown}
               />
             </div>
-            <div className="w-full sm:max-w-64">
+            <div className="w-full sm:w-64">
               <DemoLabel id="searchable-dropdown-empty-custom" isDarkMode={dark}>Custom ReactNode</DemoLabel>
               <SearchableDropdown
                 aria-labelledby="searchable-dropdown-empty-custom"
@@ -1710,7 +1736,7 @@ const SearchableDropdownDemo = () => {
       {/* ─── Combined: All Features ──────────────────────────────────────── */}
       <Section
         title="Combined: All Features"
-        description="A comprehensive example combining multiple features: label, required, clearable, custom icons, search, and async."
+        description="A comprehensive example combining multiple features: label, required, clearable, custom icons, and search."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark}>
@@ -1765,7 +1791,7 @@ const SearchableDropdownDemo = () => {
       {/* ─── When loading fails ──────────────────────────────────────────── */}
       <Section
         title="When loading fails"
-        description="A load that rejects reaches onLoadError, which sets error and errorMessage; the field announces the message. Typing again searches again. Make the next load fail, be slow (loadingContent shows) or return nothing (emptyContent shows); each applies to one load."
+        description="A load that rejects reaches onLoadError, which sets error and errorMessage; the field announces the message. Typing again searches again. Make the next load fail, be slow (the shimmer shows, and screen readers hear loadingContent) or return nothing (emptyContent shows); each applies to one load."
         isDarkMode={dark}
       >
         <DemoWrapper isDarkMode={dark} layout="block">

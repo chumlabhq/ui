@@ -189,23 +189,28 @@ test.describe("site layout at phone and tablet widths", () => {
     }
   });
 
+  /**
+   * One test per page and width, not one per page. A page's four widths in one
+   * test ran out the 30 s test timeout on CI: /table took about 12 s a width on
+   * release-gates 53164278733's chromium 4/4 (load 2.5 s, heading 4.5 s, paint
+   * 3.5 s), so the test died in its third width on all three attempts, with
+   * nothing stuck. Each width is its own load either way; split, every test
+   * gets the same timeout for a quarter of the work.
+   */
   for (const path of PAGES) {
-    test(`${path} fits ${WIDTHS.map((w) => w.width).join(", ")} px`, async ({ page }) => {
-      const wrong: string[] = [];
-      const rows: string[] = [];
-      for (const size of WIDTHS) {
+    for (const size of WIDTHS) {
+      test(`${path} at ${size.width}x${size.height}`, async ({ page }) => {
         await page.setViewportSize(size);
         await open(page, path);
         const r = await read(page);
-        rows.push(
-          `${size.width}: scroll ${r.scrollWidth}/${r.clientWidth}` +
-            (size.width < MD ? ` logo ${r.logoLeft?.toFixed(1)} menuGap ${r.menuRightGap?.toFixed(1)}` : ` nav ${r.navShown}`) +
-            (path === "/" && r.h1Top !== null && r.headerBottom !== null ? ` h1Top ${r.h1Top.toFixed(1)} band ${(r.h1Top - r.headerBottom).toFixed(1)}` : ""),
-        );
-        wrong.push(...judge(path, size, r));
-      }
-      console.log(`SITE_LAYOUT ${path} ${rows.join(" | ")} wrong ${wrong.length}`);
-      expect(wrong).toEqual([]);
-    });
+        const row =
+          `scroll ${r.scrollWidth}/${r.clientWidth}` +
+          (size.width < MD ? ` logo ${r.logoLeft?.toFixed(1)} menuGap ${r.menuRightGap?.toFixed(1)}` : ` nav ${r.navShown}`) +
+          (path === "/" && r.h1Top !== null && r.headerBottom !== null ? ` h1Top ${r.h1Top.toFixed(1)} band ${(r.h1Top - r.headerBottom).toFixed(1)}` : "");
+        const wrong = judge(path, size, r);
+        console.log(`SITE_LAYOUT ${path} ${size.width}: ${row} wrong ${wrong.length}`);
+        expect(wrong).toEqual([]);
+      });
+    }
   }
 });

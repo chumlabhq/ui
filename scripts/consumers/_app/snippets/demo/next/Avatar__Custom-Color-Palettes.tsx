@@ -9,12 +9,12 @@ export default function AvatarExample() {
             key={n}
             name={n}
             autoColor
-            colors={
-              {
-                backgrounds: ["#e0f2fe", "#fce7f3", "#dcfce7"],
-                text: ["#0369a1", "#be185d", "#15803d"]
-              }
-            }
+            colors={{
+              backgrounds: ["#e0f2fe", "#fce7f3", "#dcfce7"],
+              text: ["#0369a1", "#be185d", "#15803d"],
+              darkBackgrounds: ["#0c4a6e", "#831843", "#14532d"],
+              darkText: ["#7dd3fc", "#f9a8d4", "#86efac"],
+            }}
           />
         ))
       }
@@ -24,12 +24,10 @@ export default function AvatarExample() {
             key={n}
             name={n}
             autoColor
-            colors={
-              {
-                backgrounds: ["#1e40af", "#7c3aed", "#0e7490", "#b91c1c"],
-                text: ["#ffffff", "#ffffff", "#ffffff", "#ffffff"]
-              }
-            }
+            colors={{
+              backgrounds: ["#1e40af", "#7c3aed", "#0e7490", "#b91c1c"],
+              text: ["#ffffff", "#ffffff", "#ffffff", "#ffffff"],
+            }}
           />
         ))
       }

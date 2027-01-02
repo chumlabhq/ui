@@ -27,7 +27,6 @@
     ],
     "DatePicker": [
       "border",
-      "border-cl-border",
       "font-semibold",
       "gap-2",
       "mt-1",

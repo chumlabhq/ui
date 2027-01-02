@@ -12,13 +12,6 @@ export default function CheckboxExample() {
       successMessage="Terms accepted"
       size="md"
       shape="rounded"
-      classes={
-        {
-          root: "",
-          label: "text-sm font-medium text-cl-text",
-          description: "text-xs text-cl-text-secondary"
-        }
-      }
     />
   );
 }

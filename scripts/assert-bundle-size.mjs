@@ -1842,6 +1842,38 @@ const LIBRARY_TOTAL_HISTORY = [
       "opening after the key, open and focused). The rest, +1 B on components/Table/index.js, is the chunk name in its " +
       "import string.",
   },
+  {
+    kb: 166.07,
+    commit: "uncommitted (chumlab.com fixes, on fe9aa89d)",
+    date: "2027-01-02",
+    attribution: "attributed",
+    reason:
+      "INCREASE, +0.16 KB (165.91 -> 166.07), requested by Aditya 2027-01-02 with the fixes ('test fix and deploy " +
+      "everything to main'), on a build of fe9aa89d's working tree against a build of a git archive of fe9aa89d, 338 " +
+      "files either way, no chunk and no import edge added (gzip -6 per file, hashes stripped: +216 B). DatePicker +75 B: " +
+      "the clear button sits over the calendar icon, the icon hidden under it (it had dropped below the field in every " +
+      "example since it left the trigger). Tooltip +38 B: no clamp into the viewport while the trigger is out of it. " +
+      "SearchableDropdown +25, MultiSelectSearchableDropdown +25, InternationalPhoneInput +26, CascadingDropdown +23: " +
+      "the search field's focus indicator moved from a ring on the input to an inset accent line on its row, which a " +
+      "search field focused on open no longer paints tight against its text. useMenuNavigation (useAnchoredPosition) " +
+      "+14 B: clampOnlyWhenTriggerVisible on by default, and the page's root observed, so a defaultOpen surface far " +
+      "down a page stays with its trigger. The rest, +5 B on index.js, is chunk names in import strings.",
+  },
+  {
+    kb: 207.66,
+    commit: "uncommitted (chumlab.com page review, on fe9aa89d)",
+    date: "2027-01-02",
+    attribution: "attributed",
+    reason:
+      "INCREASE, +41.59 KB (166.07 -> 207.66), requested by Aditya 2027-01-02 ('fix even the minor issues, don't wait " +
+      "for any approval'), on a build of fe9aa89d's working tree against a build of a git archive of fe9aa89d, 340 files " +
+      "either way, no chunk and no import edge added. Every docs page was reviewed in dark, light, tablet, iPhone, RTL " +
+      "and keyboard passes and about 1,170 defects fixed; every component chunk grew, the largest InternationalPhoneInput " +
+      "+3.25, SearchableDropdown +3.19, CascadingDropdown +2.68, TimePicker +2.64, Stepper +2.61, DatePicker +2.50, " +
+      "Slider +2.19 KB (see each DECLARED_BREACHES entry), and styles.css +4.44 KB. About 13 KB of the JS growth is " +
+      "source comments the library build ships (measured by stripping comments from both builds: 17.9 -> 31.1 KB); not " +
+      "stripping them is the build's existing behaviour and is left for a separate decision.",
+  },
 ];
 
 const LIBRARY_TOTAL_KB = LIBRARY_TOTAL_HISTORY.at(-1).kb;
@@ -1893,10 +1925,46 @@ const auditHistory = () => {
  */
 const DECLARED_BREACHES = new Map([
   [
+    "CascadingDropdown",
+    {
+      kb: 12.46,
+      why: "2027-01-02, chumlab.com page review (every docs page reviewed across devices, about 1,170 defects fixed), requested by Aditya ('fix even the minor issues, don't wait for any approval'): declared at 12.46, over the 10 KB class ceiling (on a build of fe9aa89d's working tree against a git archive of fe9aa89d; no chunk added, no import edge added): submenus re-measured and flipped when they outgrow their room, following the page on scroll, menuitemradio or menuitemcheckbox leaves by selection mode, a clearable trigger, focus no longer jumping back to the previous trigger.",
+    },
+  ],
+  [
+    "Slider",
+    {
+      kb: 8.15,
+      why: "2027-01-02, chumlab.com page review (every docs page reviewed across devices, about 1,170 defects fixed), requested by Aditya ('fix even the minor issues, don't wait for any approval'): declared at 8.15, over the 6 KB class ceiling (on a build of fe9aa89d's working tree against a git archive of fe9aa89d; no chunk added, no import edge added): range thumbs separable at the maximum, marks and edge marks following the fill, aria-readonly and aria-invalid, tooltip border and error fill.",
+    },
+  ],
+  [
+    "TimePicker",
+    {
+      kb: 11.03,
+      why: "2027-01-02, chumlab.com page review (every docs page reviewed across devices, about 1,170 defects fixed), requested by Aditya ('fix even the minor issues, don't wait for any approval'): declared at 11.03, over the 10 KB class ceiling (on a build of fe9aa89d's working tree against a git archive of fe9aa89d; no chunk added, no import edge added): the clock anchored only when its Cancel/OK row fits and a sheet otherwise, the selected number on-accent, a disabled OK state, keyboard fixes.",
+    },
+  ],
+  [
+    "Avatar",
+    {
+      kb: 8.58,
+      why: "2027-01-02, chumlab.com page review (every docs page reviewed across devices, about 1,170 defects fixed), requested by Aditya ('fix even the minor issues, don't wait for any approval'): declared at 8.58, over the 8 KB class ceiling (on a build of fe9aa89d's working tree against a git archive of fe9aa89d; no chunk added, no import edge added): a neutral default fill, a separator ring on badges, the group count's labelling.",
+    },
+  ],
+  [
+    "Stepper",
+    {
+      kb: 8.15,
+      why: "2027-01-02, chumlab.com page review (every docs page reviewed across devices, about 1,170 defects fixed), requested by Aditya ('fix even the minor issues, don't wait for any approval'): declared at 8.15, over the 8 KB class ceiling (on a build of fe9aa89d's working tree against a git archive of fe9aa89d; no chunk added, no import edge added): error colours, connector minimum width and dimmed connectors when disabled, centred bottom labels, the active dot's halo.",
+    },
+  ],
+  [
     "Table",
     {
-      kb: 17.22,
-      why: "2027-01-01, run L: 17.18 -> 17.22 (own chunk +40 B on a build of 1c69fa07's working tree against a git archive of 1c69fa07, runs/bundle-filediff-1.log; no import edge added). One piece: the filter trigger's onKeyDown, closing the panel on Escape while its lazy chunk is in flight (release-gates 53093595365, WebKit), and closeFilterPanel in renderHeaderCell's dependencies. Under 0.10 KB, so no approval row. " +
+      kb: 19.07,
+      why: "2027-01-02, chumlab.com page review (every docs page reviewed across devices, about 1,170 defects fixed), requested by Aditya ('fix even the minor issues, don't wait for any approval'): 17.22 -> 19.07 (on a build of fe9aa89d's working tree against a git archive of fe9aa89d; no chunk added, no import edge added): resize handle announces and the demo shows the painted width, pin buttons named by column with the limit stated, filter and header keyboard fixes, sortable-header and handle classes moved to constants. " +
+        "2027-01-01, run L: 17.18 -> 17.22 (own chunk +40 B on a build of 1c69fa07's working tree against a git archive of 1c69fa07, runs/bundle-filediff-1.log; no import edge added). One piece: the filter trigger's onKeyDown, closing the panel on Escape while its lazy chunk is in flight (release-gates 53093595365, WebKit), and closeFilterPanel in renderHeaderCell's dependencies. Under 0.10 KB, so no approval row. " +
         "2026-12-31, run K, approved by Aditya 2027-01-01, commit 1c69fa07: 17.01 -> 17.18 (own chunk +180 B on a build of a37b7425's working tree against a git archive of a37b7425, runs/bundle-filediff-4.log; no import edge added: Table.tsx imports TABLE_SYNTHETIC_COLUMN_IDS, TABLE_ROW_CONTROL and TABLE_PART_LINE from its own constants.ts and no longer TABLE_HIT_AREA). Pieces, each measured by building without it: the size's padding and type merged into the cell's classes, the expand and drag columns sized to their control and a pinned part's rows level with the scrolling part's, +73 B together (runs/bundle-filediff-1.log); the expand and drag cells giving their tab stop to their control, with the grid's entry moved past them (axe target-size on the cell its control obscured, a11y-full), +107 B. Smaller shape measured: the control-cell test without its grouped, aggregated and placeholder guards, +168 B in all (runs/bundle-filediff-shapeS1.log), 12 B less, not taken: a placeholder cell renders no control and must keep the tab stop. " +
         "2026-12-31, run J, approved by Aditya 2026-12-31, commit a37b7425: 16.85 -> 17.01 (own chunk +157 B on a build of 0343f9e1's working tree against a git archive of 0343f9e1; no import edge added, no import changed but the type-only `Column`). " +
         "The selection column had no width, so the browser handed it a share of the table's spare width (253.5 px around a 24 px box at 1024; 674 px in a resizable table). Each piece measured by taking it out alone: the resizable table's share mode +114 B (the other columns of the part take percentages of their sizes, so the spare width goes to them: without it the selection column takes 113 px at 768 and 153 px at 1024 again, table-selection-width.spec's plant P4); the selection cells' content-box width, `unstyled` dropping the size padding, and the rest +43 B. " +
@@ -2000,8 +2068,10 @@ const DECLARED_BREACHES = new Map([
   [
     "InternationalPhoneInput",
     {
-      kb: 8.82,
-      why: "2026-12-30, run I: 8.78 -> 8.82 (own chunk +35 B on a build of 425d0405's working tree): the country picker is wrapped in MessageRegionsContext false, so a phone field has one alert and one success region instead of two of each (FormValue was already imported), and the phone input's class gains `truncate`, so a placeholder too long for the field ends in an ellipsis instead of a cut letter at 320 px. " +
+      kb: 12.00,
+      why: "2027-01-02, chumlab.com page review (every docs page reviewed across devices, about 1,170 defects fixed), requested by Aditya ('fix even the minor issues, don't wait for any approval'): 8.85 -> 12.00 (on a build of fe9aa89d's working tree against a git archive of fe9aa89d; no chunk added, no import edge added): per-country length rules counted on significant digits with the trunk 0, format patterns that no longer cut long numbers, over-long paste rejected rather than silently truncated, search by ISO code and dial digits, a separator after preferred countries, focus ring on the country search row. " +
+        "2027-01-02, chumlab.com fixes, requested by Aditya: 8.82 -> 8.85 (own chunk +26 B on a build of fe9aa89d's working tree against a git archive of fe9aa89d): the country search's focus indicator on its row, not a ring on the input. " +
+        "2026-12-30, run I: 8.78 -> 8.82 (own chunk +35 B on a build of 425d0405's working tree): the country picker is wrapped in MessageRegionsContext false, so a phone field has one alert and one success region instead of two of each (FormValue was already imported), and the phone input's class gains `truncate`, so a placeholder too long for the field ends in an ellipsis instead of a cut letter at 320 px. " +
         "2026-11-05, run F: 8.75 -> 8.78 (own chunk +51 B on a build of cdf15a66): preferred countries in the order listed, each shared dial code's primary country, the success status. " +
         "10.65 until the 193 countries were packed into a delimited string " +
         "parsed at module load: 4.06 KB gzipped of object literals became 1.90, " +
@@ -2036,8 +2106,10 @@ const DECLARED_BREACHES = new Map([
   [
     "DatePicker",
     {
-      kb: 12.96,
-      why: "2026-11-05, run F: 12.88 -> 12.96 (own chunk +93 B on a build of cdf15a66): onMonthChange through one path, focus kept while paging, no report of the same day. " +
+      kb: 15.42,
+      why: "2027-01-02, chumlab.com page review (every docs page reviewed across devices, about 1,170 defects fixed), requested by Aditya ('fix even the minor issues, don't wait for any approval'): 13.03 -> 15.42 (on a build of fe9aa89d's working tree against a git archive of fe9aa89d; no chunk added, no import edge added): locale-aware default format, ISO week numbers, month and year menus bounded by min and max, multiple months stacked on narrow widths, focus falling back to an enabled day, the clear button over the calendar icon, a filled range band and hover preview, '+N more' for multiple dates, marker tooltips clamped to the calendar. " +
+        "2027-01-02, chumlab.com fixes, requested by Aditya: 12.96 -> 13.03 (own chunk +75 B on a build of fe9aa89d's working tree against a git archive of fe9aa89d; no import edge added): the clear button positioned over the calendar icon, the icon kept in place but hidden under it. " +
+        "2026-11-05, run F: 12.88 -> 12.96 (own chunk +93 B on a build of cdf15a66): onMonthChange through one path, focus kept while paging, no report of the same day. " +
         "2026-11-04, run E, keyboard and semantics: 12.84 -> 12.88 (exclusive 13,144 -> 13,185 B " +
         "gzipped, +41 B; own chunk +43 B, on a build of 36013216): an outside press returns focus to " +
         "the trigger, the loading spinner is out of aria-hidden, and a status announces the month. " +
@@ -2135,8 +2207,9 @@ const DECLARED_BREACHES = new Map([
   [
     "Accordion",
     {
-      kb: 9.25,
-      why: "2026-11-01, B run: 9.29 -> 9.25, tightened to what it measures: exclusive 9.25 on a " +
+      kb: 9.74,
+      why: "2027-01-02, chumlab.com page review (every docs page reviewed across devices, about 1,170 defects fixed), requested by Aditya ('fix even the minor issues, don't wait for any approval'): 9.25 -> 9.74 (on a build of fe9aa89d's working tree against a git archive of fe9aa89d; no chunk added, no import edge added): content height re-measured with a ResizeObserver, the prevent-close guard, aria-disabled triggers and panels mounted for print. " +
+        "2026-11-01, B run: 9.29 -> 9.25, tightened to what it measures: exclusive 9.25 on a " +
         "build of a70149f5, 0.04 under the record and inside the 0.25 slack, so nothing " +
         "flagged it. " +
         "No code change behind this line. " +

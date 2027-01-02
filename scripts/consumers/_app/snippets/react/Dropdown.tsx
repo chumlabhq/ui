@@ -11,6 +11,7 @@ export default function Example() {
   const [value, setValue] = useState<string | null>(null);
   return (
     <Dropdown
+      label="Fruit"
       options={options}
       value={value}
       onValueChange={(v) => setValue(v)}
